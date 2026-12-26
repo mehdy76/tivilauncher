@@ -162,6 +162,8 @@ export interface AppSnapshot {
 export interface HomeView {
   cards: Card[];
   focused: number;
+  /** The focused card follows the arrows. */
+  moving: boolean;
   clock: string;
   alerts: string[];
   weather?: Sky;
@@ -239,10 +241,10 @@ export interface KeyboardView extends ScreenView {
   labels: Record<KeyAction, string>;
 }
 
-/** The Power menu, shown over any layout. */
-export interface MenuView {
+/** The Power menu, or the options of an application, shown over any layout. */
+export interface MenuView<Action = MenuAction> {
   title: string;
-  items: { action: MenuAction; label: string }[];
+  items: { action: Action; label: string }[];
   focused: number;
   /** Name of the button that confirms. */
   button: string;
@@ -254,6 +256,9 @@ export interface MenuView {
 
 /** "settings" and "cancel" are handled by the page. */
 export type MenuAction = PowerAction | "settings" | "cancel";
+
+/** What holding OK on an application offers. */
+export type TileAction = "move" | "hide";
 
 /** Mirrors the actions of Launcher.Power in cmd/tivilauncher. */
 export type PowerAction = "sleep" | "restart" | "shutdown" | "desktop";

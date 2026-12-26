@@ -206,6 +206,7 @@
   li.focused {
     background: var(--key);
     color: var(--key-ink);
+    box-shadow: var(--focus-shadow);
     font-weight: 700;
     transform: scale(1.05);
   }

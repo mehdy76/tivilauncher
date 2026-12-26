@@ -14,9 +14,10 @@ func TestPadActions(t *testing.T) {
 		want   padAction
 	}{
 		{gamepad.Press, gamepad.A, padKey},
-		{gamepad.Release, gamepad.A, padNothing},
+		{gamepad.Release, gamepad.A, padKeyUp},
 		{gamepad.Press, gamepad.Down, padKey},
 		{gamepad.Repeat, gamepad.Down, padKey},
+		{gamepad.Release, gamepad.Down, padNothing},
 		{gamepad.Press, gamepad.LB, padNothing},
 		{gamepad.Press, gamepad.Menu, padMenu},
 		{gamepad.Release, gamepad.Menu, padNothing},

@@ -125,7 +125,7 @@ const en: Messages = {
     engine: "Engine of the assistant",
     twitch: "Twitch account",
     jellyfin: "Jellyfin account",
-    names: { velvet: "Velvet", graphite: "Graphite", columns: "Columns", shelf: "Shelf", azerty: "AZERTY", qwerty: "QWERTY", abc: "ABC", ollama: "Ollama, on this PC", claude: "Claude, over the Internet" },
+    names: { velvet: "Velvet", graphite: "Graphite", glass: "Glass", columns: "Columns", shelf: "Shelf", azerty: "AZERTY", qwerty: "QWERTY", abc: "ABC", ollama: "Ollama, on this PC", claude: "Claude, over the Internet" },
     yes: "Yes",
     no: "No",
     signIn: "Sign in",
@@ -190,6 +190,13 @@ const en: Messages = {
   updating: {
     title: (next: string) => `Installing version ${next}`,
     text: "The home screen comes back by itself, in less than a minute.",
+  },
+  tile: {
+    move: "Move",
+    hide: "Hide",
+    hidden: "A hidden application can be shown again in Menu > Settings.",
+    moving: "Left and Right to move",
+    drop: "Place here",
   },
   power: {
     title: "Menu",

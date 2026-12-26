@@ -1,0 +1,26 @@
+/* In the manner of Apple TV: what has the focus comes closer instead of getting a
+   frame, and panels are frosted glass. Goes best with the shelf. */
+[data-theme="glass"] {
+  /* The font of Apple may not be shipped: its nearest relative on Windows. */
+  --font: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --ground: oklch(0.12 0.004 265);
+  --ink: oklch(0.98 0 0);
+  --ink-soft: oklch(0.78 0.006 265);
+  --alert: oklch(0.85 0.14 80);
+
+  --rest-l: 0.23;
+  --rest-c: 0.025;
+  --lit-l: 0.46;
+  --lit-c: 0.14;
+  --key: var(--ink);
+  --key-ink: oklch(0.2 0.005 265);
+
+  --rest-opacity: 0.85;
+  --ring: transparent;
+  --tile-scale: 1.09;
+  --row-scale: 1.02;
+  --focus-shadow: 0 calc(18 * var(--u)) calc(44 * var(--u)) oklch(0 0 0 / 0.6);
+  --glow: 0.6;
+  --panel: oklch(0.26 0.008 265 / 0.72);
+  --panel-filter: blur(calc(40 * var(--u))) saturate(1.6);
+}

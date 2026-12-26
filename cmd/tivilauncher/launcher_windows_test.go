@@ -3,6 +3,7 @@ package main
 import (
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"tivilauncher/internal/config"
@@ -51,6 +52,42 @@ func TestSettings(t *testing.T) {
 	}
 	if _ = l.SetOption("theme", "../x"); !l.Snapshot().Settings.Unsaved {
 		t.Error("an unsaved change was not reported")
+	}
+}
+
+func TestAppOrder(t *testing.T) {
+	at := testPaths(t)
+	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
+	l.emit = func(Snapshot) {}
+	all := func(list []config.App) (ids []string) {
+		for _, app := range list {
+			ids = append(ids, app.ID)
+		}
+		return ids
+	}
+	before := all(l.appList())
+	if err := l.SetAppHidden(before[1], true); err != nil {
+		t.Fatal(err)
+	}
+	// The first one goes last, around the hidden one.
+	ids := append(slices.Clone(before[2:]), before[0])
+	if err := l.SetAppOrder(ids); err != nil {
+		t.Fatal(err)
+	}
+	want := append([]string{before[2], before[1]}, ids[1:]...)
+	saved, err := config.LoadLauncher(at.config)
+	if got := all(l.appList()); err != nil || !slices.Equal(got, want) || !slices.Equal(all(saved.Apps), want) {
+		t.Errorf("now %v, saved %v, want %v, %v", got, all(saved.Apps), want, err)
+	}
+	twice := slices.Clone(ids)
+	twice[0] = twice[1]
+	for _, wrong := range [][]string{nil, before, ids[1:], twice} {
+		if l.SetAppOrder(wrong) == nil {
+			t.Errorf("accepted %v", wrong)
+		}
+	}
+	if got := all(l.appList()); !slices.Equal(got, want) {
+		t.Errorf("a refused order changed the list: %v", got)
 	}
 }
 

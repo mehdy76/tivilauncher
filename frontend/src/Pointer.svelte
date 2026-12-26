@@ -4,11 +4,13 @@
   // What can be clicked says so with an attribute, for the layouts to stay free of
   // code: data-i (and data-row) is a place that can have the focus, data-key a key
   // of the remote, data-button the name of a button on the screen.
-  let { wake, point, press, pressHint, menu, home, labels }: {
+  let { wake, point, press, pressHint, options, menu, home, labels }: {
     wake: () => boolean;
     point: (index: number, row: number) => void;
     press: (event: Press) => void;
     pressHint: (button: string) => void;
+    /** What holding OK does, for the right button. */
+    options: () => void;
     menu: () => void;
     home: boolean;
     labels: { back: string; menu: string };
@@ -68,7 +70,11 @@
 
   function oncontextmenu(event: MouseEvent): void {
     event.preventDefault();
-    if (!show()) press({ key: "Escape", repeat: false });
+    if (show()) return;
+    const element = home ? target(event)?.closest<HTMLElement>("[data-i]") : undefined;
+    if (!element) return press({ key: "Escape", repeat: false });
+    place(element);
+    options();
   }
 
   function onwheel(event: WheelEvent): void {

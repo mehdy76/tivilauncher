@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { arrange, Hold, moveTo } from "./arrange";
   import type { Backend } from "./backend";
   import { languages, messagesFor } from "./i18n";
   import PowerMenu from "./PowerMenu.svelte";
@@ -21,7 +22,7 @@
   import { applyTheme, themeNames } from "./themes";
   import type { Intent, Place as Town, Snapshot } from "./types";
   import VoicePanel from "./VoicePanel.svelte";
-  import { buildConfirmation, buildMenu, buildView, buildVoice, menuActions, needsConfirmation } from "./view";
+  import { buildConfirmation, buildMenu, buildTileMenu, buildView, buildVoice, menuActions, needsConfirmation } from "./view";
 
   const dimAfter = 5 * 60 * 1000;
   const directions: Record<string, Direction> = {
@@ -49,6 +50,15 @@
   let homeFocused = $state(0);
   // An application may have been hidden.
   const focused = $derived(Math.min(homeFocused, snapshot.apps.length - 1));
+  const hold = new Hold();
+  let tileMenu = $state(false);
+  let tileFocused = $state(0);
+  let moving = $state(false);
+  /** Where the focus was before the move. */
+  let movedFrom = 0;
+  /** Of the applications, until Go has saved it. */
+  let order = $state.raw<string[]>();
+  const apps = $derived(arrange(snapshot.apps, order));
   // Lists change by themselves: the focus stays on an entry, not on a place.
   interface Place {
     id: string;
@@ -91,7 +101,8 @@
 
   const t = $derived(messagesFor(snapshot.ui.language));
   const layout = $derived(layoutFor(snapshot.ui.layout));
-  const view = $derived(buildView(snapshot, focused, now, t));
+  const view = $derived(buildView({ ...snapshot, apps }, focused, now, t, moving));
+  const tileOptions = $derived(buildTileMenu(apps[focused]?.name ?? "", apps.length, tileFocused, t));
   const rows = $derived(
     [snapshot.jellyfin.items.resume, snapshot.jellyfin.items.latest].map((row) => (row ?? []).map((item) => item.id)),
   );
@@ -113,7 +124,7 @@
   );
   /** The screen under the focused application, if it has one. */
   const focusedSource = $derived.by(() => {
-    const app = snapshot.apps[focused];
+    const app = apps[focused];
     if (app?.view === "twitch") return "twitch";
     return app?.source === "jellyfin" && snapshot.jellyfin.status !== "unconfigured" ? "jellyfin" : undefined;
   });
@@ -127,10 +138,13 @@
     document.documentElement.lang = t.locale;
   });
   $effect(() => {
-    backend.onHome(wake);
+    backend.onHome(() => {
+      leaveTile();
+      wake();
+    });
     backend.onChange(update);
     backend.onVoice(() => void listen());
-    backend.onPad(onpad);
+    backend.onPad(({ up, ...event }) => (up ? onrelease(event.key) : onpad(event)));
     void backend.snapshot().then(update); // something may have changed meanwhile
     const timer = setInterval(() => {
       now = new Date();
@@ -160,6 +174,8 @@
     const opened = next.screen === "twitch" && snapshot.screen !== "twitch";
     const signedIn = snapshot.twitch.status === "code" && next.twitch.status !== "code";
     snapshot = next;
+    // Something else needs the screen.
+    if (next.menu.open || next.screen || updating || starting) leaveTile();
     if (opened || signedIn) pages.reset();
     pages.follow(next.twitch.items);
     if (opened) searchSpoken();
@@ -195,6 +211,10 @@
     if (!directions[key] && key !== "Enter" && key !== "Escape") return;
     event.preventDefault();
     press({ key, repeat: event.repeat });
+  }
+
+  function onrelease(key: string): void {
+    if ((aliases[key] ?? key) === "Enter") hold.release();
   }
 
   function onpaste(event: ClipboardEvent): void {
@@ -255,6 +275,7 @@
     const direction = directions[event.key];
     // Like any TV, the first press only wakes the screen.
     if (wake()) return;
+    if (!event.repeat) hold.cancel();
     if (updating) {
       // The programs are being replaced: nothing can start.
     } else if (voice && !spoken) {
@@ -278,6 +299,10 @@
       else if (event.key === "Enter" && !event.repeat) void backend.show("city");
     } else if (snapshot.screen === "city") {
       ontownkey(event, direction);
+    } else if (tileMenu) {
+      ontilekey(event, direction);
+    } else if (moving) {
+      onmovekey(event, direction);
     } else if (event.key === "Escape") {
       if (starting) void backend.cancel();
     } else if (starting) {
@@ -285,11 +310,71 @@
     } else if (direction === "down" && !event.repeat && focusedSource) {
       void backend.show(focusedSource);
     } else if (direction) {
-      homeFocused = layout.move(focused, snapshot.apps.length, direction);
+      homeFocused = layout.move(focused, apps.length, direction);
     } else if (!event.repeat) {
-      const app = snapshot.apps[focused];
-      if (app) void backend.open(app.id);
+      const app = apps[focused];
+      if (app) hold.start(() => void backend.open(app.id), openTileMenu);
     }
+  }
+
+  function openTileMenu(): void {
+    if (starting || moving || voice || apps.length < 2) return;
+    tileFocused = 0;
+    tileMenu = true;
+  }
+
+  function ontilekey(event: Press, direction?: Direction): void {
+    if (direction) {
+      const by = direction === "up" ? -1 : direction === "down" ? 1 : 0;
+      tileFocused = Math.max(0, Math.min(tileOptions.items.length - 1, tileFocused + by));
+    } else if (!event.repeat) {
+      tileMenu = false;
+      if (event.key === "Escape") return;
+      if (tileOptions.items[tileFocused]?.action === "hide") return void backend.setAppHidden(apps[focused]!.id, true);
+      movedFrom = focused;
+      order = apps.map(({ id }) => id);
+      moving = true;
+    }
+  }
+
+  function onmovekey(event: Press, direction?: Direction): void {
+    if (direction) {
+      const to = layout.move(focused, apps.length, direction);
+      order = moveTo(apps.map(({ id }) => id), focused, to);
+      homeFocused = to;
+    } else if (event.key === "Escape") {
+      leaveTile();
+    } else if (!event.repeat) {
+      moving = false;
+      if (focused === movedFrom) order = undefined;
+      else void saveOrder(apps.map(({ id }) => id));
+    }
+  }
+
+  async function saveOrder(ids: string[]): Promise<void> {
+    order = ids;
+    try {
+      await backend.setAppOrder(ids);
+      update(await backend.snapshot());
+    } finally {
+      if (order === ids) order = undefined;
+    }
+  }
+
+  /** Closes the options of an application, and gives up its move. */
+  function leaveTile(): void {
+    hold.cancel();
+    tileMenu = false;
+    if (!moving) return;
+    moving = false;
+    order = undefined;
+    homeFocused = movedFrom;
+  }
+
+  /** A click has no length. */
+  function click(event: Press): void {
+    press(event);
+    hold.release();
   }
 
   function onassistantkey(event: Press, direction?: Direction): void {
@@ -475,6 +560,7 @@
   /** Puts the focus on what the mouse points at. */
   function point(index: number, line: number): void {
     if (snapshot.menu.open) menuFocused = index;
+    else if (tileMenu) tileFocused = index;
     else if (entry) entry.place = { row: line, column: index };
     else if (snapshot.screen === "twitch") pages.point(index, line);
     else if (snapshot.screen === "jellyfin") {
@@ -486,13 +572,13 @@
       setting = index;
     } else if (snapshot.screen === "apps") appSetting = index;
     else if (snapshot.screen === "city") town = index;
-    else if (!starting) homeFocused = index;
+    else if (!starting && !moving) homeFocused = index;
   }
 
   /** The key that a hint on the screen names. */
   function pressHint(button: string): void {
     const key = { [t.ok]: "Enter", [t.back]: "Escape", [t.down]: "ArrowDown" }[button];
-    if (key) press({ key, repeat: false });
+    if (key) click({ key, repeat: false });
   }
 
   function onmenukey(event: Press, direction?: Direction): void {
@@ -527,14 +613,15 @@
   }
 </script>
 
-<svelte:window {onkeydown} {onpaste} onfocus={wake} />
+<svelte:window {onkeydown} {onpaste} onkeyup={({ key }) => onrelease(key)} onfocus={wake} onblur={() => hold.cancel()} />
 <Pointer
   {wake}
   {point}
-  {press}
+  press={click}
   {pressHint}
+  options={() => (moving ? leaveTile() : openTileMenu())}
   menu={() => void backend.toggleMenu()}
-  home={!snapshot.screen && !snapshot.menu.open}
+  home={!snapshot.screen && !snapshot.menu.open && !tileMenu}
   labels={{ back: t.back, menu: t.power.title }}
 />
 
@@ -551,6 +638,7 @@
 <Keyboard view={question} open={snapshot.screen === "assistant" && Boolean(entry)} clock={view.clock} />
 <Screen view={buildUpdating(snapshot, t)} open={updating} clock={view.clock} />
 <VoicePanel view={voice} />
+<PowerMenu menu={tileOptions} open={tileMenu} />
 <PowerMenu {menu} open={snapshot.menu.open} />
 <div class={["dim", { dimmed }]}></div>
 

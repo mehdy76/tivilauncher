@@ -15,4 +15,18 @@
   /* The key cap that tells what OK does. */
   --key: var(--ink);
   --key-ink: oklch(0.2 0.03 300);
+
+  /* Pictures that do not have the focus. */
+  --rest-opacity: 0.72;
+  /* The focus: the frame around a picture or a card, how much these and the
+     rows of a list grow, and the shadow under them. */
+  --ring: var(--ink);
+  --tile-scale: 1;
+  --row-scale: 1;
+  --focus-shadow: 0 0 transparent;
+  /* Opacity of the light that the focused source casts on the shelf. */
+  --glow: 0;
+  /* What slides over a screen: the power menu and the voice panel. */
+  --panel: var(--ground);
+  --panel-filter: none;
 }

@@ -13,6 +13,7 @@ import (
 type PadPress struct {
 	Key    string `json:"key"` // as in KeyboardEvent.key
 	Repeat bool   `json:"repeat"`
+	Up     bool   `json:"up"` // released; only told for A, which can be held
 }
 
 // padKeys are the keys that buttons stand for. "Erase" and "Voice" are not real
@@ -33,6 +34,7 @@ type padAction int
 const (
 	padNothing padAction = iota
 	padKey
+	padKeyUp
 	padMenu
 	padHome
 )
@@ -60,6 +62,9 @@ func (p *pad) action(e gamepad.Event) padAction {
 	default:
 		if padKeys[e.Button] != "" && (down || e.Kind == gamepad.Repeat) {
 			return padKey
+		}
+		if e.Button == gamepad.A && e.Kind == gamepad.Release {
+			return padKeyUp
 		}
 	}
 	return padNothing
@@ -92,8 +97,8 @@ func (l *Launcher) watchPads(ctx context.Context, press func(PadPress)) {
 		switch action {
 		case padMenu:
 			l.togglePower()
-		case padKey:
-			press(PadPress{Key: padKeys[e.Button], Repeat: e.Kind == gamepad.Repeat})
+		case padKey, padKeyUp:
+			press(PadPress{Key: padKeys[e.Button], Repeat: e.Kind == gamepad.Repeat, Up: action == padKeyUp})
 		}
 	})
 	if err != nil {

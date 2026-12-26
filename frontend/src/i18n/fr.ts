@@ -125,7 +125,7 @@ const fr = {
     engine: "Moteur de l’assistant",
     twitch: "Compte Twitch",
     jellyfin: "Compte Jellyfin",
-    names: { velvet: "Velours", graphite: "Graphite", columns: "Colonnes", shelf: "Étagère", azerty: "AZERTY", qwerty: "QWERTY", abc: "ABC", ollama: "Ollama, sur ce PC", claude: "Claude, par Internet" } as Record<string, string>,
+    names: { velvet: "Velours", graphite: "Graphite", glass: "Verre", columns: "Colonnes", shelf: "Étagère", azerty: "AZERTY", qwerty: "QWERTY", abc: "ABC", ollama: "Ollama, sur ce PC", claude: "Claude, par Internet" } as Record<string, string>,
     yes: "Oui",
     no: "Non",
     signIn: "Se connecter",
@@ -190,6 +190,13 @@ const fr = {
   updating: {
     title: (next: string) => `Installation de la version ${next}`,
     text: "L’accueil revient tout seul, en moins d’une minute.",
+  },
+  tile: {
+    move: "Déplacer",
+    hide: "Masquer",
+    hidden: "Une application masquée se retrouve dans Menu > Réglages.",
+    moving: "Gauche et Droite pour déplacer",
+    drop: "Placer ici",
   },
   power: {
     title: "Menu",

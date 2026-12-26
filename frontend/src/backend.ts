@@ -14,6 +14,8 @@ export interface Backend {
   setOption(name: string, value: string): Promise<void>;
   signOut(service: "twitch" | "jellyfin"): Promise<void>;
   setAppHidden(id: string, hidden: boolean): Promise<void>;
+  /** Sorts the home screen; ids are all the applications that show. */
+  setAppOrder(ids: string[]): Promise<void>;
   /** Starts the launcher again if it works. force keeps a server that does not answer. */
   setServer(address: string, force: boolean): Promise<"" | "invalid" | "unreachable" | "unsaved">;
   /** Towns that a name may mean. */
@@ -34,7 +36,7 @@ export interface Backend {
   /** The button of the microphone. */
   onVoice(listener: () => void): void;
   /** The buttons of a controller, named like keys. */
-  onPad(listener: (press: { key: string; repeat: boolean }) => void): void;
+  onPad(listener: (press: { key: string; repeat: boolean; up: boolean }) => void): void;
   /** Checks for an update, or installs the one that is ready. */
   continueUpdate(): Promise<void>;
   /** Tells that the page works. Go asks with onPing, and reloads it otherwise. */
@@ -70,6 +72,7 @@ const wails: Backend = {
   setOption: (name, value) => Call.ByName("main.Launcher.SetOption", name, value),
   signOut: (service) => Call.ByName("main.Launcher.SignOut", service),
   setAppHidden: (id, hidden) => Call.ByName("main.Launcher.SetAppHidden", id, hidden),
+  setAppOrder: (ids) => Call.ByName("main.Launcher.SetAppOrder", ids),
   setServer: (address, force) => Call.ByName("main.Launcher.SetServer", address, force),
   searchCity: (name) => Call.ByName("main.Launcher.SearchCity", name),
   setCity: (place) => Call.ByName("main.Launcher.SetCity", place),

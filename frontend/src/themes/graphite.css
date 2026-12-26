@@ -12,4 +12,13 @@
   --lit-c: 0.03;
   --key: var(--ink);
   --key-ink: oklch(0.18 0.01 250);
+
+  --rest-opacity: 0.72;
+  --ring: var(--ink);
+  --tile-scale: 1;
+  --row-scale: 1;
+  --focus-shadow: 0 0 transparent;
+  --glow: 0;
+  --panel: var(--ground);
+  --panel-filter: none;
 }

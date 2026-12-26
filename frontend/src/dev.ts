@@ -1,3 +1,4 @@
+import { arrange } from "./arrange";
 import type { Backend } from "./backend";
 import { simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
 import type { AppSnapshot, Condition, Intent, Item, Place, Snapshot, TwitchSnapshot } from "./types";
@@ -204,6 +205,11 @@ export const simulated: Backend = {
   setAppHidden: async (id, hidden) => {
     for (const app of state.settings.apps) if (app.id === id) app.hidden = hidden;
     state.apps = all.filter((app) => !state.settings.apps.find(({ id }) => id === app.id)?.hidden) as AppSnapshot[];
+    notify(structuredClone(state));
+  },
+  setAppOrder: async (ids) => {
+    await wait(50);
+    state.apps = arrange(state.apps, ids);
     notify(structuredClone(state));
   },
   setServer: async (address, force) => {

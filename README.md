@@ -126,6 +126,12 @@ The rows start a title in Jellyfin Media Player, which has its own sign-in, by
 asking the server to play it on this PC. The server knows the PC by its name; if
 Jellyfin's dashboard shows another one, set it in `jellyfin.device`.
 
+### Arranging the home screen
+
+Holding OK on an application offers to move or hide it. While it moves, Left and
+Right carry it, OK places it and Back puts it back. A hidden application comes back
+from Power menu > Settings. With a mouse, the right button does the same as holding OK.
+
 ### Keyboard, mouse and controller
 
 `ui.keyboard` is the arrangement of the letters on the TV: `azerty` by default,
@@ -157,7 +163,7 @@ They are independent, and an unknown name falls back to the default.
 | Setting | Values | To add one |
 |---|---|---|
 | `language` | `fr`, `en` | Copy `src/i18n/en.ts`, list it in `src/i18n/index.ts`. A missing text is a type error |
-| `theme` | `velvet`, `graphite` | Copy `src/themes/velvet.css`, list it in `src/themes/index.ts` |
+| `theme` | `velvet`, `graphite`, `glass` | Copy `src/themes/velvet.css`, list it in `src/themes/index.ts` |
 | `layout` | `columns`, `shelf` | Create a folder in `src/layouts`, list it in `src/layouts/index.ts` |
 
 A layout is a whole interface. It draws a `HomeView` (`src/types.ts`) and says

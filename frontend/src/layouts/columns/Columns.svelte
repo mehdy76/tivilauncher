@@ -15,6 +15,9 @@
   const names = $derived(nameSizes(view.cards.map((card) => nameWidth(card.name)), view.focused));
   const lefts = $derived(edges(count, view.focused, opening));
 
+  // Never in another order in the page: a column that moves would jump.
+  const placed = $derived(view.cards.map((card, i) => ({ card, i })).sort((a, b) => (a.card.id < b.card.id ? -1 : 1)));
+
   // Everything moves up together, or the names would not line up.
   const rich = $derived(view.cards.some((card) => card.preview));
 
@@ -28,12 +31,13 @@
 </script>
 
 <main class={{ rich }}>
-  {#each view.cards as card, i (card.id)}
+  {#each placed as { card, i } (card.id)}
     <section
       class={{ focused: i === view.focused }}
       aria-current={i === view.focused}
       data-i={i}
       style:--hue={card.hue}
+      style:z-index={i}
       style:--x={lefts[i]}
       style:--pad={padding(count, i)}
       style:--dx={opening && i === view.focused ? padding(count, 0) - padding(count, i) : 0}
@@ -69,6 +73,7 @@
   main {
     position: absolute;
     inset: 0;
+    isolation: isolate;
     overflow: hidden;
     --move: 240ms cubic-bezier(0.16, 1, 0.3, 1);
   }

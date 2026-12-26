@@ -42,6 +42,7 @@
     outline-offset: calc(6 * var(--u));
     font-size: calc(90 * var(--u));
     font-weight: 700;
+    transition: transform var(--move);
   }
 
   .picture span {
@@ -58,7 +59,7 @@
   }
 
   .tile:not(.focused) img {
-    opacity: 0.72;
+    opacity: var(--rest-opacity);
   }
 
   .focused {
@@ -66,7 +67,9 @@
   }
 
   .focused .picture {
-    outline-color: var(--ink);
+    outline-color: var(--ring);
+    box-shadow: var(--focus-shadow);
+    transform: scale(var(--tile-scale));
   }
 
   .watched {

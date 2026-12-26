@@ -9,7 +9,10 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
 - **Colour.** Deep and saturated when focused, close to black at rest. Every
   field comes from one hue per source; a theme sets lightness and chroma.
   White is kept for text and the key cap. Amber means something needs attention.
-- **Type.** Schibsted Grotesk. At 1080p: names 148 px, messages 40, actions 38,
+- **Focus.** A theme says how it shows: a frame by default; with `glass`, in the
+  manner of Apple TV, the element grows over a shadow. It goes best with the shelf,
+  where the focused source also lights the background.
+- **Type.** Schibsted Grotesk, except `glass`, which uses a font of the system. At 1080p: names 148 px, messages 40, actions 38,
   reminders 30, alerts 28, which is the minimum.
 - **Space.** 96 px at the sides and 54 px at the top, 5 % of a 1080p screen. All
   sizes are multiples of `--u`, one 1080p pixel, so 4K and Windows scaling
@@ -19,6 +22,9 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
 - **Power menu.** One more door, sliding in from the right over any layout. The
   focused row is a filled bar, the only bright area, and dims like the rest.
   Restart and shut down ask again, with "Annuler" focused.
+- **Options of an application.** Holding OK for half a second opens the same door as
+  the power menu. OK alone thus acts when released. An application being moved
+  stands higher than the focus, with arrows towards where it can go.
 - **Twitch.** A full screen that slides over any layout: 3 columns, 2 rows, moved
   by the focus and never scrolled freely. The focused channel has a frame and
   brighter text. Nothing covers a stream while it loads.

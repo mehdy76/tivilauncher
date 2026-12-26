@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { arrange, Hold, holdTime, moveTo } from "./arrange";
 import { languages, messagesFor } from "./i18n";
 import fr from "./i18n/fr";
 import { buildJellyfin, buildSettings, buildTwitch, settingsOf, step, streamTile } from "./screens/build";
@@ -9,7 +10,7 @@ import { edges, nameSizes } from "./layouts/columns/geometry";
 import { pick } from "./registry";
 import type { LiveStream } from "./screens/twitch/api";
 import type { Item, Snapshot, TwitchSnapshot } from "./types";
-import { buildConfirmation, buildMenu, buildView, buildVoice } from "./view";
+import { buildConfirmation, buildMenu, buildTileMenu, buildView, buildVoice } from "./view";
 
 const snapshot = (status = "idle", reason = ""): Snapshot => ({
   ui: { language: "fr", theme: "velvet", layout: "columns", keyboard: "azerty" },
@@ -69,6 +70,49 @@ describe("view", () => {
   test("lists every alert", () => {
     const broken = { ...snapshot(), online: false, bridge: false, configError: true };
     expect(buildView(broken, 0, at, fr).alerts).toHaveLength(3);
+  });
+});
+
+describe("options of an application", () => {
+  const home = snapshot();
+  home.apps = ["a", "b", "c"].map((id) => ({ ...home.apps[0]!, id }));
+
+  test.each(Object.entries(languages))("%s words them", (_, t) => {
+    const menu = buildTileMenu("Kodi", 3, 0, t);
+    expect(menu.items.map(({ action }) => action)).toEqual(["move", "hide"]);
+    expect(menu.items.every(({ label }) => label)).toBe(true);
+    const { cards } = buildView(home, 1, new Date(), t, true);
+    expect(cards[1]).toMatchObject({ message: t.tile.moving, action: { button: t.ok }, more: { button: t.back } });
+    expect(cards[0]!.message).toBe("");
+  });
+
+  test("moves one among the others", () => {
+    expect(moveTo(["a", "b", "c"], 0, 2)).toEqual(["b", "c", "a"]);
+    expect(moveTo(["a", "b", "c"], 2, 1)).toEqual(["a", "c", "b"]);
+    const ids = (order?: string[]) => arrange(home.apps, order).map(({ id }) => id);
+    expect(ids()).toEqual(["a", "b", "c"]);
+    expect(ids(["c", "gone", "a"])).toEqual(["c", "a", "b"]);
+  });
+
+  test("a long press is not a press", () => {
+    vi.useFakeTimers();
+    const [tap, long] = [vi.fn(), vi.fn()];
+    const hold = new Hold();
+    hold.start(tap, long);
+    vi.advanceTimersByTime(holdTime - 1);
+    hold.release();
+    vi.advanceTimersByTime(holdTime);
+    expect([tap.mock.calls.length, long.mock.calls.length]).toEqual([1, 0]);
+    hold.start(tap, long);
+    vi.advanceTimersByTime(holdTime);
+    hold.release();
+    expect([tap.mock.calls.length, long.mock.calls.length]).toEqual([1, 1]);
+    hold.start(tap, long);
+    hold.cancel();
+    hold.release();
+    vi.advanceTimersByTime(holdTime);
+    expect([tap.mock.calls.length, long.mock.calls.length]).toEqual([1, 1]);
+    vi.useRealTimers();
   });
 });
 

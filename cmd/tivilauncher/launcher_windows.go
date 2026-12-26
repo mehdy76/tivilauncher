@@ -402,6 +402,56 @@ func (l *Launcher) SetAppHidden(id string, hidden bool) error {
 	return nil
 }
 
+// SetAppOrder sorts the applications of the home screen. ids are all those that
+// show; the hidden ones stay where they are.
+func (l *Launcher) SetAppOrder(ids []string) error {
+	l.mu.Lock()
+	next, err := reorder(l.cfg.Apps, ids)
+	if err != nil {
+		l.mu.Unlock()
+		return err
+	}
+	l.cfg.Apps = next
+	_ = l.save("apps", func(c *config.Launcher) error {
+		list, err := reorder(c.Apps, ids)
+		if err == nil {
+			c.Apps = list
+		}
+		return err
+	})
+	l.mu.Unlock()
+	l.publish()
+	return nil
+}
+
+// reorder returns a sorted copy: others may be reading list.
+func reorder(list []config.App, ids []string) ([]config.App, error) {
+	shown := make(map[string]config.App)
+	for _, app := range list {
+		if !app.Hidden {
+			shown[app.ID] = app
+		}
+	}
+	if len(ids) != len(shown) {
+		return nil, errors.New("not the applications that show")
+	}
+	next := slices.Clone(list)
+	at := 0
+	for i := range next {
+		if next[i].Hidden {
+			continue
+		}
+		app, ok := shown[ids[at]]
+		if !ok {
+			return nil, fmt.Errorf("application %q does not show, or twice", ids[at])
+		}
+		delete(shown, ids[at])
+		next[i] = app
+		at++
+	}
+	return next, nil
+}
+
 // Answers of SetServer.
 const (
 	serverSaved       = ""

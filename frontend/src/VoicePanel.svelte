@@ -34,7 +34,8 @@
     gap: calc(44 * var(--u));
     padding: calc(36 * var(--u)) calc(44 * var(--u));
     border-radius: calc(32 * var(--u));
-    background: var(--ground);
+    background: var(--panel);
+    backdrop-filter: var(--panel-filter);
     box-shadow: 0 0 0 calc(3 * var(--u)) oklch(1 0 0 / 0.16), 0 calc(20 * var(--u)) calc(80 * var(--u)) oklch(0 0 0 / 0.7);
     color: var(--ink);
   }

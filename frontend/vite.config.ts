@@ -1,8 +1,9 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [svelte()],
+  test: { css: true }, // or the themes would be empty in their test
   server: { fs: { allow: [".", "../brand"] } },
   build: {
     target: "chrome120",

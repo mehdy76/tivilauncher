@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { flip } from "svelte/animate";
   import ActionHint from "../../ActionHint.svelte";
   import AppIcon from "../../AppIcon.svelte";
   import Preview from "../../Preview.svelte";
@@ -7,10 +8,16 @@
 
   let { view }: { view: HomeView } = $props();
 
+  // The style sheet cannot stop this one.
+  const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200;
+
   const current = $derived(view.cards[view.focused]);
 </script>
 
 <main>
+  {#each view.cards as card, i (card.id)}
+    <div class={["light", { lit: i === view.focused }]} style:--hue={card.hue}></div>
+  {/each}
   {#if current}
     <section class="stage">
       <h2>{current.name}</h2>
@@ -26,7 +33,13 @@
   {/if}
   <ul>
     {#each view.cards as card, i (card.id)}
-      <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i} style:--hue={card.hue}>
+      <li
+        animate:flip={{ duration }}
+        class={{ focused: i === view.focused, moving: view.moving && i === view.focused, first: i === 0, last: i === view.cards.length - 1 }}
+        aria-current={i === view.focused}
+        data-i={i}
+        style:--hue={card.hue}
+      >
         <span><AppIcon icon={card.icon} name={card.name} /></span>
         {card.name}
       </li>
@@ -40,6 +53,22 @@
     position: absolute;
     inset: 0;
     --move: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .light {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      ellipse at 70% 0%,
+      oklch(var(--lit-l) var(--lit-c) var(--hue) / var(--glow)),
+      transparent 75%
+    );
+    opacity: 0;
+    transition: opacity var(--move);
+  }
+
+  .lit {
+    opacity: 1;
   }
 
   .stage {
@@ -97,6 +126,7 @@
   }
 
   li {
+    position: relative;
     display: flex;
     align-items: center;
     gap: calc(24 * var(--u));
@@ -115,8 +145,41 @@
   li.focused {
     background: oklch(var(--lit-l) var(--lit-c) var(--hue));
     color: var(--ink);
-    outline-color: var(--ink);
-    transform: translateY(calc(-14 * var(--u)));
+    outline-color: var(--ring);
+    box-shadow: var(--focus-shadow);
+    transform: translateY(calc(-14 * var(--u))) scale(var(--tile-scale));
+  }
+
+  li.moving {
+    z-index: 1;
+    transform: translateY(calc(-34 * var(--u))) scale(var(--tile-scale));
+  }
+
+  /* Where it can still go. */
+  .moving::before,
+  .moving::after {
+    position: absolute;
+    top: 50%;
+    width: calc(12 * var(--u));
+    height: calc(12 * var(--u));
+    border: solid currentColor;
+    border-width: calc(5 * var(--u)) calc(5 * var(--u)) 0 0;
+    content: "";
+  }
+
+  .moving::before {
+    left: calc(20 * var(--u));
+    transform: translateY(-50%) rotate(-135deg);
+  }
+
+  .moving::after {
+    right: calc(20 * var(--u));
+    transform: translateY(-50%) rotate(45deg);
+  }
+
+  .moving.first::before,
+  .moving.last::after {
+    visibility: hidden;
   }
 
   li span {

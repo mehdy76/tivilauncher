@@ -1,28 +1,49 @@
 import type { Messages } from "./i18n";
 import { skyOf } from "./screens/weather";
 import { itemTile, streamTile } from "./screens/build";
-import type { AppSnapshot, Card, Hint, HomeView, MenuAction, MenuView, Snapshot, TwitchSnapshot } from "./types";
+import type { AppSnapshot, Card, Hint, HomeView, MenuAction, MenuView, Snapshot, TileAction, TwitchSnapshot } from "./types";
 
 /** Turns the backend's state into what a layout draws. */
-export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Messages): HomeView {
+export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Messages, moving = false): HomeView {
   const alerts: string[] = [];
   if (!snapshot.bridge) alerts.push(t.alerts.bridge);
   if (!snapshot.online) alerts.push(t.alerts.offline);
   if (snapshot.configError) alerts.push(t.alerts.config);
+  const cards = snapshot.apps.map((app) =>
+    app.view === "twitch"
+      ? buildTwitchCard(app, snapshot.twitch, t)
+      : app.source === "jellyfin"
+        ? buildJellyfinCard(app, snapshot.jellyfin, t)
+        : app.view === "weather"
+          ? buildWeatherCard(app, snapshot, t)
+          : buildCard(app, t),
+  );
   return {
-    cards: snapshot.apps.map((app) =>
-      app.view === "twitch"
-        ? buildTwitchCard(app, snapshot.twitch, t)
-        : app.source === "jellyfin"
-          ? buildJellyfinCard(app, snapshot.jellyfin, t)
-          : app.view === "weather"
-            ? buildWeatherCard(app, snapshot, t)
-            : buildCard(app, t),
-    ),
+    cards: moving ? cards.map((card, i) => (i === focused ? { ...card, ...movingWords(t) } : card)) : cards,
     weather: skyOf(snapshot),
     focused,
+    moving,
     clock: now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }),
     alerts,
+  };
+}
+
+const movingWords = (t: Messages): Partial<Card> => ({
+  message: t.tile.moving,
+  action: { button: t.ok, label: t.tile.drop },
+  more: { button: t.back, label: t.cancel },
+});
+
+/** What holding OK on an application offers. The last one cannot be hidden, nor moved. */
+export function buildTileMenu(name: string, count: number, focused: number, t: Messages): MenuView<TileAction> {
+  const actions: TileAction[] = count > 1 ? ["move", "hide"] : [];
+  return {
+    title: name,
+    items: actions.map((action) => ({ action, label: t.tile[action] })),
+    focused,
+    button: t.ok,
+    text: t.tile.hidden,
+    message: "",
   };
 }
 
