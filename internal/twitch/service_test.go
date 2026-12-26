@@ -205,6 +205,7 @@ func TestSession(t *testing.T) {
 
 		before := f.validate
 		time.Sleep(3 * time.Hour)
+		synctest.Wait()
 		if n := f.validate - before; n < 2 || n > 4 {
 			t.Errorf("validated %d times in 3 hours", n)
 		}

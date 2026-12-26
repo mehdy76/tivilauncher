@@ -50,13 +50,7 @@ jobs:
       # play with the volume need a desktop session, which it also has.
       - name: go test -race
         shell: bash
-        run: |
-          go test -race ./... 2>&1 | tee "$RUNNER_TEMP/test.txt" && exit
-          # The log needs an account to be read; this shows in the summary.
-          report=$(grep -vE '^ok|no test files' "$RUNNER_TEMP/test.txt" | head -c 6000 || true)
-          report=${report//'%'/'%25'}; report=${report//$'\r'/}; report=${report//$'\n'/'%0A'}
-          echo "::error title=go test::$report"
-          exit 1
+        run: bash .github/report.sh "go test" go test -race ./...
       # The rest also runs after a failure, to show every problem at once.
       - name: Build the programs
         if: ${{ !cancelled() }}
@@ -80,3 +74,8 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           version: v2.16
+          install-only: true
+      - name: golangci-lint
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: bash .github/report.sh golangci-lint golangci-lint run

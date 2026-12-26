@@ -7,13 +7,25 @@ linters:
     - gosec
     - misspell
     - unconvert
+  exclusions:
+    presets:
+      - std-error-handling # closing, and printing to a console
   settings:
+    errcheck:
+      exclude-functions:
+        - golang.org/x/sys/windows.CloseHandle
     gosec:
       excludes:
+        - G301 # permissions of directories: Windows inherits them instead
+        - G302 # the same for files
+        - G306
         - G103 # unsafe: needed to call Windows
         - G115 # integer conversions: sizes and handles given by Windows
         - G204 # starting the programs of the configuration is the purpose
         - G304 # so is reading the files it names
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
 formatters:
   enable:
     - gofmt
