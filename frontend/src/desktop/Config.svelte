@@ -1,0 +1,442 @@
+<script lang="ts">
+  import { tick } from "svelte";
+  import { languages, messagesFor } from "../i18n";
+  import { layoutNames } from "../layouts";
+  import { applyTheme, themeNames } from "../themes";
+  import { moved, newApp } from "./apps";
+  import type { ConfigBackend, ConfigState, Refused } from "./backend";
+  import { setLanguage } from "./mount";
+
+  interface Props {
+    backend: ConfigBackend;
+    initial: ConfigState;
+    uninstalling: boolean;
+  }
+  let { backend, initial, uninstalling }: Props = $props();
+
+  // svelte-ignore state_referenced_locally
+  let pc = $state(initial);
+  // svelte-ignore state_referenced_locally
+  let settings = $state(initial.settings);
+  let saving = $state(false);
+  let refused = $state<Refused>("");
+  let editing = $state("");
+  let server = $state<"" | "checking" | "reachable" | "unreachable">("");
+  // svelte-ignore state_referenced_locally
+  let ownTwitch = $state(initial.settings.clientId !== "");
+  let boots = $state<"" | "confirm" | "busy" | Awaited<ReturnType<ConfigBackend["setBoots"]>>>("");
+  // svelte-ignore state_referenced_locally
+  let removal = $state<"" | "confirm" | "busy" | Awaited<ReturnType<ConfigBackend["uninstall"]>>>(uninstalling ? "confirm" : "");
+
+  const messages = $derived(messagesFor(settings.ui.language));
+  const t = $derived(messages.desktop.config);
+  const names = $derived(messages.settings.names);
+
+  $effect(() => {
+    applyTheme(settings.ui.theme);
+    setLanguage(messages);
+  });
+
+  let changedMeanwhile = false;
+
+  /** Saves after each change, at once: the window may close right after. */
+  async function changed(): Promise<void> {
+    if (saving) {
+      changedMeanwhile = true;
+      return;
+    }
+    saving = true;
+    do {
+      changedMeanwhile = false;
+      await tick(); // the bindings run after this event
+      const result = await backend
+        .save($state.snapshot(settings))
+        .catch(() => ({ refused: "file" as const, missing: pc.missing }));
+      refused = result.refused;
+      pc.missing = result.missing;
+    } while (changedMeanwhile);
+    saving = false;
+  }
+
+  async function addApp(): Promise<void> {
+    const path = await backend.pickProgram(t.addApp);
+    if (!path) return;
+    const app = newApp(path, settings.apps);
+    settings.apps.push(app);
+    editing = app.id;
+    changed();
+  }
+
+  async function browse(entry: { exe: string }): Promise<void> {
+    const path = await backend.pickProgram(t.program);
+    if (!path) return;
+    entry.exe = path;
+    changed();
+  }
+
+  async function addStartup(): Promise<void> {
+    const path = await backend.pickProgram(t.addStartup);
+    if (!path) return;
+    settings.startup.push({ exe: path, args: "" });
+    changed();
+  }
+
+  async function checkServer(): Promise<void> {
+    server = "checking";
+    const asked = settings.server;
+    const answers = await backend.checkServer(asked).catch(() => false);
+    if (asked === settings.server) server = answers ? "reachable" : "unreachable";
+  }
+
+  async function setBoots(on: boolean): Promise<void> {
+    boots = "busy";
+    boots = await backend.setBoots(on).catch(() => "failed" as const);
+    if (boots === "") pc.boots = on;
+  }
+
+  async function reset(): Promise<void> {
+    pc = await backend.reset().catch(() => pc);
+    settings = pc.settings;
+    ownTwitch = settings.clientId !== "";
+  }
+
+  async function uninstall(): Promise<void> {
+    removal = "busy";
+    removal = await backend.uninstall().catch(() => "failed" as const);
+  }
+</script>
+
+{#snippet alert(field: Refused)}
+  {#if refused === field && field !== ""}<p class="alert" role="alert">{t.refused[field]}</p>{/if}
+{/snippet}
+
+{#if removal !== ""}
+  <main class="alone">
+    <h1>{removal === "done" ? t.uninstalled : t.uninstallTitle}</h1>
+    <p>{removal === "done" ? t.uninstalledText : t.uninstallText}</p>
+    {#if removal === "busy"}
+      <p role="status">{t.uninstalling}</p>
+    {:else if removal !== "done" && removal !== "confirm"}
+      <p class="alert" role="alert">{t.uninstallErrors[removal]}</p>
+    {/if}
+    <div class="row">
+      {#if removal === "done"}
+        <button class="main" onclick={() => backend.close()}>{t.close}</button>
+      {:else}
+        <button onclick={() => (removal = "")} disabled={removal === "busy"}>{t.cancel}</button>
+        <button onclick={uninstall} disabled={removal === "busy"}>{t.uninstallYes}</button>
+      {/if}
+    </div>
+  </main>
+{:else if pc.broken}
+  <main class="alone">
+    <h1>{t.brokenTitle}</h1>
+    <p>{t.broken}</p>
+    <div class="row"><button class="main" onclick={reset}>{t.reset}</button></div>
+  </main>
+{:else}
+  <main class="page" oninput={changed}>
+    <header>
+      <div class="grow">
+        <h1>{t.title}</h1>
+        <p class="soft">{t.applied}</p>
+      </div>
+      <p class={refused ? "alert" : "soft"} role="status">
+        {saving ? t.saving : refused ? t.unsaved : t.saved}
+      </p>
+    </header>
+
+    <section>
+      <div>
+        <h2>{t.apps}</h2>
+        <p class="soft">{t.appsHelp}</p>
+      </div>
+      <ul>
+        {#each settings.apps as app, i (app.id)}
+          <li style:--hue={app.hue}>
+            <div class="row">
+              <i class="swatch"></i>
+              <div class="grow">
+                <strong>{app.name || "…"}</strong>
+                {#if pc.missing.includes(app.id)}
+                  <span class="alert">{t.missing}</span>
+                {:else if app.view}
+                  <span class="soft">{t.builtIn}</span>
+                {/if}
+              </div>
+              <label class="row">
+                <input
+                  type="checkbox"
+                  aria-label={t.show(app.name)}
+                  bind:checked={() => !app.hidden, (shown) => (app.hidden = !shown)}
+                />
+                <span aria-hidden="true">{t.shown}</span>
+              </label>
+              <button
+                class="arrow"
+                aria-label={t.up(app.name)}
+                disabled={i === 0}
+                onclick={() => ((settings.apps = moved(settings.apps, i, -1)), changed())}>↑</button
+              >
+              <button
+                class="arrow"
+                aria-label={t.down(app.name)}
+                disabled={i === settings.apps.length - 1}
+                onclick={() => ((settings.apps = moved(settings.apps, i, 1)), changed())}>↓</button
+              >
+              <button aria-expanded={editing === app.id} onclick={() => (editing = editing === app.id ? "" : app.id)}>
+                {editing === app.id ? t.editDone : t.edit}
+              </button>
+            </div>
+            {#if editing === app.id}
+              <div class="fields">
+                <label>{t.name}<input bind:value={app.name} maxlength="40" /></label>
+                <label>{t.color}<input class="hue" type="range" min="0" max="359" bind:value={app.hue} /></label>
+                {#if !app.view}
+                  <label class="wide">
+                    {t.program}
+                    <span class="row">
+                      <input class="grow" bind:value={app.exe} spellcheck="false" />
+                      <button onclick={() => browse(app)}>{t.browse}</button>
+                    </span>
+                  </label>
+                  <label class="wide">{t.args}<input bind:value={app.args} spellcheck="false" /></label>
+                  {#if !app.icon}
+                    <div class="wide">
+                      <button onclick={() => ((settings.apps = settings.apps.filter(({ id }) => id !== app.id)), changed())}>
+                        {t.remove}
+                      </button>
+                    </div>
+                  {/if}
+                {/if}
+              </div>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      {@render alert("apps")}
+      <div><button onclick={addApp}>{t.addApp}</button></div>
+    </section>
+
+    <section>
+      <h2>Jellyfin</h2>
+      <label>
+        {t.server}
+        <span class="row">
+          <input class="grow" type="url" bind:value={settings.server} oninput={() => (server = "")} spellcheck="false" />
+          <button onclick={checkServer} disabled={!settings.server || server === "checking"}>{t.check}</button>
+        </span>
+      </label>
+      {#if refused === "server"}
+        {@render alert("server")}
+      {:else if server}
+        <p class={server === "unreachable" ? "alert" : ""} role="status">{t[server]}</p>
+      {:else}
+        <p class="soft">{t.serverHelp}</p>
+      {/if}
+    </section>
+
+    <section>
+      <h2>Twitch</h2>
+      <p class="soft">{pc.builtInTwitch ? t.twitchReady : t.twitchNeeded}</p>
+      {#if pc.builtInTwitch}
+        <label class="row">
+          <input
+            type="checkbox"
+            bind:checked={ownTwitch}
+            onchange={() => {
+              if (!ownTwitch) settings.clientId = "";
+            }}
+          />{t.ownClientId}
+        </label>
+      {/if}
+      {#if ownTwitch || !pc.builtInTwitch}
+        <label>{t.clientId}<input bind:value={settings.clientId} maxlength="64" spellcheck="false" /></label>
+        {@render alert("clientId")}
+      {/if}
+      <label class="row"><input type="checkbox" bind:checked={settings.chat} />{t.chat}</label>
+    </section>
+
+    <section>
+      <h2>{t.look}</h2>
+      <div class="fields">
+        <label>
+          {t.language}
+          <select bind:value={settings.ui.language}>
+            {#each Object.entries(languages) as [id, { name }] (id)}<option value={id}>{name}</option>{/each}
+          </select>
+        </label>
+        <label>
+          {t.theme}
+          <select bind:value={settings.ui.theme}>
+            {#each themeNames as id (id)}<option value={id}>{names[id] ?? id}</option>{/each}
+          </select>
+        </label>
+        <label>
+          {t.layout}
+          <select bind:value={settings.ui.layout}>
+            {#each layoutNames as id (id)}<option value={id}>{names[id] ?? id}</option>{/each}
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section>
+      <h2>{t.start}</h2>
+      <!-- Not one of the settings that are saved together. -->
+      <div class="stack" oninput={(event) => event.stopPropagation()}>
+        <label class="row">
+          <input
+            type="checkbox"
+            disabled={boots === "busy"}
+            bind:checked={() => pc.boots || boots === "confirm", (on) => (on ? (boots = "confirm") : pc.boots ? void setBoots(false) : (boots = ""))}
+          />{t.boots}
+        </label>
+        {#if boots === "confirm"}
+          <p>{t.bootsConfirm}</p>
+          <div class="row">
+            <button onclick={() => (boots = "")}>{t.cancel}</button>
+            <button onclick={() => setBoots(true)}>{t.bootsYes}</button>
+          </div>
+        {:else if boots !== "" && boots !== "busy"}
+          <p class="alert" role="alert">{t.bootsErrors[boots]}</p>
+        {:else}
+          <p class="soft">{t.bootsHelp}</p>
+        {/if}
+      </div>
+      <div class="stack">
+        <strong>{t.startup}</strong>
+        <p class="soft">{t.startupHelp}</p>
+        {#if settings.startup.length > 0}
+          <ul>
+            {#each settings.startup as program, i (i)}
+              <li class="row">
+                <span class="grow path" title={program.exe}>{program.exe}</span>
+                <input class="args" aria-label={t.args} placeholder={t.args} bind:value={program.args} spellcheck="false" />
+                <button onclick={() => (settings.startup.splice(i, 1), changed())}>{t.remove}</button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {@render alert("startup")}
+        <div><button onclick={addStartup}>{t.addStartup}</button></div>
+      </div>
+    </section>
+
+    {@render alert("file")}
+    <footer class="row">
+      <span class="grow soft">{messages.desktop.setup.version(pc.version)}</span>
+      {#if pc.installed}<button onclick={() => (removal = "confirm")}>{t.uninstall}</button>{/if}
+    </footer>
+  </main>
+{/if}
+
+<style>
+  .page {
+    box-sizing: border-box;
+    height: 100%;
+    padding: 0 max(32px, 50% - 400px) 40px;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+
+  .alone {
+    display: grid;
+    align-content: center;
+    gap: 16px;
+    max-width: 560px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+
+  header {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: flex;
+    align-items: end;
+    gap: 24px;
+    padding: 28px 0 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--ground);
+  }
+
+  section {
+    display: grid;
+    gap: 12px;
+    padding: 28px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  footer {
+    padding-top: 20px;
+  }
+
+  ul {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: oklch(1 0 0 / 0.05);
+  }
+
+  li strong {
+    margin-right: 10px;
+  }
+
+  .swatch {
+    width: 14px;
+    height: 32px;
+    border-radius: 4px;
+    background: oklch(calc(var(--lit-l) + 0.15) var(--lit-c) var(--hue));
+  }
+
+  .arrow {
+    width: 36px;
+    padding: 0;
+  }
+
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px 20px;
+  }
+
+  li .fields {
+    padding: 16px 0 8px 26px;
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+
+  label:not(.row) {
+    display: grid;
+    gap: 4px;
+    color: var(--ink-soft);
+  }
+
+  .hue {
+    height: 36px;
+    accent-color: oklch(0.65 0.17 var(--hue));
+  }
+
+  .path {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    direction: rtl;
+    text-align: left;
+  }
+
+  li .args {
+    width: 220px;
+  }
+</style>

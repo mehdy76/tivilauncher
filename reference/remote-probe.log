@@ -1,0 +1,46 @@
+13:17:24.470 === DESCRIPTOR ===
+13:17:24.481 no HID interface found for vendor 2717 (is the remote connected?)
+13:18:57.335 === ANY BUTTON (wake-up) ===
+13:18:58.714 WINDOWS  key DOWN vk=0x27 (Right) scan=0x4D flags=0x2
+13:18:58.801 WINDOWS  key UP   vk=0x27 (Right) scan=0x4D flags=0x3
+13:19:02.448 BLE      handle=0x0030 value=00-00-28-00-00-00-00-00 -> OK
+13:19:02.449 BLE      handle=0x0030 value=00-00-00-00-00-00-00-00 -> released
+13:19:02.452 === POWER ===
+13:19:07.549 BLE      handle=0x0030 value=00-00-66-00-00-00-00-00 -> POWER
+13:19:07.550 BLE      handle=0x0030 value=00-00-00-00-00-00-00-00 -> released
+13:19:07.553 === UP ===
+13:19:12.650 BLE      handle=0x0030 value=00-00-52-00-00-00-00-00 -> UP
+13:19:12.651 BLE      handle=0x0030 value=00-00-00-00-00-00-00-00 -> released
+13:19:12.654 === DOWN ===
+13:19:17.756 BLE      handle=0x0030 value=00-00-51-00-00-00-00-00 -> DOWN
+13:19:17.758 BLE      handle=0x0030 value=00-00-00-00-00-00-00-00 -> released
+13:19:17.761 === LEFT ===
+13:19:22.855 BLE      handle=0x0030 value=00-00-50-00-00-00-00-00 -> LEFT
+13:19:22.857 BLE      handle=0x0030 value=00-00-00-00-00-00-00-00 -> released
+13:19:22.860 === RIGHT ===
+13:19:27.959 BLE      handle=0x0030 value=00-00-4F-00-00-00-00-00 -> RIGHT
+13:19:27.962 BLE      handle=0x0030 value=00-00-00-00-00-00-00-00 -> released
+13:19:27.965 === OK ===
+13:19:29.155 WINDOWS  key DOWN vk=0x27 (Right) scan=0x4D flags=0x2
+13:19:29.244 WINDOWS  key UP   vk=0x27 (Right) scan=0x4D flags=0x3
+13:19:33.061 BLE      handle=0x0030 value=00-00-28-00-00-00-00-00 -> OK
+13:19:33.063 BLE      handle=0x0030 value=00-00-00-00-00-00-00-00 -> released
+13:19:33.067 === BACK ===
+13:19:38.168 BLE      handle=0x0030 value=00-00-F1-00-00-00-00-00 -> BACK
+13:19:38.171 BLE      handle=0x0030 value=00-00-00-00-00-00-00-00 -> released
+13:19:38.177 === HOME ===
+13:19:38.964 WINDOWS  key DOWN vk=0x85 (F22) scan=0x6D flags=0x0
+13:19:39.068 WINDOWS  key UP   vk=0x85 (F22) scan=0x6D flags=0x1
+13:19:43.276 BLE      handle=0x0030 value=00-00-4A-00-00-00-00-00 -> HOME
+13:19:43.279 BLE      handle=0x0030 value=00-00-00-00-00-00-00-00 -> released
+13:19:43.283 === MIC ===
+13:19:44.618 WINDOWS  key DOWN vk=0x5D (Apps) scan=0x5D flags=0x2
+13:19:44.805 WINDOWS  key UP   vk=0x5D (Apps) scan=0x5D flags=0x3
+13:19:48.386 BLE      handle=0x0030 value=00-00-3E-00-00-00-00-00 -> MIC
+13:19:48.389 BLE      handle=0x0030 value=00-00-00-00-00-00-00-00 -> released
+13:19:48.393 === VOLUME UP ===
+13:19:53.506 BLE      handle=0x0030 value=00-00-80-00-00-00-00-00 -> VOLUME UP
+13:19:53.510 BLE      handle=0x0030 value=00-00-00-00-00-00-00-00 -> released
+13:19:53.514 === VOLUME DOWN ===
+13:19:58.619 BLE      handle=0x0030 value=00-00-81-00-00-00-00-00 -> VOLUME DOWN
+13:19:58.623 BLE      handle=0x0030 value=00-00-00-00-00-00-00-00 -> released

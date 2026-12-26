@@ -1,0 +1,19 @@
+version: "2"
+linters:
+  # On top of the default set.
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
+    - misspell
+    - unconvert
+  settings:
+    gosec:
+      excludes:
+        - G103 # unsafe: needed to call Windows
+        - G115 # integer conversions: sizes and handles given by Windows
+        - G204 # starting the programs of the configuration is the purpose
+        - G304 # so is reading the files it names
+formatters:
+  enable:
+    - gofmt

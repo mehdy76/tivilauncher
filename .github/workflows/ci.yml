@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"] # a tag runs it through release.yml
+  pull_request:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: ""
+    secrets:
+      TIVILAUNCHER_TWITCH_CLIENT_ID:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # First: Go embeds the built interface.
+      - name: Install and build the interface
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Check the interface
+        working-directory: frontend
+        run: npm run check
+      - name: Test the interface
+        working-directory: frontend
+        run: npm test
+
+      - run: go vet ./...
+      # The runner has the C compiler that -race needs. Tests that press keys or
+      # play with the volume need a desktop session, which it also has.
+      - run: go test -race ./...
+      - name: Build the programs
+        shell: powershell
+        env:
+          VERSION: ${{ inputs.version }}
+          # Not available, hence empty, for a pull request from a fork.
+          TIVILAUNCHER_TWITCH_CLIENT_ID: ${{ secrets.TIVILAUNCHER_TWITCH_CLIENT_ID }}
+        run: |
+          if ($env:VERSION -and -not $env:TIVILAUNCHER_TWITCH_CLIENT_ID) {
+            Write-Output "::warning::No TIVILAUNCHER_TWITCH_CLIENT_ID secret: users will have to enter their own Twitch identifier"
+          }
+          .\build.ps1 -Version $env:VERSION
+      - uses: actions/upload-artifact@v7
+        with:
+          name: programs
+          path: bin/*.exe
+          if-no-files-found: error
+          retention-days: 14
+      - uses: golangci/golangci-lint-action@v10
+        with:
+          version: v2.16

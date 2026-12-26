@@ -1,0 +1,41 @@
+# Built by build.ps1
+/bin/
+/release/
+/frontend/dist/
+/frontend/node_modules/
+*.exe
+*.syso
+*.exe~
+*.zip
+*.test
+coverage*
+
+# Measures and traces of one PC
+/diagnose*.txt
+*.log
+# The measure that the key correction is based on.
+!/reference/remote-probe.log
+
+# Settings and sessions, which belong in %APPDATA% and %LOCALAPPDATA%
+launcher*.json
+/bridge.json
+/update.json
+*.token
+
+# Keys and certificates. release.pub, the public one, must be committed.
+*.key
+*.pem
+*.pfx
+*.p12
+.env*
+
+# Tools of one developer
+/.claude/*
+!/.claude/launch.json
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+*.swp
+*.bak
+npm-debug.log*

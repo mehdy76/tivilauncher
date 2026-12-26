@@ -1,0 +1,15 @@
+/* Near-neutral, for those who find colour fields tiring late at night. */
+[data-theme="graphite"] {
+  --font: "Schibsted Grotesk Variable", "Segoe UI", sans-serif;
+  --ground: oklch(0.09 0.004 250);
+  --ink: oklch(0.93 0.006 250);
+  --ink-soft: oklch(0.75 0.01 250);
+  --alert: oklch(0.85 0.12 80);
+
+  --rest-l: 0.15;
+  --rest-c: 0.008;
+  --lit-l: 0.29;
+  --lit-c: 0.03;
+  --key: var(--ink);
+  --key-ink: oklch(0.18 0.01 250);
+}

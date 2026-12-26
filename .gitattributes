@@ -1,0 +1,4 @@
+# gofmt wants LF, on Windows too.
+* text=auto eol=lf
+# As captured.
+*.log -text

@@ -1,0 +1,37 @@
+# Design
+
+Read from 3 m, used for a few seconds, in the dark. Values live in
+`frontend/src/themes`; this file explains the choices.
+
+- **Columns.** Each source is a full-height field of its own colour. The focused
+  one slides open like a door: size, position, brightness and the "OK" key cap
+  all change, so the focus never depends on colour alone.
+- **Colour.** Deep and saturated when focused, close to black at rest. Every
+  field comes from one hue per source; a theme sets lightness and chroma.
+  White is kept for text and the key cap. Amber means something needs attention.
+- **Type.** Schibsted Grotesk. At 1080p: names 148 px, messages 40, actions 38,
+  reminders 30, alerts 28, which is the minimum.
+- **Space.** 96 px at the sides and 54 px at the top, 5 % of a 1080p screen. All
+  sizes are multiples of `--u`, one 1080p pixel, so 4K and Windows scaling
+  change nothing.
+- **Motion.** 240 ms, strong ease-out, `transform` and `opacity` only. It shows
+  where the focus went. With reduced motion, changes are immediate.
+- **Power menu.** One more door, sliding in from the right over any layout. The
+  focused row is a filled bar, the only bright area, and dims like the rest.
+  Restart and shut down ask again, with "Annuler" focused.
+- **Twitch.** A full screen that slides over any layout: 3 columns, 2 rows, moved
+  by the focus and never scrolled freely. The focused channel has a frame and
+  brighter text. Nothing covers a stream while it loads.
+- **Previews.** The focused application shows a line of its content; what does not
+  fit is left out, never shrunk. Every picture with text is a `Tile`.
+- **Built-in screens.** All in `Screen`, with the same header and the same panel
+  for a code, an error or a wait.
+- **Typing.** A keyboard on the TV only for an address: 10 columns, no layers, and
+  the two actions as wide keys below. A real keyboard also works.
+- **Windows on the PC.** Setup and configuration use the colours and the font of
+  the TV, but normal pixels, a pointer and native controls. Changes are saved as
+  they are made; what is refused is explained next to its field.
+- **OLED.** Dark grounds, and dimming after 5 idle minutes.
+- **Brand.** Three doors, the middle one lit, form a T. `brand` holds the logo, the
+  icons that the programs get and the patterns. The home screen shows it only while
+  it loads, never longer.

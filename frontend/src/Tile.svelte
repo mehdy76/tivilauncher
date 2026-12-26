@@ -1,0 +1,107 @@
+<script lang="ts">
+  import type { Tile } from "./types";
+
+  let { tile, focused = false }: { tile: Tile; focused?: boolean } = $props();
+
+  let broken = $state("");
+</script>
+
+<!-- As wide as its parent. -->
+<div class={["tile", { focused }]}>
+  <div class="picture">
+    <span>{tile.name.slice(0, 1)}</span>
+    {#if tile.image && tile.image !== broken}
+      <img src={tile.image} alt="" decoding="async" onerror={() => (broken = tile.image)} />
+    {/if}
+    {#if tile.progress > 0}<div class="watched"><i style:--done={tile.progress}></i></div>{/if}
+  </div>
+  <h3>{tile.name}</h3>
+  {#if tile.title}<p>{tile.title}</p>{/if}
+  {#if tile.details}<p class="soft">{tile.details}</p>{/if}
+</div>
+
+<style>
+  .tile {
+    min-width: 0;
+    color: var(--ink-soft);
+  }
+
+  .picture {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    border-radius: calc(16 * var(--u));
+    background: oklch(var(--lit-l) calc(var(--lit-c) * 0.6) var(--hue));
+    outline: calc(7 * var(--u)) solid transparent;
+    outline-offset: calc(6 * var(--u));
+    font-size: calc(90 * var(--u));
+    font-weight: 700;
+  }
+
+  .picture span {
+    opacity: 0.4;
+  }
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+  }
+
+  .tile:not(.focused) img {
+    opacity: 0.72;
+  }
+
+  .focused {
+    color: var(--ink);
+  }
+
+  .focused .picture {
+    outline-color: var(--ink);
+  }
+
+  .watched {
+    position: absolute;
+    inset: auto calc(16 * var(--u)) calc(16 * var(--u));
+    height: calc(8 * var(--u));
+    border-radius: calc(4 * var(--u));
+    background: oklch(0 0 0 / 0.65);
+    overflow: hidden;
+  }
+
+  .watched i {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+    transform: scaleX(var(--done));
+    transform-origin: left;
+  }
+
+  h3,
+  p {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  h3 {
+    margin-top: calc(20 * var(--u));
+    font-size: calc(32 * var(--u));
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  p {
+    font-size: calc(28 * var(--u));
+    line-height: 1.32;
+  }
+
+  .soft {
+    color: var(--ink-soft);
+  }
+</style>

@@ -1,0 +1,119 @@
+import type { Messages } from "./i18n";
+import { itemTile, streamTile } from "./screens/build";
+import type { AppSnapshot, Card, HomeView, MenuAction, MenuView, Snapshot, TwitchSnapshot } from "./types";
+
+/** Turns the backend's state into what a layout draws. */
+export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Messages): HomeView {
+  const alerts: string[] = [];
+  if (!snapshot.bridge) alerts.push(t.alerts.bridge);
+  if (!snapshot.online) alerts.push(t.alerts.offline);
+  if (snapshot.configError) alerts.push(t.alerts.config);
+  return {
+    cards: snapshot.apps.map((app) =>
+      app.view === "twitch"
+        ? buildTwitchCard(app, snapshot.twitch, t)
+        : app.source === "jellyfin"
+          ? buildJellyfinCard(app, snapshot.jellyfin, t)
+          : buildCard(app, t),
+    ),
+    focused,
+    clock: now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }),
+    alerts,
+  };
+}
+
+/** In the menu's order: the first one has the focus when it opens. */
+export const menuActions = ["sleep", "restart", "shutdown", "settings", "desktop"] as const satisfies MenuAction[];
+
+/** These cut whatever the PC is doing: one press is not enough. */
+export const needsConfirmation = (action: MenuAction): action is "restart" | "shutdown" =>
+  action === "restart" || action === "shutdown";
+
+/** The question asked before an action. Its first answer, the default, is safe. */
+export function buildConfirmation(action: "restart" | "shutdown", focused: number, t: Messages): MenuView {
+  return {
+    title: t.power.confirm[action],
+    items: [
+      { action: "cancel", label: t.cancel },
+      { action, label: t.power[action] },
+    ],
+    focused,
+    button: t.ok,
+    text: t.power.consequence,
+    message: "",
+  };
+}
+
+export function buildMenu(failed: boolean, focused: number, t: Messages): MenuView {
+  return {
+    title: t.power.title,
+    items: menuActions.map((action) => ({ action, label: t.power[action] })),
+    focused,
+    button: t.ok,
+    text: "",
+    message: failed ? t.power.failed : "",
+  };
+}
+
+/** The home screen already tells who is live. */
+function buildTwitchCard(app: AppSnapshot, twitch: TwitchSnapshot, t: Messages): Card {
+  const card = buildCard(app, t);
+  const streams = twitch.items ?? [];
+  if (streams.length > 0) {
+    return {
+      ...card,
+      badge: t.twitch.badge(streams.length),
+      preview: { title: t.twitch.count(streams.length), tiles: streams.map((stream) => streamTile(stream, t)) },
+    };
+  }
+  switch (twitch.status) {
+    case "unconfigured":
+      return { ...card, message: t.twitch.setup, badge: t.twitch.setup };
+    case "ready":
+      return { ...card, message: t.twitch.nobody };
+    case "offline":
+      return { ...card, message: t.twitch.offlineTitle };
+    case "signed-out":
+    case "code":
+      return { ...card, action: { button: t.ok, label: t.twitch.signIn } };
+    default:
+      return card;
+  }
+}
+
+/** What to resume, or else what is new, unless the application has something to say. */
+function buildJellyfinCard(app: AppSnapshot, { status, items }: Snapshot["jellyfin"], t: Messages): Card {
+  const card = buildCard(app, t);
+  if (app.status === "starting" || app.status === "error" || status === "unconfigured") return card;
+  const down = (label: string) => ({ button: t.down, label });
+  const { resume, latest } = items;
+  for (const [title, row] of [[t.jellyfin.resume, resume], [t.jellyfin.latest, latest]] as const) {
+    if (row?.length) {
+      const tiles = row.map((item) => itemTile(item, t));
+      return { ...card, more: down(t.jellyfin.all), preview: { title, tiles } };
+    }
+  }
+  if (status === "offline") return { ...card, message: card.message || t.jellyfin.offline };
+  if (status === "ready" || status === "loading") return card;
+  return { ...card, more: down(t.jellyfin.connect) };
+}
+
+function buildCard({ id, name, icon, hue, status, reason }: AppSnapshot, t: Messages): Card {
+  const card = { id, name, icon, hue, status };
+  const ok = (label: string) => ({ button: t.ok, label });
+  switch (status) {
+    case "starting":
+      return { ...card, message: t.starting(name), badge: "", action: { button: t.back, label: t.cancel } };
+    case "running":
+      return { ...card, message: t.paused, badge: t.paused, action: ok(t.resume) };
+    case "error":
+      return {
+        ...card,
+        message: t.errors[reason || "launch-failed"](name),
+        badge: t.unavailable,
+        action: ok(t.retry),
+      };
+    default:
+      return { ...card, message: "", badge: "", action: ok(t.open) };
+  }
+}

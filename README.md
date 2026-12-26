@@ -1,0 +1,239 @@
+# TiviLauncher
+
+Turns a Windows 11 PC into a TV box driven by a Xiaomi `2717:32B2` Bluetooth
+remote. Current stage: **batch 5**. Six installed programs. Keys are the only contract
+between the first two (Home is F24, Power is F23):
+
+- `tivilauncher-bridge`, elevated, turns the remote's buttons into keystrokes;
+- `tivilauncher`, not elevated, is the home screen that opens YouTube and Jellyfin, and
+  lists the live Twitch channels;
+- `tivilauncher-twitch`, started by the home screen, plays one Twitch channel;
+- `tivilauncher-shell`, not elevated, runs the home screen instead of the desktop;
+- `tivilauncher-update`, elevated, installs signed updates, see
+  [updates](docs/updates.md);
+- `tivilauncher-config`, not elevated, is the settings window for the PC.
+
+`tivilauncher-setup.exe` holds them all and installs them.
+
+To install a released version, download `tivilauncher-setup.exe` from the
+[last release](https://github.com/mehdy76/tivilauncher/releases/latest) and open
+it. Windows may show a warning, because the file has no paid certificate: "More
+info", then "Run anyway". Then "Configurer TiviLauncher", in the Start menu,
+changes the settings.
+
+Checklists: [batch 0](docs/batch-0.md), [batch 1](docs/batch-1.md),
+[batch 2](docs/batch-2.md), [batch 3](docs/batch-3.md),
+[batch 4](docs/batch-4.md), [batch 5](docs/batch-5.md).
+
+## Build and test
+
+```powershell
+.\build.ps1
+go vet ./...
+go test ./...
+npm --prefix frontend run check
+npm --prefix frontend test
+```
+
+Build first: the launcher embeds `frontend/dist`. A name ending
+in `w` in `bin` is the same program without a console, for Windows to start. `-race` needs a C compiler: only
+CI runs it, with `golangci-lint`, see `.github/workflows/ci.yml`.
+
+`npm --prefix frontend run dev` shows the interface in a browser with a
+simulated backend; `frontend/src/dev.ts` lists the states it can show, and
+`frontend/src/desktop/dev.ts` those of `/config.html` and `/setup.html`.
+
+## Launcher
+
+Run `.\bin\tivilauncher.exe`; Alt+F4 quits it, and closes the applications it
+started. Its settings are changed with `tivilauncher-config` on the PC, or partly on
+the TV in Power menu > Settings. Both write
+`%APPDATA%\TiviLauncher\launcher.json`, which nobody has to edit by hand:
+
+```json
+{
+  "version": 1,
+  "ui": { "language": "fr", "theme": "velvet", "layout": "columns" },
+  "apps": [
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "exe": "%LOCALAPPDATA%\\Programs\\VacuumTube\\VacuumTube.exe",
+      "args": ["--fullscreen"],
+      "icon": "youtube",
+      "hue": 25
+    },
+    { "id": "twitch", "name": "Twitch", "view": "twitch", "icon": "twitch", "hue": 325 }
+  ],
+  "twitch": { "clientId": "", "chat": false },
+  "jellyfin": { "url": "https://tv.example.com" },
+  "startup": [
+    { "exe": "%ProgramFiles%\\Docker\\Docker\\Docker Desktop.exe" }
+  ]
+}
+```
+
+Missing `ui` fields keep their default; `apps` replaces the default list. An
+invalid file is reported on the home screen and the defaults are used. A `hidden`
+application keeps its settings but does not show. `hue`
+(0-359) is the only colour an application has: themes derive the rest from it.
+`startup` is empty by default and only used without the desktop, see below. Logs
+are in `%LOCALAPPDATA%\TiviLauncher\logs`.
+
+An application has either an `exe` or a `view`, a screen of the launcher itself.
+`twitch` is the only one. `"source": "jellyfin"` marks the application that plays
+what the Jellyfin rows offer.
+
+Neither touches an invalid file; `tivilauncher-config` offers to put it aside.
+When the file changes, the launcher starts again as soon as the home screen is in
+front with no application open.
+
+### Twitch
+
+Releases have an application identifier built in: nothing to do but scan the code.
+It comes from the `TIVILAUNCHER_TWITCH_CLIENT_ID` GitHub secret, or environment
+variable for a local build. It is an identifier, not a password: it stays out of
+the source code, but anyone can read it in the program.
+
+Without it, Twitch wants the program to be registered, once:
+
+1. On <https://dev.twitch.tv/console/apps>, register an application: any name,
+   OAuth redirect URL `http://localhost:3000` (unused), client type **Public**.
+   Twitch asks for two-factor authentication on the account first.
+2. Copy its Client ID to the GitHub secret, or to `tivilauncher-config`. A
+   Public application has no client secret: never put one here.
+3. Restart the launcher, open Twitch and scan the code with a phone.
+
+TiviLauncher only asks to read the followed channels (`user:read:follows`). The
+session is in `%LOCALAPPDATA%\TiviLauncher\twitch.token`, which only the same Windows
+account can decrypt. Signing out is in the settings screen.
+
+The player is the official one, not signed in: it shows advertising. Right shows
+the chat. The first time, Twitch may ask about cookies there, which takes a mouse.
+
+### Jellyfin
+
+Set the server address, then press Down on Jellyfin: the screen gives a code to enter
+in Jellyfin under your profile > Quick Connect, from any device already signed
+in. `https` is required outside the local network. The session is encrypted in
+`%LOCALAPPDATA%\TiviLauncher\jellyfin.token`.
+
+The rows start a title in Jellyfin Media Player, which has its own sign-in, by
+asking the server to play it on this PC. The server knows the PC by its name; if
+Jellyfin's dashboard shows another one, set it in `jellyfin.device`.
+
+### Languages, themes and layouts
+
+They are independent, and an unknown name falls back to the default.
+
+| Setting | Values | To add one |
+|---|---|---|
+| `language` | `fr`, `en` | Copy `src/i18n/en.ts`, list it in `src/i18n/index.ts`. A missing text is a type error |
+| `theme` | `velvet`, `graphite` | Copy `src/themes/velvet.css`, list it in `src/themes/index.ts` |
+| `layout` | `columns`, `shelf` | Create a folder in `src/layouts`, list it in `src/layouts/index.ts` |
+
+A layout is a whole interface. It draws a `HomeView` (`src/types.ts`) and says
+where the arrows lead; it holds no state, text or launching code.
+
+### Rules to keep
+
+- The `Launcher` service is callable from its page. Never bind it to a window
+  that shows third-party content.
+- `tivilauncher-twitch` shows a third-party page: it has no service, and its Wails
+  channel to Go is cut. Its page comes from a server on 127.0.0.1, because
+  Twitch only plays inside a named host.
+- Nothing may cover the Twitch player while it loads, not even a text: Twitch
+  would not start.
+- `internal/source` holds what services with a sign-in have in common. A new one
+  only needs a `Provider`.
+- The launcher asks the page for a sign of life every 5 s. Without it, the launcher reloads the page
+  after 30 s in front, and exits after 60 s for the supervisor to start it again.
+- Home pauses what Windows knows to be playing. An application that does not
+  register with the Windows media controls keeps playing.
+
+## Install
+
+`tivilauncher-setup.exe`, which `build.ps1` also builds, does all of this from a
+window, for the current account, and turns the Bluetooth setting on. The rest of
+this section is the same by hand. From an elevated PowerShell in this directory:
+
+```powershell
+.\bin\tivilauncher-bridge.exe install
+```
+
+If TvShell, the former name, is installed, remove it first, elevated:
+`.\bin\tvshell-bridge.exe uninstall`. Settings and sign-ins move by themselves
+when TiviLauncher starts.
+
+This copies all programs to `C:\Program Files\TiviLauncher` and registers the
+`TiviLauncherBridge` task, which runs elevated at logon, and `TiviLauncherUpdate`,
+which only runs when the launcher asks. Run it again to upgrade,
+with `--user` if a TV account exists;
+the configuration is kept. It also adds the Start menu entries and the one in
+Windows Settings > Installed apps, which uninstalls. `uninstall` reverts it and `status` describes it.
+
+An elevated bridge is needed for the remote to work over elevated windows. The
+task cannot elevate an account that is not an administrator.
+
+### Start on the TV instead of the desktop
+
+This applies to one account, which should be used for nothing else. It must be an
+administrator, or the bridge cannot be elevated, and another administrator must
+exist to repair the PC from a normal desktop.
+
+1. Create the account, here `TV`. From the other one, elevated:
+   `.\bin\tivilauncher-bridge.exe install --user TV`. The remote then only works in
+   the TV account, as there is one task.
+2. Log on as `TV`. Install and sign in to the applications there: they belong to
+   each account. Check that `C:\Program Files\TiviLauncher\tivilauncher.exe` works.
+3. Still as `TV`, in "Configurer TiviLauncher" > "Démarrage", or in a PowerShell
+   that is not elevated:
+   `& 'C:\Program Files\TiviLauncher\tivilauncher-shell.exe' install`. Log off and on.
+4. For a PC that starts without a password, set up Autologon (Sysinternals)
+   yourself, and in Settings > Accounts > Sign-in options, never ask to sign in
+   after sleep. TiviLauncher handles no password.
+
+`tivilauncher-shell` also has `status` and `uninstall`, which gives the desktop back.
+Run it in the TV account before removing the programs with
+`tivilauncher-bridge uninstall`, which refuses otherwise.
+
+Without the desktop, Windows starts neither the `Run` registry keys nor the
+Startup folder. List what must still run, Docker Desktop for example, in
+`startup`; it starts minimised. Scheduled tasks and services are not affected.
+
+If the launcher stops 3 times within a minute, the desktop comes back until the
+next logon. If the screen stays empty: Ctrl+Shift+Esc, Run new task,
+the `uninstall` command above, then log off and on. `explorer.exe` alone would only
+open a folder.
+
+## Security
+
+The bridge needs a Windows setting (`tracing on`, then a restart) that keeps
+the content of HID reports in the Bluetooth trace. While it is on, elevated
+programs and members of *Performance Log Users* can read all Bluetooth traffic,
+including what is typed on a Bluetooth keyboard and pairing keys. Undo it with
+`tracing off` and a restart.
+
+A real keyboard's right arrow is held back for up to 0.3 s, so a key typed right
+after it can overtake it. Shortcuts such as Ctrl+Right are not delayed.
+
+The bridge never logs keystrokes or unrecognised payloads.
+
+Updates run elevated. A release must be signed with the key in the GitHub
+secrets, so whoever takes over the GitHub account can run programs on the TV:
+protect it with two-factor authentication.
+
+## Bridge configuration
+
+`C:\Program Files\TiviLauncher\bridge.json`, writable by administrators only and
+read at startup. Missing fields keep their default; unknown fields, buttons or
+keys and out-of-range values stop the bridge with an explicit error in
+`logs\bridge.log`. To apply a change, run `stop` then `start`, elevated. Avoid
+`schtasks /End`: it leaves the Bluetooth trace recording with nobody reading it.
+
+Keys: `none`, `enter`, `escape`, `backspace`, `space`, `left`, `up`, `right`,
+`down`, `apps`, `f22`, `f23`, `f24`, `browser-back`, `volume-up`,
+`volume-down`, `media-play-pause`.
+
+If nothing responds after pairing the remote again, run `stop`, then
+`tivilauncher-bridge --diagnose --any-handle` to read the new `handle`.

@@ -1,0 +1,671 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"tivilauncher/internal/apps"
+	"tivilauncher/internal/bridgestate"
+	"tivilauncher/internal/config"
+	"tivilauncher/internal/jellyfin"
+	"tivilauncher/internal/media"
+	"tivilauncher/internal/netstate"
+	"tivilauncher/internal/power"
+	"tivilauncher/internal/programs"
+	"tivilauncher/internal/secret"
+	"tivilauncher/internal/shell"
+	"tivilauncher/internal/source"
+	"tivilauncher/internal/twitch"
+	"tivilauncher/internal/update"
+)
+
+const (
+	healthInterval = 2 * time.Second
+	pauseTimeout   = 3 * time.Second
+	itemsDelay     = 4 * time.Second
+	playDelay      = 40 * time.Second // finding the application included
+	latePauses     = 8
+	// startGrace hides alerts while Windows is still starting the bridge and
+	// connecting to the network.
+	startGrace = 30 * time.Second
+)
+
+// AppView is an application as the frontend sees it.
+type AppView struct {
+	ID     string      `json:"id"`
+	Name   string      `json:"name"`
+	Icon   string      `json:"icon"`
+	Hue    int         `json:"hue"`
+	View   string      `json:"view"`
+	Source string      `json:"source"`
+	Status apps.Status `json:"status"`
+	Reason apps.Reason `json:"reason"`
+}
+
+// Snapshot is everything the home screen shows. It is mirrored in
+// frontend/src/types.ts.
+type Snapshot struct {
+	UI          config.UI `json:"ui"`
+	Apps        []AppView `json:"apps"`
+	Online      bool      `json:"online"`
+	Bridge      bool      `json:"bridge"`
+	ConfigError bool      `json:"configError"`
+	Menu        Menu      `json:"menu"`
+	// Revision grows, for the page to ignore a snapshot that arrives late.
+	Revision uint64 `json:"revision"`
+	// Screen is the built-in screen shown, empty for the home screen.
+	Screen   string                       `json:"screen"`
+	Twitch   TwitchView                   `json:"twitch"`
+	Jellyfin source.State[jellyfin.Items] `json:"jellyfin"`
+	Settings Settings                     `json:"settings"`
+	Update   update.State                 `json:"update"`
+}
+
+// Settings are those that the settings screen shows, besides UI.
+type Settings struct {
+	Chat    bool         `json:"chat"`
+	Unsaved bool         `json:"unsaved"` // the last change will be lost on exit
+	Server  string       `json:"server"`  // of Jellyfin
+	Apps    []AppSetting `json:"apps"`
+}
+
+// AppSetting tells whether an application is on the home screen.
+type AppSetting struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Hidden    bool   `json:"hidden"`
+	Installed bool   `json:"installed"`
+}
+
+// Built-in screens.
+const (
+	screenHome     = ""
+	screenTwitch   = config.ViewTwitch
+	screenJellyfin = "jellyfin"
+	screenSettings = "settings"
+	screenApps     = "apps"
+	screenServer   = "server"
+)
+
+// TwitchView is what the Twitch screen shows.
+type TwitchView struct {
+	source.State[[]twitch.Stream]
+	Player Player `json:"player"`
+}
+
+// Player is the state of the window that plays a stream.
+type Player struct {
+	Channel string      `json:"channel"`
+	Status  apps.Status `json:"status"`
+	Reason  apps.Reason `json:"reason"`
+}
+
+// Menu is the Power menu.
+type Menu struct {
+	Open   bool `json:"open"`
+	Failed bool `json:"failed"` // Windows refused the last choice
+}
+
+// Launcher is the only service exposed to the frontend. Its exported methods
+// are callable from the page, so it must never be bound to a window that shows
+// third-party content.
+type Launcher struct {
+	cfg         config.Launcher // UI, Apps and Twitch.Chat change, under mu
+	configPath  string
+	configError bool
+	log         *slog.Logger
+	apps        *apps.Manager
+	twitch      *twitch.Service
+	jellyfin    *jellyfin.Service
+	update      *update.Service
+	alive       atomic.Bool // the page gave a sign of life
+	usable      sync.Once
+	emit        func(Snapshot)
+	showHome    func()
+	quit        func(exitCode int)
+	installed   map[string]bool // when the launcher started
+	started     time.Time
+
+	mu         sync.Mutex
+	online     health
+	bridge     health
+	menu       Menu
+	revision   uint64
+	returnTo   string // application under the menu
+	screen     string
+	channel    string             // last one played
+	unsaved    map[string]bool    // settings that could not be saved
+	configTime time.Time          // of the file, as last read or written
+	playedAt   time.Time          // when an item was last started
+	stopPlay   context.CancelFunc // gives up on starting an item
+}
+
+// playerID is an application that the home screen does not list. The player is a
+// program of its own, because Wails exposes the Launcher service to every window
+// of this one.
+const playerID = "twitch-player"
+
+// paths tells where files are.
+type paths struct {
+	config   string // may not exist
+	programs string
+	data     string
+}
+
+func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logger) *Launcher {
+	l := &Launcher{cfg: cfg, configPath: at.config, configError: configError, log: log, started: time.Now(), stopPlay: func() {}, unsaved: make(map[string]bool), configTime: modified(at.config)}
+	external := []config.App{{ID: playerID, Name: "Twitch", Exe: filepath.Join(at.programs, programs.TwitchPlayer), Disposable: true}}
+	l.installed = make(map[string]bool)
+	for _, app := range cfg.Apps {
+		l.installed[app.ID] = apps.Installed(app)
+		if app.View == "" {
+			external = append(external, app)
+		}
+	}
+	l.apps = apps.NewManager(external, log, l.publish, func() {
+		l.showHome()
+		l.refreshItems()
+	})
+	host := update.Host{
+		Changed:   l.publish,
+		Quiet:     l.quiet,
+		KeepAwake: update.KeepAwake,
+		Restart:   func() { l.quit(shell.ExitRestart) },
+	}
+	// Only the installed programs are replaced, not a copy of them.
+	if dir, err := programs.Dir(); err == nil && strings.EqualFold(dir, at.programs) {
+		host.Install = func(ctx context.Context, version string) error {
+			l.showHome()
+			return update.Install(ctx, dir, version)
+		}
+	}
+	l.update = update.New(update.Dir(at.data), update.ReadResult(at.programs), host, log.With("source", "update"))
+	clientID := cfg.Twitch.ClientID
+	if clientID == "" {
+		clientID = twitch.BuiltInClientID
+	}
+	l.twitch = twitch.New(clientID, secret.File(filepath.Join(at.data, "twitch.token")),
+		log.With("source", "twitch"), l.publish)
+	device := cfg.Jellyfin.Device
+	if device == "" {
+		device, _ = os.Hostname()
+	}
+	l.jellyfin = jellyfin.New(cfg.Jellyfin.URL, device, secret.File(filepath.Join(at.data, "jellyfin.token")),
+		log.With("source", "jellyfin"), l.publish)
+	l.checkHealth()
+	return l
+}
+
+// Snapshot returns the current state. Later changes arrive as events.
+func (l *Launcher) Snapshot() Snapshot {
+	l.mu.Lock()
+	s := Snapshot{UI: l.cfg.UI, Online: l.online.good, Bridge: l.bridge.good, ConfigError: l.configError, Menu: l.menu, Screen: l.screen}
+	s.Twitch.Player.Channel = l.channel
+	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
+	list := l.cfg.Apps
+	l.revision++
+	s.Revision = l.revision
+	l.mu.Unlock()
+	states := make(map[string]apps.State)
+	for _, state := range l.apps.States() {
+		states[state.ID] = state
+	}
+	for _, app := range list {
+		s.Settings.Apps = append(s.Settings.Apps, AppSetting{app.ID, app.Name, app.Hidden, l.installed[app.ID]})
+		if app.Hidden {
+			continue
+		}
+		state, external := states[app.ID]
+		if !external {
+			state.Status = apps.StatusIdle
+		}
+		s.Apps = append(s.Apps, AppView{app.ID, app.Name, app.Icon, app.Hue, app.View, app.Source, state.Status, state.Reason})
+	}
+	s.Twitch.State, s.Jellyfin = l.twitch.State(), l.jellyfin.State()
+	s.Update = l.update.State()
+	s.Twitch.Player.Status, s.Twitch.Player.Reason = states[playerID].Status, states[playerID].Reason
+	return s
+}
+
+// appList returns every application, hidden ones included.
+func (l *Launcher) appList() []config.App {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.cfg.Apps
+}
+
+// Open starts an application or brings it back, or shows a built-in screen.
+func (l *Launcher) Open(id string) error {
+	for _, app := range l.appList() {
+		if app.ID == id && app.View != "" {
+			return l.Show(app.View)
+		}
+	}
+	if id == playerID {
+		return apps.ErrUnknown // it needs a channel
+	}
+	return l.apps.Open(id)
+}
+
+// Watch plays a channel of the current list.
+func (l *Launcher) Watch(login string) error {
+	i := slices.IndexFunc(l.twitch.State().Items, func(s twitch.Stream) bool { return s.Login == login })
+	if i < 0 {
+		return fmt.Errorf("channel not in the list")
+	}
+	l.mu.Lock()
+	l.channel = login
+	ui, chat := l.cfg.UI, l.cfg.Twitch.Chat
+	l.mu.Unlock()
+	l.apps.Close(playerID) // it may be closing
+	return l.apps.Open(playerID, "--channel", login, "--language", ui.Language, "--theme", ui.Theme,
+		"--chat="+strconv.FormatBool(chat))
+}
+
+// PlayItem starts something that the Jellyfin server offers, in the application
+// that plays it.
+func (l *Launcher) PlayItem(id string) error {
+	item, known := l.jellyfin.Find(id)
+	list := l.appList()
+	i := slices.IndexFunc(list, func(app config.App) bool { return app.Source == config.SourceJellyfin })
+	if !known || i < 0 {
+		return errors.New("nothing to play this item, or with")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	l.mu.Lock()
+	l.stopPlay()
+	l.stopPlay, l.playedAt = cancel, time.Now()
+	l.mu.Unlock()
+	if err := l.apps.Open(list[i].ID); err != nil {
+		return err
+	}
+	go func() {
+		defer cancel()
+		// Without it the application still shows, on its own home page.
+		started := time.Now()
+		err := l.jellyfin.Play(ctx, item)
+		switch {
+		case err == nil:
+			l.log.Info("item sent to the player", "after", time.Since(started).String())
+		case ctx.Err() == nil:
+			l.log.Error("cannot start the item", "error", err)
+		}
+	}()
+	return nil
+}
+
+// Show opens a built-in screen, from the home screen or the Power menu.
+func (l *Launcher) Show(screen string) error {
+	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenSettings, screenApps, screenServer}, screen) {
+		return fmt.Errorf("unknown screen %q", screen)
+	}
+	l.setMenu(Menu{}, "")
+	l.setScreen(screen)
+	return nil
+}
+
+// SetOption changes a setting now, and for the next times if it can be saved.
+func (l *Launcher) SetOption(name, value string) error {
+	set := map[string]func(*config.Launcher){
+		"language": func(c *config.Launcher) { c.UI.Language = value },
+		"theme":    func(c *config.Launcher) { c.UI.Theme = value },
+		"layout":   func(c *config.Launcher) { c.UI.Layout = value },
+		"chat":     func(c *config.Launcher) { c.Twitch.Chat = value == "true" },
+	}[name]
+	if set == nil {
+		return fmt.Errorf("unknown option %q", name)
+	}
+	l.mu.Lock()
+	set(&l.cfg)
+	_ = l.save(name, func(c *config.Launcher) error { // shown as not saved
+		set(c)
+		return nil
+	})
+	l.mu.Unlock()
+	l.publish()
+	return nil
+}
+
+// save changes the file, and remembers whether it could. l.mu is held.
+func (l *Launcher) save(name string, change func(*config.Launcher) error) error {
+	// A change made elsewhere must still be noticed.
+	current := modified(l.configPath).Equal(l.configTime)
+	err := config.EditLauncher(l.configPath, change)
+	if delete(l.unsaved, name); err != nil {
+		l.unsaved[name] = true
+		l.log.Error("cannot save a setting", "option", name, "error", err)
+	}
+	if current {
+		l.configTime = modified(l.configPath)
+	}
+	return err
+}
+
+// SetAppHidden removes an application from the home screen, or puts it back.
+func (l *Launcher) SetAppHidden(id string, hidden bool) error {
+	set := func(list []config.App) []config.App {
+		list = slices.Clone(list) // others may be reading it
+		for i := range list {
+			if list[i].ID == id {
+				list[i].Hidden = hidden
+			}
+		}
+		return list
+	}
+	l.mu.Lock()
+	next := set(l.cfg.Apps)
+	if !slices.ContainsFunc(next, func(a config.App) bool { return !a.Hidden }) {
+		l.mu.Unlock()
+		return errors.New("at least one application must show")
+	}
+	l.cfg.Apps = next
+	_ = l.save("apps", func(c *config.Launcher) error {
+		c.Apps = set(c.Apps)
+		return nil
+	})
+	l.mu.Unlock()
+	l.publish()
+	return nil
+}
+
+// Answers of SetServer.
+const (
+	serverSaved       = ""
+	serverInvalid     = "invalid"
+	serverUnreachable = "unreachable"
+	serverUnsaved     = "unsaved"
+)
+
+// SetServer changes the address of the Jellyfin server and starts the launcher
+// again. Unless force is set, the server must answer.
+func (l *Launcher) SetServer(address string, force bool) string {
+	address, err := config.Server(address)
+	if err != nil {
+		return serverInvalid
+	}
+	if address != "" && !force && !jellyfin.Reachable(context.Background(), address) {
+		return serverUnreachable
+	}
+	l.mu.Lock()
+	err = l.save("server", func(c *config.Launcher) error {
+		c.Jellyfin.URL = address
+		return nil
+	})
+	l.mu.Unlock()
+	if err != nil {
+		return serverUnsaved
+	}
+	l.log.Info("the Jellyfin server changed, starting again")
+	l.quit(shell.ExitRestart)
+	return serverSaved
+}
+
+func modified(path string) time.Time {
+	info, err := os.Stat(path)
+	if err != nil {
+		return time.Time{}
+	}
+	return info.ModTime()
+}
+
+// configChanged reports whether another program, normally the configuration
+// window, changed the settings, and whether starting again disturbs nobody.
+func (l *Launcher) configChanged() bool {
+	l.mu.Lock()
+	changed := !modified(l.configPath).Equal(l.configTime)
+	l.mu.Unlock()
+	if !changed || !apps.InFront() || l.updating() {
+		return false
+	}
+	return !slices.ContainsFunc(l.apps.States(), func(s apps.State) bool {
+		return s.Status == apps.StatusRunning || s.Status == apps.StatusStarting
+	})
+}
+
+// SignOut forgets the account of a service.
+func (l *Launcher) SignOut(service string) error {
+	switch service {
+	case screenTwitch:
+		l.twitch.SignOut()
+	case screenJellyfin:
+		l.jellyfin.SignOut()
+	default:
+		return fmt.Errorf("unknown service %q", service)
+	}
+	return nil
+}
+
+// Alive is called regularly by the page; see watchdog.
+func (l *Launcher) Alive() {
+	l.alive.Store(true)
+	l.usable.Do(func() {
+		l.log.Info("home screen usable", "after", time.Since(l.started).String())
+		// Held until the program ends.
+		if _, err := bridgestate.Hold(update.Usable(update.Version)); err != nil {
+			l.log.Warn("an update would not notice that this version works", "error", err)
+		}
+	})
+}
+
+// ContinueUpdate checks for an update, or installs the one that is ready.
+func (l *Launcher) ContinueUpdate() { l.update.Continue() }
+
+// updating reports whether the programs are being replaced: nothing else may
+// start meanwhile.
+func (l *Launcher) updating() bool { return l.update.State().Status == update.StatusInstalling }
+
+// quiet reports whether an update would disturb nobody.
+func (l *Launcher) quiet() bool {
+	if !apps.InFront() || update.SinceInput() < time.Minute {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)
+	defer cancel()
+	playing, err := media.Playing(ctx)
+	return err == nil && playing == 0
+}
+
+// CloseScreen goes back to the home screen.
+func (l *Launcher) CloseScreen() { l.setScreen(screenHome) }
+
+func (l *Launcher) setScreen(screen string) {
+	l.mu.Lock()
+	changed := l.screen != screen
+	l.screen = screen
+	if changed { // under the lock, for the last screen to win
+		l.twitch.Leave()
+		l.jellyfin.Leave()
+		switch screen {
+		case screenTwitch:
+			l.twitch.Enter()
+		case screenJellyfin:
+			l.jellyfin.Enter()
+		}
+	}
+	l.mu.Unlock()
+	if !changed {
+		return
+	}
+	l.publish()
+}
+
+// leaveApp returns the application that can be brought back. The Twitch player
+// cannot: a live stream has nothing to resume, and would go on downloading.
+func (l *Launcher) leaveApp() (id string) {
+	l.mu.Lock()
+	l.stopPlay()
+	l.mu.Unlock()
+	id = l.apps.LeaveApp()
+	go l.apps.Close(playerID)
+	if id == playerID {
+		return ""
+	}
+	return id
+}
+
+// Cancel gives up on an application that is still starting.
+func (l *Launcher) Cancel() { l.leaveApp() }
+
+// goHome is what the Home button does.
+func (l *Launcher) goHome() {
+	l.setMenu(Menu{}, "")
+	l.leaveApp()
+	l.setScreen(screenHome)
+	l.showHome()
+	l.pause()
+	l.refreshItems()
+}
+
+// refreshItems shows how far the user got. The server learns it with a delay.
+func (l *Launcher) refreshItems() { time.AfterFunc(itemsDelay, l.jellyfin.Refresh) }
+
+// togglePower is what the Power button does.
+func (l *Launcher) togglePower() {
+	l.mu.Lock()
+	open := l.menu.Open
+	l.mu.Unlock()
+	if open {
+		l.CloseMenu()
+		return
+	}
+	l.setMenu(Menu{Open: true}, l.leaveApp())
+	l.showHome()
+	l.pause()
+}
+
+// CloseMenu goes back to where the menu was opened.
+func (l *Launcher) CloseMenu() {
+	returnTo := l.setMenu(Menu{}, "")
+	for _, state := range l.apps.States() {
+		// Not Open alone: it would start an application closed meanwhile.
+		if state.ID == returnTo && state.Status == apps.StatusRunning {
+			_ = l.apps.Open(returnTo)
+		}
+	}
+}
+
+// Power carries out a choice of the menu.
+func (l *Launcher) Power(action string) error {
+	l.log.Info("power menu", "action", action)
+	var err error
+	switch action {
+	case "sleep":
+		l.setMenu(Menu{}, "") // so that the PC wakes up on the home screen
+		if err = power.Sleep(); err == nil {
+			l.log.Info("awake")
+			l.showHome()
+		}
+	case "restart":
+		err = power.Restart()
+	case "shutdown":
+		err = power.ShutDown()
+	case "desktop":
+		l.quit(shell.ExitDesktop)
+	default:
+		return fmt.Errorf("unknown action %q", action)
+	}
+	if err != nil {
+		l.log.Error("power menu", "action", action, "error", err)
+		l.setMenu(Menu{Open: true, Failed: true}, "")
+	}
+	return nil
+}
+
+func (l *Launcher) setMenu(menu Menu, returnTo string) (previous string) {
+	l.mu.Lock()
+	previous, l.returnTo = l.returnTo, returnTo
+	changed := l.menu != menu
+	l.menu = menu
+	l.mu.Unlock()
+	if changed {
+		l.publish()
+	}
+	return previous
+}
+
+// pause does not wait, since an application can take a moment to answer.
+func (l *Launcher) pause() {
+	l.mu.Lock()
+	// An item just chosen may start playing only after the user has left.
+	starting := time.Since(l.playedAt) < playDelay
+	l.mu.Unlock()
+	go func() {
+		l.log.Info("left application", "paused", l.pauseNow())
+		if !starting {
+			return
+		}
+		for range latePauses {
+			time.Sleep(time.Second)
+			if !apps.InFront() {
+				return // back in an application
+			}
+			if paused := l.pauseNow(); paused > 0 {
+				l.log.Info("paused an item that started late", "paused", paused)
+			}
+		}
+	}()
+}
+
+func (l *Launcher) pauseNow() int {
+	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)
+	defer cancel()
+	paused, err := media.PausePlaying(ctx)
+	if err != nil {
+		l.log.Error("cannot pause playback", "error", err)
+	}
+	return paused
+}
+
+func (l *Launcher) publish() { l.emit(l.Snapshot()) }
+
+// checkHealth reports whether anything changed.
+func (l *Launcher) checkHealth() bool {
+	online, bridge := netstate.Online(), bridgestate.Held(bridgestate.Ready)
+	starting := time.Since(l.started) < startGrace
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	before := [2]bool{l.online.good, l.bridge.good}
+	l.online.update(online, starting)
+	l.bridge.update(bridge, starting)
+	return before != [2]bool{l.online.good, l.bridge.good}
+}
+
+// health is good until proven otherwise: a service that never worked gets some
+// time to start, one that worked before does not.
+type health struct{ good, worked bool }
+
+func (h *health) update(works, starting bool) {
+	h.worked = h.worked || works
+	h.good = works || (starting && !h.worked)
+}
+
+func (l *Launcher) watchHealth(ctx context.Context) {
+	ticker := time.NewTicker(healthInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if l.checkHealth() {
+				l.log.Info("health changed", "online", l.Snapshot().Online, "bridge", l.Snapshot().Bridge)
+				l.publish()
+			}
+			if l.configChanged() {
+				l.log.Info("the settings file changed, starting again")
+				l.quit(shell.ExitRestart)
+				return
+			}
+		}
+	}
+}

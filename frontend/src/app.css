@@ -1,0 +1,25 @@
+:root {
+  /* One 1080p pixel, whatever the resolution and the Windows scaling. */
+  --u: min(100vw / 1920, 100vh / 1080);
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font);
+  cursor: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,70 @@
+// Simulated programs for "npm run dev":
+// /setup.html?tracing&installed&old&user, ?result=restart|refused|bridge…
+// /config.html?broken&twitch&uninstall, ?boots=no-rescue|not-installed…
+import type { ConfigBackend, ConfigState, Refused, SetupBackend, SetupResult } from "./backend";
+
+const query = new URLSearchParams(location.search);
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+export const setup: SetupBackend = {
+  state: async () => ({
+    version: "1.0.0",
+    installed: query.has("installed"),
+    oldVersion: query.has("old"),
+    tracing: query.has("tracing"),
+    administrator: !query.has("user"),
+  }),
+  install: async () => {
+    await wait(1500);
+    return (query.get("result") ?? (query.has("tracing") ? "done" : "restart")) as SetupResult;
+  },
+  configure: async () => void (location.href = "/config.html"),
+  restart: async () => Promise.reject(new Error("simulated")),
+  close: async () => {},
+};
+
+const app = { exe: "", args: "", view: "", source: "", hidden: false };
+const state: ConfigState = {
+  settings: {
+    ui: { language: "fr", theme: "velvet", layout: "columns" },
+    server: "https://tv.example.com",
+    clientId: "",
+    chat: false,
+    apps: [
+      { ...app, id: "youtube", name: "YouTube", icon: "youtube", hue: 25, exe: "%LOCALAPPDATA%\\Programs\\VacuumTube\\VacuumTube.exe", args: "--fullscreen" },
+      { ...app, id: "jellyfin", name: "Jellyfin", icon: "jellyfin", hue: 295, exe: "%ProgramFiles%\\Jellyfin\\Jellyfin Media Player\\JellyfinMediaPlayer.exe", args: "--tv --fullscreen", source: "jellyfin" },
+      { ...app, id: "twitch", name: "Twitch", icon: "twitch", hue: 325, view: "twitch" },
+    ],
+    startup: [],
+  },
+  broken: query.has("broken"),
+  missing: ["youtube"],
+  version: "1.0.0",
+  builtInTwitch: query.has("twitch"),
+  installed: true,
+  boots: false,
+};
+
+export const config: ConfigBackend = {
+  state: async () => structuredClone(state),
+  save: async (settings) => {
+    await wait(200);
+    let refused: Refused = "";
+    if (settings.server.startsWith("http://")) refused = "server";
+    else if (/[^a-z0-9]/i.test(settings.clientId)) refused = "clientId";
+    else if (settings.apps.some(({ name }) => !name.trim()) || settings.apps.every(({ hidden }) => hidden)) refused = "apps";
+    return { refused, missing: state.missing };
+  },
+  checkServer: async (address) => {
+    await wait(1000);
+    return address.includes("example");
+  },
+  pickProgram: async () => "C:\\Program Files\\Kodi\\kodi.exe",
+  reset: async () => ({ ...structuredClone(state), broken: false }),
+  setBoots: async () => (query.get("boots") ?? "") as "",
+  uninstall: async () => {
+    await wait(1500);
+    return "done";
+  },
+  close: async () => {},
+};

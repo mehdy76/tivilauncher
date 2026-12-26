@@ -1,0 +1,250 @@
+// Command tivilauncher is the home screen: it launches the TV applications and takes
+// over again when they close or when Home is pressed. It must not be elevated.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"tivilauncher/frontend"
+	"tivilauncher/internal/apps"
+	"tivilauncher/internal/bridgestate"
+	"tivilauncher/internal/config"
+	"tivilauncher/internal/hotkey"
+	"tivilauncher/internal/logfile"
+	"tivilauncher/internal/remote"
+	"tivilauncher/internal/shell"
+)
+
+const (
+	instanceMutex = `Local\TiviLauncher`
+	logBytes      = 1 << 20
+	logBackups    = 3
+	quitTimeout   = 5 * time.Second
+	sourceTimeout = 2 * time.Second
+)
+
+func main() {
+	exitCode, err := run()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "tivilauncher:", err)
+		exitCode = max(exitCode, 1)
+	}
+	exit(exitCode)
+}
+
+// exit ends the program with a code that tivilauncher-shell reads.
+func exit(code int) {
+	if code == shell.ExitRestart && !bridgestate.Held(shell.Instance) {
+		// Nobody else would start it again.
+		if exe, err := os.Executable(); err == nil {
+			_ = exec.Command(exe, append(os.Args[1:], "--wait")...).Start()
+		}
+	}
+	os.Exit(code)
+}
+
+// run returns the exit code that the user's choice asks for.
+func run() (exitCode int, err error) {
+	configPath := flag.String("config", "", `configuration file (default: %APPDATA%\TiviLauncher\launcher.json, if any)`)
+	windowed := flag.Bool("windowed", false, "show a normal window, for development")
+	wait := flag.Bool("wait", false, "wait for the previous launcher to end")
+	flag.Parse()
+
+	release, err := bridgestate.Hold(instanceMutex)
+	for deadline := time.Now().Add(2 * quitTimeout); *wait && errors.Is(err, bridgestate.ErrHeld) && time.Now().Before(deadline); {
+		time.Sleep(100 * time.Millisecond)
+		release, err = bridgestate.Hold(instanceMutex)
+	}
+	if errors.Is(err, bridgestate.ErrHeld) {
+		return 0, errors.New("already running")
+	}
+	if err != nil {
+		return 0, err
+	}
+	defer release()
+
+	moveError := config.MoveOldFiles()
+	local, err := os.UserCacheDir() // %LOCALAPPDATA%
+	if err != nil {
+		return 0, err
+	}
+	dataDir := filepath.Join(local, "TiviLauncher")
+	file, err := logfile.Open(filepath.Join(dataDir, "logs", "tivilauncher.log"), logBytes, logBackups)
+	if err != nil {
+		return 0, err
+	}
+	defer file.Close()
+	log := slog.New(slog.NewJSONHandler(file, nil))
+	if moveError != nil {
+		log.Error("the settings of TvShell, the former name, were not all moved", "error", moveError)
+	}
+	// Wails logs every request at the information level.
+	wailsLog := slog.New(slog.NewJSONHandler(file, &slog.HandlerOptions{Level: slog.LevelWarn}))
+
+	explicit := *configPath != ""
+	if !explicit {
+		if *configPath, err = config.LauncherPath(); err != nil {
+			return 0, err
+		}
+	}
+	cfg, configError := loadConfig(*configPath, explicit, log)
+	exe, err := os.Executable()
+	if err != nil {
+		return 0, err
+	}
+	launcher := newLauncher(cfg, configError, paths{config: *configPath, programs: filepath.Dir(exe), data: dataDir}, log)
+	exitCode, err = runApp(launcher, log, wailsLog, filepath.Join(dataDir, "webview"), *windowed)
+	if err != nil {
+		log.Error("launcher exited", "error", err)
+	}
+	return exitCode, err
+}
+
+func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, windowed bool) (exitCode int, err error) {
+	dist, err := fs.Sub(frontend.Dist, "dist")
+	if err != nil {
+		return 0, err
+	}
+	app := application.New(application.Options{
+		Name:     "TiviLauncher",
+		Logger:   wailsLog,
+		Services: []application.Service{application.NewService(launcher)},
+		Assets:   application.AssetOptions{Handler: application.AssetFileServerFS(dist)},
+		Windows:  application.WindowsOptions{WebviewUserDataPath: webviewDir},
+	})
+	options := application.WebviewWindowOptions{
+		Name:                       "home",
+		Title:                      "TiviLauncher",
+		URL:                        "/",
+		Width:                      1280,
+		Height:                     720,
+		BackgroundColour:           application.NewRGB(6, 4, 9),
+		DefaultContextMenuDisabled: true,
+	}
+	if !windowed {
+		options.Frameless = true
+		options.StartState = application.WindowStateFullscreen
+	}
+	home := app.Window.NewWithOptions(options)
+
+	launcher.emit = func(s Snapshot) { app.Event.Emit("snapshot", s) }
+	cover := func() {
+		if windowed {
+			return
+		}
+		if err := apps.Cover(uintptr(home.NativeWindow())); err != nil {
+			log.Warn("home screen does not fill the screen", "error", err)
+		}
+	}
+	home.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) { cover() })
+	launcher.showHome = func() {
+		app.Event.Emit("home") // wakes a dimmed page, which already has the focus
+		home.Show()
+		cover()      // the resolution may have changed meanwhile
+		home.Focus() // gives the keyboard to the page
+		if err := apps.Focus(uintptr(home.NativeWindow())); err != nil {
+			log.Warn("home screen not in front", "error", err)
+		}
+	}
+
+	launcher.quit = func(code int) {
+		exitCode = code
+		// A launcher stuck while closing is a black screen.
+		time.AfterFunc(quitTimeout, func() { exit(code) })
+		app.Quit()
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go launcher.watchHealth(ctx)
+	go launcher.update.Run(ctx)
+	go launcher.watchPage(ctx, home, func() { app.Event.Emit("ping") })
+	sourcesDone := make(chan struct{})
+	go func() {
+		var sources sync.WaitGroup
+		sources.Go(func() { launcher.twitch.Run(ctx) })
+		sources.Go(func() { launcher.jellyfin.Run(ctx) })
+		sources.Wait()
+		close(sourcesDone)
+	}()
+
+	// Sent by the bridge. Without them the launcher still works.
+	const homeKey, powerKey = uint32(remote.KeyF24), uint32(remote.KeyF23)
+	// Never stopped: a key pressed while closing waits for a window that is gone,
+	// and stopping would wait for that key. Windows frees them on exit.
+	_, err = hotkey.Listen([]uint32{homeKey, powerKey}, hotkey.Once, func(key uint32) {
+		if launcher.updating() {
+			return
+		}
+		if key == homeKey {
+			launcher.goHome()
+		} else {
+			launcher.togglePower()
+		}
+	})
+	if err != nil {
+		log.Error("the Home and Power buttons will not work", "error", err)
+	}
+	log.Info("launcher running", "language", launcher.cfg.UI.Language, "theme", launcher.cfg.UI.Theme, "layout", launcher.cfg.UI.Layout)
+	err = app.Run()
+	// It may be saving a session that Twitch has just renewed.
+	cancel()
+	select {
+	case <-sourcesDone:
+	case <-time.After(sourceTimeout):
+		log.Warn("a service is still busy")
+	}
+	return exitCode, err
+}
+
+// watchPage reloads a home screen that hangs, then starts over.
+func (l *Launcher) watchPage(ctx context.Context, home *application.WebviewWindow, ping func()) {
+	ticker := time.NewTicker(watchdogInterval)
+	defer ticker.Stop()
+	var w watchdog
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		// Asked from here: Windows slows down the timers of a page when the screen
+		// is off.
+		go ping() // may hang as well
+		switch w.tick(apps.InFront(), l.alive.Swap(false)) {
+		case rescueReload:
+			l.log.Error("the home screen hangs, reloading it")
+			go home.Reload() // may hang as well
+		case rescueRestart:
+			l.log.Error("the home screen still hangs, giving up")
+			os.Exit(shell.ExitHung) // applications go with it
+		}
+	}
+}
+
+// loadConfig never fails: a TV must start even with broken settings. It reports
+// whether the defaults replaced an invalid file, which the home screen shows.
+func loadConfig(path string, explicit bool, log *slog.Logger) (cfg config.Launcher, invalid bool) {
+	cfg, err := config.LoadLauncher(path)
+	if err == nil {
+		return cfg, false
+	}
+	if errors.Is(err, fs.ErrNotExist) && !explicit {
+		return config.DefaultLauncher(), false
+	}
+	log.Error("invalid configuration, using defaults", "error", err)
+	return config.DefaultLauncher(), true
+}

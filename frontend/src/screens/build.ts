@@ -1,0 +1,216 @@
+import type { Messages } from "../i18n";
+import type { KeyPlace } from "./keyboard";
+import type { Hint, Item, JellyfinView, KeyboardView, Panel, ScreenView, SettingsView, Snapshot, Stream, Tile, TwitchView } from "../types";
+
+export function streamTile({ login, name, title, game, viewers, thumbnail }: Stream, t: Messages): Tile {
+  const compact = new Intl.NumberFormat(t.locale, { notation: "compact", maximumFractionDigits: 1 });
+  const audience = t.twitch.viewers(viewers, compact.format(viewers));
+  return { id: login, name, title, details: join(audience, game), image: thumbnail, progress: 0 };
+}
+
+export function itemTile({ id, title, subtitle, season, episode, year, minutes, progress, image }: Item, t: Messages): Tile {
+  const number = subtitle && episode ? t.jellyfin.episode(season, episode) : "";
+  const left = minutes > 0 ? t.jellyfin.left(minutes) : "";
+  return {
+    id,
+    name: title,
+    title: "",
+    // Time left matters more than the name of the episode, and both rarely fit.
+    details: join(number, left || subtitle || (year ? String(year) : "")),
+    image,
+    progress,
+  };
+}
+
+const join = (...parts: string[]): string => parts.filter(Boolean).join(" · ");
+
+/** Words that every service has for the same situations. */
+type ServiceText = Record<
+  | `${"signIn" | "setup" | "refused" | "offline"}${"Title" | "Text"}`
+  | "loading",
+  string
+>;
+
+/** What to show when a service has no content to show, if it is not its fault. */
+function statusPanel(source: { status: string; code: string; url: string }, site: string, text: ServiceText, back: Hint): Panel | undefined {
+  switch (source.status) {
+    case "code": {
+      const code = { value: source.code, url: source.url, site };
+      return { title: text.signInTitle, text: text.signInText, code, action: back };
+    }
+    case "ready":
+      return undefined;
+    case "unconfigured":
+      return { title: text.setupTitle, text: text.setupText, action: back };
+    case "refused":
+      return { title: text.refusedTitle, text: text.refusedText, action: back };
+    case "offline":
+      return { title: text.offlineTitle, text: text.offlineText, busy: true, action: back };
+    default:
+      return { title: text.loading, text: "", busy: true, action: back };
+  }
+}
+
+const toHome = (t: Messages): Hint => ({ button: t.back, label: t.home });
+
+function startingPanel(name: string, t: Messages): Panel {
+  return { title: name, text: t.starting(name), busy: true, action: { button: t.back, label: t.cancel } };
+}
+
+export function buildTwitch({ twitch, apps }: Snapshot, focused: number, t: Messages): TwitchView {
+  const text = t.twitch;
+  const app = apps.find(({ view }) => view === "twitch");
+  const view = { title: app?.name ?? "Twitch", hue: app?.hue ?? 0, note: "", tiles: [], focused };
+  const { player } = twitch;
+  const streams = twitch.items ?? [];
+  if (player.status === "starting") {
+    const name = streams.find((stream) => stream.login === player.channel)?.name ?? player.channel;
+    return { ...view, panel: startingPanel(name, t) };
+  }
+  if (streams.length === 0) {
+    const nobody = { title: text.nobody, text: text.nobodyText, action: toHome(t) };
+    return { ...view, panel: statusPanel(twitch, "twitch.tv/activate", text, toHome(t)) ?? nobody };
+  }
+  const failed = player.status === "error" ? t.errors[player.reason || "launch-failed"]("Twitch") : "";
+  return {
+    ...view,
+    note: failed || (twitch.status === "offline" ? text.stale : ""),
+    tiles: streams.map((stream) => streamTile(stream, t)),
+  };
+}
+
+export function buildJellyfin({ jellyfin, apps }: Snapshot, row: number, focused: number[], t: Messages): JellyfinView {
+  const text = t.jellyfin;
+  const app = apps.find(({ source }) => source === "jellyfin");
+  const name = app?.name ?? "Jellyfin";
+  const all = [
+    { title: text.resume, empty: text.noResume, items: jellyfin.items.resume ?? [] },
+    { title: text.latest, empty: text.noLatest, items: jellyfin.items.latest ?? [] },
+  ].map(({ title, empty, items }, i) => ({
+    title,
+    empty,
+    tiles: items.map((item) => itemTile(item, t)),
+    focused: focused[i] ?? 0,
+  }));
+  // An empty row must not push the other one down.
+  const rows = [...all].sort((a, b) => Number(b.tiles.length > 0) - Number(a.tiles.length > 0));
+  const view = { title: name, hue: app?.hue ?? 0, note: "", rows, row: Math.max(0, rows.indexOf(all[row]!)) };
+  if (app?.status === "starting") return { ...view, panel: startingPanel(name, t) };
+  if (rows.every(({ tiles }) => tiles.length === 0)) {
+    const site = jellyfin.url.replace(/^https?:\/\//, "").replace(/\/web\/.*$/, "");
+    const nothing = { title: text.nothing, text: text.nothingText, action: toHome(t) };
+    return { ...view, panel: statusPanel(jellyfin, site, text, toHome(t)) ?? nothing };
+  }
+  const failed = app?.status === "error" ? t.errors[app.reason || "launch-failed"](name) : "";
+  return { ...view, note: failed || (jellyfin.status === "offline" ? text.stale : "") };
+}
+
+/** Which applications the home screen shows. */
+export function buildApps({ settings }: Snapshot, focused: number, t: Messages): SettingsView {
+  const text = t.settings;
+  return {
+    title: text.apps,
+    hue: 250,
+    note: settings.unsaved ? text.unsaved : "",
+    items: settings.apps.map(({ id, name, hidden, installed }) => {
+      const state = hidden ? text.hidden : text.shown;
+      return { id, label: name, value: installed ? state : `${state}, ${text.missing}`, choice: true };
+    }),
+    focused,
+  };
+}
+
+export type ServerState = keyof Messages["keyboard"]["states"];
+
+export function buildServer(value: string, place: KeyPlace, state: ServerState, t: Messages): KeyboardView {
+  const { placeholder, erase, done, states } = t.keyboard;
+  const alert = state !== "" && state !== "checking";
+  return { title: t.settings.server, hue: 250, note: "", value, placeholder, place, message: states[state], alert, erase, done };
+}
+
+/** Shown over everything while the programs are replaced. */
+export function buildUpdating({ update }: Snapshot, t: Messages): ScreenView {
+  const panel = { title: t.updating.title(update.available), text: t.updating.text, busy: true };
+  return { title: "TiviLauncher", hue: 250, note: "", panel };
+}
+
+/** What can be chosen, from the registries of the interface. */
+export interface Choices {
+  language: Record<string, string>;
+  theme: string[];
+  layout: string[];
+}
+
+/** An "account" setting signs in or out; the others go through a list of values. */
+export type Setting =
+  | { id: "language" | "theme" | "layout" | "chat"; values: string[]; value: string }
+  | { id: "twitch" | "jellyfin"; account: "unconfigured" | "in" | "out" }
+  | { id: "update"; next: "" | "check" | "install" }
+  | { id: "apps" | "server"; screen: "apps" | "server" };
+
+export function settingsOf({ ui, settings, twitch, jellyfin, update }: Snapshot, choices: Choices): Setting[] {
+  const account = (status: string) =>
+    status === "unconfigured" ? status : ["ready", "offline", "loading"].includes(status) ? "in" : "out";
+  const installable = update.status === "ready" || update.status === "failed";
+  const checkable = update.status === "current" || update.status === "offline";
+  return [
+    { id: "language", values: Object.keys(choices.language), value: ui.language },
+    { id: "theme", values: choices.theme, value: ui.theme },
+    { id: "layout", values: choices.layout, value: ui.layout },
+    { id: "apps", screen: "apps" },
+    { id: "twitch", account: account(twitch.status) },
+    { id: "chat", values: ["false", "true"], value: String(settings.chat) },
+    { id: "server", screen: "server" },
+    { id: "jellyfin", account: account(jellyfin.status) },
+    { id: "update", next: installable ? "install" : checkable ? "check" : "" },
+  ];
+}
+
+/** The value after or before the current one. An unknown one gives the first. */
+export function step(values: string[], value: string, by: 1 | -1): string {
+  const index = values.indexOf(value);
+  return values[index < 0 ? 0 : (index + by + values.length) % values.length]!;
+}
+
+export function buildSettings(snapshot: Snapshot, choices: Choices, focused: number, confirming: boolean, t: Messages): SettingsView {
+  const text = t.settings;
+  const { update } = snapshot;
+  const { apps, server } = snapshot.settings;
+  const word = (setting: Setting): string => {
+    if (setting.id === "apps") return text.appCount(apps.filter(({ hidden }) => !hidden).length, apps.length);
+    if (setting.id === "server") return server.replace(/^https:\/\//, "") || text.noServer;
+    if ("next" in setting) return text.updateState[update.status](update.current, update.available);
+    if ("screen" in setting) return "";
+    if ("account" in setting) {
+      if (setting.account === "in") return text.signedIn;
+      return setting.account === "out" ? text.signedOut : text.unconfigured;
+    }
+    if (setting.id === "language") return choices.language[setting.value] ?? setting.value;
+    if (setting.id === "chat") return setting.value === "true" ? text.yes : text.no;
+    return text.names[setting.value] ?? setting.value;
+  };
+  const action = (setting: Setting): Hint | undefined => {
+    if ("screen" in setting) return { button: t.ok, label: text.change };
+    // A failure must be read before it is tried again.
+    if ("next" in setting) {
+      if (!setting.next) return undefined;
+      return { button: t.ok, label: setting.next === "install" ? text.install(update.available) : text.check };
+    }
+    if (!("account" in setting) || setting.account === "unconfigured") return undefined;
+    const label = setting.account === "out" ? text.signIn : confirming ? text.confirm : text.signOut;
+    return { button: t.ok, label };
+  };
+  return {
+    title: text.title,
+    hue: 250, // of no application, and not the red of an error
+    note: snapshot.settings.unsaved ? text.unsaved : "",
+    items: settingsOf(snapshot, choices).map((setting, i) => ({
+      id: setting.id,
+      label: text[setting.id],
+      value: word(setting),
+      choice: "values" in setting,
+      action: i === focused ? action(setting) : undefined,
+    })),
+    focused,
+  };
+}

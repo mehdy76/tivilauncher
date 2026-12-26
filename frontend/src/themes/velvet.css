@@ -1,0 +1,18 @@
+/* Each source owns a field of deep, saturated colour, like a lit stage curtain. */
+[data-theme="velvet"] {
+  --font: "Schibsted Grotesk Variable", "Segoe UI", sans-serif;
+  --ground: oklch(0.1 0.012 300);
+  --ink: oklch(0.95 0.012 90);
+  --ink-soft: oklch(0.78 0.02 90);
+  --alert: oklch(0.85 0.14 80);
+
+  /* Lightness and chroma of a source's field, at rest and focused. Layouts
+     combine them with the hue that the configuration gives to each source. */
+  --rest-l: 0.19;
+  --rest-c: 0.055;
+  --lit-l: 0.38;
+  --lit-c: 0.135;
+  /* The key cap that tells what OK does. */
+  --key: var(--ink);
+  --key-ink: oklch(0.2 0.03 300);
+}

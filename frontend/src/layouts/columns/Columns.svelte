@@ -1,0 +1,249 @@
+<script lang="ts">
+  import ActionHint from "../../ActionHint.svelte";
+  import AlertIcon from "../../AlertIcon.svelte";
+  import AppIcon from "../../AppIcon.svelte";
+  import Preview from "../../Preview.svelte";
+  import StatusBar from "../../StatusBar.svelte";
+  import type { HomeView } from "../../types";
+  import { edges, nameSizes, padding } from "./geometry";
+
+  let { view }: { view: HomeView } = $props();
+
+  const count = $derived(view.cards.length);
+  // The door of the source being opened slides over the whole screen.
+  const opening = $derived(view.cards[view.focused]?.status === "starting");
+  const names = $derived(nameSizes(view.cards.map((card) => nameWidth(card.name)), view.focused));
+  const lefts = $derived(edges(count, view.focused, opening));
+
+  // Everything moves up together, or the names would not line up.
+  const rich = $derived(view.cards.some((card) => card.preview));
+
+  const canvas = document.createElement("canvas").getContext("2d")!;
+
+  /** Full width of a name in 1080p pixels, letter spacing ignored to stay on the safe side. */
+  function nameWidth(name: string): number {
+    canvas.font = `700 148px ${getComputedStyle(document.documentElement).getPropertyValue("--font")}`;
+    return canvas.measureText(name).width;
+  }
+</script>
+
+<main class={{ rich }}>
+  {#each view.cards as card, i (card.id)}
+    <section
+      class={{ focused: i === view.focused }}
+      aria-current={i === view.focused}
+      style:--hue={card.hue}
+      style:--x={lefts[i]}
+      style:--pad={padding(count, i)}
+      style:--dx={opening && i === view.focused ? padding(count, 0) - padding(count, i) : 0}
+      style:--name-scale={names[i]?.scale}
+      style:--name-room={names[i]?.room}
+    >
+      <div class="light"></div>
+      <div class="content">
+        <div class="mark"><AppIcon icon={card.icon} name={card.name} /></div>
+        <h2>{card.name}</h2>
+        <div class="details">
+          {#if card.message}<p class={{ error: card.status === "error" }}>{card.message}</p>{/if}
+          {#if card.status === "starting"}<div class="progress"><span></span></div>{/if}
+          <div class="hints">
+            <ActionHint action={card.action} />
+            {#if card.more}<ActionHint action={card.more} />{/if}
+          </div>
+        </div>
+      </div>
+      {#if card.preview}<div class="preview"><Preview preview={card.preview} /></div>{/if}
+      {#if card.badge}
+        <p class={["badge", { error: card.status === "error" }]}>
+          {#if card.status === "error"}<AlertIcon />{/if}
+          {card.badge}
+        </p>
+      {/if}
+    </section>
+  {/each}
+  <StatusBar {view} />
+</main>
+
+<style>
+  main {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    --move: 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  section {
+    position: absolute;
+    inset: 0;
+    background: oklch(var(--rest-l) var(--rest-c) var(--hue));
+    box-shadow: calc(-18 * var(--u)) 0 calc(50 * var(--u)) oklch(0 0 0 / 0.45);
+    transform: translateX(calc(var(--x) * 100%));
+    transition: transform var(--move);
+  }
+
+  .light {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      165deg,
+      oklch(var(--lit-l) var(--lit-c) var(--hue)),
+      oklch(calc(var(--lit-l) * 0.72) var(--lit-c) var(--hue)) 85%
+    );
+    opacity: 0;
+    transition: opacity var(--move);
+  }
+
+  .focused .light {
+    opacity: 1;
+  }
+
+  .content {
+    position: absolute;
+    left: calc(var(--pad) * var(--u));
+    top: calc(300 * var(--u));
+    width: calc(1060 * var(--u));
+  }
+
+  .content,
+  .badge {
+    transform: translate(calc(var(--dx) * var(--u)), var(--lift, 0px));
+    transition:
+      transform var(--move),
+      opacity var(--move);
+  }
+
+  .rich {
+    --lift: calc(-120 * var(--u));
+  }
+
+  .hints {
+    display: flex;
+    gap: calc(48 * var(--u));
+  }
+
+  .preview {
+    position: absolute;
+    left: calc(var(--pad) * var(--u));
+    bottom: calc(54 * var(--u));
+    width: calc(var(--name-room) * var(--name-scale) * var(--u));
+    opacity: 0;
+    transition: opacity var(--move);
+  }
+
+  .focused .preview {
+    opacity: 1;
+  }
+
+  .mark {
+    width: calc(150 * var(--u));
+    height: calc(150 * var(--u));
+    color: var(--ink-soft);
+    transform: scale(0.6);
+    transform-origin: left bottom;
+    transition: transform var(--move);
+  }
+
+  h2 {
+    margin: calc(34 * var(--u)) 0 0;
+    color: var(--ink-soft);
+    font-size: calc(148 * var(--u));
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1;
+    max-width: calc(var(--name-room) * var(--u));
+    padding-bottom: 0.2em; /* or the ellipsis would clip descenders */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transform: scale(var(--name-scale));
+    transform-origin: left top;
+    transition: transform var(--move);
+  }
+
+  .focused .mark,
+  .focused h2 {
+    color: var(--ink);
+  }
+
+  .focused .mark {
+    transform: none;
+  }
+
+  .details {
+    display: grid;
+    justify-items: start;
+    gap: calc(34 * var(--u));
+    margin-top: calc(18 * var(--u));
+    opacity: 0;
+    transition: opacity var(--move);
+  }
+
+  .focused .details {
+    opacity: 1;
+  }
+
+  .details p {
+    max-width: 30ch;
+    margin: 0;
+    font-size: calc(40 * var(--u));
+    font-weight: 500;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+
+  /* At rest there is only room for a short reminder, under the name. */
+  .badge {
+    position: absolute;
+    left: calc(var(--pad) * var(--u));
+    top: calc((494 + 177 * var(--name-scale)) * var(--u));
+    display: flex;
+    align-items: center;
+    gap: calc(12 * var(--u));
+    margin: 0;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    font-size: calc(30 * var(--u));
+    line-height: 1.3;
+  }
+
+  .focused .badge {
+    opacity: 0;
+  }
+
+  .error {
+    color: var(--alert);
+  }
+
+  .progress {
+    width: calc(420 * var(--u));
+    height: calc(6 * var(--u));
+    border-radius: calc(3 * var(--u));
+    background: oklch(1 0 0 / 0.18);
+    overflow: hidden;
+  }
+
+  .progress span {
+    display: block;
+    width: 35%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--ink);
+    animation: slide 1.4s ease-in-out infinite;
+  }
+
+  /* A bar that does not move would look stuck; the text is enough. */
+  @media (prefers-reduced-motion: reduce) {
+    .progress {
+      display: none;
+    }
+  }
+
+  @keyframes slide {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(290%);
+    }
+  }
+</style>

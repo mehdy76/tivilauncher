@@ -1,0 +1,65 @@
+package main
+
+import (
+	"crypto/rand"
+	"crypto/subtle"
+	"io/fs"
+	"net"
+	"net/http"
+	"net/url"
+	"time"
+)
+
+// Twitch only accepts to be embedded in a page from a named host, "localhost"
+// here, so the page comes from a server that only this PC can reach.
+type server struct {
+	host  string // host and port, as the browser writes them
+	token string // proves that a request comes from our own page
+	close func()
+	files http.Handler
+}
+
+// The page runs a script from Twitch: nothing else may load.
+const policy = "default-src 'none'; script-src 'self' https://player.twitch.tv; " +
+	"style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; " +
+	"frame-src https://player.twitch.tv https://www.twitch.tv; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+// serve starts the server and returns the address of the page.
+func serve(dist fs.FS, page url.Values, closeWindow func()) (address string, err error) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return "", err
+	}
+	_, port, err := net.SplitHostPort(listener.Addr().String())
+	if err != nil {
+		return "", err
+	}
+	s := &server{host: "localhost:" + port, token: rand.Text(), close: closeWindow, files: http.FileServerFS(dist)}
+	page.Set("token", s.token)
+	httpServer := &http.Server{Handler: s, ReadHeaderTimeout: 5 * time.Second}
+	go func() { _ = httpServer.Serve(listener) }()
+	return "http://" + s.host + "/player.html?" + page.Encode(), nil
+}
+
+func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// Another site could point its own name at this server.
+	if r.Host != s.host {
+		http.Error(w, "unknown host", http.StatusForbidden)
+		return
+	}
+	if r.URL.Path == "/close" {
+		if r.Method != http.MethodPost || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Token")), []byte(s.token)) != 1 {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		s.close()
+		return
+	}
+	w.Header().Set("Content-Security-Policy", policy)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	// Twitch checks which site embeds it, but needs no more than its name: the
+	// address holds the token.
+	w.Header().Set("Referrer-Policy", "origin")
+	s.files.ServeHTTP(w, r)
+}

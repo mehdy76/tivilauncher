@@ -1,0 +1,19 @@
+{
+  "source": "reference/remote-probe.log, captured with reference/Probe-Remote.ps1. The log holds the 8-byte reports, not whole frames: the tests rebuild the L2CAP/ATT header around these captured reports.",
+  "vendor_id": "2717",
+  "product_id": "32B2",
+  "handle": 48,
+  "buttons": [
+    {"name": "ok", "press": "0000280000000000", "release": "0000000000000000", "wrong_key": {"name": "right", "vk": 39}},
+    {"name": "mic", "press": "00003e0000000000", "release": "0000000000000000", "wrong_key": {"name": "apps", "vk": 93}},
+    {"name": "home", "press": "00004a0000000000", "release": "0000000000000000", "wrong_key": {"name": "f22", "vk": 133}},
+    {"name": "right", "press": "00004f0000000000", "release": "0000000000000000", "wrong_key": null},
+    {"name": "left", "press": "0000500000000000", "release": "0000000000000000", "wrong_key": null},
+    {"name": "down", "press": "0000510000000000", "release": "0000000000000000", "wrong_key": null},
+    {"name": "up", "press": "0000520000000000", "release": "0000000000000000", "wrong_key": null},
+    {"name": "power", "press": "0000660000000000", "release": "0000000000000000", "wrong_key": null},
+    {"name": "volume-up", "press": "0000800000000000", "release": "0000000000000000", "wrong_key": null},
+    {"name": "volume-down", "press": "0000810000000000", "release": "0000000000000000", "wrong_key": null},
+    {"name": "back", "press": "0000f10000000000", "release": "0000000000000000", "wrong_key": null}
+  ]
+}

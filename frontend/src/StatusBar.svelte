@@ -1,0 +1,55 @@
+<script lang="ts">
+  import AlertIcon from "./AlertIcon.svelte";
+  import type { HomeView } from "./types";
+
+  let { view }: { view: HomeView } = $props();
+</script>
+
+<div class="bar">
+  <ul role="status">
+    {#each view.alerts as alert (alert)}
+      <li>
+        <AlertIcon />
+        {alert}
+      </li>
+    {/each}
+  </ul>
+  <time>{view.clock}</time>
+</div>
+
+<style>
+  .bar {
+    position: absolute;
+    z-index: 100;
+    top: calc(54 * var(--u));
+    right: calc(96 * var(--u));
+    display: flex;
+    align-items: flex-start;
+    gap: calc(56 * var(--u));
+  }
+
+  ul {
+    display: grid;
+    gap: calc(10 * var(--u));
+    margin: 0;
+    padding: calc(5 * var(--u)) 0 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: calc(14 * var(--u));
+    color: var(--alert);
+    font-size: calc(28 * var(--u));
+    font-weight: 500;
+  }
+
+  time {
+    color: var(--ink-soft);
+    font-size: calc(44 * var(--u));
+    font-weight: 500;
+    line-height: 1;
+  }
+</style>

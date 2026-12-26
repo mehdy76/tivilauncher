@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>TiviLauncher</title>
+    <style>
+      html {
+        background: #060409;
+      }
+      #splash {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Shown until the home screen is ready: brand/trame/rideau-4k.svg and the symbol.
+         In the page itself, to need nothing else. main.ts removes it. -->
+    <svg id="splash" viewBox="0 0 3840 2160" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+      <linearGradient id="r" x1="0" y1="0" x2=".3" y2="1">
+      <stop stop-color="#613897"/>
+      <stop offset="1" stop-color="#301253"/>
+      </linearGradient>
+      </defs>
+      <rect width="3840" height="2160" fill="#040306"/>
+      <path transform="translate(0 0)" fill="#280707" d="M0 0H330V1250C307 1097 178 990 0 967Z"/>
+      <path transform="translate(360 0)" fill="#400c0c" d="M0 0H250V1640C232 1524 135 1443 0 1426Z"/>
+      <path transform="translate(640 0)" fill="#23081b" d="M0 0H420V980C391 786 227 649 0 620Z"/>
+      <path transform="translate(1090 0)" fill="#400c0c" d="M0 0H300V1480C279 1341 162 1243 0 1223Z"/>
+      <path transform="translate(1420 0)" fill="#2e194b" d="M0 0H360V1900C335 1733 194 1616 0 1591Z"/>
+      <rect x="1810" width="760" height="2160" fill="url(#r)"/>
+      <path transform="translate(2960 0) scale(-1 1)" fill="#390e2d" d="M0 0H360V1900C335 1733 194 1616 0 1591Z"/>
+      <path transform="translate(3290 0) scale(-1 1)" fill="#2e194b" d="M0 0H300V1360C279 1221 162 1123 0 1103Z"/>
+      <path transform="translate(3560 0) scale(-1 1)" fill="#23081b" d="M0 0H240V1720C223 1609 130 1531 0 1514Z"/>
+      <path transform="translate(3840 0) scale(-1 1)" fill="#280707" d="M0 0H250V1080C232 964 135 883 0 866Z"/>
+      <g transform="translate(2010 900) scale(3.6)"><path fill="#f1eee6" d="M0 0H28V58C26 45 15 36 0 34Z"/><path fill="#f1eee6" d="M33 0H67V100H33Z"/><path fill="#f1eee6" d="M72 0H100V34C85 36 74 45 72 58Z"/></g>
+    </svg>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

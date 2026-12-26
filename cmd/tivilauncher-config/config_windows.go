@@ -1,0 +1,327 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"golang.org/x/sys/windows"
+
+	"tivilauncher/internal/apps"
+	"tivilauncher/internal/config"
+	"tivilauncher/internal/elevate"
+	"tivilauncher/internal/jellyfin"
+	"tivilauncher/internal/programs"
+	"tivilauncher/internal/setup"
+	"tivilauncher/internal/shell"
+	"tivilauncher/internal/twitch"
+	"tivilauncher/internal/update"
+)
+
+// Config is what the page can do.
+type Config struct {
+	path   string
+	window *application.WebviewWindow
+
+	mu   sync.Mutex // held while the file is read or written
+	last Settings   // what the page and the file last agreed on
+}
+
+// Settings are those that the page edits.
+type Settings struct {
+	UI       config.UI `json:"ui"`
+	Server   string    `json:"server"`
+	ClientID string    `json:"clientId"`
+	Chat     bool      `json:"chat"`
+	Apps     []App     `json:"apps"`
+	Startup  []Program `json:"startup"`
+}
+
+// App is an application, with its arguments on one line.
+type App struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Exe    string `json:"exe"`
+	Args   string `json:"args"`
+	View   string `json:"view"`
+	Source string `json:"source"`
+	Icon   string `json:"icon"`
+	Hue    int    `json:"hue"`
+	Hidden bool   `json:"hidden"`
+}
+
+// Program is a program to start with the launcher.
+type Program struct {
+	Exe  string `json:"exe"`
+	Args string `json:"args"`
+}
+
+// State is everything that the page shows.
+type State struct {
+	Settings Settings `json:"settings"`
+	Broken   bool     `json:"broken"` // the file cannot be read, these are the defaults
+	Missing  []string `json:"missing"`
+	Version  string   `json:"version"`
+	// BuiltInTwitch tells that no identifier is needed.
+	BuiltInTwitch bool `json:"builtInTwitch"`
+	Installed     bool `json:"installed"`
+	Boots         bool `json:"boots"` // this account starts on the launcher
+}
+
+// State reads it.
+func (c *Config) State() State {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	l, err := config.LoadLauncher(c.path)
+	broken := err != nil && !errors.Is(err, fs.ErrNotExist)
+	if err != nil {
+		l = config.DefaultLauncher()
+	}
+	settings := fromLauncher(l)
+	c.last = settings
+	boots, _ := shell.Enabled()
+	return State{
+		Settings: settings, Broken: broken, Missing: missing(settings), Version: update.Version,
+		BuiltInTwitch: twitch.BuiltInClientID != "", Installed: installed(), Boots: boots,
+	}
+}
+
+func fromLauncher(l config.Launcher) Settings {
+	s := Settings{
+		UI: l.UI, Server: l.Jellyfin.URL, ClientID: l.Twitch.ClientID, Chat: l.Twitch.Chat,
+		Apps: []App{}, Startup: []Program{}, // never null for the page
+	}
+	for _, a := range l.Apps {
+		s.Apps = append(s.Apps, App{
+			ID: a.ID, Name: a.Name, Exe: a.Exe, Args: windows.ComposeCommandLine(a.Args),
+			View: a.View, Source: a.Source, Icon: a.Icon, Hue: a.Hue, Hidden: a.Hidden,
+		})
+	}
+	for _, p := range l.Startup {
+		s.Startup = append(s.Startup, Program{p.Exe, windows.ComposeCommandLine(p.Args)})
+	}
+	return s
+}
+
+func installed() bool {
+	dir, err := programs.Dir()
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(filepath.Join(dir, programs.Bridge))
+	return err == nil
+}
+
+// missing lists the applications whose program is not there.
+func missing(s Settings) []string {
+	ids := []string{}
+	for _, a := range s.Apps {
+		if !apps.Installed(config.App{Exe: a.Exe, View: a.View}) {
+			ids = append(ids, a.ID)
+		}
+	}
+	return ids
+}
+
+// Fields that Save refuses. The page shows the reason next to them.
+const (
+	fieldServer   = "server"
+	fieldClientID = "clientId"
+	fieldApps     = "apps"
+	fieldStartup  = "startup"
+	fieldFile     = "file"
+)
+
+// Saved is the result of Save.
+type Saved struct {
+	Refused string   `json:"refused"` // a field, empty when everything is saved
+	Missing []string `json:"missing"`
+}
+
+// Save writes the settings, or nothing if one is refused.
+func (c *Config) Save(s Settings) Saved {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	refused := save(c.path, c.last, s)
+	if refused == "" {
+		c.last = s
+	}
+	return Saved{Refused: refused, Missing: missing(s)}
+}
+
+// save only writes what differs from last: the TV may have changed the rest.
+func save(path string, last, s Settings) string {
+	server, err := config.Server(s.Server)
+	if err != nil {
+		return fieldServer
+	}
+	clientID := strings.TrimSpace(s.ClientID)
+	if !config.ValidClientID(clientID) {
+		return fieldClientID
+	}
+	list := make([]config.App, 0, len(s.Apps))
+	shown := false
+	for _, a := range s.Apps {
+		args, err := split(a.Args)
+		if err != nil || strings.TrimSpace(a.Name) == "" || (a.Exe == "" && a.View == "") {
+			return fieldApps
+		}
+		shown = shown || !a.Hidden
+		list = append(list, config.App{
+			ID: a.ID, Name: strings.TrimSpace(a.Name), Exe: a.Exe, Args: args,
+			View: a.View, Source: a.Source, Icon: a.Icon, Hue: a.Hue, Hidden: a.Hidden,
+		})
+	}
+	if !shown {
+		return fieldApps
+	}
+	var startup []config.Program
+	for _, p := range s.Startup {
+		args, err := split(p.Args)
+		if err != nil || p.Exe == "" {
+			return fieldStartup
+		}
+		startup = append(startup, config.Program{Exe: p.Exe, Args: args})
+	}
+	err = config.EditLauncher(path, func(l *config.Launcher) error {
+		change(&l.UI.Language, last.UI.Language, s.UI.Language, s.UI.Language)
+		change(&l.UI.Theme, last.UI.Theme, s.UI.Theme, s.UI.Theme)
+		change(&l.UI.Layout, last.UI.Layout, s.UI.Layout, s.UI.Layout)
+		change(&l.Jellyfin.URL, last.Server, s.Server, server)
+		change(&l.Twitch.ClientID, last.ClientID, s.ClientID, clientID)
+		change(&l.Twitch.Chat, last.Chat, s.Chat, s.Chat)
+		if !slices.Equal(last.Startup, s.Startup) {
+			l.Startup = startup
+		}
+		if !slices.Equal(last.Apps, s.Apps) {
+			for i, a := range s.Apps {
+				current := slices.IndexFunc(l.Apps, func(b config.App) bool { return b.ID == a.ID })
+				if current >= 0 && slices.Contains(last.Apps, a) {
+					list[i] = l.Apps[current]
+				}
+			}
+			l.Apps = list
+		}
+		return nil
+	})
+	if err != nil {
+		return fieldFile
+	}
+	return ""
+}
+
+func change[T comparable](field *T, last, now, value T) {
+	if now != last {
+		*field = value
+	}
+}
+
+// split cuts a line of arguments the way Windows programs do.
+func split(line string) ([]string, error) {
+	if strings.TrimSpace(line) == "" {
+		return nil, nil // Windows would give the path of this program
+	}
+	// The first word follows other rules, being a program.
+	words, err := windows.DecomposeCommandLine("x " + line)
+	if err != nil {
+		return nil, err
+	}
+	return words[1:], nil
+}
+
+// CheckServer tells whether a Jellyfin server answers there.
+func (c *Config) CheckServer(address string) bool {
+	server, err := config.Server(address)
+	return err == nil && server != "" && jellyfin.Reachable(context.Background(), server)
+}
+
+// PickProgram returns the path of a program, or "" if none was chosen.
+func (c *Config) PickProgram(title string) string {
+	path, err := application.Get().Dialog.OpenFile().SetTitle(title).AddFilter("*.exe", "*.exe").
+		AttachToWindow(c.window).PromptForSingleSelection()
+	if err != nil {
+		return ""
+	}
+	return path
+}
+
+// Reset puts a file that cannot be read aside, for the defaults to apply.
+func (c *Config) Reset() (State, error) {
+	aside := strings.TrimSuffix(c.path, ".json") + time.Now().Format("-20060102-150405") + ".json"
+	err := os.Rename(c.path, aside)
+	return c.State(), err
+}
+
+// Reasons why SetBoots refuses.
+const (
+	bootsNotInstalled = "not-installed"
+	bootsNoRescue     = "no-rescue"
+	bootsOtherShell   = "other-shell"
+	bootsFailed       = "failed"
+)
+
+// SetBoots makes this account start on the launcher, or on the desktop, from its
+// next logon. It returns why it cannot, or "".
+func (*Config) SetBoots(on bool) string {
+	change := shell.Uninstall
+	if on {
+		change = shell.Install
+	}
+	err := change(io.Discard)
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, shell.ErrNotInstalled):
+		return bootsNotInstalled
+	case errors.Is(err, shell.ErrNoRescue):
+		return bootsNoRescue
+	case errors.Is(err, shell.ErrOtherShell):
+		return bootsOtherShell
+	}
+	return bootsFailed
+}
+
+// Results of Uninstall.
+const (
+	uninstallDone    = "done"
+	uninstallRefused = "refused"
+	uninstallAccount = "account" // one still starts on the launcher
+	uninstallFailed  = "failed"
+)
+
+// Uninstall removes the programs, after Windows has asked for the administrator
+// rights. The settings of the account stay.
+func (c *Config) Uninstall() string {
+	if accounts, err := shell.Accounts(); err != nil || len(accounts) > 0 {
+		return uninstallAccount
+	}
+	dir, err := programs.Dir()
+	if err != nil {
+		return uninstallFailed
+	}
+	code, err := elevate.Run(uintptr(c.window.NativeWindow()), filepath.Join(dir, programs.BridgeWindowless), "uninstall")
+	switch {
+	case errors.Is(err, elevate.ErrRefused):
+		return uninstallRefused
+	case err != nil:
+		return uninstallFailed
+	}
+	switch reason := setup.Reason(code); {
+	case reason == nil:
+		return uninstallDone
+	case errors.Is(reason, setup.ErrOtherAccount):
+		return uninstallAccount
+	}
+	return uninstallFailed
+}
+
+// Close closes the window.
+func (*Config) Close() { application.Get().Quit() }
