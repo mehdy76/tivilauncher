@@ -73,7 +73,7 @@ func TestDirector(t *testing.T) {
 		{func() { _ = l.SwitchTo("b") }, "b full, focus b, lower"},
 		{func() { l.LayerReady(stage.Menu); l.togglePower() }, "raise"},
 		{func() { l.togglePower() }, "focus b, lower"},
-		{func() { l.LayerReady(stage.Switcher); l.holdOK() }, "raise"},
+		{func() { l.LayerReady(stage.Switcher); l.holdHome() }, "raise"},
 		{l.ReturnToApp, "focus b, lower"},
 		{func() { l.listening(true) }, "b muted=true"},
 		{func() { l.listening(false) }, "b muted=false"},
@@ -83,6 +83,30 @@ func TestDirector(t *testing.T) {
 		d.follow(false)
 		if got := h.take(); got != step.want {
 			t.Errorf("step %d:\n got %s\nwant %s", i, got, step.want)
+		}
+	}
+}
+
+func TestHoldHome(t *testing.T) {
+	l := testLauncher(t)
+	l.holdHome()
+	if l.layer() != stage.Page {
+		t.Errorf("nothing is open: %q", l.layer())
+	}
+	l.arrange(func(s *stage.Stage) { s.Full("a") })
+	for name, from := range map[string]func(){
+		"the application": func() {},
+		"the list":        l.holdHome,
+		"the home screen": l.goHome,
+		"behind the page": func() { l.goHome(); l.goHome() },
+		"the menu":        l.togglePower,
+		"the settings":    func() { l.goHome(); l.goHome(); l.setScreen(screenSettings) },
+	} {
+		l.ReturnToApp()
+		from()
+		l.holdHome()
+		if s := l.Snapshot(); s.Stage.Layer != stage.Switcher || s.Menu.Open || s.Screen != screenHome {
+			t.Errorf("from %s: layer %q, menu %v, screen %q", name, s.Stage.Layer, s.Menu.Open, s.Screen)
 		}
 	}
 }

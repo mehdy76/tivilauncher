@@ -447,13 +447,35 @@ func TestEngine(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			e := NewEngine(DefaultConfig())
+			cfg := DefaultConfig()
+			cfg.HoldKeys = map[Button]Key{ButtonOK: KeyF20} // the only one of these cases
+			e := NewEngine(cfg)
 			run(t, e, c.steps)
 			if got := e.Stats(); got != c.stats {
 				t.Errorf("stats %+v, want %+v", got, c.stats)
 			}
 		})
 	}
+}
+
+func TestDefaultHolds(t *testing.T) {
+	run(t, NewEngine(DefaultConfig()), []step{
+		// OK acts at once, and the application sees how long it lasts.
+		rep(0, 0, ButtonOK, down(ButtonOK, KeyEnter)),
+		tick(900),
+		rep(1000, 1000, ButtonNone, up(ButtonOK, KeyEnter)),
+		// Home, with the ghost that Windows adds to it.
+		rep(2000, 2000, ButtonHome),
+		gd(2005, 2005, KeyF22),
+		gu(2090, 2090, KeyF22),
+		rep(2100, 2100, ButtonNone, down(ButtonHome, KeyF24), up(ButtonHome, KeyF24)),
+		rep(3000, 3000, ButtonHome),
+		gd(3005, 3005, KeyF22),
+		tick(3500, down(ButtonHome, KeyF20)),
+		gu(3900, 3900, KeyF22),
+		rep(3905, 3905, ButtonNone, up(ButtonHome, KeyF20)),
+		tick(6000),
+	})
 }
 
 func TestNextDeadline(t *testing.T) {
@@ -482,7 +504,7 @@ func TestNextDeadline(t *testing.T) {
 	check(650)
 	e.HandleReport(Report{0x30, ButtonNone}, ms(600), ms(600))
 	check(-1)
-	e.HandleReport(Report{0x30, ButtonOK}, ms(1000), ms(1000))
+	e.HandleReport(Report{0x30, ButtonHome}, ms(1000), ms(1000))
 	check(1500)
 	e.Tick(ms(1500))
 	check(16000)
@@ -500,9 +522,9 @@ func TestWithoutHold(t *testing.T) {
 			cfg := DefaultConfig()
 			change(&cfg)
 			run(t, NewEngine(cfg), []step{
-				rep(0, 0, ButtonOK, down(ButtonOK, KeyEnter)),
+				rep(0, 0, ButtonHome, down(ButtonHome, KeyF24)),
 				tick(5000),
-				rep(5000, 5000, ButtonNone, up(ButtonOK, KeyEnter)),
+				rep(5000, 5000, ButtonNone, up(ButtonHome, KeyF24)),
 			})
 		})
 	}
@@ -511,15 +533,15 @@ func TestWithoutHold(t *testing.T) {
 // An unmapped button can still have a hold key.
 func TestHoldWithoutTapKey(t *testing.T) {
 	cfg := DefaultConfig()
-	delete(cfg.Mapping, ButtonOK)
+	delete(cfg.Mapping, ButtonHome)
 	e := NewEngine(cfg)
-	delete(cfg.HoldKeys, ButtonOK) // the engine must keep its own copy
+	delete(cfg.HoldKeys, ButtonHome) // the engine must keep its own copy
 	run(t, e, []step{
-		rep(0, 0, ButtonOK),
+		rep(0, 0, ButtonHome),
 		rep(100, 100, ButtonNone),
-		rep(200, 200, ButtonOK),
-		tick(700, down(ButtonOK, KeyF20)),
-		rep(800, 800, ButtonNone, up(ButtonOK, KeyF20)),
+		rep(200, 200, ButtonHome),
+		tick(700, down(ButtonHome, KeyF20)),
+		rep(800, 800, ButtonNone, up(ButtonHome, KeyF20)),
 	})
 }
 

@@ -211,18 +211,33 @@ func (l *Launcher) bring(id string, args ...string) error {
 	return err
 }
 
-// holdOK is the OK button held: the list of the applications over one of them, the
-// options of a tile on the home screen.
-func (l *Launcher) holdOK() {
-	if l.updating() {
+// holdHome is the Home button held: the list of the open applications, from
+// anywhere. Without an application to show it over, it is Home.
+func (l *Launcher) holdHome() {
+	if l.updating() || l.layer() == stage.Switcher {
 		return
 	}
-	switch l.layer() {
-	case stage.App:
-		l.arrange(func(s *stage.Stage) { s.Over(stage.Switcher) })
-	case stage.Page, stage.Home:
-		l.tell("hold", nil)
+	l.mu.Lock()
+	none := l.multi.stage.Main() == ""
+	leaves := floats(l.screen) || l.multi.stage.Layer() == stage.Page
+	l.mu.Unlock()
+	if none {
+		l.goHome()
+		return
 	}
+	l.hush()
+	l.setMenu(Menu{})
+	l.CloseVoice(false)
+	l.CancelPending()
+	l.Cancel()
+	if leaves {
+		l.setScreen(screenHome)
+	}
+	l.arrange(func(s *stage.Stage) {
+		s.Return()
+		s.Over(stage.Switcher)
+	})
+	l.showHome()
 }
 
 // GoHome is the Home button, for the page.

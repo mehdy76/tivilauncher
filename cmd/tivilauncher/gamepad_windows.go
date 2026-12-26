@@ -24,7 +24,7 @@ var padKeys = map[gamepad.Button]string{
 	gamepad.A: "Enter", gamepad.B: "Escape", gamepad.X: "Erase", gamepad.Y: "Voice",
 }
 
-// padHold is how long View and Menu are held to be more than Home.
+// padHold is how long View and Menu are held to be Home held.
 const padHold = 500 * time.Millisecond
 
 // pad follows the buttons that work together.
@@ -48,7 +48,7 @@ const (
 
 // action tells what an event means. View and Menu held together are the Home
 // button, everywhere: Windows keeps the Guide button for itself. It is told once
-// one is released; held longer, they are OK held instead.
+// one is released; held longer, they are Home held instead.
 func (p *pad) action(e gamepad.Event) padAction {
 	down := e.Kind == gamepad.Press
 	switch e.Button {
@@ -124,7 +124,7 @@ func (l *Launcher) watchPads(ctx context.Context, press func(PadPress)) {
 				long := p.long(times)
 				mu.Unlock()
 				if long && !l.updating() {
-					l.holdOK()
+					l.holdHome()
 				}
 			})
 			return

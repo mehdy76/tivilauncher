@@ -5,12 +5,13 @@ wait behind, paused. Only one is heard.
 
 | Press | Over an application | On the home screen |
 | --- | --- | --- |
-| Hold OK | The list of the open applications | The options of the application |
+| Hold Home | The list of the open applications | The same, over the application behind, if there is one |
+| Hold OK | The application gets it | The options of the application |
 | Home | The home screen over the video, which goes on; again: the video pauses | |
 | Back | The application gets it | Back to the video, when there is one behind |
 | Microphone | The answer shows over the video, which is silent while you speak | As before |
 
-In the list, OK goes to the application (hold OK, then OK: the previous one), Down
+In the list, OK goes to the application (hold Home, then OK: the previous one), Down
 offers the corner and closing. What was said aloud and would replace or close
 something waits 3 seconds, for Back to refuse it.
 
@@ -39,15 +40,15 @@ Learnt on the real applications:
 
 | # | Do | Expected |
 | --- | --- | --- |
-| 1 | YouTube playing: hold OK | The list slides over the video, which goes on |
-| 2 | Home twice, open a Twitch stream, hold OK, then OK | YouTube again, where it was, with its sound |
-| 3 | Hold OK, Down, "Dans un coin" | A small picture, silent; the other application takes the screen |
-| 4 | Hold OK on the small picture, Down, "Déplacer", arrows, OK | It goes where asked; Back would put it back |
-| 5 | Hold OK, OK on the small picture | They change places, and so does the sound |
-| 6 | Home, once | The home screen over the video, which goes on. Back returns to it |
+| 1 | YouTube playing: hold Home | The list slides over the video, which goes on |
+| 2 | Home twice, open a Twitch stream, hold Home, then OK | YouTube again, where it was, with its sound |
+| 3 | Hold Home, Down, "Dans un coin" | A small picture, silent; the other application takes the screen |
+| 4 | Hold Home, go to the small picture, Down, "Déplacer", arrows, OK | It goes where asked; Back would put it back |
+| 5 | Hold Home, OK on the small picture | They change places, and so does the sound |
+| 6 | Home, once, short | It acts on release: the home screen over the video, which goes on. Back returns to it |
 | 7 | Home, twice | The video is paused. The small picture is heard |
 | 8 | A film in Jellyfin: corner, full screen, Home twice, back | No stop, same place, same picture |
 | 9 | Microphone over a video: a question, then "ferme YouTube", then Back | The answer over the video; nothing closes |
 | 10 | Close the last application from the list | The home screen |
-| 11 | Short presses of OK in each application, then long ones | A short one acts on release, a long one never acts in it |
+| 11 | Presses of OK in each application, then long ones | A press acts at once, and a long one reaches the application |
 | 12 | End `tivilauncher.exe` with a small picture showing, start again | Every application has its sound |

@@ -38,7 +38,7 @@ func DefaultConfig() Config {
 			ButtonVolumeUp:   KeyVolumeUp,
 			ButtonVolumeDown: KeyVolumeDown,
 		},
-		HoldKeys:       map[Button]Key{ButtonOK: KeyF20},
+		HoldKeys:       map[Button]Key{ButtonHome: KeyF20},
 		HoldDelay:      500 * time.Millisecond,
 		RepeatDelay:    400 * time.Millisecond,
 		RepeatInterval: 90 * time.Millisecond,

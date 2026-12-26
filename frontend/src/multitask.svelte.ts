@@ -78,7 +78,7 @@ export class SwitcherPage {
       if (action === undefined) this.focus.card = moveInRow(card, stage.open.length + 1, direction);
       else this.focus.action = moveInRow(action, actions.length, direction);
     } else if (event.repeat) {
-      // The end of the long press that opened the list.
+      // A press, one choice.
     } else if (event.key === "Escape") {
       this.leave(() => backend.returnToApp());
     } else if (!app) {

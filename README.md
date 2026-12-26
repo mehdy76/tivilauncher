@@ -176,8 +176,8 @@ VacuumTube has its own sign-in, and may ask which account to use before it plays
 
 ### Several applications at once
 
-Holding OK over an application lists those that are open: go to one, put it in a corner
-or close it. Home shows the home screen over the video, and a second press pauses it.
+Holding Home lists the applications that are open: go to one, put it in a corner
+or close it. A short press shows the home screen over the video, and a second press pauses it.
 See [docs/multitask.md](docs/multitask.md).
 
 ### Arranging the home screen

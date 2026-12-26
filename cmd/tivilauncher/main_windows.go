@@ -209,10 +209,10 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	}()
 
 	// Sent by the bridge. Without them the launcher still works.
-	const homeKey, powerKey, micKey, okKey = uint32(remote.KeyF24), uint32(remote.KeyF23), uint32(remote.KeyF21), uint32(remote.KeyF20)
+	const homeKey, powerKey, micKey, homeHeldKey = uint32(remote.KeyF24), uint32(remote.KeyF23), uint32(remote.KeyF21), uint32(remote.KeyF20)
 	// Never stopped: a key pressed while closing waits for a window that is gone,
 	// and stopping would wait for that key. Windows frees them on exit.
-	_, err = hotkey.Listen([]uint32{homeKey, powerKey, micKey, okKey}, hotkey.Once, func(key uint32) {
+	_, err = hotkey.Listen([]uint32{homeKey, powerKey, micKey, homeHeldKey}, hotkey.Once, func(key uint32) {
 		if launcher.updating() {
 			return
 		}
@@ -223,8 +223,8 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 			launcher.togglePower()
 		case micKey:
 			launcher.VoiceButton()
-		case okKey:
-			launcher.holdOK()
+		case homeHeldKey:
+			launcher.holdHome()
 		}
 	})
 	if err != nil {

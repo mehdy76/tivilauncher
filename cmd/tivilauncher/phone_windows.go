@@ -10,12 +10,14 @@ import (
 	"tivilauncher/internal/keyboard"
 	"tivilauncher/internal/phone"
 	"tivilauncher/internal/remote"
+	"tivilauncher/internal/stage"
 	"tivilauncher/internal/voice"
 	"tivilauncher/internal/volume"
 )
 
 const (
-	pressTime = 30 * time.Millisecond
+	pressTime     = 30 * time.Millisecond
+	longPressTime = 700 * time.Millisecond
 	// pickUp is how long the page may take to listen. It does not while the Power
 	// menu is open.
 	pickUp = 2 * time.Second
@@ -47,7 +49,13 @@ func (l *Launcher) phonePress(name string) error {
 	}
 	switch name {
 	case "ok-long":
-		l.holdOK()
+		if l.layer() == stage.App {
+			return pressKey(remote.KeyEnter, longPressTime)
+		}
+		l.tell("hold", nil)
+		return nil
+	case "home-long":
+		l.holdHome()
 		return nil
 	case "home":
 		l.goHome()
@@ -62,10 +70,14 @@ func (l *Launcher) phonePress(name string) error {
 	if !ok {
 		return errors.New("unknown button")
 	}
+	return pressKey(key, pressTime)
+}
+
+func pressKey(key remote.Key, held time.Duration) error {
 	if err := keyboard.Send(key, true); err != nil {
 		return err
 	}
-	time.Sleep(pressTime)
+	time.Sleep(held)
 	return keyboard.Send(key, false)
 }
 

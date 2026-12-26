@@ -29,8 +29,8 @@ const (
 )
 
 // Keys is all that a phone can press.
-// "ok-long" is OK held, told once.
-var Keys = []string{"up", "down", "left", "right", "ok", "ok-long", "back", "home", "power", "volume-up", "volume-down", "erase"}
+// "ok-long" and "home-long" are buttons held, told once.
+var Keys = []string{"up", "down", "left", "right", "ok", "ok-long", "back", "home", "home-long", "power", "volume-up", "volume-down", "erase"}
 
 // handler serves the page at address, a host and a port.
 func (s *Service) handler(address string) http.Handler {

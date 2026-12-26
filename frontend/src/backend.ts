@@ -83,7 +83,7 @@ export interface Backend {
   undo(): Promise<void>;
   /** This layer is painted: the window can come in front. */
   layerReady(layer: string): Promise<void>;
-  /** OK was held on the remote. */
+  /** OK was held on a phone. Keys tell it by themselves. */
   onHold(listener: () => void): void;
   /** Calls listener whenever the home screen is shown again. */
   onHome(listener: () => unknown): void;

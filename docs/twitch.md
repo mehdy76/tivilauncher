@@ -66,6 +66,6 @@ Automatic tests cannot check the real player, the remote or the TV.
 | 11 | Home, Down on Twitch, the page of a channel: "Ajouter à côté" | It joins the player |
 | 12 | Play a video, then a clip | Each plays; on the video, pause and move |
 | 13 | Four streams on the TV for 15 minutes | All go on, none stutters or pauses |
-| 14 | Hold OK, put the player in a corner, then full screen | The main stream alone in the corner, then all of them |
+| 14 | Hold Home, put the player in a corner, then full screen | The main stream alone in the corner, then all of them |
 | 15 | Home over the player, then Back | The home screen over the video, then the player |
 | 16 | After a list of the launcher, an advertisement, a new stream | The remote still works in the player |

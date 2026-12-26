@@ -6,7 +6,7 @@ import type { Corner, OpenApp, Snapshot, Stage } from "./types";
 // ?layer=home (or switcher, card, app) plays YouTube, or &main=jellyfin, or &main=none
 // &paused=jellyfin,twitch and &corner=twitch (&place=top-left) are other open applications
 // &pending=open (or close, play), &undo, &voice and &say as elsewhere, &answer=long
-// F9 stands for a long press on OK, F7 for the Home button.
+// F7 stands for the Home button, F9 for a long press on it, F8 for OK held on a phone.
 const known: OpenApp[] = [
   { id: "youtube", app: "youtube", name: "YouTube", icon: "youtube", hue: 25, mode: "paused", heard: false },
   { id: "jellyfin", app: "jellyfin", name: "Jellyfin", icon: "jellyfin", hue: 295, mode: "paused", heard: false },
@@ -175,7 +175,8 @@ export function simulateStage(state: Snapshot, publish: () => void, open: (id: s
   };
   addEventListener("keydown", ({ key }) => {
     if (key === "F7") void methods.goHome();
-    if (key === "F9") stage.layer === "app" ? show("switcher") : hold();
+    if (key === "F8") hold();
+    if (key === "F9" && stage.open.length > 0) show("switcher");
   });
   draw();
   return methods;
