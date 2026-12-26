@@ -48,8 +48,18 @@ jobs:
       - run: go vet ./...
       # The runner has the C compiler that -race needs. Tests that press keys or
       # play with the volume need a desktop session, which it also has.
-      - run: go test -race ./...
+      - name: go test -race
+        shell: bash
+        run: |
+          go test -race ./... 2>&1 | tee "$RUNNER_TEMP/test.txt" && exit
+          # The log needs an account to be read; this shows in the summary.
+          report=$(grep -vE '^ok|no test files' "$RUNNER_TEMP/test.txt" | head -c 6000 || true)
+          report=${report//'%'/'%25'}; report=${report//$'\r'/}; report=${report//$'\n'/'%0A'}
+          echo "::error title=go test::$report"
+          exit 1
+      # The rest also runs after a failure, to show every problem at once.
       - name: Build the programs
+        if: ${{ !cancelled() }}
         shell: powershell
         env:
           VERSION: ${{ inputs.version }}
@@ -67,5 +77,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - uses: golangci/golangci-lint-action@v10.0.0
+        if: ${{ !cancelled() }}
         with:
           version: v2.16
