@@ -316,7 +316,9 @@ restart bring the trace back. The bridge never turns it on by itself.
 
 The driver has no paid certificate. Its script creates one on the PC, which the whole
 PC trusts as a root authority, signs the driver, and destroys the private key at once.
-The driver runs in user mode. Any program can then read the buttons of the remote.
+The driver runs in user mode. Any program can then read the buttons of the remote, and
+listen to its [microphone](docs/voice.md) while its button is held. The version in the
+setup is a beta, for this microphone.
 
 The trace (`tracing on`, then a restart) keeps the content of HID reports. While it is
 on, elevated programs and members of *Performance Log Users* can read all Bluetooth

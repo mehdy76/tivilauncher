@@ -219,7 +219,7 @@ const en: Messages = {
     transcribing: "One moment…",
     examples: "“Open YouTube”, “volume up”, “search ZeratoR on Twitch”, or a question.",
     dictating: "Say your text.",
-    remote: "Microphone of the remote",
+    remote: "Speak while holding the button of the remote",
     pc: "Microphone of the PC",
     phone: "Microphone of the phone",
     close: "Close",

@@ -130,6 +130,19 @@ func Installed(dir string) bool { return whisper{dir: dir}.available() }
 // Available tells whether whisper and a model are installed.
 func (s *Service) Available() bool { return whisper{dir: s.options.Dir}.available() }
 
+// Prepare is for the press of the button, when Listen only comes once something
+// shows: a microphone that can (it has a method Start) begins at once.
+func (s *Service) Prepare() {
+	if !s.Available() {
+		return
+	}
+	for _, source := range s.sources {
+		if early, ok := source.(interface{ Start() }); ok {
+			early.Start()
+		}
+	}
+}
+
 // Stop ends the recording early: Listen then transcribes what was heard.
 func (s *Service) Stop() {
 	s.mu.Lock()

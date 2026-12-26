@@ -43,6 +43,11 @@ type Source struct {
 
 	mu   sync.Mutex // the previous recording may still be closing
 	open func(ctx context.Context) (link, error)
+	// driver records through it; only the tests change it.
+	driver func(ctx context.Context, emit func([]int16)) (lost int, err error)
+
+	startMu sync.Mutex
+	early   *headStart
 }
 
 // Name tells the launcher which microphone it is.
@@ -55,6 +60,17 @@ func (s *Source) Record(ctx context.Context, emit func([]int16)) error {
 	defer s.mu.Unlock()
 	if ctx.Err() != nil {
 		return nil
+	}
+	if s.driver != nil || s.open == nil && s.WaitPress == 0 && s.Trace == nil { // the probe is for the other way
+		var err error
+		if early := s.claim(); early != nil {
+			err = early.give(ctx, emit)
+		} else {
+			err = s.throughDriver(ctx, emit)
+		}
+		if !errors.Is(err, ErrAbsent) {
+			return err
+		}
 	}
 	open := s.open
 	if open == nil {

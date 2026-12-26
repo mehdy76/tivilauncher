@@ -8,7 +8,7 @@ const fr = {
     remoteTitle: "La télécommande",
     remote: "Windows ne comprend pas les boutons de cette télécommande. Il faut le pilote, conseillé, ou à défaut l’enregistrement Bluetooth.",
     filter:
-      "Le pilote est signé sur ce PC par un certificat créé à l’installation, auquel tout le PC fera confiance (autorités racines). Sa clé privée est détruite aussitôt. Désinstaller TiviLauncher retire le pilote et le certificat.",
+      "Le pilote est signé sur ce PC par un certificat créé à l’installation, auquel tout le PC fera confiance (autorités racines). Sa clé privée est détruite aussitôt. Ce pilote est une version bêta : il donne aussi accès au micro de la télécommande, que tout programme du PC peut écouter tant que son bouton est tenu. Désinstaller TiviLauncher retire le pilote et le certificat.",
     filterStops:
       "L’enregistrement Bluetooth, actif sur ce PC, sera alors désactivé dès le premier bouton reçu grâce au pilote, avec effet au redémarrage suivant de Windows. Si le pilote cessait de servir, il faudrait réinstaller le pilote.",
     acceptFilter: "J’ai compris, installer le pilote et son certificat",

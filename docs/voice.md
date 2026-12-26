@@ -24,14 +24,28 @@ runtime, install it from the address it gives and run the script again.
 The one of the remote first, then the default one of Windows. For the latter,
 Settings > Privacy & security > Microphone must allow desktop apps.
 
-Windows does not show the microphone of the remote. Android TV remotes send their
+### Xiaomi `2717:32B2`: hold the button
+
+The driver [xiaomi-remote-filter](https://github.com/mehdy76/xiaomi-remote-filter)
+gives access to this microphone from version 1.1.0, **a beta**: it goes through an
+interface that Windows does not document, so an update may cut it. `tivilauncher-setup.exe`
+holds this version, and offers to replace an older one.
+
+Hold the button and speak; releasing it ends the sentence. The recording starts with
+the press, before the home screen shows. A short press, under half a second, goes to
+the microphone of the PC, and so does an older driver. Any program of the PC can listen
+to the remote while the button is held.
+
+### Other remotes
+
+Windows does not show the microphone of a remote. Android TV remotes send their
 sound through a Bluetooth service called ATVV, which TiviLauncher reads itself.
 
 | | |
 |---|---|
 | Known from other projects | The messages of ATVV 0.4 and 1.0, and that Xiaomi remotes `2717:32B8` use it, on Windows too |
 | Checked here | The reading of these messages, with made up ones; the listing of Bluetooth services by Windows, with other devices |
-| **Measured on the `2717:32B2`** (firmware 1027, 2026-12-26) | No ATVV service, even when the remote is asked again without the cache of Windows: only its name, its battery and its keys. Its HID descriptor is that of a plain keyboard, with 8 bytes per report and no room for sound. The microphone button works, the microphone cannot be reached: the PC needs its own |
+| **Measured on the `2717:32B2`** (firmware 1027, 2026-12-26) | No ATVV service, even when the remote is asked again without the cache of Windows: only its name, its battery and its keys. Its HID descriptor is that of a plain keyboard, with 8 bytes per report and no room for sound. Without the beta of the driver, the microphone cannot be reached |
 | **Not checked** | The sound itself, with a remote that has the service |
 | Doubtful | Some Xiaomi remotes only give sound if the PC was already listening when the button was pressed. TiviLauncher only listens once it is pressed |
 
@@ -64,3 +78,7 @@ the `.wav` files hold your voice, so delete them afterwards.
 | 7 | "Qui a inventé le téléphone ?" | An answer of the assistant |
 | 8 | "Éteins l'ordinateur" | Nothing is turned off |
 | 9 | Button, then silence | It gives up after 6 s |
+| 10 | With the driver 1.1.0, hold the button and speak at once, with YouTube in front | The first word is there. `tivilauncher.log` says `"through":"driver"` and `"lost":0` |
+| 11 | The same, with a short press, then speak | The microphone of the PC listens |
+| 12 | Turn Bluetooth off and on, or let the PC sleep, then dictate | It works without starting TiviLauncher again |
+| 13 | Arrows and OK right after a dictation | No button lost or stuck |

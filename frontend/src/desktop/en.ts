@@ -9,7 +9,7 @@ const en: DesktopMessages = {
     remoteTitle: "The remote",
     remote: "Windows does not understand the buttons of this remote. It takes the driver, which is recommended, or else Bluetooth recording.",
     filter:
-      "The driver is signed on this PC by a certificate made during the installation, which the whole PC will trust (root authorities). Its private key is destroyed at once. Uninstalling TiviLauncher removes the driver and the certificate.",
+      "The driver is signed on this PC by a certificate made during the installation, which the whole PC will trust (root authorities). Its private key is destroyed at once. This driver is a beta: it also gives access to the microphone of the remote, which any program of the PC can listen to while its button is held. Uninstalling TiviLauncher removes the driver and the certificate.",
     filterStops:
       "Bluetooth recording, which is on, will then be turned off with the first button received through the driver, from the next restart of Windows. If the driver stopped serving, it would have to be installed again.",
     acceptFilter: "I understand, install the driver and its certificate",

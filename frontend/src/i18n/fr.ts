@@ -219,7 +219,7 @@ const fr = {
     transcribing: "Un instant…",
     examples: "« Ouvre YouTube », « monte le son », « cherche ZeratoR sur Twitch », ou une question.",
     dictating: "Dictez votre texte.",
-    remote: "Micro de la télécommande",
+    remote: "Parlez en maintenant le bouton de la télécommande",
     pc: "Micro du PC",
     phone: "Micro du téléphone",
     close: "Fermer",

@@ -10,8 +10,9 @@ import (
 )
 
 // RemoteFilterVersion is the release of the driver that the setup holds. Change
-// it, the size and the hash together, after a test with the remote.
-const RemoteFilterVersion = "1.0.0"
+// it, the size and the hash together, after a test with the remote. An odd second
+// number is a beta: this one gives the microphone, which 1.0.0 does not.
+const RemoteFilterVersion = "1.1.0"
 
 // RemoteFilter is the driver that makes the remote readable. Unlike the others,
 // build.ps1 downloads it, and the setup holds it.
@@ -19,8 +20,8 @@ var RemoteFilter = Extra{
 	Name: "xiaomi-remote-filter",
 	url: "https://github.com/mehdy76/xiaomi-remote-filter/releases/download/v" + RemoteFilterVersion +
 		"/xiaomi-remote-filter-" + RemoteFilterVersion + ".zip",
-	size: 63698,
-	hash: "853b1c59b4048ebcb927eb332e3e1f7c01f1e7677abb5ea890c3ea6e13641a10",
+	size: 77613,
+	hash: "a2b410f01589af4185473c439bc5f28909d0851b2e3b73a3043218f9f25e52f8",
 }
 
 // Fetch downloads the file to path, which must not exist, without running it.

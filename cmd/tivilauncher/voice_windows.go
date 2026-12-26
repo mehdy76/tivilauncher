@@ -40,7 +40,8 @@ func (l *Launcher) newVoice(data string) {
 	l.heard.Available = l.voice.Available()
 }
 
-// VoiceButton is the microphone button. A second press ends the sentence.
+// VoiceButton is the microphone button. The microphone of the remote listens for as
+// long as it is held. With another one, a second press ends the sentence.
 func (l *Launcher) VoiceButton() {
 	l.mu.Lock()
 	listening := l.heard.Status != ""
@@ -49,6 +50,7 @@ func (l *Launcher) VoiceButton() {
 		l.voice.Stop()
 		return
 	}
+	l.voice.Prepare() // before the home screen shows: the user already speaks
 	if !apps.InFront() {
 		from := l.leaveApp()
 		l.mu.Lock()

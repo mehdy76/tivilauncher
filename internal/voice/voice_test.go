@@ -5,6 +5,8 @@ import (
 	"errors"
 	"math"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -215,5 +217,31 @@ func TestNotInstalled(t *testing.T) {
 func TestCodeOf(t *testing.T) {
 	if CodeOf(nil) != "" || CodeOf(errors.New("x")) != Failed {
 		t.Error("wrong code")
+	}
+}
+
+type startable struct {
+	fake
+	started *int
+}
+
+func (s startable) Start() { *s.started++ }
+
+func TestPrepareNeedsWhisper(t *testing.T) {
+	var states []State
+	started := 0
+	s := service(&states, startable{started: &started}, fake{})
+	s.Prepare()
+	if started != 0 {
+		t.Error("recorded for a recognition that is not installed")
+	}
+	s.options.Dir = t.TempDir()
+	for _, name := range []string{"whisper-cli.exe", "whisper.dll", "ggml.dll", "ggml-base.dll", "ggml-test.bin"} {
+		if err := os.WriteFile(filepath.Join(s.options.Dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s.Prepare(); started != 1 {
+		t.Errorf("started %d times", started)
 	}
 }
