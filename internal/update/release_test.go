@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -120,7 +121,7 @@ func TestClient(t *testing.T) {
 		t.Errorf("files %d, downloads %d, %v", len(files), downloads, err)
 	}
 	c.base += "/nowhere"
-	if _, _, err := c.latest(context.Background()); err != errNoRelease {
+	if _, _, err := c.latest(context.Background()); !errors.Is(err, errNoRelease) {
 		t.Errorf("no release: %v", err)
 	}
 }

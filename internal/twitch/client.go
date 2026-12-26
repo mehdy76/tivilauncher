@@ -227,5 +227,5 @@ func (c *client) do(request *http.Request, out any) error {
 	case response.StatusCode == http.StatusBadRequest || response.StatusCode == http.StatusForbidden:
 		return fmt.Errorf("%w: %s (%d)", errRejected, failure.Message, response.StatusCode)
 	}
-	return fmt.Errorf("Twitch answered %d", response.StatusCode)
+	return fmt.Errorf("status %d from Twitch", response.StatusCode)
 }

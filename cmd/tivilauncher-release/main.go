@@ -21,7 +21,7 @@ const (
 	publicKeyPath = "internal/update/release.pub"
 )
 
-const usage = `Usage, from the root of the project:
+const usage = `usage, from the root of the project:
   tivilauncher-release keygen                                  create the signing key, once
   tivilauncher-release pack --version 1.2.3 --bin bin --out release  sign, with the key in ` + keyVariable + `
 For build.ps1:

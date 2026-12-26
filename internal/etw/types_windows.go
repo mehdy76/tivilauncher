@@ -73,10 +73,10 @@ type eventRecord struct {
 	ProcessID         uint32
 	TimeStamp         int64
 	ProviderID        windows.GUID
-	descriptor        [16]byte
-	processorTime     uint64
-	activityID        windows.GUID
-	bufferContext     uint32
+	_                 [16]byte
+	_                 uint64
+	_                 windows.GUID
+	_                 uint32
 	ExtendedDataCount uint16
 	UserDataLength    uint16
 	ExtendedData      unsafe.Pointer

@@ -4,10 +4,15 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
 )
+
+// turn is taken by whoever uses what the test and the service share. It shows the
+// race detector the order that the fake clock imposes.
+var turn sync.Mutex
 
 type fakeReleases struct {
 	version string
@@ -16,6 +21,8 @@ type fakeReleases struct {
 }
 
 func (f *fakeReleases) latest(context.Context) (Manifest, []byte, error) {
+	turn.Lock()
+	defer turn.Unlock()
 	f.checks++
 	return Manifest{Version: f.version}, nil, f.err
 }
@@ -39,12 +46,14 @@ func start(t *testing.T, version string, last Result) *fixture {
 	began := time.Now()
 	f.Service = New("", last, Host{
 		Changed: func() {}, KeepAwake: func() {},
-		Quiet: func() bool { return f.quiet },
+		Quiet: func() bool { turn.Lock(); defer turn.Unlock(); return f.quiet },
 		Install: func(context.Context, string) error {
+			turn.Lock()
+			defer turn.Unlock()
 			f.installed = append(f.installed, time.Since(began))
 			return f.refuse
 		},
-		Restart: func() { f.restarts++ },
+		Restart: func() { turn.Lock(); defer turn.Unlock(); f.restarts++ },
 	}, slog.New(slog.DiscardHandler))
 	f.Service.releases = f.releases
 	ctx, cancel := context.WithCancel(context.Background())
@@ -55,7 +64,12 @@ func start(t *testing.T, version string, last Result) *fixture {
 }
 
 // wait lets time pass, plus what is needed for the last tick.
-func wait(d time.Duration) { time.Sleep(d + time.Second); synctest.Wait() }
+func wait(d time.Duration) {
+	turn.Lock()
+	turn.Unlock() //nolint:staticcheck // only for the order
+	time.Sleep(d + time.Second)
+	synctest.Wait()
+}
 
 func TestInstallsWhenQuiet(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

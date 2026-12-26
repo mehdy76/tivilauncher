@@ -255,7 +255,7 @@ func (c *client) player(ctx context.Context, s session) (string, error) {
 	}).ID, nil
 }
 
-var errNoPlayer = errors.New("Jellyfin's application is not connected to the server yet")
+var errNoPlayer = errors.New("the application of Jellyfin is not connected to the server yet")
 
 func (c *client) play(ctx context.Context, s session, sessionID, itemID string, position int64) error {
 	query := url.Values{

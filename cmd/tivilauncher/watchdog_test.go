@@ -6,9 +6,10 @@ func TestWatchdog(t *testing.T) {
 	var w watchdog
 	for i := 1; i <= giveUpAfter; i++ {
 		want := rescueNone
-		if i == reloadAfter {
+		switch i {
+		case reloadAfter:
 			want = rescueReload
-		} else if i == giveUpAfter {
+		case giveUpAfter:
 			want = rescueRestart
 		}
 		if got := w.tick(true, false); got != want {

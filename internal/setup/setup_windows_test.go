@@ -157,7 +157,7 @@ func TestReplaceARunningProgram(t *testing.T) {
 
 func TestReasonsSurviveTheExitCode(t *testing.T) {
 	for _, want := range exitCodes {
-		if got := Reason(uint32(ExitCode(fmt.Errorf("context: %w", want)))); got != want {
+		if got := Reason(uint32(ExitCode(fmt.Errorf("context: %w", want)))); !errors.Is(got, want) {
 			t.Errorf("%v became %v", want, got)
 		}
 	}

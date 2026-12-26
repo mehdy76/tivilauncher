@@ -123,6 +123,14 @@ func (f *fakeTwitch) set(change func()) {
 	change()
 }
 
+// pass lets time pass. The lock tells the race detector that what the test did
+// before comes first: sleeping does not.
+func (f *fakeTwitch) pass(d time.Duration) {
+	f.set(func() {})
+	time.Sleep(d)
+	synctest.Wait()
+}
+
 // start runs a service in a synctest bubble.
 func start(t *testing.T, f *fakeTwitch, store source.Store) (*Service, *bytes.Buffer) {
 	var logs bytes.Buffer
@@ -157,7 +165,7 @@ func TestSignIn(t *testing.T) {
 		if code := expect(t, s, source.StatusCode).Code; code != "CODE1" {
 			t.Errorf("code = %s", code)
 		}
-		time.Sleep(70 * time.Second)
+		f.pass(70 * time.Second)
 		if code := expect(t, s, source.StatusCode).Code; code != "CODE2" {
 			t.Errorf("after expiry, code = %s", code)
 		}
@@ -167,7 +175,7 @@ func TestSignIn(t *testing.T) {
 		s.Enter()
 		expect(t, s, source.StatusCode)
 		f.set(func() { f.approved = true })
-		time.Sleep(6 * time.Second)
+		f.pass(6 * time.Second)
 		streams := expect(t, s, source.StatusReady).Items
 		if len(streams) != 2 || streams[0].Login != "kodi" || streams[0].Title != "Hi" || streams[1].Thumbnail != "" {
 			t.Errorf("streams = %+v", streams)
@@ -195,23 +203,22 @@ func TestSession(t *testing.T) {
 		}
 
 		f.set(func() { f.down = true })
-		time.Sleep(refreshInterval)
+		f.pass(refreshInterval)
 		if state := expect(t, s, source.StatusOffline); len(state.Items) != 2 {
 			t.Error("the last known channels disappeared")
 		}
 		f.set(func() { f.down = false })
-		time.Sleep(retryInterval)
+		f.pass(retryInterval)
 		expect(t, s, source.StatusReady)
 
 		before := f.validate
-		time.Sleep(3 * time.Hour)
-		synctest.Wait()
+		f.pass(3 * time.Hour)
 		if n := f.validate - before; n < 2 || n > 4 {
 			t.Errorf("validated %d times in 3 hours", n)
 		}
 
 		f.set(func() { f.access, f.refresh = "x", "x" }) // revoked by the user
-		time.Sleep(refreshInterval)
+		f.pass(refreshInterval)
 		expect(t, s, source.StatusSignedOut)
 		if store.data != nil {
 			t.Error("the dead session was kept")
@@ -241,24 +248,24 @@ func TestSessionSurvivesTemporaryRefusals(t *testing.T) {
 		s, _ := start(t, f, store)
 		expect(t, s, source.StatusReady)
 		store.full = false
-		time.Sleep(refreshInterval)
+		f.pass(refreshInterval)
 		expect(t, s, source.StatusReady)
 		if !bytes.Contains(store.data, []byte("refresh1")) {
 			t.Error("a failed save was not tried again")
 		}
 		for _, status := range []int{400, 401, 403} {
 			f.set(func() { f.blocked = status })
-			time.Sleep(refreshInterval)
+			f.pass(refreshInterval)
 			expect(t, s, source.StatusOffline)
 			f.set(func() { f.blocked = 0 })
-			time.Sleep(retryInterval)
+			f.pass(retryInterval)
 			expect(t, s, source.StatusReady)
 		}
 		f.set(func() { f.forbid = true; f.access = "expired by Twitch" })
-		time.Sleep(refreshInterval)
+		f.pass(refreshInterval)
 		expect(t, s, source.StatusOffline)
 		f.set(func() { f.forbid = false })
-		time.Sleep(retryInterval)
+		f.pass(retryInterval)
 		expect(t, s, source.StatusReady)
 	})
 }

@@ -92,6 +92,14 @@ func (f *fakeServer) set(change func()) {
 	change()
 }
 
+// pass lets time pass. The lock tells the race detector that what the test did
+// before comes first: sleeping does not.
+func (f *fakeServer) pass(d time.Duration) {
+	f.set(func() {})
+	time.Sleep(d)
+	synctest.Wait()
+}
+
 func start(t *testing.T, f *fakeServer, store source.Store) (*Service, *bytes.Buffer) {
 	var logs bytes.Buffer
 	s := New("https://tv.example/", "SALON", store, slog.New(slog.NewTextHandler(&logs, nil)), func() {})
@@ -120,14 +128,14 @@ func TestSignInAndRows(t *testing.T) {
 		s.Enter()
 		expect(t, s, source.StatusRefused)
 		f.set(func() { f.disabled = false })
-		time.Sleep(15 * time.Second)
+		f.pass(15 * time.Second)
 		if state := expect(t, s, source.StatusCode); state.Code != "123456" || state.URL != "https://tv.example/web/#/quickconnect" {
 			t.Errorf("state = %+v", state)
 		}
 		f.set(func() { f.down = true })
-		time.Sleep(codeInterval)
+		f.pass(codeInterval)
 		f.set(func() { f.down, f.confirmed = false, true })
-		time.Sleep(codeInterval)
+		f.pass(codeInterval)
 		items := expect(t, s, source.StatusReady).Items
 		if len(items.Resume) != 1 || len(items.Latest) != 2 {
 			t.Fatalf("items = %+v", items)
@@ -159,12 +167,12 @@ func TestSessionEnds(t *testing.T) {
 		s, _ := start(t, f, &memory{[]byte(`{"token":"token","userId":"` + userID + `","deviceId":"d"}`)})
 		expect(t, s, source.StatusReady)
 		f.set(func() { f.proxy = true })
-		time.Sleep(refreshInterval)
+		f.pass(refreshInterval)
 		if state := expect(t, s, source.StatusOffline); len(state.Items.Resume) != 1 {
 			t.Error("the last known items disappeared")
 		}
 		f.set(func() { f.proxy, f.revoked = false, true })
-		time.Sleep(15 * time.Second)
+		f.pass(15 * time.Second)
 		expect(t, s, source.StatusSignedOut)
 	})
 }
@@ -172,7 +180,7 @@ func TestSessionEnds(t *testing.T) {
 func TestPlay(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := &fakeServer{sessions: `[
-			{"Id":"bedroom","Client":"Jellyfin Media Player","DeviceName":"CHAMBRE","SupportsRemoteControl":true},
+			{"Id":"bedroom","Client":"Jellyfin Media Player","DeviceName":"BEDROOM","SupportsRemoteControl":true},
 			{"Id":"web","Client":"Jellyfin Web","DeviceName":"salon","SupportsRemoteControl":true},
 			{"Id":"old","Client":"Jellyfin Media Player","DeviceName":"salon","SupportsRemoteControl":false}]`}
 		s, _ := start(t, f, &memory{[]byte(`{"token":"token","userId":"` + userID + `","deviceId":"d"}`)})
