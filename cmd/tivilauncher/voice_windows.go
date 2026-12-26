@@ -50,6 +50,7 @@ func (l *Launcher) VoiceButton() {
 		l.voice.Stop()
 		return
 	}
+	l.hush()          // the microphone would hear it
 	l.voice.Prepare() // before the home screen shows: the user already speaks
 	if !apps.InFront() {
 		from := l.leaveApp()

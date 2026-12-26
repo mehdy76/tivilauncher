@@ -34,7 +34,18 @@ func VoiceRuntimeMissing() bool {
 
 // InstallVoice installs the speech recognition into to, for the current account,
 // with the script that also does it by hand.
-func InstallVoice(ctx context.Context, to string) (err error) {
+func InstallVoice(ctx context.Context, to string) error {
+	return runScript(ctx, "install-voice.ps1", to, func(dir string) error {
+		return os.WriteFile(filepath.Join(dir, "install-voice.ps1"), tools.InstallVoice, 0o600)
+	})
+}
+
+// InstallSpeech installs the voices of the assistant in the same way.
+func InstallSpeech(ctx context.Context, to string) error {
+	return runScript(ctx, "install-speech.ps1", to, func(dir string) error { return os.CopyFS(dir, tools.Speech) })
+}
+
+func runScript(ctx context.Context, name, to string, unpack func(dir string) error) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
 	defer cancel()
 	dir, err := os.MkdirTemp("", "voice-")
@@ -42,8 +53,7 @@ func InstallVoice(ctx context.Context, to string) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(dir)) }()
-	script := filepath.Join(dir, "install-voice.ps1")
-	if err := os.WriteFile(script, tools.InstallVoice, 0o600); err != nil {
+	if err := unpack(dir); err != nil {
 		return err
 	}
 	system, err := windows.GetSystemDirectory()
@@ -51,10 +61,10 @@ func InstallVoice(ctx context.Context, to string) (err error) {
 		return err
 	}
 	cmd := exec.CommandContext(ctx, filepath.Join(system, `WindowsPowerShell\v1.0\powershell.exe`),
-		"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-To", to)
+		"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", filepath.Join(dir, name), "-To", to)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("install the voice: %w: %s", err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("%s: %w: %s", name, err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }

@@ -49,6 +49,9 @@ type Assistant struct {
 	Address     string `json:"address"`     // of Ollama, when it is not on this PC
 	Model       string `json:"model"`       // of Ollama, instead of the default one
 	ClaudeModel string `json:"claudeModel"` // the same for Claude
+	// Voice reads the answers aloud: a name of speech.Voices, "off", or empty for
+	// the default one. Left out when empty: older versions do not know it.
+	Voice string `json:"voice,omitempty"`
 }
 
 func (a Assistant) validate() error {
@@ -59,6 +62,9 @@ func (a Assistant) validate() error {
 		if name != "" && !modelName.MatchString(name) {
 			return fmt.Errorf("assistant: %q is not the name of a model", name)
 		}
+	}
+	if a.Voice != "" && !identifier.MatchString(a.Voice) {
+		return fmt.Errorf("assistant.voice: %q is not a valid name", a.Voice)
 	}
 	return nil
 }

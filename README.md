@@ -214,6 +214,9 @@ go test ./internal/assistant -run TestLive -v -live qwen3.5:4b,ministral-3:3b
 The phrases are in `internal/assistant/live_test.go`, with a made up library. A
 model named `claude-…` is asked with the key of `ANTHROPIC_API_KEY`, which costs money.
 
+It can read its answers aloud, in French, with a choice of voices that run on this PC:
+see [voices](docs/speech.md).
+
 ### Languages, themes and layouts
 
 They are independent, and an unknown name falls back to the default.
@@ -250,8 +253,8 @@ window, for the current account. If the user agrees, it installs the
 [driver of the remote](#reading-the-remote) or turns the Bluetooth setting on. It also offers
 a shortcut on the desktop and these programs, downloaded from their authors:
 [VacuumTube](https://github.com/shy1132/VacuumTube) for YouTube, Jellyfin Media
-Player, the [speech recognition](docs/voice.md), and Ollama with the model of the
-assistant. `internal/extras` holds the address and the SHA-256 of each installer, to
+Player, the [speech recognition](docs/voice.md), the
+[voices of the assistant](docs/speech.md), and Ollama with the model of the assistant. `internal/extras` holds the address and the SHA-256 of each installer, to
 change together; Ollama checks its models itself. Uninstalling TiviLauncher removes
 the shortcut and leaves these programs.
 

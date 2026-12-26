@@ -33,6 +33,7 @@ import (
 	"tivilauncher/internal/remotefilter"
 	"tivilauncher/internal/setup"
 	"tivilauncher/internal/shell"
+	"tivilauncher/internal/speech"
 	"tivilauncher/internal/update"
 	"tivilauncher/internal/voice"
 )
@@ -162,6 +163,7 @@ type State struct {
 	VacuumTube    bool   `json:"vacuumTube"`    // installed already
 	Jellyfin      bool   `json:"jellyfin"`      // the same
 	Voice         bool   `json:"voice"`         // the speech recognition
+	Speech        bool   `json:"speech"`        // the voices of the assistant
 	Ollama        bool   `json:"ollama"`
 	Assistant     bool   `json:"assistant"` // Ollama and its model
 }
@@ -170,6 +172,7 @@ type State struct {
 func (*Setup) State(ctx context.Context) State {
 	ollama, model := assistant.Installed(ctx)
 	voiceDir, voiceErr := voiceDir()
+	speechDir, speechErr := speechDir()
 	administrator, err := shell.IsAdministrator()
 	filter, serves := remotefilter.Serves()
 	return State{
@@ -177,7 +180,7 @@ func (*Setup) State(ctx context.Context) State {
 		Version: update.Version, Installed: installed(), OldVersion: setup.OldVersion(),
 		Tracing: etw.CheckBluetoothTracing() == nil, Administrator: administrator || err != nil,
 		Desktop: setup.OnDesktop(), VacuumTube: appInstalled(extras.VacuumTube), Jellyfin: appInstalled(extras.Jellyfin),
-		Voice: voiceErr == nil && voice.Installed(voiceDir), Ollama: ollama, Assistant: ollama && model,
+		Voice: voiceErr == nil && voice.Installed(voiceDir), Speech: speechErr == nil && speech.Installed(speechDir), Ollama: ollama, Assistant: ollama && model,
 	}
 }
 
@@ -185,6 +188,12 @@ func (*Setup) State(ctx context.Context) State {
 func voiceDir() (string, error) {
 	data, err := localData()
 	return filepath.Join(data, "whisper"), err
+}
+
+// speechDir is where it looks for the voices of the assistant.
+func speechDir() (string, error) {
+	data, err := localData()
+	return filepath.Join(data, speech.Folder), err
 }
 
 func localData() (string, error) {
@@ -282,6 +291,7 @@ func (s *Setup) Install(c Choices) string {
 const (
 	extraVacuumTube = "vacuumTube"
 	extraVoice      = "voice"
+	extraSpeech     = "speech"
 	extraOllama     = "ollama"
 	extraModel      = "model"
 )
@@ -313,6 +323,12 @@ func (s *Setup) installExtra(ctx context.Context, name string) error {
 			return err
 		}
 		return extras.InstallVoice(ctx, dir)
+	case extraSpeech:
+		dir, err := speechDir()
+		if err != nil {
+			return err
+		}
+		return extras.InstallSpeech(ctx, dir)
 	}
 	return fmt.Errorf("unknown: %q", name)
 }

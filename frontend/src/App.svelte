@@ -555,7 +555,7 @@
       setting = Math.max(0, Math.min(all.length - 1, setting + (direction === "up" ? -1 : 1)));
     } else if ("values" in current) {
       const value = step(current.values, current.value, direction === "left" ? -1 : 1);
-      if (!event.repeat) void backend.setOption(current.id, value);
+      if (!event.repeat && current.values.length > 1) void backend.setOption(current.id, value);
     } else if ("screen" in current) {
       if (direction || event.repeat) return;
       appSetting = 0;

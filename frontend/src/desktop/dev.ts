@@ -1,5 +1,5 @@
 // Simulated programs for "npm run dev":
-// /setup.html?tracing&filter&filterold&nofilter&installed&old&user&desktop&vacuumtube&jellyfin&voice&ollama&assistant&offline, ?result=restart|refused|bridge|filter…
+// /setup.html?tracing&filter&filterold&nofilter&installed&old&user&desktop&vacuumtube&jellyfin&voice&speech&ollama&assistant&offline, ?result=restart|refused|bridge|filter…
 // /config.html?noollama&broken&twitch&uninstall&claude&key&google, ?boots=no-rescue|not-installed…
 import type { ConfigBackend, ConfigState, Refused, SetupBackend, SetupResult } from "./backend";
 
@@ -22,6 +22,7 @@ export const setup: SetupBackend = {
     administrator: !query.has("user"),
     ...extras,
     voice: query.has("voice"),
+    speech: query.has("speech"),
     ollama: query.has("ollama") || query.has("assistant"),
     assistant: query.has("assistant"),
   }),

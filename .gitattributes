@@ -2,3 +2,4 @@
 * text=auto eol=lf
 # As captured.
 *.log -text
+*.wav binary

@@ -63,6 +63,13 @@ type turn struct {
 	complete bool // only those are sent as history
 }
 
+// Voice reads an answer aloud as it comes. Its methods return at once.
+type Voice interface {
+	Follow(text string) // the whole text so far
+	End(text string)    // nothing comes after it
+	Stop()
+}
+
 // Session holds a conversation and answers one question at a time. Its methods
 // can be called from any goroutine.
 type Session struct {
@@ -72,6 +79,9 @@ type Session struct {
 	changed  func()
 	// Tools gives those of a question. It may be nil, and is set before any use.
 	Tools func(question, language string) Toolbox
+	// Aloud gives the voice for the next answer, or nil. It may be nil itself, and
+	// is set before any use.
+	Aloud func(language string) Voice
 
 	// Replaced by the tests.
 	engine      func(Settings, string) (Engine, error)
@@ -89,6 +99,7 @@ type Session struct {
 	cancel  context.CancelFunc
 	told    time.Time   // of the last notice
 	pending *time.Timer // the notice to come
+	voice   Voice       // of the last answer, which may outlast it; or nil
 }
 
 // NewSession takes where to read the settings and the key of Claude, which are
@@ -171,6 +182,10 @@ func (s *Session) Ask(ctx context.Context, text, language string, facts Facts) e
 	s.busy, s.code, s.told = true, "", time.Now()
 	s.choices, s.started = nil, ""
 	run := s.run
+	s.hush()
+	if s.Aloud != nil {
+		s.voice = s.Aloud(language)
+	}
 	s.mu.Unlock()
 
 	s.changed()
@@ -202,6 +217,7 @@ func (s *Session) answer(ctx context.Context, run int, q Question) {
 	case err != nil:
 		code := CodeOf(err)
 		s.finish(answer.Text, answer.Text != "", false)
+		s.hush()
 		s.code = code
 		s.log.Warn("assistant: no complete answer", "engine", settings.Engine, "code", code, "error", err)
 	default:
@@ -210,6 +226,11 @@ func (s *Session) answer(ctx context.Context, run int, q Question) {
 		acted := answer.Launched != "" || len(answer.Choices) > 0
 		s.finish(answer.Text, answer.Truncated, !acted)
 		s.choices, s.started = answer.Choices, answer.Launched
+		if s.voice != nil && answer.Launched == "" {
+			s.voice.End(answer.Text)
+		} else {
+			s.hush() // what was started has its own sound
+		}
 	}
 	s.mu.Unlock()
 	s.changed()
@@ -255,6 +276,9 @@ func (s *Session) stream(run int, text string) {
 		return
 	}
 	s.turns[len(s.turns)-1].Answer = text
+	if s.voice != nil {
+		s.voice.Follow(text)
+	}
 	left := s.between - time.Since(s.told)
 	if left > 0 {
 		if s.pending == nil {
@@ -307,9 +331,25 @@ func (s *Session) finish(text string, truncated, complete bool) {
 	last.Answer, last.Truncated, last.complete = text, truncated, complete
 }
 
+// hush stops the voice. The lock is held.
+func (s *Session) hush() {
+	if s.voice != nil {
+		s.voice.Stop()
+		s.voice = nil
+	}
+}
+
+// Hush stops reading the last answer aloud, but goes on writing it.
+func (s *Session) Hush() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.hush()
+}
+
 // interrupt ends the question before its answer: what came of it stays on
 // screen, and nothing if nothing came. The lock is held.
 func (s *Session) interrupt() {
+	s.hush()
 	n := len(s.turns)
 	if n > 0 && s.turns[n-1].Answer != "" {
 		s.finish(s.turns[n-1].Answer, true, false)
@@ -324,6 +364,7 @@ func (s *Session) interrupt() {
 // Stop gives up the answer being written, if any.
 func (s *Session) Stop() {
 	s.mu.Lock()
+	s.hush() // it may still read an answer that is complete
 	if !s.busy {
 		s.mu.Unlock()
 		return
@@ -336,6 +377,7 @@ func (s *Session) Stop() {
 // Clear forgets the conversation.
 func (s *Session) Clear() {
 	s.mu.Lock()
+	s.hush()
 	if s.busy {
 		s.quiet()
 		s.busy = false

@@ -16,13 +16,15 @@ export interface SetupState {
   vacuumTube: boolean;
   jellyfin: boolean;
   voice: boolean;
+  /** The voices of the assistant. */
+  speech: boolean;
   ollama: boolean;
   /** Ollama and its model. */
   assistant: boolean;
 }
 
 /** What is installed for the current account, once the programs are. */
-export type Extra = "vacuumTube" | "voice" | "ollama" | "model";
+export type Extra = "vacuumTube" | "voice" | "speech" | "ollama" | "model";
 
 export type SetupResult = "done" | "restart" | keyof DesktopMessages["setup"]["errors"];
 

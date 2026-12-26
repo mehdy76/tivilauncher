@@ -26,6 +26,7 @@ import (
 	"tivilauncher/internal/secret"
 	"tivilauncher/internal/shell"
 	"tivilauncher/internal/source"
+	"tivilauncher/internal/speech"
 	"tivilauncher/internal/twitch"
 	"tivilauncher/internal/update"
 	"tivilauncher/internal/voice"
@@ -86,6 +87,8 @@ type Settings struct {
 	Streams string       `json:"streams"` // language of the Twitch channels to discover
 	Engine  string       `json:"engine"`  // of the assistant
 	Models  []string     `json:"models"`  // of that engine, null when unknown; the one in use is in Assistant
+	Voices  []string     `json:"voices"`  // that can read its answers, null when none is installed
+	Voice   string       `json:"voice"`   // the one in use, "off" for none
 	Unsaved bool         `json:"unsaved"` // the last change will be lost on exit
 	Server  string       `json:"server"`  // of Jellyfin
 	Apps    []AppSetting `json:"apps"`
@@ -149,6 +152,8 @@ type Launcher struct {
 	weather     *weather.Service
 	assistant   *assistant.Session
 	media       assistant.Memory // of what was played and found
+	speechDir   string
+	voices      []string // that can read the answers, when the launcher started
 	// listModels asks Ollama for its models. It is nil in the tests, for them not to
 	// start it. models is what the settings screen offers.
 	listModels   func(ctx context.Context, address string) ([]string, error)
@@ -185,6 +190,7 @@ type Launcher struct {
 	heard      VoiceView
 	voiceFrom  string             // application left to listen to the user
 	stopVoice  context.CancelFunc // gives up on listening
+	trial      *speech.Reader     // of the voice just chosen, or nil
 	spoken     *phone.Microphone  // the next one to listen to, instead of the usual ones
 	line       phone.Line         // that the page has to fill
 }
@@ -276,7 +282,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	l.mu.Lock()
 	s := Snapshot{UI: l.cfg.UI, Online: l.online.good, Bridge: l.bridge.good, ConfigError: l.configError, Menu: l.menu, Screen: l.screen}
 	s.Twitch.Player.Channel = l.channel
-	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Models: l.models, Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
+	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
 	s.Voice = l.heard
 	list := l.cfg.Apps
 	l.revision++
@@ -321,6 +327,7 @@ func (l *Launcher) Open(id string) error {
 	if id == playerID {
 		return apps.ErrUnknown // it needs a channel
 	}
+	l.hush()
 	return l.apps.Open(id)
 }
 
@@ -338,6 +345,7 @@ func (l *Launcher) PlayItem(id string) error {
 	l.stopPlay()
 	l.stopPlay, l.playedAt = cancel, time.Now()
 	l.mu.Unlock()
+	l.hush()
 	if err := l.apps.Open(list[i].ID); err != nil {
 		return err
 	}
@@ -408,6 +416,7 @@ func (l *Launcher) PlayVideo(id string) error {
 	l.stopPlay()
 	l.playedAt = time.Now()
 	l.mu.Unlock()
+	l.hush()
 	if err := l.apps.OpenWith(list[i].ID, "--deeplink", video.Address()); err != nil {
 		return err
 	}
@@ -472,6 +481,7 @@ func (l *Launcher) SetOption(name, value string) error {
 		"keyboard": func(c *config.Launcher) { c.UI.Keyboard = value },
 		"chat":     func(c *config.Launcher) { c.Twitch.Chat = value == "true" },
 		"streams":  func(c *config.Launcher) { c.Twitch.Language = value },
+		"voice":    func(c *config.Launcher) { c.Assistant.Voice = value },
 		"engine":   func(c *config.Launcher) { c.Assistant.Engine = value },
 		"model": func(c *config.Launcher) {
 			if c.Assistant.Engine == config.EngineClaude {
@@ -491,8 +501,11 @@ func (l *Launcher) SetOption(name, value string) error {
 		return nil
 	})
 	l.mu.Unlock()
-	if name == "engine" {
+	switch name {
+	case "engine":
 		l.findModels()
+	case "voice":
+		l.tryVoice()
 	}
 	l.publish()
 	return nil
@@ -745,6 +758,7 @@ func (l *Launcher) setScreen(screen string) {
 	if !changed {
 		return
 	}
+	l.hush()
 	l.publish()
 }
 
@@ -767,6 +781,7 @@ func (l *Launcher) Cancel() { l.leaveApp() }
 
 // goHome is what the Home button does.
 func (l *Launcher) goHome() {
+	l.hush()
 	l.setMenu(Menu{}, "")
 	l.CloseVoice(false)
 	l.leaveApp()

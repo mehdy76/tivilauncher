@@ -160,6 +160,8 @@ const state: Snapshot = {
     streams: "fr",
     engine: "ollama",
     models: ["ministral-3:3b", "qwen3.5:4b"],
+    voices: query.has("novoices") ? null : ["estelle", "fabien", "canadienne-1", "canadienne-2"],
+    voice: query.has("novoices") ? "off" : "estelle",
     unsaved: query.has("unsaved"),
     server: "https://tv.example.com",
     apps: all.map(({ id, name }) => ({ id, name, hidden: false, installed: id !== "youtube" })),
@@ -253,6 +255,7 @@ export const simulated: Backend = {
   },
   setOption: async (name, value) => {
     if (name === "chat") state.settings.chat = value === "true";
+    else if (name === "voice") state.settings.voice = value;
     else if (name === "streams") state.settings.streams = value;
     else if (name === "engine") {
       state.settings.engine = state.assistant.engine = value;

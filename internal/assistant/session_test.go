@@ -237,3 +237,59 @@ func TestSessionReadsTheKeyEachTime(t *testing.T) {
 		t.Errorf("keys %q, %+v", keys, state)
 	}
 }
+
+// fakeVoice notes what it is asked.
+type fakeVoice struct {
+	mu    sync.Mutex
+	calls []string
+}
+
+func (v *fakeVoice) note(call string) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.calls = append(v.calls, call)
+}
+func (v *fakeVoice) Follow(text string) { v.note("follow " + text) }
+func (v *fakeVoice) End(text string)    { v.note("end " + text) }
+func (v *fakeVoice) Stop()              { v.note("stop") }
+
+func (v *fakeVoice) take() []string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	calls := v.calls
+	v.calls = nil
+	return calls
+}
+
+func TestVoice(t *testing.T) {
+	f, v := &fake{}, &fakeVoice{}
+	s := newTestSession(f, nil)
+	s.Aloud = func(string) Voice { return v }
+	ask := func(text string, want ...string) {
+		t.Helper()
+		if err := s.Ask(t.Context(), text, "fr", Facts{}); err != nil {
+			t.Fatal(err)
+		}
+		idle(t, s)
+		if got := v.take(); !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", text, got, want)
+		}
+	}
+	ask("a", "follow answer to a", "end answer to a")
+	s.Stop() // the answer is complete, but maybe not yet said
+	s.Stop()
+	if got := v.take(); !slices.Equal(got, []string{"stop"}) {
+		t.Errorf("stopped: %q", got)
+	}
+	ask("b", "follow answer to b", "end answer to b")
+	ask("c", "stop", "follow answer to c", "end answer to c") // the previous voice first
+	f.ask = func(context.Context, Question, func(string)) (Answer, error) {
+		return Answer{Text: "here it is", Launched: "youtube"}, nil
+	}
+	ask("play", "stop", "stop")
+	f.ask = func(context.Context, Question, func(string)) (Answer, error) { return Answer{}, errors.New("broken") }
+	ask("fail", "stop")
+	s.Aloud = func(string) Voice { return nil }
+	f.ask = nil
+	ask("silent")
+}

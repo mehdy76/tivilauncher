@@ -29,7 +29,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   assistant: { turns: [], busy: false, code: "", engine: "ollama", model: "ministral-3:3b", choices: [], launched: "" },
   voice: { available: true, status: "", source: "", level: 0, code: "" },
   phone: { status: "ready", enabled: false, url: "https://192.168.1.2:8443/#123456", site: "https://192.168.1.2:8443", code: "123456", paired: false, addresses: null },
-  settings: { chat: false, streams: "fr", engine: "ollama", models: null, unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
+  settings: { chat: false, streams: "fr", engine: "ollama", models: null, voices: ["estelle"], voice: "estelle", unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
   update: { status: "current", current: "1.2.0", available: "" },
   twitch: { status: "signed-out", code: "", url: "", items: null, player: { channel: "", status: "idle", reason: "" } },
 });
@@ -361,7 +361,7 @@ describe("settings", () => {
 
   test.each(Object.entries(languages))("%s words them all", (_, t) => {
     const { items } = buildSettings(snapshot(), choices, 0, false, t);
-    expect(items).toHaveLength(16);
+    expect(items).toHaveLength(17);
     expect(items.every(({ label, value }) => label && value)).toBe(true);
   });
 
@@ -373,6 +373,16 @@ describe("settings", () => {
     expect(row("a", null)).toEqual({ id: "model", values: ["a"], value: "a" });
     expect(row("a", ["b", "a"])).toEqual({ id: "model", values: ["b", "a"], value: "a" });
     expect(row("c", ["b", "a"])).toEqual({ id: "model", values: ["c", "b", "a"], value: "c" });
+  });
+
+  test("voices", () => {
+    const home = snapshot();
+    const row = (change: Partial<Snapshot["settings"]>, language = "fr") =>
+      buildSettings({ ...home, ui: { ...home.ui, language }, settings: { ...home.settings, ...change } }, choices, 0, false, fr).items[14]!.value;
+    expect(row({})).toBe(fr.settings.names.estelle);
+    expect(row({ voice: "off" })).toBe(fr.settings.names.off);
+    expect(row({ voices: null, voice: "off" })).toBe(fr.settings.voiceMissing);
+    expect(row({}, "en")).toBe(fr.settings.voiceLanguage);
   });
 
   test("accounts", () => {
@@ -390,7 +400,7 @@ describe("settings", () => {
     const actions = { current: t.settings.check, offline: t.settings.check, ready: t.settings.install("1.3.0"), failed: t.settings.install("1.3.0") };
     for (const status of ["off", "current", "checking", "downloading", "ready", "installing", "offline", "failed"] as const) {
       const home = { ...snapshot(), update: { status, current: "1.2.0", available: "1.3.0" } };
-      const row = buildSettings(home, choices, 15, false, t).items[15]!;
+      const row = buildSettings(home, choices, 16, false, t).items[16]!;
       expect(row.value).toBeTruthy();
       expect(row.action?.label).toBe((actions as Record<string, string>)[status]);
     }

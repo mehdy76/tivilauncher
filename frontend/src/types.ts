@@ -40,6 +40,10 @@ export interface Snapshot {
     engine: string;
     /** Its models, null when unknown. The one in use is in assistant. */
     models: string[] | null;
+    /** Voices that can read its answers, null when none is installed. */
+    voices: string[] | null;
+    /** The one in use, "off" for none. */
+    voice: string;
     unsaved: boolean;
     /** Address of the Jellyfin server. */
     server: string;

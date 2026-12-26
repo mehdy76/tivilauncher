@@ -27,6 +27,7 @@ import (
 	"tivilauncher/internal/logfile"
 	"tivilauncher/internal/remote"
 	"tivilauncher/internal/shell"
+	"tivilauncher/internal/speech"
 )
 
 const (
@@ -63,9 +64,14 @@ func run() (exitCode int, err error) {
 	windowed := flag.Bool("windowed", false, "show a normal window, for development")
 	wait := flag.Bool("wait", false, "wait for the previous launcher to end")
 	firewallOnly := flag.Bool("open-firewall", false, "let phones through the firewall, as an administrator, and stop")
+	speak := flag.String("speak", "", "say the lines of the standard input with this voice, and stop")
+	voices := flag.String("voices", "", "with --speak, the folder of the voices")
 	flag.Parse()
 	if *firewallOnly {
 		return 0, allowThisProgram()
+	}
+	if *speak != "" {
+		return 0, speech.Read(*voices, *speak, os.Stdin)
 	}
 
 	release, err := bridgestate.Hold(instanceMutex)
@@ -171,6 +177,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	launcher.tell = func(event string, data any) { app.Event.Emit(event, data) }
 	launcher.quit = func(code int) {
 		exitCode = code
+		launcher.hush()
 		// A launcher stuck while closing is a black screen.
 		time.AfterFunc(quitTimeout, func() { exit(code) })
 		app.Quit()

@@ -133,6 +133,7 @@ func (l *Launcher) Play(kind, id string) error {
 	ui, chat := l.cfg.UI, l.cfg.Twitch.Chat
 	l.mu.Unlock()
 	l.apps.Close(playerID) // it may be closing
+	l.hush()
 	err := l.apps.Open(playerID, "--"+kind+"="+id, "--language", ui.Language, "--theme", ui.Theme,
 		"--chat="+strconv.FormatBool(chat))
 	if err == nil && kind == "channel" {

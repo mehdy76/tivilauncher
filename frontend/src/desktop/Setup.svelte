@@ -8,7 +8,7 @@
   let { backend, state: initial, language }: { backend: SetupBackend; state: SetupState; language: string } = $props();
 
   const t = $derived(messagesFor(language).desktop.setup);
-  const optional = ["desktop", "vacuumTube", "jellyfin", "voice", "assistant"] as const;
+  const optional = ["desktop", "vacuumTube", "jellyfin", "voice", "assistant", "speech"] as const;
   // svelte-ignore state_referenced_locally
   let pc = $state(initial);
   // Never checked for the user: a trusted certificate, and a recording.
@@ -18,7 +18,7 @@
   const readable = $derived(pc.filter || pc.tracing || remote.filter || remote.tracing);
   // Only the shortcut is offered checked: the others are large, and not ours.
   // svelte-ignore state_referenced_locally
-  let wanted = $state({ desktop: !initial.installed, vacuumTube: false, jellyfin: false, voice: false, assistant: false });
+  let wanted = $state({ desktop: !initial.installed, vacuumTube: false, jellyfin: false, voice: false, assistant: false, speech: false });
   let step = $state<"" | "installing" | "extra" | SetupResult>("");
   let missing = $state<string[]>([]);
   let extra = $state<Extra>("vacuumTube");
@@ -51,6 +51,7 @@
       if (add("jellyfin") && !now.jellyfin) failed.push("jellyfin");
       if (add("vacuumTube") && !(await installExtra("vacuumTube"))) failed.push("vacuumTube");
       if (add("voice") && !(await installExtra("voice"))) failed.push("voice");
+      if (add("speech") && !(await installExtra("speech"))) failed.push("speech");
       if (add("assistant")) {
         // The model needs Ollama.
         if (!pc.ollama && !(await installExtra("ollama"))) failed.push("ollama", "model");

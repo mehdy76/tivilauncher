@@ -271,7 +271,7 @@ const streamLanguages = ["fr", "en", "es", "de", "it", "pt", "all"];
 
 /** An "account" setting signs in or out; the others go through a list of values. */
 export type Setting =
-  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "apps" | "server" | "city" | "phone"; screen: "apps" | "server" | "city" | "phone" };
@@ -298,6 +298,8 @@ export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube,
     { id: "engine", values: ["ollama", "claude"], value: settings.engine },
     // The one in use may be one that is not downloaded.
     { id: "model", values: models.includes(assistant.model) ? models : [assistant.model, ...models], value: assistant.model },
+    // The voices only speak French.
+    { id: "voice", values: ui.language === "fr" ? [...(settings.voices ?? []), "off"] : ["off"], value: settings.voice },
     { id: "phone", screen: "phone" },
     { id: "update", next: installable ? "install" : checkable ? "check" : "" },
   ];
@@ -326,6 +328,10 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, focused: num
     }
     if (setting.id === "language") return choices.language[setting.value] ?? setting.value;
     if (setting.id === "streams") return text.streamLanguages[setting.value] ?? setting.value;
+    if (setting.id === "voice") {
+      if (snapshot.ui.language !== "fr") return text.voiceLanguage;
+      if (!snapshot.settings.voices?.length) return text.voiceMissing;
+    }
     if (setting.id === "chat") return setting.value === "true" ? text.yes : text.no;
     return text.names[setting.value] ?? setting.value;
   };
