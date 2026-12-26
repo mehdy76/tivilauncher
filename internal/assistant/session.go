@@ -1,0 +1,332 @@
+package assistant
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+// The engines that a Settings names.
+const (
+	engineOllama = "ollama"
+	engineClaude = "claude"
+)
+
+const (
+	maxTurns = 20
+	// changeEvery spaces the notices while an answer comes.
+	changeEvery = 150 * time.Millisecond
+	startWait   = 20 * time.Second
+	startProbe  = 500 * time.Millisecond
+)
+
+// The reasons why Ask takes no question.
+var (
+	ErrBusy  = errors.New("assistant: a question is being answered")
+	ErrEmpty = errors.New("assistant: empty question")
+)
+
+// Settings are what the user chose. Empty fields mean the defaults.
+type Settings struct {
+	Engine      string // "ollama" unless "claude"
+	Address     string // of Ollama
+	Model       string // of Ollama
+	ClaudeModel string
+}
+
+// Exchange is a question and what was answered to it so far.
+type Exchange struct {
+	Question  string `json:"question"`
+	Answer    string `json:"answer"`
+	Truncated bool   `json:"truncated"`
+}
+
+// State is what a screen shows.
+type State struct {
+	Turns []Exchange `json:"turns"` // never null, the oldest first
+	Busy  bool       `json:"busy"`  // the last one is being answered
+	// Code says why the last question got no complete answer, "" if none.
+	Code   Code   `json:"code"`
+	Engine string `json:"engine"`
+	Model  string `json:"model"` // of that engine, to tell how to get it
+}
+
+type turn struct {
+	Exchange
+	complete bool // only those are sent as history
+}
+
+// Session holds a conversation and answers one question at a time. Its methods
+// can be called from any goroutine.
+type Session struct {
+	settings func() Settings
+	key      func() string
+	log      *slog.Logger
+	changed  func()
+
+	// Replaced by the tests.
+	engine      func(Settings, string) (Engine, error)
+	start       func(host string) error
+	wait, probe time.Duration
+	between     time.Duration
+
+	mu      sync.Mutex
+	turns   []turn
+	busy    bool
+	code    Code
+	run     int // of the question being answered; an older one is ignored
+	cancel  context.CancelFunc
+	told    time.Time   // of the last notice
+	pending *time.Timer // the notice to come
+}
+
+// NewSession takes where to read the settings and the key of Claude, which are
+// read at each question. changed, which may be nil, is called after each change
+// of State, from any goroutine; while an answer comes, about 7 times a second at
+// most.
+func NewSession(settings func() Settings, key func() string, log *slog.Logger, changed func()) *Session {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	if changed == nil {
+		changed = func() {}
+	}
+	return &Session{
+		settings: settings, key: key, log: log, changed: changed,
+		engine: newEngine, start: startOllama,
+		wait: startWait, probe: startProbe, between: changeEvery,
+	}
+}
+
+func newEngine(s Settings, key string) (Engine, error) {
+	if s.Engine == engineClaude {
+		return NewClaude(key, s.ClaudeModel), nil
+	}
+	return NewOllama(s.Address, s.Model)
+}
+
+// State is a copy of where the conversation is.
+func (s *Session) State() State {
+	settings := s.settings()
+	engine, model, preset := engineOllama, settings.Model, DefaultOllamaModel
+	if settings.Engine == engineClaude {
+		engine, model, preset = engineClaude, settings.ClaudeModel, DefaultClaudeModel
+	}
+	if !modelName.MatchString(model) {
+		model = preset
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	turns := make([]Exchange, len(s.turns))
+	for i, t := range s.turns {
+		turns[i] = t.Exchange
+	}
+	return State{Turns: turns, Busy: s.busy, Code: s.code, Engine: engine, Model: model}
+}
+
+// Ask takes a question and returns at once: the answer comes in the background,
+// until ctx is cancelled, which must therefore last as long as the answer.
+func (s *Session) Ask(ctx context.Context, text, language string, facts Facts) error {
+	text = clip(text, maxQuestion)
+	if text == "" {
+		return ErrEmpty
+	}
+	s.mu.Lock()
+	if s.busy {
+		s.mu.Unlock()
+		return ErrBusy
+	}
+	// A question that got no answer at all is not worth keeping.
+	s.turns = slices.DeleteFunc(s.turns, func(t turn) bool { return t.Answer == "" })
+	question := Question{Text: text, Language: language, Facts: facts}
+	for _, t := range s.turns {
+		if t.complete {
+			question.History = append(question.History, Turn{t.Question, t.Answer})
+		}
+	}
+	s.turns = append(s.turns, turn{Exchange: Exchange{Question: text}})
+	if extra := len(s.turns) - maxTurns; extra > 0 {
+		s.turns = slices.Delete(s.turns, 0, extra)
+	}
+	ctx, s.cancel = context.WithCancel(ctx)
+	s.run++
+	s.busy, s.code, s.told = true, "", time.Now()
+	run := s.run
+	s.mu.Unlock()
+
+	s.changed()
+	go s.answer(ctx, run, question)
+	return nil
+}
+
+func (s *Session) answer(ctx context.Context, run int, q Question) {
+	settings := s.settings()
+	engine, err := s.engine(settings, s.key())
+	var answer Answer
+	if err == nil {
+		if settings.Engine != engineClaude {
+			s.wake(ctx, engine, settings.Address)
+		}
+		if err = ctx.Err(); err == nil {
+			answer, err = engine.Ask(ctx, q, func(text string) { s.stream(run, text) })
+		}
+	}
+
+	s.mu.Lock()
+	if run != s.run || !s.busy { // stopped or cleared
+		s.mu.Unlock()
+		return
+	}
+	switch {
+	case ctx.Err() != nil: // the program is closing
+		s.interrupt()
+	case err != nil:
+		code := CodeOf(err)
+		s.finish(answer.Text, answer.Text != "", false)
+		s.code = code
+		s.log.Warn("assistant: no complete answer", "engine", settings.Engine, "code", code, "error", err)
+	default:
+		s.finish(answer.Text, answer.Truncated, true)
+	}
+	s.mu.Unlock()
+	s.changed()
+}
+
+// wake starts the Ollama of this PC if it does not run, and waits for it. What
+// fails here shows when the question is asked.
+func (s *Session) wake(ctx context.Context, engine Engine, address string) {
+	// Only an installed Ollama of this PC can be "not running".
+	if engine.Status(ctx) != NotRunning || ctx.Err() != nil {
+		return
+	}
+	base, err := parseAddress(address)
+	if err != nil {
+		return
+	}
+	host := ""
+	if base != DefaultOllamaAddress {
+		_, host, _ = strings.Cut(base, "://")
+	}
+	if err := s.start(host); err != nil {
+		s.log.Warn("assistant: cannot start Ollama", "error", err)
+		return
+	}
+	s.log.Info("assistant: Ollama started")
+	limited, stop := context.WithTimeout(ctx, s.wait)
+	defer stop()
+	tick := time.NewTicker(s.probe)
+	defer tick.Stop()
+	for {
+		select {
+		case <-limited.Done():
+			return
+		case <-tick.C:
+		}
+		if engine.Status(limited) != NotRunning {
+			return
+		}
+	}
+}
+
+// stream keeps the text so far and tells of it, but not too often.
+func (s *Session) stream(run int, text string) {
+	s.mu.Lock()
+	if run != s.run || !s.busy || len(s.turns) == 0 {
+		s.mu.Unlock()
+		return
+	}
+	s.turns[len(s.turns)-1].Answer = text
+	left := s.between - time.Since(s.told)
+	if left > 0 {
+		if s.pending == nil {
+			var timer *time.Timer
+			timer = time.AfterFunc(left, func() { s.later(&timer) })
+			s.pending = timer
+		}
+		s.mu.Unlock()
+		return
+	}
+	s.quiet()
+	s.told = time.Now()
+	s.mu.Unlock()
+	s.changed()
+}
+
+// later tells of the text that came too soon after the last notice. The timer
+// is read under the lock that was held while it was written.
+func (s *Session) later(timer **time.Timer) {
+	s.mu.Lock()
+	if s.pending == nil || s.pending != *timer {
+		s.mu.Unlock()
+		return
+	}
+	s.pending, s.told = nil, time.Now()
+	s.mu.Unlock()
+	s.changed()
+}
+
+// quiet forgets the notice to come. The lock is held.
+func (s *Session) quiet() {
+	if s.pending != nil {
+		s.pending.Stop()
+		s.pending = nil
+	}
+}
+
+// finish ends the question being answered. The lock is held.
+func (s *Session) finish(text string, truncated, complete bool) {
+	s.quiet()
+	s.busy = false
+	s.cancel()
+	if len(s.turns) == 0 {
+		return
+	}
+	last := &s.turns[len(s.turns)-1]
+	if truncated && text != "" && !strings.HasSuffix(text, "…") {
+		text += "…"
+	}
+	last.Answer, last.Truncated, last.complete = text, truncated, complete
+}
+
+// interrupt ends the question before its answer: what came of it stays on
+// screen, and nothing if nothing came. The lock is held.
+func (s *Session) interrupt() {
+	n := len(s.turns)
+	if n > 0 && s.turns[n-1].Answer != "" {
+		s.finish(s.turns[n-1].Answer, true, false)
+		return
+	}
+	s.turns = s.turns[:max(0, n-1)]
+	s.quiet()
+	s.busy = false
+	s.cancel()
+}
+
+// Stop gives up the answer being written, if any.
+func (s *Session) Stop() {
+	s.mu.Lock()
+	if !s.busy {
+		s.mu.Unlock()
+		return
+	}
+	s.interrupt()
+	s.mu.Unlock()
+	s.changed()
+}
+
+// Clear forgets the conversation.
+func (s *Session) Clear() {
+	s.mu.Lock()
+	if s.busy {
+		s.quiet()
+		s.busy = false
+		s.cancel()
+	}
+	s.turns, s.code = nil, ""
+	s.mu.Unlock()
+	s.changed()
+}

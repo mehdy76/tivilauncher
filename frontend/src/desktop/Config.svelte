@@ -2,6 +2,7 @@
   import { tick } from "svelte";
   import { languages, messagesFor } from "../i18n";
   import { layoutNames } from "../layouts";
+  import { keyboardNames } from "../screens/keyboard";
   import { applyTheme, themeNames } from "../themes";
   import { moved, newApp } from "./apps";
   import type { ConfigBackend, ConfigState, Refused } from "./backend";
@@ -25,6 +26,9 @@
   // svelte-ignore state_referenced_locally
   let ownTwitch = $state(initial.settings.clientId !== "");
   let boots = $state<"" | "confirm" | "busy" | Awaited<ReturnType<ConfigBackend["setBoots"]>>>("");
+  // Typed, then forgotten: the key is not one of the settings.
+  let key = $state("");
+  let keyError = $state<Awaited<ReturnType<ConfigBackend["saveClaudeKey"]>>>("");
   // svelte-ignore state_referenced_locally
   let removal = $state<"" | "confirm" | "busy" | Awaited<ReturnType<ConfigBackend["uninstall"]>>>(uninstalling ? "confirm" : "");
 
@@ -86,6 +90,19 @@
     const asked = settings.server;
     const answers = await backend.checkServer(asked).catch(() => false);
     if (asked === settings.server) server = answers ? "reachable" : "unreachable";
+  }
+
+  async function saveKey(): Promise<void> {
+    keyError = await backend.saveClaudeKey(key).catch(() => "failed" as const);
+    if (keyError !== "") return;
+    key = "";
+    pc.claudeKey = true;
+  }
+
+  async function forgetKey(): Promise<void> {
+    const gone = await backend.forgetClaudeKey().catch(() => false);
+    keyError = gone ? "" : "failed";
+    if (gone) pc.claudeKey = false;
   }
 
   async function setBoots(on: boolean): Promise<void> {
@@ -258,6 +275,51 @@
     </section>
 
     <section>
+      <div>
+        <h2>{t.assistant}</h2>
+        <p class="soft">{t.assistantHelp}</p>
+      </div>
+      <label>
+        {t.engine}
+        <select bind:value={settings.assistant.engine}>
+          {#each Object.entries(t.engines) as [id, name] (id)}<option value={id}>{name}</option>{/each}
+        </select>
+      </label>
+      {#if settings.assistant.engine === "ollama"}
+        <label>
+          {t.ollamaModel}
+          <input bind:value={settings.assistant.model} placeholder="ministral-3:3b" maxlength="128" spellcheck="false" />
+        </label>
+        {#if refused === "model"}
+          {@render alert("model")}
+        {:else}
+          <p class="soft">{t.ollamaHelp}</p>
+        {/if}
+      {:else}
+        <p>{t.claudeNotice}</p>
+      {/if}
+      {#if settings.assistant.engine === "claude" || pc.claudeKey}
+        <!-- Not one of the settings that are saved together. -->
+        <form
+          class="stack"
+          oninput={(event) => event.stopPropagation()}
+          onsubmit={(event) => (event.preventDefault(), void saveKey())}
+        >
+          <label>
+            {t.claudeKey}
+            <span class="row">
+              <input class="grow" type="password" bind:value={key} autocomplete="off" spellcheck="false" />
+              <button disabled={!key.trim()}>{t.keySave}</button>
+              {#if pc.claudeKey}<button type="button" onclick={forgetKey}>{t.keyForget}</button>{/if}
+            </span>
+          </label>
+          {#if keyError}<p class="alert" role="alert">{t.keyErrors[keyError]}</p>{/if}
+          <p class="soft" role="status">{pc.claudeKey ? t.keyKept : t.keyMissing} {t.keyHelp}</p>
+        </form>
+      {/if}
+    </section>
+
+    <section>
       <h2>{t.look}</h2>
       <div class="fields">
         <label>
@@ -276,6 +338,12 @@
           {t.layout}
           <select bind:value={settings.ui.layout}>
             {#each layoutNames as id (id)}<option value={id}>{names[id] ?? id}</option>{/each}
+          </select>
+        </label>
+        <label>
+          {t.keyboard}
+          <select bind:value={settings.ui.keyboard}>
+            {#each keyboardNames as id (id)}<option value={id}>{names[id] ?? id}</option>{/each}
           </select>
         </label>
       </div>

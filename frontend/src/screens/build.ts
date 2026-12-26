@@ -1,8 +1,13 @@
 import type { Messages } from "../i18n";
-import type { KeyPlace } from "./keyboard";
-import type { Hint, Item, JellyfinView, KeyboardView, Panel, ScreenView, SettingsView, Snapshot, Stream, Tile, TwitchView } from "../types";
+import type { Entry } from "./entry.svelte";
+import { pick } from "../registry";
+import { assistantLanguages } from "./assistant";
+import { boardFor, firstKey } from "./keyboard";
+import { skyOf } from "./weather";
+import type { Facts, Hint, Item, JellyfinView, KeyboardView, Panel, ScreenView, SettingsView, Snapshot, Tile } from "../types";
+import type { LiveStream } from "./twitch/api";
 
-export function streamTile({ login, name, title, game, viewers, thumbnail }: Stream, t: Messages): Tile {
+export function streamTile({ login, name, title, game, viewers, thumbnail }: LiveStream, t: Messages): Tile {
   const compact = new Intl.NumberFormat(t.locale, { notation: "compact", maximumFractionDigits: 1 });
   const audience = t.twitch.viewers(viewers, compact.format(viewers));
   return { id: login, name, title, details: join(audience, game), image: thumbnail, progress: 0 };
@@ -57,26 +62,21 @@ function startingPanel(name: string, t: Messages): Panel {
   return { title: name, text: t.starting(name), busy: true, action: { button: t.back, label: t.cancel } };
 }
 
-export function buildTwitch({ twitch, apps }: Snapshot, focused: number, t: Messages): TwitchView {
+/** What surrounds the pages of Twitch, which build themselves. */
+export function buildTwitch({ twitch, apps, settings }: Snapshot, t: Messages): { hue: number; note: string; panel?: Panel } {
   const text = t.twitch;
-  const app = apps.find(({ view }) => view === "twitch");
-  const view = { title: app?.name ?? "Twitch", hue: app?.hue ?? 0, note: "", tiles: [], focused };
-  const { player } = twitch;
-  const streams = twitch.items ?? [];
+  const hue = apps.find(({ view }) => view === "twitch")?.hue ?? 325;
+  const { player, items } = twitch;
   if (player.status === "starting") {
-    const name = streams.find((stream) => stream.login === player.channel)?.name ?? player.channel;
-    return { ...view, panel: startingPanel(name, t) };
-  }
-  if (streams.length === 0) {
-    const nobody = { title: text.nobody, text: text.nobodyText, action: toHome(t) };
-    return { ...view, panel: statusPanel(twitch, "twitch.tv/activate", text, toHome(t)) ?? nobody };
+    const name = items?.find((stream) => stream.login === player.channel)?.name ?? player.channel;
+    return { hue, note: "", panel: startingPanel(name || "Twitch", t) };
   }
   const failed = player.status === "error" ? t.errors[player.reason || "launch-failed"]("Twitch") : "";
-  return {
-    ...view,
-    note: failed || (twitch.status === "offline" ? text.stale : ""),
-    tiles: streams.map((stream) => streamTile(stream, t)),
-  };
+  const stale = twitch.status === "offline" ? text.stale : "";
+  const unsaved = settings.unsaved ? t.settings.unsaved : "";
+  // What is already known stays usable while Twitch is out of reach.
+  const panel = items ? undefined : statusPanel(twitch, "twitch.tv/activate", text, toHome(t));
+  return { hue, note: failed || stale || unsaved, panel };
 }
 
 export function buildJellyfin({ jellyfin, apps }: Snapshot, row: number, focused: number[], t: Messages): JellyfinView {
@@ -122,10 +122,47 @@ export function buildApps({ settings }: Snapshot, focused: number, t: Messages):
 
 export type ServerState = keyof Messages["keyboard"]["states"];
 
-export function buildServer(value: string, place: KeyPlace, state: ServerState, t: Messages): KeyboardView {
-  const { placeholder, erase, done, states } = t.keyboard;
+/** What every line to type has in common. Without an entry, the screen is closed. */
+export function buildEntry(entry: Entry | undefined, t: Messages) {
+  return {
+    note: "",
+    value: entry?.value ?? "",
+    board: entry?.board ?? boardFor("", "text"),
+    place: entry?.place ?? firstKey(),
+    labels: t.keyboard.labels,
+  };
+}
+
+export function buildServer(entry: Entry | undefined, state: ServerState, t: Messages): KeyboardView {
+  const { placeholder, states } = t.keyboard;
   const alert = state !== "" && state !== "checking";
-  return { title: t.settings.server, hue: 250, note: "", value, placeholder, place, message: states[state], alert, erase, done };
+  return { ...buildEntry(entry, t), title: t.settings.server, hue: 250, placeholder, message: states[state], alert };
+}
+
+export type CityState = "" | "searching" | "none" | "failed" | "short";
+
+export function buildCity(entry: Entry | undefined, state: CityState, t: Messages): KeyboardView {
+  const { title, placeholder, hint } = t.city;
+  const alert = state !== "" && state !== "searching";
+  return { ...buildEntry(entry, t), title, hue: 235, placeholder, message: state ? t.city[state] : hint, alert };
+}
+
+export function buildQuestion(entry: Entry | undefined, { apps, ui }: Snapshot, t: Messages): KeyboardView {
+  const { ask, examples } = pick("language", assistantLanguages, ui.language, "fr");
+  const hue = apps.find(({ view }) => view === "assistant")?.hue ?? 165;
+  return { ...buildEntry(entry, t), title: ask, hue, placeholder: examples[0]!, message: "", alert: false };
+}
+
+/** What the assistant cannot know by itself. */
+export function factsOf(snapshot: Snapshot, now: Date, t: Messages): Facts {
+  const sky = skyOf(snapshot);
+  const words = sky && (t.weather.conditions[sky.condition] ?? t.weather.conditions.unknown);
+  return {
+    date: now.toLocaleDateString(t.locale, { dateStyle: "full" }),
+    time: now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }),
+    city: snapshot.weather.place?.name ?? "",
+    weather: sky ? `${sky.temperature}C, ${words}` : "",
+  };
 }
 
 /** Shown over everything while the programs are replaced. */
@@ -139,14 +176,18 @@ export interface Choices {
   language: Record<string, string>;
   theme: string[];
   layout: string[];
+  keyboard: string[];
 }
+
+/** Of the Twitch channels to discover. */
+const streamLanguages = ["fr", "en", "es", "de", "it", "pt", "all"];
 
 /** An "account" setting signs in or out; the others go through a list of values. */
 export type Setting =
-  | { id: "language" | "theme" | "layout" | "chat"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine"; values: string[]; value: string }
   | { id: "twitch" | "jellyfin"; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
-  | { id: "apps" | "server"; screen: "apps" | "server" };
+  | { id: "apps" | "server" | "city"; screen: "apps" | "server" | "city" };
 
 export function settingsOf({ ui, settings, twitch, jellyfin, update }: Snapshot, choices: Choices): Setting[] {
   const account = (status: string) =>
@@ -157,11 +198,15 @@ export function settingsOf({ ui, settings, twitch, jellyfin, update }: Snapshot,
     { id: "language", values: Object.keys(choices.language), value: ui.language },
     { id: "theme", values: choices.theme, value: ui.theme },
     { id: "layout", values: choices.layout, value: ui.layout },
+    { id: "keyboard", values: choices.keyboard, value: ui.keyboard },
     { id: "apps", screen: "apps" },
     { id: "twitch", account: account(twitch.status) },
     { id: "chat", values: ["false", "true"], value: String(settings.chat) },
+    { id: "streams", values: streamLanguages, value: settings.streams },
     { id: "server", screen: "server" },
     { id: "jellyfin", account: account(jellyfin.status) },
+    { id: "city", screen: "city" },
+    { id: "engine", values: ["ollama", "claude"], value: settings.engine },
     { id: "update", next: installable ? "install" : checkable ? "check" : "" },
   ];
 }
@@ -178,6 +223,7 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, focused: num
   const { apps, server } = snapshot.settings;
   const word = (setting: Setting): string => {
     if (setting.id === "apps") return text.appCount(apps.filter(({ hidden }) => !hidden).length, apps.length);
+    if (setting.id === "city") return snapshot.weather.place?.name ?? text.noCity;
     if (setting.id === "server") return server.replace(/^https:\/\//, "") || text.noServer;
     if ("next" in setting) return text.updateState[update.status](update.current, update.available);
     if ("screen" in setting) return "";
@@ -186,6 +232,7 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, focused: num
       return setting.account === "out" ? text.signedOut : text.unconfigured;
     }
     if (setting.id === "language") return choices.language[setting.value] ?? setting.value;
+    if (setting.id === "streams") return text.streamLanguages[setting.value] ?? setting.value;
     if (setting.id === "chat") return setting.value === "true" ? text.yes : text.no;
     return text.names[setting.value] ?? setting.value;
   };

@@ -4,7 +4,7 @@
   let { action }: { action: Hint } = $props();
 </script>
 
-<span class="hint"><kbd>{action.button}</kbd>{action.label}</span>
+<span class="hint" data-button={action.button}><kbd>{action.button}</kbd>{action.label}</span>
 
 <style>
   .hint {

@@ -1,12 +1,15 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 
 	"tivilauncher/internal/config"
+	"tivilauncher/internal/secret"
 )
 
 func TestSaveKeepsWhatThePageDoesNotShow(t *testing.T) {
@@ -34,6 +37,7 @@ func TestSaveRefuses(t *testing.T) {
 		fieldClientID: func(s *Settings) { s.ClientID = "a b" },
 		fieldApps:     func(s *Settings) { s.Apps[1].Name = " " },
 		fieldStartup:  func(s *Settings) { s.Startup = []Program{{}} },
+		fieldModel:    func(s *Settings) { s.Assistant.Model = "a model" },
 		fieldFile:     func(s *Settings) { s.UI.Theme = "../x" },
 	} {
 		path := filepath.Join(t.TempDir(), "launcher.json")
@@ -75,5 +79,51 @@ func TestSaveKeepsWhatTheTVChanged(t *testing.T) {
 	}
 	if !got.Twitch.Chat || got.Apps[1].Name != "Films" {
 		t.Errorf("lost the change: %+v", got)
+	}
+}
+
+func TestSaveWritesTheKeyboardAndTheAssistant(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "launcher.json")
+	last := fromLauncher(config.DefaultLauncher())
+	s := last
+	s.UI.Keyboard, s.Assistant.Engine, s.Assistant.Model = "abc", config.EngineClaude, " qwen3.5:4b "
+	if refused := save(path, last, s); refused != "" {
+		t.Fatalf("refused %q", refused)
+	}
+	got, err := config.LoadLauncher(path)
+	want := config.Assistant{Engine: config.EngineClaude, Model: "qwen3.5:4b"}
+	if err != nil || got.UI.Keyboard != "abc" || got.Assistant != want {
+		t.Errorf("got %+v, %+v, %v", got.UI, got.Assistant, err)
+	}
+}
+
+func TestClaudeKeyStaysOnThisSide(t *testing.T) {
+	dir := t.TempDir()
+	c := &Config{path: filepath.Join(dir, "launcher.json"), key: secret.File(filepath.Join(dir, "claude.key"))}
+	for _, key := range []string{"", "short", "two words here", "cl\u00e9-secr\u00e8te"} {
+		if got := c.SaveClaudeKey(key); got != keyInvalid {
+			t.Errorf("%q gave %q", key, got)
+		}
+	}
+	const key = "sk-fake-0123456789"
+	if got := c.SaveClaudeKey(" " + key + "\n"); got != "" {
+		t.Fatalf("refused %q", got)
+	}
+	if kept, err := c.key.Load(); err != nil || string(kept) != key {
+		t.Errorf("kept %q, %v", kept, err)
+	}
+	state := c.State()
+	page, err := json.Marshal(state)
+	if err != nil || !state.ClaudeKey || bytes.Contains(page, []byte(key)) {
+		t.Errorf("state %s, %v", page, err)
+	}
+	if refused := c.Save(state.Settings).Refused; refused != "" {
+		t.Fatalf("refused %q", refused)
+	}
+	if file, err := os.ReadFile(c.path); err == nil && bytes.Contains(file, []byte(key)) {
+		t.Error("the key is in the settings")
+	}
+	if !c.ForgetClaudeKey() || c.State().ClaudeKey || !c.ForgetClaudeKey() {
+		t.Error("the key was not forgotten")
 	}
 }

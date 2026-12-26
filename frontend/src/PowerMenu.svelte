@@ -15,13 +15,13 @@
   };
 </script>
 
-<div class={["scrim", { open }]}></div>
-<div class={["door", { open }]} role="menu" aria-label={menu.title} aria-hidden={!open}>
+<div class={["scrim", { open }]} data-key="Escape"></div>
+<div class={["door", { open }]} role="menu" aria-label={menu.title} aria-hidden={!open} data-hover>
   <h2>{menu.title}</h2>
   {#if menu.text}<p class="text">{menu.text}</p>{/if}
   <ul>
     {#each menu.items as item, i (item.action)}
-      <li role="menuitem" class={{ focused: i === menu.focused }} aria-current={i === menu.focused}>
+      <li role="menuitem" class={{ focused: i === menu.focused }} aria-current={i === menu.focused} data-i={i}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[item.action]} /></svg>
         <span>{item.label}</span>
         <kbd>{menu.button}</kbd>
@@ -43,11 +43,13 @@
   .scrim {
     background: black;
     opacity: 0;
+    pointer-events: none;
     transition: opacity var(--move);
   }
 
   .scrim.open {
     opacity: 0.6;
+    pointer-events: auto;
   }
 
   /* Slides in like the doors of the home screen. */

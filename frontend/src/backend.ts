@@ -1,12 +1,13 @@
 import { Call, Events } from "@wailsio/runtime";
-import type { PowerAction, Screen, Snapshot } from "./types";
+import type { TwitchApi } from "./screens/twitch/api";
+import type { Facts, Intent, Place, PowerAction, Screen, Snapshot } from "./types";
 
 export interface Backend {
   snapshot(): Promise<Snapshot>;
   open(id: string): Promise<void>;
   cancel(): Promise<void>;
-  /** Plays a channel of the list. */
-  watch(login: string): Promise<void>;
+  /** Browses Twitch, and plays what it finds. */
+  twitch: TwitchApi;
   /** Plays something from the Jellyfin rows. */
   playItem(id: string): Promise<void>;
   show(screen: Screen): Promise<void>;
@@ -15,6 +16,25 @@ export interface Backend {
   setAppHidden(id: string, hidden: boolean): Promise<void>;
   /** Starts the launcher again if it works. force keeps a server that does not answer. */
   setServer(address: string, force: boolean): Promise<"" | "invalid" | "unreachable" | "unsaved">;
+  /** Towns that a name may mean. */
+  searchCity(name: string): Promise<Place[] | null>;
+  setCity(place: Place): Promise<void>;
+  /** The answer comes with the snapshots. */
+  ask(question: string, facts: Facts): Promise<void>;
+  stopAnswer(): Promise<void>;
+  /** What the user says, or "". Go shows why in the snapshot. */
+  dictate(): Promise<string>;
+  /** What the user orders. */
+  command(): Promise<Intent>;
+  /** Ends the sentence. */
+  voiceButton(): Promise<void>;
+  /** resume brings back the application left to listen. */
+  closeVoice(resume: boolean): Promise<void>;
+  volume(change: "up" | "down" | "mute"): Promise<void>;
+  /** The button of the microphone. */
+  onVoice(listener: () => void): void;
+  /** The buttons of a controller, named like keys. */
+  onPad(listener: (press: { key: string; repeat: boolean }) => void): void;
   /** Checks for an update, or installs the one that is ready. */
   continueUpdate(): Promise<void>;
   /** Tells that the page works. Go asks with onPing, and reloads it otherwise. */
@@ -22,6 +42,8 @@ export interface Backend {
   onPing(listener: () => void): void;
   closeScreen(): Promise<void>;
   closeMenu(): Promise<void>;
+  /** What the Power button does, for those who have none. */
+  toggleMenu(): Promise<void>;
   power(action: PowerAction): Promise<void>;
   /** Calls listener whenever the home screen is shown again. */
   onHome(listener: () => unknown): void;
@@ -32,18 +54,40 @@ const wails: Backend = {
   snapshot: () => Call.ByName("main.Launcher.Snapshot"),
   open: (id) => Call.ByName("main.Launcher.Open", id),
   cancel: () => Call.ByName("main.Launcher.Cancel"),
-  watch: (login) => Call.ByName("main.Launcher.Watch", login),
+  twitch: {
+    streams: (category, cursor) => Call.ByName("main.Launcher.TwitchStreams", category, cursor),
+    categories: (cursor) => Call.ByName("main.Launcher.TwitchCategories", cursor),
+    search: (text) => Call.ByName("main.Launcher.TwitchSearch", text),
+    followed: (cursor) => Call.ByName("main.Launcher.TwitchFollowed", cursor),
+    channel: (login) => Call.ByName("main.Launcher.TwitchChannel", login),
+    videos: (channel, cursor) => Call.ByName("main.Launcher.TwitchVideos", channel, cursor),
+    clips: (channel, cursor) => Call.ByName("main.Launcher.TwitchClips", channel, cursor),
+    say: (channel, text) => Call.ByName("main.Launcher.TwitchSay", channel, text),
+    play: (kind, id) => Call.ByName("main.Launcher.Play", kind, id),
+  },
   playItem: (id) => Call.ByName("main.Launcher.PlayItem", id),
   show: (screen) => Call.ByName("main.Launcher.Show", screen),
   setOption: (name, value) => Call.ByName("main.Launcher.SetOption", name, value),
   signOut: (service) => Call.ByName("main.Launcher.SignOut", service),
   setAppHidden: (id, hidden) => Call.ByName("main.Launcher.SetAppHidden", id, hidden),
   setServer: (address, force) => Call.ByName("main.Launcher.SetServer", address, force),
+  searchCity: (name) => Call.ByName("main.Launcher.SearchCity", name),
+  setCity: (place) => Call.ByName("main.Launcher.SetCity", place),
+  ask: (question, facts) => Call.ByName("main.Launcher.Ask", question, facts),
+  stopAnswer: () => Call.ByName("main.Launcher.StopAnswer"),
+  dictate: () => Call.ByName("main.Launcher.Dictate"),
+  command: () => Call.ByName("main.Launcher.Command"),
+  voiceButton: () => Call.ByName("main.Launcher.VoiceButton"),
+  closeVoice: (resume) => Call.ByName("main.Launcher.CloseVoice", resume),
+  volume: (change) => Call.ByName("main.Launcher.Volume", change),
   continueUpdate: () => Call.ByName("main.Launcher.ContinueUpdate"),
   alive: () => Call.ByName("main.Launcher.Alive"),
   closeScreen: () => Call.ByName("main.Launcher.CloseScreen"),
+  toggleMenu: () => Call.ByName("main.Launcher.ToggleMenu"),
   closeMenu: () => Call.ByName("main.Launcher.CloseMenu"),
   power: (action) => Call.ByName("main.Launcher.Power", action),
+  onVoice: (listener) => void Events.On("voice", listener),
+  onPad: (listener) => void Events.On("pad", (event) => listener(event.data)),
   onPing: (listener) => void Events.On("ping", listener),
   onHome: (listener) => void Events.On("home", listener),
   onChange: (listener) => void Events.On("snapshot", (event) => listener(event.data as Snapshot)),

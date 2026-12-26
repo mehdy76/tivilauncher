@@ -1,6 +1,7 @@
 import type { Messages } from "./i18n";
+import { skyOf } from "./screens/weather";
 import { itemTile, streamTile } from "./screens/build";
-import type { AppSnapshot, Card, HomeView, MenuAction, MenuView, Snapshot, TwitchSnapshot } from "./types";
+import type { AppSnapshot, Card, Hint, HomeView, MenuAction, MenuView, Snapshot, TwitchSnapshot } from "./types";
 
 /** Turns the backend's state into what a layout draws. */
 export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Messages): HomeView {
@@ -14,8 +15,11 @@ export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Mes
         ? buildTwitchCard(app, snapshot.twitch, t)
         : app.source === "jellyfin"
           ? buildJellyfinCard(app, snapshot.jellyfin, t)
-          : buildCard(app, t),
+          : app.view === "weather"
+            ? buildWeatherCard(app, snapshot, t)
+            : buildCard(app, t),
     ),
+    weather: skyOf(snapshot),
     focused,
     clock: now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }),
     alerts,
@@ -53,6 +57,47 @@ export function buildMenu(failed: boolean, focused: number, t: Messages): MenuVi
     text: "",
     message: failed ? t.power.failed : "",
   };
+}
+
+function buildWeatherCard(app: AppSnapshot, snapshot: Snapshot, t: Messages): Card {
+  const card = buildCard(app, t);
+  const { place, forecast } = snapshot.weather;
+  const sky = skyOf(snapshot);
+  if (!place) return { ...card, action: { button: t.ok, label: t.weather.choose } };
+  if (!sky || !forecast) return { ...card, message: place.name };
+  const words = t.weather.conditions[sky.condition] ?? t.weather.conditions.unknown;
+  return { ...card, message: `${place.name} : ${sky.temperature}, ${words.toLowerCase()}`, badge: sky.temperature };
+}
+
+/** What covers the bottom of the screen while the user speaks. */
+export interface VoiceView {
+  title: string;
+  text: string;
+  busy: boolean;
+  /** 0 to 1. */
+  level: number;
+  actions: Hint[];
+}
+
+export function buildVoice({ voice }: Snapshot, dictating: boolean, t: Messages): VoiceView | undefined {
+  const text = t.voice;
+  const back = (label: string): Hint => ({ button: t.back, label });
+  if (voice.status === "opening" || voice.status === "transcribing") {
+    return { title: text.transcribing, text: "", busy: true, level: 0, actions: [back(t.cancel)] };
+  }
+  if (voice.status === "listening") {
+    const source = voice.source ? `${text[voice.source]}. ` : "";
+    return {
+      title: text.listening,
+      text: source + (dictating ? text.dictating : text.examples),
+      busy: false,
+      level: voice.level,
+      actions: [{ button: t.ok, label: text.done }, back(t.cancel)],
+    };
+  }
+  if (!voice.code) return undefined;
+  const failure = text.codes[voice.code] ?? text.codes.failed;
+  return { title: failure, text: "", busy: true, level: 0, actions: [back(text.close)] };
 }
 
 /** The home screen already tells who is live. */

@@ -1,6 +1,6 @@
 // Simulated programs for "npm run dev":
 // /setup.html?tracing&installed&old&user, ?result=restart|refused|bridge…
-// /config.html?broken&twitch&uninstall, ?boots=no-rescue|not-installed…
+// /config.html?broken&twitch&uninstall&claude&key, ?boots=no-rescue|not-installed…
 import type { ConfigBackend, ConfigState, Refused, SetupBackend, SetupResult } from "./backend";
 
 const query = new URLSearchParams(location.search);
@@ -26,7 +26,7 @@ export const setup: SetupBackend = {
 const app = { exe: "", args: "", view: "", source: "", hidden: false };
 const state: ConfigState = {
   settings: {
-    ui: { language: "fr", theme: "velvet", layout: "columns" },
+    ui: { language: "fr", theme: "velvet", layout: "columns", keyboard: "azerty" },
     server: "https://tv.example.com",
     clientId: "",
     chat: false,
@@ -36,6 +36,7 @@ const state: ConfigState = {
       { ...app, id: "twitch", name: "Twitch", icon: "twitch", hue: 325, view: "twitch" },
     ],
     startup: [],
+    assistant: { engine: query.has("claude") ? "claude" : "ollama", address: "", model: "", claudeModel: "" },
   },
   broken: query.has("broken"),
   missing: ["youtube"],
@@ -43,6 +44,7 @@ const state: ConfigState = {
   builtInTwitch: query.has("twitch"),
   installed: true,
   boots: false,
+  claudeKey: query.has("key"),
 };
 
 export const config: ConfigBackend = {
@@ -52,6 +54,7 @@ export const config: ConfigBackend = {
     let refused: Refused = "";
     if (settings.server.startsWith("http://")) refused = "server";
     else if (/[^a-z0-9]/i.test(settings.clientId)) refused = "clientId";
+    else if (settings.assistant.model.trim().includes(" ")) refused = "model";
     else if (settings.apps.some(({ name }) => !name.trim()) || settings.apps.every(({ hidden }) => hidden)) refused = "apps";
     return { refused, missing: state.missing };
   },
@@ -65,6 +68,16 @@ export const config: ConfigBackend = {
   uninstall: async () => {
     await wait(1500);
     return "done";
+  },
+  saveClaudeKey: async (key) => {
+    await wait(200);
+    if (!/^[!-~]{8,512}$/.test(key.trim())) return "invalid";
+    state.claudeKey = true;
+    return "";
+  },
+  forgetClaudeKey: async () => {
+    state.claudeKey = false;
+    return true;
   },
   close: async () => {},
 };

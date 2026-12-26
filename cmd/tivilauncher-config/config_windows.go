@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 	"tivilauncher/internal/elevate"
 	"tivilauncher/internal/jellyfin"
 	"tivilauncher/internal/programs"
+	"tivilauncher/internal/secret"
 	"tivilauncher/internal/setup"
 	"tivilauncher/internal/shell"
 	"tivilauncher/internal/twitch"
@@ -29,6 +31,7 @@ import (
 // Config is what the page can do.
 type Config struct {
 	path   string
+	key    secret.File // of Claude, never given to the page
 	window *application.WebviewWindow
 
 	mu   sync.Mutex // held while the file is read or written
@@ -43,6 +46,8 @@ type Settings struct {
 	Chat     bool      `json:"chat"`
 	Apps     []App     `json:"apps"`
 	Startup  []Program `json:"startup"`
+	// The page only edits the engine and the model of Ollama.
+	Assistant config.Assistant `json:"assistant"`
 }
 
 // App is an application, with its arguments on one line.
@@ -73,7 +78,8 @@ type State struct {
 	// BuiltInTwitch tells that no identifier is needed.
 	BuiltInTwitch bool `json:"builtInTwitch"`
 	Installed     bool `json:"installed"`
-	Boots         bool `json:"boots"` // this account starts on the launcher
+	Boots         bool `json:"boots"`     // this account starts on the launcher
+	ClaudeKey     bool `json:"claudeKey"` // one is kept
 }
 
 // State reads it.
@@ -88,15 +94,17 @@ func (c *Config) State() State {
 	settings := fromLauncher(l)
 	c.last = settings
 	boots, _ := shell.Enabled()
+	key, err := c.key.Load() // one that cannot be read has to be entered again
 	return State{
 		Settings: settings, Broken: broken, Missing: missing(settings), Version: update.Version,
 		BuiltInTwitch: twitch.BuiltInClientID != "", Installed: installed(), Boots: boots,
+		ClaudeKey: err == nil && len(key) > 0,
 	}
 }
 
 func fromLauncher(l config.Launcher) Settings {
 	s := Settings{
-		UI: l.UI, Server: l.Jellyfin.URL, ClientID: l.Twitch.ClientID, Chat: l.Twitch.Chat,
+		UI: l.UI, Assistant: l.Assistant, Server: l.Jellyfin.URL, ClientID: l.Twitch.ClientID, Chat: l.Twitch.Chat,
 		Apps: []App{}, Startup: []Program{}, // never null for the page
 	}
 	for _, a := range l.Apps {
@@ -137,6 +145,7 @@ const (
 	fieldClientID = "clientId"
 	fieldApps     = "apps"
 	fieldStartup  = "startup"
+	fieldModel    = "model"
 	fieldFile     = "file"
 )
 
@@ -167,6 +176,10 @@ func save(path string, last, s Settings) string {
 	if !config.ValidClientID(clientID) {
 		return fieldClientID
 	}
+	model := strings.TrimSpace(s.Assistant.Model)
+	if model != "" && !modelName.MatchString(model) {
+		return fieldModel
+	}
 	list := make([]config.App, 0, len(s.Apps))
 	shown := false
 	for _, a := range s.Apps {
@@ -195,6 +208,9 @@ func save(path string, last, s Settings) string {
 		change(&l.UI.Language, last.UI.Language, s.UI.Language, s.UI.Language)
 		change(&l.UI.Theme, last.UI.Theme, s.UI.Theme, s.UI.Theme)
 		change(&l.UI.Layout, last.UI.Layout, s.UI.Layout, s.UI.Layout)
+		change(&l.UI.Keyboard, last.UI.Keyboard, s.UI.Keyboard, s.UI.Keyboard)
+		change(&l.Assistant.Engine, last.Assistant.Engine, s.Assistant.Engine, s.Assistant.Engine)
+		change(&l.Assistant.Model, last.Assistant.Model, s.Assistant.Model, model)
 		change(&l.Jellyfin.URL, last.Server, s.Server, server)
 		change(&l.Twitch.ClientID, last.ClientID, s.ClientID, clientID)
 		change(&l.Twitch.Chat, last.Chat, s.Chat, s.Chat)
@@ -235,6 +251,40 @@ func split(line string) ([]string, error) {
 		return nil, err
 	}
 	return words[1:], nil
+}
+
+var (
+	modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
+	// A key is one word of visible ASCII characters.
+	claudeKey = regexp.MustCompile(`^[!-~]{8,512}$`)
+)
+
+// Reasons why SaveClaudeKey refuses.
+const (
+	keyInvalid = "invalid"
+	keyFailed  = "failed"
+)
+
+// SaveClaudeKey keeps the key of the user, encrypted for this account. It
+// returns why it cannot, or "".
+func (c *Config) SaveClaudeKey(key string) string {
+	key = strings.TrimSpace(key)
+	if !claudeKey.MatchString(key) {
+		return keyInvalid
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.key.Save([]byte(key)) != nil {
+		return keyFailed
+	}
+	return ""
+}
+
+// ForgetClaudeKey deletes it, and tells whether it is gone.
+func (c *Config) ForgetClaudeKey() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.key.Delete() == nil
 }
 
 // CheckServer tells whether a Jellyfin server answers there.

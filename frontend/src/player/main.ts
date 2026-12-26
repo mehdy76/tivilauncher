@@ -16,6 +16,8 @@ mount(Player, {
   target: document.getElementById("app")!,
   props: {
     channel: query.get("channel") ?? "",
+    video: query.get("video") ?? "",
+    clip: query.get("clip") ?? "",
     chat: query.get("chat") === "true",
     t,
     close: () => void fetch("/close", { method: "POST", headers: { "X-Token": token } }),

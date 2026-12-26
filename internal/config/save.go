@@ -23,7 +23,7 @@ func EditLauncher(path string, change func(*Launcher) error) error {
 	if err := change(&l); err != nil {
 		return err
 	}
-	document := map[string]any{"version": Version, "ui": l.UI, "twitch": l.Twitch, "jellyfin": l.Jellyfin}
+	document := map[string]any{"version": Version, "ui": l.UI, "twitch": l.Twitch, "jellyfin": l.Jellyfin, "weather": l.Weather, "assistant": l.Assistant}
 	// Left out, the list follows the defaults of later versions.
 	if !reflect.DeepEqual(l.Apps, DefaultLauncher().Apps) {
 		document["apps"] = l.Apps

@@ -3,6 +3,10 @@ export interface TwitchPlayer {
   play(): void;
   pause(): void;
   isPaused(): boolean;
+  /** In seconds, as the two below: only for a video. */
+  seek(position: number): void;
+  getCurrentTime(): number;
+  getDuration(): number;
   addEventListener(event: string, listener: () => void): void;
 }
 

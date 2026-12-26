@@ -1,13 +1,13 @@
 # TiviLauncher
 
 Turns a Windows 11 PC into a TV box driven by a Xiaomi `2717:32B2` Bluetooth
-remote. Current stage: **batch 5**. Six installed programs. Keys are the only contract
-between the first two (Home is F24, Power is F23):
+remote. Current stage: **batch 6**. Six installed programs. Keys are the only contract
+between the first two (Home is F24, Power is F23, the microphone is F21):
 
 - `tivilauncher-bridge`, elevated, turns the remote's buttons into keystrokes;
 - `tivilauncher`, not elevated, is the home screen that opens YouTube and Jellyfin, and
-  lists the live Twitch channels;
-- `tivilauncher-twitch`, started by the home screen, plays one Twitch channel;
+  browses Twitch, tells the weather and answers questions;
+- `tivilauncher-twitch`, started by the home screen, plays one Twitch channel, video or clip;
 - `tivilauncher-shell`, not elevated, runs the home screen instead of the desktop;
 - `tivilauncher-update`, elevated, installs signed updates, see
   [updates](docs/updates.md);
@@ -23,7 +23,7 @@ changes the settings.
 
 Checklists: [batch 0](docs/batch-0.md), [batch 1](docs/batch-1.md),
 [batch 2](docs/batch-2.md), [batch 3](docs/batch-3.md),
-[batch 4](docs/batch-4.md), [batch 5](docs/batch-5.md).
+[batch 4](docs/batch-4.md), [batch 5](docs/batch-5.md), [batch 6](docs/batch-6.md).
 
 ## Build and test
 
@@ -53,7 +53,7 @@ the TV in Power menu > Settings. Both write
 ```json
 {
   "version": 1,
-  "ui": { "language": "fr", "theme": "velvet", "layout": "columns" },
+  "ui": { "language": "fr", "theme": "velvet", "layout": "columns", "keyboard": "azerty" },
   "apps": [
     {
       "id": "youtube",
@@ -65,7 +65,7 @@ the TV in Power menu > Settings. Both write
     },
     { "id": "twitch", "name": "Twitch", "view": "twitch", "icon": "twitch", "hue": 325 }
   ],
-  "twitch": { "clientId": "", "chat": false },
+  "twitch": { "clientId": "", "chat": false, "language": "fr" },
   "jellyfin": { "url": "https://tv.example.com" },
   "startup": [
     { "exe": "%ProgramFiles%\\Docker\\Docker\\Docker Desktop.exe" }
@@ -81,7 +81,7 @@ application keeps its settings but does not show. `hue`
 are in `%LOCALAPPDATA%\TiviLauncher\logs`.
 
 An application has either an `exe` or a `view`, a screen of the launcher itself.
-`twitch` is the only one. `"source": "jellyfin"` marks the application that plays
+They are `twitch`, `weather` and `assistant`. `"source": "jellyfin"` marks the application that plays
 what the Jellyfin rows offer.
 
 Neither touches an invalid file; `tivilauncher-config` offers to put it aside.
@@ -104,7 +104,11 @@ Without it, Twitch wants the program to be registered, once:
    Public application has no client secret: never put one here.
 3. Restart the launcher, open Twitch and scan the code with a phone.
 
-TiviLauncher only asks to read the followed channels (`user:read:follows`). The
+TiviLauncher asks to read the followed channels (`user:read:follows`) and to write
+in the chat (`user:write:chat`). A session older than the chat keeps working
+without it, until the next sign-in. Twitch lets no program follow a channel: that
+is done on its site. The channels to discover are in `twitch.language`, or in
+every language with `all`. The
 session is in `%LOCALAPPDATA%\TiviLauncher\twitch.token`, which only the same Windows
 account can decrypt. Signing out is in the settings screen.
 
@@ -121,6 +125,30 @@ in. `https` is required outside the local network. The session is encrypted in
 The rows start a title in Jellyfin Media Player, which has its own sign-in, by
 asking the server to play it on this PC. The server knows the PC by its name; if
 Jellyfin's dashboard shows another one, set it in `jellyfin.device`.
+
+### Keyboard, mouse and controller
+
+`ui.keyboard` is the arrangement of the letters on the TV: `azerty` by default,
+`qwerty` or `abc`. A real keyboard types directly, and a mouse points at what the
+remote would focus on. With an Xbox controller, A is OK, B is Back, X erases, Y is
+the microphone and Menu opens the power menu. View and Menu together are Home, from
+any application.
+
+### Microphone
+
+The microphone of the remote, or else that of the PC, fills the line being typed,
+and otherwise takes orders: open an application, change the volume, look for
+something on Twitch. Anything else is a question for the assistant. It never turns
+the PC off. Speech is recognised on the PC, nothing is sent. It has to be
+installed, see [voice](docs/voice.md).
+
+### Weather and assistant
+
+The weather comes from [Open-Meteo](https://open-meteo.com), without an account,
+for the city chosen on the TV. The assistant uses either
+[Ollama](https://ollama.com), on the PC, or the Claude API, which costs money and
+sends it the questions. The key of Claude is typed in `tivilauncher-config` and
+kept encrypted in `%LOCALAPPDATA%\TiviLauncher\claude.key`.
 
 ### Languages, themes and layouts
 

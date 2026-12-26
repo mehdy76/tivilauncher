@@ -160,6 +160,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 		}
 	}
 
+	launcher.askVoice = func() { app.Event.Emit("voice") }
 	launcher.quit = func(code int) {
 		exitCode = code
 		// A launcher stuck while closing is a black screen.
@@ -171,32 +172,37 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	defer cancel()
 	go launcher.watchHealth(ctx)
 	go launcher.update.Run(ctx)
+	launcher.watchPads(ctx, func(p PadPress) { app.Event.Emit("pad", p) })
 	go launcher.watchPage(ctx, home, func() { app.Event.Emit("ping") })
 	sourcesDone := make(chan struct{})
 	go func() {
 		var sources sync.WaitGroup
 		sources.Go(func() { launcher.twitch.Run(ctx) })
 		sources.Go(func() { launcher.jellyfin.Run(ctx) })
+		sources.Go(func() { launcher.runWeather(ctx) })
 		sources.Wait()
 		close(sourcesDone)
 	}()
 
 	// Sent by the bridge. Without them the launcher still works.
-	const homeKey, powerKey = uint32(remote.KeyF24), uint32(remote.KeyF23)
+	const homeKey, powerKey, micKey = uint32(remote.KeyF24), uint32(remote.KeyF23), uint32(remote.KeyF21)
 	// Never stopped: a key pressed while closing waits for a window that is gone,
 	// and stopping would wait for that key. Windows frees them on exit.
-	_, err = hotkey.Listen([]uint32{homeKey, powerKey}, hotkey.Once, func(key uint32) {
+	_, err = hotkey.Listen([]uint32{homeKey, powerKey, micKey}, hotkey.Once, func(key uint32) {
 		if launcher.updating() {
 			return
 		}
-		if key == homeKey {
+		switch key {
+		case homeKey:
 			launcher.goHome()
-		} else {
+		case powerKey:
 			launcher.togglePower()
+		case micKey:
+			launcher.VoiceButton()
 		}
 	})
 	if err != nil {
-		log.Error("the Home and Power buttons will not work", "error", err)
+		log.Error("the Home, Power and microphone buttons will not work", "error", err)
 	}
 	log.Info("launcher running", "language", launcher.cfg.UI.Language, "theme", launcher.cfg.UI.Theme, "layout", launcher.cfg.UI.Layout)
 	err = app.Run()

@@ -17,7 +17,7 @@
         <ul style:--shift={shift(row.focused, row.tiles.length)}>
           {#each row.tiles as tile, i (tile.id)}
             {let focused = $derived(r === view.row && i === row.focused)}
-            <li aria-current={focused}><Tile {tile} {focused} /></li>
+            <li aria-current={focused} data-row={r} data-i={i}><Tile {tile} {focused} /></li>
           {/each}
         </ul>
       {:else}

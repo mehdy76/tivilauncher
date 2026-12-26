@@ -48,10 +48,16 @@ var (
 	ErrCodeExpired = errors.New("the code is no longer valid")
 	ErrRefused     = errors.New("signing in is not allowed")
 	ErrSessionOver = errors.New("the user must sign in again")
+	// ErrExpired asks for the session to be renewed, by a Renewer.
+	ErrExpired = errors.New("the session has expired")
 )
 
-// Provider speaks to one service. Its methods are never called concurrently.
-// Sessions are opaque, and must never be logged.
+// ErrSignedOut is given by Do when there is no account, or no longer one.
+var ErrSignedOut = errors.New("signed out")
+
+// Provider speaks to one service. Its methods are never called concurrently,
+// except by what is given to Do, and Renew. Sessions are opaque, and must never
+// be logged.
 type Provider[T any] interface {
 	RequestCode(ctx context.Context) (Code, error)
 	// Redeem returns a session, or ErrPending until the code is confirmed.
@@ -59,6 +65,14 @@ type Provider[T any] interface {
 	// Fetch calls renewed whenever the service replaces the session.
 	Fetch(ctx context.Context, session []byte, renewed func(session []byte)) (T, error)
 	Revoke(ctx context.Context, session []byte) error
+}
+
+// Renewer is a Provider whose sessions expire. When Fetch, or what is given to
+// Do, reports ErrExpired, Renew is called and the work is done once more.
+type Renewer interface {
+	// Renew trades a session for a new one, or returns ErrSessionOver. It must
+	// not give up half-way when ctx ends if that would lose both.
+	Renew(ctx context.Context, session []byte) ([]byte, error)
 }
 
 // Store keeps the session. Load returns nil when there is none.
@@ -89,9 +103,14 @@ type Service[T any] struct {
 	wanted  bool               // the user is on the screen of the service
 	signOut bool               // asked, not done yet
 	leave   context.CancelFunc // abandons a sign-in
-	abort   context.CancelFunc // abandons a fetch
 
-	// Used by Run only.
+	account    context.Context // ends when the user signs out
+	endAccount context.CancelFunc
+
+	// turn is held to use the fields below, and during a whole renewal: a session
+	// that can be renewed only once must not be renewed twice. It is a channel
+	// because waiting for it can be abandoned.
+	turn    chan struct{}
 	session []byte
 	unsaved bool
 }
@@ -102,8 +121,9 @@ type Service[T any] struct {
 func New[T any](provider Provider[T], store Store, interval time.Duration, log *slog.Logger, changed func()) *Service[T] {
 	s := &Service[T]{
 		provider: provider, store: store, interval: interval, log: log, changed: changed,
-		wake: make(chan struct{}, 1),
+		wake: make(chan struct{}, 1), turn: make(chan struct{}, 1),
 	}
+	s.account, s.endAccount = context.WithCancel(context.Background()) //nolint:gosec // SignOut ends it
 	s.state.Status = StatusLoading
 	if provider == nil {
 		s.state.Status = StatusUnconfigured
@@ -153,9 +173,7 @@ func (s *Service[T]) SignOut() {
 		return
 	}
 	s.signOut = true
-	if s.abort != nil {
-		s.abort()
-	}
+	s.endAccount()
 	s.state = State[T]{Status: StatusSignedOut}
 	s.mu.Unlock()
 	// Not left to Run alone: the program may be killed first.
@@ -169,15 +187,13 @@ func (s *Service[T]) Run(ctx context.Context) {
 	if s.provider == nil {
 		return
 	}
-	var err error
-	if s.session, err = s.store.Load(); err != nil {
-		s.log.Error("cannot read the session, signing in again", "error", err)
-	}
+	s.load()
+	defer s.close()
 	for ctx.Err() == nil {
 		if s.signOutAsked() {
 			s.revoke(ctx)
 		}
-		if s.session == nil {
+		if !s.hasSession() {
 			s.signIn(ctx)
 			continue
 		}
@@ -190,33 +206,27 @@ func (s *Service[T]) Run(ctx context.Context) {
 			s.set(State[T]{Status: StatusReady, Items: items})
 		case errors.Is(err, ErrSessionOver):
 			s.log.Warn("session ended", "error", err)
+			s.lock()
 			s.forget()
+			s.unlock()
 			continue
 		case ctx.Err() == nil:
 			s.log.Warn("service unreachable", "error", err)
 			s.set(State[T]{Status: StatusOffline, Items: s.State().Items})
 			wait = retryInterval
 		}
-		if s.unsaved {
-			s.save()
-		}
+		s.saveAgain()
 		s.pause(ctx, wait)
-	}
-	if s.signOutAsked() {
-		s.forget() // a renewed session may have been saved since
 	}
 }
 
-func (s *Service[T]) fetch(ctx context.Context) (T, error) {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	s.mu.Lock()
-	s.abort = cancel
-	if s.signOut {
-		cancel()
-	}
-	s.mu.Unlock()
-	return s.provider.Fetch(ctx, s.session, s.keep)
+func (s *Service[T]) fetch(ctx context.Context) (items T, err error) {
+	err = s.Do(ctx, func(ctx context.Context, session []byte) error {
+		var err error
+		items, err = s.provider.Fetch(ctx, session, s.keep)
+		return err
+	})
+	return items, err
 }
 
 // signIn waits for the user to want it, then until they have confirmed a code
@@ -290,8 +300,10 @@ func (s *Service[T]) signOutAsked() bool {
 
 // revoke forgets the session even if the service cannot be told.
 func (s *Service[T]) revoke(ctx context.Context) {
+	s.lock() // a renewal in progress ends first: its result is what to revoke
 	session := s.session
 	s.forget()
+	s.unlock()
 	if session != nil {
 		ctx, cancel := context.WithTimeout(ctx, revokeTimeout)
 		defer cancel()
@@ -301,26 +313,9 @@ func (s *Service[T]) revoke(ctx context.Context) {
 	}
 	s.mu.Lock()
 	s.signOut = false
+	s.account, s.endAccount = context.WithCancel(context.Background()) //nolint:gosec // SignOut ends it
 	s.mu.Unlock()
 	s.log.Info("signed out")
-}
-
-func (s *Service[T]) keep(session []byte) {
-	s.session = session
-	s.save()
-}
-
-func (s *Service[T]) save() {
-	err := s.store.Save(s.session)
-	s.unsaved = err != nil
-	if err != nil {
-		s.log.Error("cannot save the session, trying again soon", "error", err)
-	}
-}
-
-func (s *Service[T]) forget() {
-	s.session, s.unsaved = nil, false
-	s.erase()
 }
 
 func (s *Service[T]) erase() {

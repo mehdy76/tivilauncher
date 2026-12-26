@@ -8,13 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"tivilauncher/internal/apps"
+	"tivilauncher/internal/assistant"
 	"tivilauncher/internal/bridgestate"
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/jellyfin"
@@ -27,6 +27,8 @@ import (
 	"tivilauncher/internal/source"
 	"tivilauncher/internal/twitch"
 	"tivilauncher/internal/update"
+	"tivilauncher/internal/voice"
+	"tivilauncher/internal/weather"
 )
 
 const (
@@ -64,16 +66,21 @@ type Snapshot struct {
 	// Revision grows, for the page to ignore a snapshot that arrives late.
 	Revision uint64 `json:"revision"`
 	// Screen is the built-in screen shown, empty for the home screen.
-	Screen   string                       `json:"screen"`
-	Twitch   TwitchView                   `json:"twitch"`
-	Jellyfin source.State[jellyfin.Items] `json:"jellyfin"`
-	Settings Settings                     `json:"settings"`
-	Update   update.State                 `json:"update"`
+	Screen    string                       `json:"screen"`
+	Twitch    TwitchView                   `json:"twitch"`
+	Jellyfin  source.State[jellyfin.Items] `json:"jellyfin"`
+	Weather   weather.State                `json:"weather"`
+	Assistant assistant.State              `json:"assistant"`
+	Voice     VoiceView                    `json:"voice"`
+	Settings  Settings                     `json:"settings"`
+	Update    update.State                 `json:"update"`
 }
 
 // Settings are those that the settings screen shows, besides UI.
 type Settings struct {
 	Chat    bool         `json:"chat"`
+	Streams string       `json:"streams"` // language of the Twitch channels to discover
+	Engine  string       `json:"engine"`  // of the assistant
 	Unsaved bool         `json:"unsaved"` // the last change will be lost on exit
 	Server  string       `json:"server"`  // of Jellyfin
 	Apps    []AppSetting `json:"apps"`
@@ -89,12 +96,15 @@ type AppSetting struct {
 
 // Built-in screens.
 const (
-	screenHome     = ""
-	screenTwitch   = config.ViewTwitch
-	screenJellyfin = "jellyfin"
-	screenSettings = "settings"
-	screenApps     = "apps"
-	screenServer   = "server"
+	screenHome      = ""
+	screenTwitch    = config.ViewTwitch
+	screenJellyfin  = "jellyfin"
+	screenSettings  = "settings"
+	screenApps      = "apps"
+	screenServer    = "server"
+	screenWeather   = config.ViewWeather
+	screenCity      = "city"
+	screenAssistant = config.ViewAssistant
 )
 
 // TwitchView is what the Twitch screen shows.
@@ -127,11 +137,16 @@ type Launcher struct {
 	apps        *apps.Manager
 	twitch      *twitch.Service
 	jellyfin    *jellyfin.Service
+	weather     *weather.Service
+	assistant   *assistant.Session
+	voice       *voice.Service
 	update      *update.Service
-	alive       atomic.Bool // the page gave a sign of life
+	padAt       atomic.Int64 // when a controller was last used
+	alive       atomic.Bool  // the page gave a sign of life
 	usable      sync.Once
 	emit        func(Snapshot)
 	showHome    func()
+	askVoice    func() // lets the page say what to listen for
 	quit        func(exitCode int)
 	installed   map[string]bool // when the launcher started
 	started     time.Time
@@ -148,6 +163,9 @@ type Launcher struct {
 	configTime time.Time          // of the file, as last read or written
 	playedAt   time.Time          // when an item was last started
 	stopPlay   context.CancelFunc // gives up on starting an item
+	heard      VoiceView
+	voiceFrom  string             // application left to listen to the user
+	stopVoice  context.CancelFunc // gives up on listening
 }
 
 // playerID is an application that the home screen does not list. The player is a
@@ -163,7 +181,7 @@ type paths struct {
 }
 
 func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logger) *Launcher {
-	l := &Launcher{cfg: cfg, configPath: at.config, configError: configError, log: log, started: time.Now(), stopPlay: func() {}, unsaved: make(map[string]bool), configTime: modified(at.config)}
+	l := &Launcher{cfg: cfg, configPath: at.config, configError: configError, log: log, started: time.Now(), stopPlay: func() {}, stopVoice: func() {}, unsaved: make(map[string]bool), configTime: modified(at.config)}
 	external := []config.App{{ID: playerID, Name: "Twitch", Exe: filepath.Join(at.programs, programs.TwitchPlayer), Disposable: true}}
 	l.installed = make(map[string]bool)
 	for _, app := range cfg.Apps {
@@ -196,6 +214,9 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	}
 	l.twitch = twitch.New(clientID, secret.File(filepath.Join(at.data, "twitch.token")),
 		log.With("source", "twitch"), l.publish)
+	l.weather = weather.New(log.With("source", "weather"), l.publish)
+	l.newAssistant(at.data)
+	l.newVoice(at.data)
 	device := cfg.Jellyfin.Device
 	if device == "" {
 		device, _ = os.Hostname()
@@ -206,12 +227,27 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	return l
 }
 
+// runWeather needs emit, unlike what newLauncher does.
+func (l *Launcher) runWeather(ctx context.Context) {
+	l.mu.Lock()
+	place := l.cfg.Weather.Place
+	l.mu.Unlock()
+	if place != nil {
+		at := weather.Place(*place)
+		if err := l.weather.SetPlace(&at); err != nil {
+			l.log.Error("no weather", "error", err)
+		}
+	}
+	l.weather.Run(ctx)
+}
+
 // Snapshot returns the current state. Later changes arrive as events.
 func (l *Launcher) Snapshot() Snapshot {
 	l.mu.Lock()
 	s := Snapshot{UI: l.cfg.UI, Online: l.online.good, Bridge: l.bridge.good, ConfigError: l.configError, Menu: l.menu, Screen: l.screen}
 	s.Twitch.Player.Channel = l.channel
-	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
+	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
+	s.Voice = l.heard
 	list := l.cfg.Apps
 	l.revision++
 	s.Revision = l.revision
@@ -232,8 +268,8 @@ func (l *Launcher) Snapshot() Snapshot {
 		s.Apps = append(s.Apps, AppView{app.ID, app.Name, app.Icon, app.Hue, app.View, app.Source, state.Status, state.Reason})
 	}
 	s.Twitch.State, s.Jellyfin = l.twitch.State(), l.jellyfin.State()
-	s.Update = l.update.State()
-	s.Twitch.Player.Status, s.Twitch.Player.Reason = states[playerID].Status, states[playerID].Reason
+	s.Update, s.Weather, s.Assistant = l.update.State(), l.weather.State(), l.assistant.State()
+	s.Twitch.Player = player(s.Twitch.Player.Channel, states[playerID])
 	return s
 }
 
@@ -255,21 +291,6 @@ func (l *Launcher) Open(id string) error {
 		return apps.ErrUnknown // it needs a channel
 	}
 	return l.apps.Open(id)
-}
-
-// Watch plays a channel of the current list.
-func (l *Launcher) Watch(login string) error {
-	i := slices.IndexFunc(l.twitch.State().Items, func(s twitch.Stream) bool { return s.Login == login })
-	if i < 0 {
-		return fmt.Errorf("channel not in the list")
-	}
-	l.mu.Lock()
-	l.channel = login
-	ui, chat := l.cfg.UI, l.cfg.Twitch.Chat
-	l.mu.Unlock()
-	l.apps.Close(playerID) // it may be closing
-	return l.apps.Open(playerID, "--channel", login, "--language", ui.Language, "--theme", ui.Theme,
-		"--chat="+strconv.FormatBool(chat))
 }
 
 // PlayItem starts something that the Jellyfin server offers, in the application
@@ -306,7 +327,7 @@ func (l *Launcher) PlayItem(id string) error {
 
 // Show opens a built-in screen, from the home screen or the Power menu.
 func (l *Launcher) Show(screen string) error {
-	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenSettings, screenApps, screenServer}, screen) {
+	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenSettings, screenApps, screenServer, screenWeather, screenCity, screenAssistant}, screen) {
 		return fmt.Errorf("unknown screen %q", screen)
 	}
 	l.setMenu(Menu{}, "")
@@ -320,7 +341,10 @@ func (l *Launcher) SetOption(name, value string) error {
 		"language": func(c *config.Launcher) { c.UI.Language = value },
 		"theme":    func(c *config.Launcher) { c.UI.Theme = value },
 		"layout":   func(c *config.Launcher) { c.UI.Layout = value },
+		"keyboard": func(c *config.Launcher) { c.UI.Keyboard = value },
 		"chat":     func(c *config.Launcher) { c.Twitch.Chat = value == "true" },
+		"streams":  func(c *config.Launcher) { c.Twitch.Language = value },
+		"engine":   func(c *config.Launcher) { c.Assistant.Engine = value },
 	}[name]
 	if set == nil {
 		return fmt.Errorf("unknown option %q", name)
@@ -410,6 +434,36 @@ func (l *Launcher) SetServer(address string, force bool) string {
 	return serverSaved
 }
 
+// SearchCity returns the towns that a name may mean, the most likely first.
+func (l *Launcher) SearchCity(name string) ([]weather.Place, error) {
+	l.mu.Lock()
+	language := l.cfg.UI.Language
+	l.mu.Unlock()
+	places, err := l.weather.Search(context.Background(), name, language)
+	if err != nil {
+		l.log.Warn("cannot search a town", "error", err)
+	}
+	return places, err
+}
+
+// SetCity chooses where the weather is shown for.
+func (l *Launcher) SetCity(place weather.Place) error {
+	if err := l.weather.SetPlace(&place); err != nil {
+		return err
+	}
+	set := func(c *config.Launcher) error {
+		saved := config.Place(place)
+		c.Weather.Place = &saved
+		return nil
+	}
+	l.mu.Lock()
+	_ = set(&l.cfg)
+	_ = l.save("city", set) // shown as not saved
+	l.mu.Unlock()
+	l.publish()
+	return nil
+}
+
 func modified(path string) time.Time {
 	info, err := os.Stat(path)
 	if err != nil {
@@ -466,7 +520,7 @@ func (l *Launcher) updating() bool { return l.update.State().Status == update.St
 
 // quiet reports whether an update would disturb nobody.
 func (l *Launcher) quiet() bool {
-	if !apps.InFront() || update.SinceInput() < time.Minute {
+	if !apps.InFront() || update.SinceInput() < time.Minute || time.Since(time.Unix(0, l.padAt.Load())) < time.Minute {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)
@@ -519,6 +573,7 @@ func (l *Launcher) Cancel() { l.leaveApp() }
 // goHome is what the Home button does.
 func (l *Launcher) goHome() {
 	l.setMenu(Menu{}, "")
+	l.CloseVoice(false)
 	l.leaveApp()
 	l.setScreen(screenHome)
 	l.showHome()
@@ -541,6 +596,14 @@ func (l *Launcher) togglePower() {
 	l.setMenu(Menu{Open: true}, l.leaveApp())
 	l.showHome()
 	l.pause()
+}
+
+// ToggleMenu is the Power button of those who use a keyboard, a mouse or a
+// controller.
+func (l *Launcher) ToggleMenu() {
+	if !l.updating() {
+		l.togglePower()
+	}
 }
 
 // CloseMenu goes back to where the menu was opened.

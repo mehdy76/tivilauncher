@@ -32,12 +32,14 @@ export interface AppEntry {
 }
 
 export interface Settings {
-  ui: { language: string; theme: string; layout: string };
+  ui: { language: string; theme: string; layout: string; keyboard: string };
   server: string;
   clientId: string;
   chat: boolean;
   apps: AppEntry[];
   startup: { exe: string; args: string }[];
+  /** The page only edits the engine and the model of Ollama. */
+  assistant: { engine: string; address: string; model: string; claudeModel: string };
 }
 
 export interface ConfigState {
@@ -49,6 +51,8 @@ export interface ConfigState {
   builtInTwitch: boolean;
   installed: boolean;
   boots: boolean;
+  /** A key of Claude is kept. The page never gets it. */
+  claudeKey: boolean;
 }
 
 export type Refused = "" | keyof DesktopMessages["config"]["refused"];
@@ -63,6 +67,9 @@ export interface ConfigBackend {
   reset(): Promise<ConfigState>;
   setBoots(on: boolean): Promise<"" | keyof DesktopMessages["config"]["bootsErrors"]>;
   uninstall(): Promise<"done" | keyof DesktopMessages["config"]["uninstallErrors"]>;
+  saveClaudeKey(key: string): Promise<"" | keyof DesktopMessages["config"]["keyErrors"]>;
+  /** Whether the key is gone. */
+  forgetClaudeKey(): Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -82,6 +89,8 @@ const config: ConfigBackend = {
   reset: () => Call.ByName("main.Config.Reset"),
   setBoots: (on) => Call.ByName("main.Config.SetBoots", on),
   uninstall: () => Call.ByName("main.Config.Uninstall"),
+  saveClaudeKey: (key) => Call.ByName("main.Config.SaveClaudeKey", key),
+  forgetClaudeKey: () => Call.ByName("main.Config.ForgetClaudeKey"),
   close: () => Call.ByName("main.Config.Close"),
 };
 

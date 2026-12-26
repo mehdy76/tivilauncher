@@ -36,7 +36,11 @@ func TestEditLauncher(t *testing.T) {
 	}
 
 	before, _ := os.ReadFile(path)
-	if edit(func(l *Launcher) { l.UI.Theme = "../x" }) == nil || edit(func(l *Launcher) { l.Apps[0].Hidden = true }) == nil {
+	if edit(func(l *Launcher) { l.UI.Theme = "../x" }) == nil || edit(func(l *Launcher) {
+		for i := range l.Apps {
+			l.Apps[i].Hidden = true
+		}
+	}) == nil {
 		t.Error("accepted an invalid change")
 	}
 	if after, _ := os.ReadFile(path); string(after) != string(before) {
@@ -78,5 +82,27 @@ func TestServerAddress(t *testing.T) {
 		if err := checkServer(address); (err == nil) != valid {
 			t.Errorf("%s: %v", address, err)
 		}
+	}
+}
+
+func TestNewViews(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "launcher.json")
+	load := func(apps string) []App {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(`{"version":1,"apps":[`+apps+`]}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		l, err := LoadLauncher(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l.Apps
+	}
+	if got := load(`{"id":"a","name":"A","exe":"a"}`); got[0].ID != "a" || len(got) != 1+len(newViews) {
+		t.Errorf("an old list became %+v", got)
+	}
+	got := load(`{"id":"a","name":"A","exe":"a"},{"id":"sky","name":"Sky","view":"weather","hidden":true}`)
+	if len(got) != 1+len(newViews) || !got[1].Hidden {
+		t.Errorf("a hidden screen came back: %+v", got)
 	}
 }

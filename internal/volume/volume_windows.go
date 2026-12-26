@@ -74,6 +74,17 @@ func Step(up bool) error {
 	})
 }
 
+// ToggleMute turns the sound off, or back on.
+func ToggleMute() error {
+	return withEndpoint(func(endpoint *object) error {
+		var muted int32
+		if err := endpoint.call("GetMute", slotGetMute, uintptr(unsafe.Pointer(&muted))); err != nil {
+			return err
+		}
+		return endpoint.call("SetMute", slotSetMute, uintptr(1-min(muted, 1)), 0)
+	})
+}
+
 // withEndpoint looks the output up each time: it changes with the TV's state.
 func withEndpoint(f func(endpoint *object) error) error {
 	runtime.LockOSThread()

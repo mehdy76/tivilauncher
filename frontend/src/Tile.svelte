@@ -1,13 +1,18 @@
 <script lang="ts">
   import type { Tile } from "./types";
 
-  let { tile, focused = false }: { tile: Tile; focused?: boolean } = $props();
+  let { tile, focused = false, shape = "wide" }: {
+    tile: Tile;
+    focused?: boolean;
+    /** Of the picture: a video, a box art or an avatar. */
+    shape?: "wide" | "tall" | "round";
+  } = $props();
 
   let broken = $state("");
 </script>
 
 <!-- As wide as its parent. -->
-<div class={["tile", { focused }]}>
+<div class={["tile", shape, { focused }]}>
   <div class="picture">
     <span>{tile.name.slice(0, 1)}</span>
     {#if tile.image && tile.image !== broken}
@@ -99,6 +104,31 @@
   p {
     font-size: calc(28 * var(--u));
     line-height: 1.32;
+  }
+
+  .tall .picture {
+    aspect-ratio: 3 / 4;
+  }
+
+  .round .picture {
+    aspect-ratio: 1;
+    border-radius: 50%;
+  }
+
+  .round :is(h3, p) {
+    text-align: center;
+  }
+
+  /* Names of games are long, and there is nothing below. */
+  .tall h3 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: calc(28 * var(--u));
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .soft {

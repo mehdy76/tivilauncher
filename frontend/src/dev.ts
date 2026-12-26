@@ -1,5 +1,6 @@
 import type { Backend } from "./backend";
-import type { AppSnapshot, Item, Snapshot, TwitchSnapshot } from "./types";
+import { simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
+import type { AppSnapshot, Condition, Intent, Item, Place, Snapshot, TwitchSnapshot } from "./types";
 
 // Development only. The query string selects a state to look at, for example
 // ?theme=graphite&layout=shelf&language=en&youtube=error:timeout&alerts&apps=4&menu=failed
@@ -7,6 +8,7 @@ import type { AppSnapshot, Item, Snapshot, TwitchSnapshot } from "./types";
 // ?screen=jellyfin&jellyfin=code (or any status, or "resume,latest" as two numbers)
 // ?screen=apps, ?screen=server
 // ?screen=settings&unsaved&update=ready (or current, checking, downloading, offline, failed, off, installing)
+// ?voice=listening (or transcribing, or a code), ?say=ask (or any kind of intent) answers the microphone button, F8
 // F10 stands for the Power button.
 const query = new URLSearchParams(location.search);
 
@@ -14,26 +16,19 @@ const all: AppSnapshot[] = [
   { id: "youtube", name: "YouTube", icon: "youtube", hue: 25, status: "idle", view: "", source: "", reason: "" },
   { id: "jellyfin", name: "Jellyfin", icon: "jellyfin", hue: 295, status: "idle", view: "", source: "jellyfin", reason: "" },
   { id: "twitch", name: "Twitch", icon: "twitch", hue: 325, status: "idle", view: "twitch", source: "", reason: "" },
+  { id: "weather", name: "Météo", icon: "weather", hue: 235, status: "idle", view: "weather", source: "", reason: "" },
+  { id: "assistant", name: "Assistant", icon: "assistant", hue: 165, status: "idle", view: "assistant", source: "", reason: "" },
   { id: "other", name: "Médiathèque", icon: "", hue: 160, status: "idle", view: "", source: "", reason: "" },
 ];
 
 const wanted = query.get("twitch") ?? "8";
-const channels = [
-  ["Domingo", "On regarde vos jeux, venez discuter avant la grosse soirée de ce soir", "Just Chatting", 12400],
-  ["Kamet0", "LEC : la finale", "League of Legends", 38211],
-  ["Etoiles", "Culture générale", "Minecraft", 5120],
-  ["ZeratoR", "Mini-jeux du vendredi", "Trackmania", 9034],
-  ["Un_nom_de_chaine_tres_long", "Speedrun", "", 1],
-] as const;
-
 const twitch: TwitchSnapshot = {
   status: (wanted === "empty" || Number(wanted) ? "ready" : wanted) as TwitchSnapshot["status"],
   code: "ABCDEFGH",
   url: "https://www.twitch.tv/activate?public=true&device-code=ABCDEFGH",
-  items: Array.from({ length: Number(wanted) || 0 }, (_, i) => {
-    const [name, title, game, viewers] = channels[i % channels.length]!;
-    return { login: `${name.toLowerCase()}${i}`, name, title, game, viewers, thumbnail: "" };
-  }),
+  items: ["ready", "offline"].includes(wanted) || wanted === "empty" || Number(wanted)
+    ? simulatedFollowing.slice(0, wanted === "empty" ? 0 : Number(wanted) || undefined)
+    : null,
   player: { channel: "", status: "idle", reason: "" },
 };
 
@@ -56,13 +51,51 @@ const row = (name: string, length: number): Item[] =>
     };
   });
 
+const lyon: Place = { name: "Lyon", region: "Auvergne-Rhône-Alpes", district: "Rhône", country: "France", latitude: 45.75, longitude: 4.85, timezone: "Europe/Paris" };
+const skies: Condition[] = ["partly-cloudy", "rain", "clear", "snow", "fog", "thunderstorm", "showers", "cloudy"];
+const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+
+// ?weather=none, loading or failed
+const wantedWeather = query.get("weather") ?? "";
+const weather: Snapshot["weather"] = {
+  place: wantedWeather === "none" ? null : lyon,
+  failed: wantedWeather === "failed",
+  forecast: ["none", "loading"].includes(wantedWeather) ? null : {
+    updated: at(0),
+    utcOffset: 0,
+    current: { condition: "partly-cloudy", day: true, temperature: 7.4, apparent: 4.6, humidity: 81, windSpeed: 14.2 },
+    hourly: Array.from({ length: 24 }, (_, i) => ({
+      time: `${at(i).slice(0, 13)}:00`, condition: skies[i % 8]!, day: i < 6, temperature: 7 - i / 3, probability: (i * 13) % 100,
+    })),
+    daily: Array.from({ length: 7 }, (_, i) => ({
+      date: at(i * 24).slice(0, 10), condition: skies[i]!, min: i - 4, max: i + 6, probability: i * 12,
+      sunrise: `${at(i * 24).slice(0, 10)}T08:21`, sunset: `${at(i * 24).slice(0, 10)}T17:02`,
+    })),
+  },
+};
+
+// ?assistant=ready, or any code of a failure
+const assistantCode = query.get("assistant") ?? "";
+const answer = "Canberra. On pense souvent à Sydney ou à Melbourne, qui sont plus grandes.";
+const exchange = { question: "Quelle est la capitale de l’Australie ?", answer: assistantCode === "ready" ? answer : "", truncated: false };
+
+const heard = query.get("voice") ?? "";
+
 const state: Snapshot = {
+  weather,
+  assistant: {
+    turns: assistantCode ? [exchange] : [],
+    busy: false,
+    code: (assistantCode === "ready" ? "" : assistantCode) as Snapshot["assistant"]["code"],
+    engine: "ollama",
+  },
   ui: {
     language: query.get("language") ?? "fr",
     theme: query.get("theme") ?? "velvet",
     layout: query.get("layout") ?? "columns",
+    keyboard: query.get("keyboard") ?? "azerty",
   },
-  apps: all.slice(0, Number(query.get("apps") ?? 3)).map((app) => {
+  apps: all.slice(0, Number(query.get("apps") ?? 5)).map((app) => {
     const [status, reason] = (query.get(app.id) ?? "idle:").split(":");
     return { ...app, status, reason: reason ?? "" } as AppSnapshot;
   }),
@@ -79,23 +112,59 @@ const state: Snapshot = {
   },
   settings: {
     chat: false,
+    streams: "fr",
+    engine: "ollama",
     unsaved: query.has("unsaved"),
     server: "https://tv.example.com",
     apps: all.map(({ id, name }) => ({ id, name, hidden: false, installed: id !== "youtube" })),
   },
   update: { status: (query.get("update") ?? "current") as Snapshot["update"]["status"], current: "1.2.0", available: "1.3.0" },
   twitch,
+  voice: {
+    available: true,
+    source: "remote",
+    level: 0.4,
+    status: heard === "listening" || heard === "transcribing" ? heard : "",
+    code: (heard === "listening" || heard === "transcribing" ? "" : heard) as Snapshot["voice"]["code"],
+  },
   menu: { open: query.has("menu"), failed: query.get("menu") === "failed" },
 };
 
 let notify: (snapshot: Snapshot) => void = () => {};
+let askVoice = (): void => {};
+let finish = (): void => {};
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+function setVoice(voice: Partial<Snapshot["voice"]>): void {
+  state.voice = { ...state.voice, ...voice };
+  notify(structuredClone(state));
+}
+
+/** Listens until the button is pressed again, or gives up. */
+async function hear<T>(result: T, none: T): Promise<T> {
+  const wave = setInterval(() => setVoice({ level: Math.random() }), 120);
+  setVoice({ status: "listening", code: "" });
+  const done = await new Promise<boolean>((resolve) => {
+    finish = () => resolve(true);
+    giveUp = () => resolve(false);
+  });
+  clearInterval(wave);
+  if (done) {
+    setVoice({ status: "transcribing" });
+    await wait(700);
+  }
+  setVoice({ status: "" });
+  return done ? result : none;
+}
+let giveUp = (): void => {};
+
+addEventListener("keydown", ({ key }) => key === "F8" && void simulated.voiceButton());
 
 function setMenu(open: boolean, failed = false): void {
   state.menu = { open, failed };
   notify(structuredClone(state));
 }
-
-addEventListener("keydown", (event) => event.key === "F10" && setMenu(!state.menu.open));
 
 function set(id: string, status: AppSnapshot["status"]): void {
   for (const app of state.apps) if (app.id === id) app.status = status;
@@ -104,13 +173,16 @@ function set(id: string, status: AppSnapshot["status"]): void {
 
 export const simulated: Backend = {
   snapshot: async () => structuredClone(state),
-  watch: async (channel) => {
-    twitch.player = { channel, status: "starting", reason: "" };
-    notify(structuredClone(state));
-    setTimeout(() => {
-      twitch.player.status = "idle";
+  twitch: {
+    ...simulatedTwitch,
+    play: async (_, id) => {
+      twitch.player = { channel: id, status: "starting", reason: "" };
       notify(structuredClone(state));
-    }, 2500);
+      setTimeout(() => {
+        twitch.player.status = "idle";
+        notify(structuredClone(state));
+      }, 2500);
+    },
   },
   playItem: async () => simulated.open("jellyfin"),
   show: async (screen) => {
@@ -119,6 +191,7 @@ export const simulated: Backend = {
   },
   setOption: async (name, value) => {
     if (name === "chat") state.settings.chat = value === "true";
+    else if (name === "streams" || name === "engine") state.settings[name] = value;
     else state.ui = { ...state.ui, [name]: value };
     notify(structuredClone(state));
   },
@@ -140,6 +213,42 @@ export const simulated: Backend = {
     location.search = "";
     return "";
   },
+  searchCity: async (name) => {
+    await new Promise((done) => setTimeout(done, 600));
+    return name === "xx" ? null : [lyon, { ...lyon, region: "Normandie", district: "Eure", name: "Lyons-la-Forêt" }];
+  },
+  setCity: async (place) => {
+    weather.place = place;
+    notify(structuredClone(state));
+  },
+  ask: async (question) => {
+    const turn = { ...exchange, question, answer: "" };
+    state.assistant = { ...state.assistant, turns: [...state.assistant.turns, turn], busy: true, code: "" };
+    notify(structuredClone(state));
+    await wait(1200);
+    for (const word of answer.split(" ")) {
+      turn.answer += `${word} `;
+      notify(structuredClone(state));
+      await wait(80);
+    }
+    state.assistant.busy = false;
+    notify(structuredClone(state));
+  },
+  stopAnswer: async () => {},
+  dictate: () => hear("Bourg-en-Bresse", ""),
+  command: () => {
+    const kind = (query.get("say") ?? "ask") as Intent["kind"];
+    const text = kind === "twitch_search" ? "ZeratoR" : "Quelle est la capitale de l’Australie ?";
+    return hear<Intent>({ kind, app: "youtube", text }, { kind: "", app: "", text: "" });
+  },
+  voiceButton: async () => (state.voice.status === "listening" ? finish() : askVoice()),
+  closeVoice: async () => {
+    giveUp();
+    setVoice({ code: "" });
+  },
+  volume: async (change) => console.info("volume", change),
+  onVoice: (listener) => (askVoice = listener),
+  onPad: () => {},
   continueUpdate: async () => {
     const go = (status: Snapshot["update"]["status"]) => {
       state.update = { ...state.update, status };
@@ -160,14 +269,15 @@ export const simulated: Backend = {
     notify(structuredClone(state));
   },
   open: async (id) => {
-    if (id === "twitch") {
-      state.screen = "twitch";
+    if (id === "twitch" || id === "weather" || id === "assistant") {
+      state.screen = id;
       return notify(structuredClone(state));
     }
     set(id, "starting");
     setTimeout(() => state.apps.some((a) => a.id === id && a.status === "starting") && set(id, "running"), 2500);
   },
   cancel: async () => state.apps.filter((a) => a.status === "starting").forEach((a) => set(a.id, "idle")),
+  toggleMenu: async () => setMenu(!state.menu.open),
   closeMenu: async () => setMenu(false),
   power: async () => setMenu(true, true),
   onHome: () => {},

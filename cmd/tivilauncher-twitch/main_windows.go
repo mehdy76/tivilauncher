@@ -1,19 +1,16 @@
-// Command tivilauncher-twitch plays one Twitch channel, full screen, in the official
-// player. It is separate from the launcher so that web content from Twitch never
+// Command tivilauncher-twitch plays one Twitch channel, video or clip, full screen,
+// in the official player. It is separate from the launcher so that web content from Twitch never
 // shares a program with Go services. It must not be elevated.
 package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -29,8 +26,6 @@ const (
 	logBackups = 1
 )
 
-var channelPattern = regexp.MustCompile(`^[a-z0-9_]{1,25}$`)
-
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "tivilauncher-twitch:", err)
@@ -39,13 +34,16 @@ func main() {
 }
 
 func run() error {
-	channel := flag.String("channel", "", "channel to play")
+	channel := flag.String("channel", "", "channel to play live")
+	video := flag.String("video", "", "identifier of a video to play")
+	clip := flag.String("clip", "", "identifier of a clip to play")
 	language := flag.String("language", "fr", "language of the messages")
 	theme := flag.String("theme", "velvet", "theme of the messages")
 	chat := flag.Bool("chat", false, "show the chat")
 	flag.Parse()
-	if !channelPattern.MatchString(*channel) {
-		return errors.New("--channel: expected a channel name in lower case")
+	page, err := media(*channel, *video, *clip)
+	if err != nil {
+		return err
 	}
 	local, err := os.UserCacheDir() // %LOCALAPPDATA%
 	if err != nil {
@@ -73,9 +71,10 @@ func run() error {
 			AdditionalBrowserArgs: []string{"--autoplay-policy=no-user-gesture-required"},
 		},
 	})
-	address, err := serve(dist, url.Values{
-		"channel": {*channel}, "language": {*language}, "theme": {*theme}, "chat": {strconv.FormatBool(*chat)},
-	}, app.Quit)
+	page.Set("language", *language)
+	page.Set("theme", *theme)
+	page.Set("chat", strconv.FormatBool(*chat))
+	address, err := serve(dist, page, app.Quit)
 	if err != nil {
 		return err
 	}

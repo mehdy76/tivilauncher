@@ -15,6 +15,16 @@ body {
   user-select: none;
 }
 
+/* The mouse was just used. */
+html.pointing,
+html.pointing body {
+  cursor: default;
+}
+
+html.pointing :is([data-i], [data-key], [data-button]) {
+  cursor: pointer;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

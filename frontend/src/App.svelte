@@ -3,19 +3,26 @@
   import { languages, messagesFor } from "./i18n";
   import PowerMenu from "./PowerMenu.svelte";
   import { layoutFor, layoutNames, type Direction } from "./layouts";
-  import { moveInGrid, moveInRow } from "./layouts/grid";
-  import { buildJellyfin, buildSettings, buildApps, buildServer, buildTwitch, buildUpdating, settingsOf, step, type Choices, type ServerState } from "./screens/build";
+  import { moveInRow } from "./layouts/grid";
+  import { buildJellyfin, buildSettings, buildApps, buildCity, buildQuestion, buildServer, buildTwitch, buildUpdating, factsOf, settingsOf, step, type Choices, type CityState, type ServerState } from "./screens/build";
+  import { buildAssistant, moveAssistant } from "./screens/assistant";
+  import Assistant from "./screens/Assistant.svelte";
   import Jellyfin from "./screens/Jellyfin.svelte";
   import Keyboard from "./screens/Keyboard.svelte";
-  import { keyAt, moveKey, type KeyPlace } from "./screens/keyboard";
+  import { Entry, type Press } from "./screens/entry.svelte";
+  import { keyboardNames } from "./screens/keyboard";
+  import Pointer from "./Pointer.svelte";
   import Screen from "./screens/Screen.svelte";
   import Settings from "./screens/Settings.svelte";
-  import Twitch from "./screens/Twitch.svelte";
+  import { TwitchPages } from "./screens/twitch/pages.svelte";
+  import TwitchScreens from "./screens/twitch/TwitchScreens.svelte";
+  import { buildPlaces, buildWeather } from "./screens/weather";
+  import Weather from "./screens/Weather.svelte";
   import { applyTheme, themeNames } from "./themes";
-  import type { Snapshot } from "./types";
-  import { buildConfirmation, buildMenu, buildView, menuActions, needsConfirmation } from "./view";
+  import type { Intent, Place as Town, Snapshot } from "./types";
+  import VoicePanel from "./VoicePanel.svelte";
+  import { buildConfirmation, buildMenu, buildView, buildVoice, menuActions, needsConfirmation } from "./view";
 
-  const twitchColumns = 3;
   const dimAfter = 5 * 60 * 1000;
   const directions: Record<string, Direction> = {
     ArrowLeft: "left",
@@ -23,11 +30,15 @@
     ArrowUp: "up",
     ArrowDown: "down",
   };
+  /** Keys of a real keyboard that mean the same as those of the remote. */
+  const aliases: Record<string, string> = { Backspace: "Escape", BrowserBack: "Escape", " ": "Enter" };
+  const menuKeys = ["F10", "ContextMenu"];
 
   const choices: Choices = {
     language: Object.fromEntries(Object.entries(languages).map(([id, { name }]) => [id, name])),
     theme: themeNames,
     layout: layoutNames,
+    keyboard: keyboardNames,
   };
 
   let { backend, initial }: { backend: Backend; initial: Snapshot } = $props();
@@ -44,15 +55,34 @@
     index: number;
   }
   const start = (): Place => ({ id: "", index: 0 });
-  let channel = $state(start());
   let items = $state([start(), start()]);
   let itemRow = $state(0);
   let setting = $state(0);
   let signingOut = $state(false);
   let appSetting = $state(0);
-  let address = $state("");
-  let key = $state<KeyPlace>({ row: 1, column: 0 });
   let serverState = $state<ServerState>("");
+  let cityState = $state<CityState>("");
+  let towns = $state.raw<Town[]>([]);
+  let town = $state(0);
+  let cityFrom: "weather" | "settings" = "weather";
+  /** The line being typed, whatever it is for. A page that reloads finds it again. */
+  // svelte-ignore state_referenced_locally
+  let entry = $state.raw(entryFor(initial));
+  // svelte-ignore state_referenced_locally
+  const pages = new TwitchPages({
+    api: backend.twitch,
+    keyboard: () => snapshot.ui.keyboard,
+    dictate,
+    home: () => void backend.closeScreen(),
+    // Opening the screen again asks for a code.
+    signIn: () => void backend.closeScreen().then(() => backend.signOut("twitch")).then(() => backend.show("twitch")),
+  });
+  // svelte-ignore state_referenced_locally
+  pages.follow(initial.twitch.items);
+  /** What to look for once Twitch is open. */
+  let spokenSearch = "";
+  /** How many exchanges before the latest one the assistant shows. */
+  let exchange = $state(0);
   let menuFocused = $state(0);
   let confirming = $state<"restart" | "shutdown">();
   let now = $state(new Date());
@@ -62,19 +92,22 @@
   const t = $derived(messagesFor(snapshot.ui.language));
   const layout = $derived(layoutFor(snapshot.ui.layout));
   const view = $derived(buildView(snapshot, focused, now, t));
-  const channels = $derived((snapshot.twitch.items ?? []).map((stream) => stream.login));
-  const channelIndex = $derived(locate(channels, channel));
   const rows = $derived(
     [snapshot.jellyfin.items.resume, snapshot.jellyfin.items.latest].map((row) => (row ?? []).map((item) => item.id)),
   );
   const itemIndexes = $derived(rows.map((row, i) => locate(row, items[i]!)));
   // An empty row cannot have the focus.
   const row = $derived(rows[itemRow]?.length ? itemRow : Math.max(0, rows.findIndex((ids) => ids.length > 0)));
-  const twitch = $derived(buildTwitch(snapshot, channelIndex, t));
+  const twitch = $derived(buildTwitch(snapshot, t));
   const jellyfin = $derived(buildJellyfin(snapshot, row, itemIndexes, t));
   const settings = $derived(buildSettings(snapshot, choices, setting, signingOut, t));
   const appSettings = $derived(buildApps(snapshot, appSetting, t));
-  const server = $derived(buildServer(address, key, serverState, t));
+  const server = $derived(buildServer(entry, serverState, t));
+  const weather = $derived(buildWeather(snapshot, now, t));
+  const city = $derived(buildCity(entry, cityState, t));
+  const assistant = $derived(buildAssistant(snapshot, exchange, t));
+  const question = $derived(buildQuestion(entry, snapshot, t));
+  const places = $derived(buildPlaces(towns, town, t));
   const menu = $derived(
     confirming ? buildConfirmation(confirming, menuFocused, t) : buildMenu(snapshot.menu.failed, menuFocused, t),
   );
@@ -84,6 +117,7 @@
     if (app?.view === "twitch") return "twitch";
     return app?.source === "jellyfin" && snapshot.jellyfin.status !== "unconfigured" ? "jellyfin" : undefined;
   });
+  const voice = $derived(buildVoice(snapshot, Boolean(typing()?.dictates), t));
   const updating = $derived(snapshot.update.status === "installing");
   const starting = $derived(snapshot.apps.some((app) => app.status === "starting"));
 
@@ -95,6 +129,8 @@
   $effect(() => {
     backend.onHome(wake);
     backend.onChange(update);
+    backend.onVoice(() => void listen());
+    backend.onPad(onpad);
     void backend.snapshot().then(update); // something may have changed meanwhile
     const timer = setInterval(() => {
       now = new Date();
@@ -112,11 +148,26 @@
 
   function update(next: Snapshot): void {
     if (next.revision < snapshot.revision) return; // arrived late
+    if (next.screen !== snapshot.screen) {
+      if (next.screen === "city") cityFrom = snapshot.screen === "settings" ? "settings" : "weather";
+      entry = entryFor(next);
+    }
     if (!next.menu.open) {
       menuFocused = 0;
       confirming = undefined;
     }
+    if (next.assistant.turns.length > snapshot.assistant.turns.length) exchange = 0;
+    const opened = next.screen === "twitch" && snapshot.screen !== "twitch";
+    const signedIn = snapshot.twitch.status === "code" && next.twitch.status !== "code";
     snapshot = next;
+    if (opened || signedIn) pages.reset();
+    pages.follow(next.twitch.items);
+    if (opened) searchSpoken();
+  }
+
+  function searchSpoken(): void {
+    if (spokenSearch) pages.search(spokenSearch);
+    spokenSearch = "";
   }
 
   function wake(): boolean {
@@ -127,15 +178,87 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const direction = directions[event.key];
-    if (snapshot.screen === "server" && !snapshot.menu.open && type(event)) return;
-    if (!direction && event.key !== "Enter" && event.key !== "Escape") return;
+    // AltGr, which some characters need, counts as Ctrl and Alt on Windows.
+    if ((event.altKey || event.ctrlKey || event.metaKey) && !event.getModifierState("AltGraph")) return;
+    const line = snapshot.menu.open || updating ? undefined : typing();
+    if (line?.accepts(event.key)) {
+      event.preventDefault();
+      if (!wake()) line.type(event.key);
+      return;
+    }
+    if (menuKeys.includes(event.key)) {
+      event.preventDefault();
+      if (!event.repeat && !wake()) void backend.toggleMenu();
+      return;
+    }
+    const key = aliases[event.key] ?? event.key;
+    if (!directions[key] && key !== "Enter" && key !== "Escape") return;
     event.preventDefault();
+    press({ key, repeat: event.repeat });
+  }
+
+  function onpaste(event: ClipboardEvent): void {
+    if (!snapshot.menu.open && !wake()) typing()?.write(event.clipboardData?.getData("text/plain") ?? "");
+  }
+
+  /** The line that receives what is typed or said. */
+  function typing(): Entry | undefined {
+    if (entry) return entry;
+    return snapshot.screen === "twitch" && !twitch.panel ? pages.entry : undefined;
+  }
+
+  /** The buttons of a controller that the remote does not have, or the same as its own. */
+  function onpad({ key, repeat }: Press): void {
+    if (key === "Voice") {
+      wake();
+      if (!repeat) void backend.voiceButton();
+    } else if (key === "Erase") {
+      if (!wake() && !voice && !snapshot.menu.open && !updating) typing()?.erase();
+    } else {
+      press({ key, repeat });
+    }
+  }
+
+  /** Writes what the user says if there is a line to fill, else obeys. */
+  async function listen(): Promise<void> {
+    wake();
+    if (updating || snapshot.menu.open) return;
+    const line = typing();
+    if (!line?.dictates) return obey(await backend.command());
+    const text = await backend.dictate();
+    if (text && typing() === line) line.write(text); // the screen may have been left
+  }
+
+  async function obey({ kind, app, text }: Intent): Promise<void> {
+    if (!kind) return; // the panel says why
+    if (kind === "volume_up" || kind === "volume_down" || kind === "mute") {
+      await backend.volume(kind === "mute" ? "mute" : kind === "volume_up" ? "up" : "down");
+      return backend.closeVoice(true);
+    }
+    await backend.closeVoice(kind === "back");
+    if (kind === "open") await backend.open(app);
+    else if (kind === "home") await backend.closeScreen();
+    else if (kind === "back") press({ key: "Escape", repeat: false }, true);
+    else if (kind === "weather") await backend.show("weather");
+    else if (kind === "twitch_search") {
+      spokenSearch = text;
+      if (snapshot.screen === "twitch") searchSpoken();
+      else await backend.show("twitch");
+    } else if (kind === "ask") {
+      await backend.show("assistant");
+      await ask(text);
+    }
+  }
+
+  /** Every way to control the home screen ends here. */
+  function press(event: Press, spoken = false): void {
+    const direction = directions[event.key];
     // Like any TV, the first press only wakes the screen.
     if (wake()) return;
     if (updating) {
       // The programs are being replaced: nothing can start.
+    } else if (voice && !spoken) {
+      onvoicekey(event);
     } else if (snapshot.menu.open) {
       onmenukey(event, direction);
     } else if (snapshot.screen === "twitch") {
@@ -146,8 +269,15 @@
       onsettingskey(event, direction);
     } else if (snapshot.screen === "apps") {
       onappskey(event, direction);
-    } else if (snapshot.screen === "server") {
-      onserverkey(event, direction);
+    } else if (entry) {
+      entry.press(event, direction);
+    } else if (snapshot.screen === "assistant") {
+      onassistantkey(event, direction);
+    } else if (snapshot.screen === "weather") {
+      if (event.key === "Escape") void backend.closeScreen();
+      else if (event.key === "Enter" && !event.repeat) void backend.show("city");
+    } else if (snapshot.screen === "city") {
+      ontownkey(event, direction);
     } else if (event.key === "Escape") {
       if (starting) void backend.cancel();
     } else if (starting) {
@@ -162,22 +292,51 @@
     }
   }
 
-  function ontwitchkey(event: KeyboardEvent, direction?: Direction): void {
-    const opening = snapshot.twitch.player.status === "starting";
+  function onassistantkey(event: Press, direction?: Direction): void {
     if (event.key === "Escape") {
-      void (opening ? backend.cancel() : backend.closeScreen());
-    } else if (opening || channels.length === 0) {
-      // Only Back does something here.
-    } else if (direction) {
-      const index = moveInGrid(channelIndex, channels.length, twitchColumns, direction);
-      channel = { id: channels[index]!, index };
-    } else if (!event.repeat) {
-      channel = { id: channels[channelIndex]!, index: channelIndex };
-      void backend.watch(channel.id);
+      if (event.repeat) return;
+      void backend.stopAnswer();
+      void backend.closeScreen();
+    } else if (direction === "up" || direction === "down") {
+      exchange = moveAssistant(exchange, direction, snapshot.assistant.turns.length);
+    } else if (!direction && !event.repeat && !snapshot.assistant.busy) {
+      entry = questionEntry();
     }
   }
 
-  function onjellyfinkey(event: KeyboardEvent, direction?: Direction): void {
+  function questionEntry(): Entry {
+    return new Entry({
+      use: "text",
+      keyboard: snapshot.ui.keyboard,
+      maxLength: 300,
+      dictate,
+      cancel: () => (entry = undefined),
+      submit: (text) => {
+        if (!text) return;
+        entry = undefined;
+        void ask(text);
+      },
+    });
+  }
+
+  function ask(text: string): Promise<void> {
+    exchange = 0;
+    return backend.ask(text, factsOf(snapshot, new Date(), t));
+  }
+
+  function onvoicekey(event: Press): void {
+    if (event.repeat) return;
+    if (event.key === "Enter" && snapshot.voice.status === "listening") void backend.voiceButton();
+    else if (event.key === "Escape" || snapshot.voice.code) void backend.closeVoice(true);
+  }
+
+  function ontwitchkey(event: Press, direction?: Direction): void {
+    const opening = snapshot.twitch.player.status === "starting";
+    if (!twitch.panel) pages.press(event, direction);
+    else if (event.key === "Escape" && !event.repeat) void (opening ? backend.cancel() : backend.closeScreen());
+  }
+
+  function onjellyfinkey(event: Press, direction?: Direction): void {
     const ids = rows[row]!;
     if (event.key === "Escape") {
       void (starting ? backend.cancel() : backend.closeScreen());
@@ -194,7 +353,7 @@
     }
   }
 
-  function onsettingskey(event: KeyboardEvent, direction?: Direction): void {
+  function onsettingskey(event: Press, direction?: Direction): void {
     const all = settingsOf(snapshot, choices);
     const current = all[setting]!;
     const wasSigningOut = signingOut;
@@ -209,9 +368,6 @@
     } else if ("screen" in current) {
       if (direction || event.repeat) return;
       appSetting = 0;
-      address = snapshot.settings.server;
-      key = { row: 1, column: 0 };
-      serverState = "";
       void backend.show(current.screen);
     } else if ("next" in current) {
       if (current.next && !direction && !event.repeat) void backend.continueUpdate();
@@ -222,7 +378,7 @@
     }
   }
 
-  function onappskey(event: KeyboardEvent, direction?: Direction): void {
+  function onappskey(event: Press, direction?: Direction): void {
     const apps = snapshot.settings.apps;
     if (event.key === "Escape") {
       void backend.show("settings");
@@ -235,42 +391,111 @@
     }
   }
 
-  /** A real keyboard also works. Reports whether it used the key. */
-  function type(event: KeyboardEvent): boolean {
-    if (event.altKey || event.ctrlKey || event.metaKey) return false;
-    const erases = event.key === "Backspace";
-    if (!erases && !/^[\w.:/-]$/.test(event.key)) return false;
-    event.preventDefault();
-    if (!wake()) edit(erases ? "delete" : event.key);
-    return true;
+  function entryFor(next: Snapshot): Entry | undefined {
+    if (next.screen === "server") return serverEntry(next);
+    return next.screen === "city" ? cityEntry(next.ui.keyboard) : undefined;
   }
 
-  function edit(what: string): void {
-    if (serverState === "checking") return;
-    serverState = "";
-    address = what === "delete" ? address.slice(0, -1) : address + what;
+  function dictate(): void {
+    void backend.voiceButton();
   }
 
-  function onserverkey(event: KeyboardEvent, direction?: Direction): void {
-    const pressed = keyAt(key);
+  function cityEntry(keyboard: string, value = ""): Entry {
+    cityState = "";
+    towns = [];
+    const typed: Entry = new Entry({
+      use: "text",
+      keyboard,
+      value,
+      maxLength: 60,
+      dictate,
+      cancel: () => void backend.show(cityFrom),
+      changing: () => {
+        if (cityState === "searching") return false;
+        cityState = "";
+        return true;
+      },
+      submit: (name) => {
+        if (cityState === "searching") return;
+        if (name.length < 2) return void (cityState = "short");
+        cityState = "searching";
+        void backend.searchCity(name).then(
+          (found) => {
+            if (entry !== typed) return; // the screen was left meanwhile
+            cityState = found?.length ? "" : "none";
+            if (!found?.length) return;
+            towns = found;
+            town = 0;
+            entry = undefined;
+          },
+          () => (cityState = "failed"),
+        );
+      },
+    });
+    return typed;
+  }
+
+  function ontownkey(event: Press, direction?: Direction): void {
     if (event.key === "Escape") {
-      void backend.show("settings");
+      entry = cityEntry(snapshot.ui.keyboard);
     } else if (direction) {
-      key = moveKey(key, direction);
-    } else if (pressed !== "done") {
-      if (!event.repeat || pressed === "delete") edit(pressed);
-    } else if (!event.repeat && serverState !== "checking") {
-      const force = serverState === "unreachable";
-      serverState = "checking";
-      void backend.setServer(address, force).then(
-        // Without an error, the page is about to close.
-        (error) => error && (serverState = error),
-        () => (serverState = "unsaved"),
-      );
+      const by = direction === "up" ? -1 : direction === "down" ? 1 : 0;
+      town = Math.max(0, Math.min(towns.length - 1, town + by));
+    } else if (!event.repeat) {
+      const chosen = towns[town];
+      if (chosen) void backend.setCity(chosen).then(() => backend.show(cityFrom));
     }
   }
 
-  function onmenukey(event: KeyboardEvent, direction?: Direction): void {
+  function serverEntry(next: Snapshot): Entry {
+    serverState = "";
+    return new Entry({
+      use: "address",
+      keyboard: next.ui.keyboard,
+      value: next.settings.server,
+      cancel: () => void backend.show("settings"),
+      changing: () => {
+        if (serverState === "checking") return false;
+        serverState = "";
+        return true;
+      },
+      submit: (address) => {
+        if (serverState === "checking") return;
+        const force = serverState === "unreachable";
+        serverState = "checking";
+        void backend.setServer(address, force).then(
+          // Without an error, the page is about to close.
+          (error) => error && (serverState = error),
+          () => (serverState = "unsaved"),
+        );
+      },
+    });
+  }
+
+  /** Puts the focus on what the mouse points at. */
+  function point(index: number, line: number): void {
+    if (snapshot.menu.open) menuFocused = index;
+    else if (entry) entry.place = { row: line, column: index };
+    else if (snapshot.screen === "twitch") pages.point(index, line);
+    else if (snapshot.screen === "jellyfin") {
+      // Rows are shown sorted: the empty one goes last.
+      itemRow = rows[0]!.length > 0 ? line : 1 - line;
+      items[itemRow] = { id: rows[itemRow]![index] ?? "", index };
+    } else if (snapshot.screen === "settings") {
+      if (index !== setting) signingOut = false;
+      setting = index;
+    } else if (snapshot.screen === "apps") appSetting = index;
+    else if (snapshot.screen === "city") town = index;
+    else if (!starting) homeFocused = index;
+  }
+
+  /** The key that a hint on the screen names. */
+  function pressHint(button: string): void {
+    const key = { [t.ok]: "Enter", [t.back]: "Escape", [t.down]: "ArrowDown" }[button];
+    if (key) press({ key, repeat: false });
+  }
+
+  function onmenukey(event: Press, direction?: Direction): void {
     if (event.key === "Escape") {
       if (confirming) leaveConfirmation(confirming);
       else void backend.closeMenu();
@@ -302,15 +527,30 @@
   }
 </script>
 
-<svelte:window {onkeydown} onfocus={wake} />
+<svelte:window {onkeydown} {onpaste} onfocus={wake} />
+<Pointer
+  {wake}
+  {point}
+  {press}
+  {pressHint}
+  menu={() => void backend.toggleMenu()}
+  home={!snapshot.screen && !snapshot.menu.open}
+  labels={{ back: t.back, menu: t.power.title }}
+/>
 
 <layout.component {view} />
-<Twitch view={twitch} columns={twitchColumns} open={snapshot.screen === "twitch"} clock={view.clock} />
+<TwitchScreens {pages} language={snapshot.ui.language} open={snapshot.screen === "twitch"} clock={view.clock} {...twitch} />
 <Jellyfin view={jellyfin} open={snapshot.screen === "jellyfin"} clock={view.clock} />
 <Settings view={settings} open={snapshot.screen === "settings"} clock={view.clock} />
 <Settings view={appSettings} open={snapshot.screen === "apps"} clock={view.clock} />
 <Keyboard view={server} open={snapshot.screen === "server"} clock={view.clock} />
+<Weather view={weather} open={snapshot.screen === "weather"} clock={view.clock} />
+<Settings view={places} open={snapshot.screen === "city" && !entry} clock={view.clock} />
+<Keyboard view={city} open={snapshot.screen === "city" && Boolean(entry)} clock={view.clock} />
+<Assistant view={assistant} open={snapshot.screen === "assistant" && !entry} clock={view.clock} />
+<Keyboard view={question} open={snapshot.screen === "assistant" && Boolean(entry)} clock={view.clock} />
 <Screen view={buildUpdating(snapshot, t)} open={updating} clock={view.clock} />
+<VoicePanel view={voice} />
 <PowerMenu {menu} open={snapshot.menu.open} />
 <div class={["dim", { dimmed }]}></div>
 

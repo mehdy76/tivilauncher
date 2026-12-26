@@ -15,7 +15,7 @@ type Config struct {
 }
 
 // DefaultConfig returns the settings for the Xiaomi 2717:32B2 remote.
-// Mic is left unmapped.
+// Mic is a key that no real keyboard has: only the launcher listens to it.
 func DefaultConfig() Config {
 	return Config{
 		Handle: 0x0030,
@@ -24,6 +24,7 @@ func DefaultConfig() Config {
 			ButtonBack:       KeyEscape,
 			ButtonHome:       KeyF24,
 			ButtonPower:      KeyF23,
+			ButtonMic:        KeyF21,
 			ButtonRight:      KeyRight,
 			ButtonLeft:       KeyLeft,
 			ButtonDown:       KeyDown,

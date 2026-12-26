@@ -7,12 +7,14 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"tivilauncher/internal/bridgestate"
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/desktop"
+	"tivilauncher/internal/secret"
 )
 
 const (
@@ -51,7 +53,12 @@ func run() error {
 	if *uninstall {
 		page += "?uninstall"
 	}
-	c := &Config{path: *path}
+	local, err := os.UserCacheDir() // %LOCALAPPDATA%
+	if err != nil {
+		return err
+	}
+	// Where the launcher reads it.
+	c := &Config{path: *path, key: secret.File(filepath.Join(local, "TiviLauncher", "claude.key"))}
 	err = desktop.Run(desktop.Window{
 		Title: windowTitle, Page: page, Width: 1000, Height: 760,
 		Service: application.NewService(c),

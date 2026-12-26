@@ -26,7 +26,7 @@
   {/if}
   <ul>
     {#each view.cards as card, i (card.id)}
-      <li class={{ focused: i === view.focused }} aria-current={i === view.focused} style:--hue={card.hue}>
+      <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i} style:--hue={card.hue}>
         <span><AppIcon icon={card.icon} name={card.name} /></span>
         {card.name}
       </li>

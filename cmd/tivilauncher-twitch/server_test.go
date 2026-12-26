@@ -35,3 +35,25 @@ func TestServer(t *testing.T) {
 		}
 	}
 }
+
+func TestMedia(t *testing.T) {
+	for _, test := range []struct {
+		channel, video, clip, query string // no query when refused
+	}{
+		{"kodi", "", "", "channel=kodi"},
+		{"", "123", "", "video=123"},
+		{"", "", "Good-clip_1", "clip=Good-clip_1"},
+		{"", "", "", ""},
+		{"kodi", "123", "", ""},
+		{"", "123", "x", ""},
+		{"Kodi", "", "", ""},
+		{"", "v123", "", ""},
+		{"", "", "a&parent=evil", ""},
+		{"kodi", "v1", "", ""},
+	} {
+		page, err := media(test.channel, test.video, test.clip)
+		if page.Encode() != test.query || (err == nil) != (test.query != "") {
+			t.Errorf("%+v: %q, %v", test, page.Encode(), err)
+		}
+	}
+}

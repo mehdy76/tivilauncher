@@ -41,7 +41,7 @@ export function nameSizes(widths: number[], focused: number): NameSize[] {
   const count = widths.length;
   const rest = restWidth(count);
   const room = (i: number, share: number) =>
-    share * 1920 - padding(count, i) - (i === count - 1 ? margin : 24);
+    share * 1920 - padding(count, i) - (i < count - 1 ? 24 : count > 4 ? padding(count, i) : margin);
   const shared = Math.max(minScale, Math.min(restScale, ...widths.map((w, i) => room(i, rest) / w)));
   return widths.map((width, i) => {
     const available = room(i, i === focused ? 1 - (count - 1) * rest : rest);

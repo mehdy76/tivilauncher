@@ -1,0 +1,142 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"sync"
+
+	"tivilauncher/internal/apps"
+	"tivilauncher/internal/config"
+	"tivilauncher/internal/source"
+	"tivilauncher/internal/twitch"
+)
+
+// The methods below browse Twitch, for the page. It asks when the user gets there,
+// and words the errors itself: they are only logged here.
+
+// TwitchStreams returns live channels, followed or not, in the language of the
+// settings.
+func (l *Launcher) TwitchStreams(ctx context.Context, categoryID, cursor string) (twitch.Page[twitch.Stream], error) {
+	filter := twitch.StreamFilter{CategoryID: categoryID}
+	l.mu.Lock()
+	language := l.cfg.Twitch.Language
+	l.mu.Unlock()
+	if language != config.LanguageAll {
+		filter.Languages = []string{language}
+	}
+	page, err := l.twitch.Streams(ctx, filter, cursor)
+	return page, l.twitchError("streams", err)
+}
+
+// TwitchCategories returns the most watched ones first.
+func (l *Launcher) TwitchCategories(ctx context.Context, cursor string) (twitch.Page[twitch.Category], error) {
+	page, err := l.twitch.Categories(ctx, cursor)
+	return page, l.twitchError("categories", err)
+}
+
+// TwitchFound is what a search gives.
+type TwitchFound struct {
+	Channels   []twitch.FoundChannel `json:"channels"`
+	Categories []twitch.Category     `json:"categories"`
+}
+
+// TwitchSearch looks for channels and categories at the same time.
+func (l *Launcher) TwitchSearch(ctx context.Context, text string) (TwitchFound, error) {
+	var channels twitch.Page[twitch.FoundChannel]
+	var categories twitch.Page[twitch.Category]
+	var errs [2]error
+	var searches sync.WaitGroup
+	searches.Go(func() { channels, errs[0] = l.twitch.SearchChannels(ctx, text, false, "") })
+	searches.Go(func() { categories, errs[1] = l.twitch.SearchCategories(ctx, text, "") })
+	searches.Wait()
+	found := TwitchFound{Channels: channels.Items, Categories: categories.Items}
+	if found.Channels == nil {
+		found.Channels = []twitch.FoundChannel{}
+	}
+	if found.Categories == nil {
+		found.Categories = []twitch.Category{}
+	}
+	// Half of the results are better than none.
+	if errs[0] != nil && errs[1] != nil {
+		return found, l.twitchError("search", errs[0])
+	}
+	return found, nil
+}
+
+// TwitchFollowed returns all the channels that the user follows.
+func (l *Launcher) TwitchFollowed(ctx context.Context, cursor string) (twitch.Page[twitch.FollowedChannel], error) {
+	page, err := l.twitch.FollowedChannels(ctx, cursor)
+	return page, l.twitchError("followed channels", err)
+}
+
+// TwitchChannel returns the page of a channel.
+func (l *Launcher) TwitchChannel(ctx context.Context, login string) (twitch.Channel, error) {
+	channel, err := l.twitch.Channel(ctx, login)
+	return channel, l.twitchError("channel", err)
+}
+
+// TwitchVideos returns the past streams and other videos of a channel.
+func (l *Launcher) TwitchVideos(ctx context.Context, channelID, cursor string) (twitch.Page[twitch.Video], error) {
+	page, err := l.twitch.Videos(ctx, channelID, twitch.VideoAll, cursor)
+	return page, l.twitchError("videos", err)
+}
+
+// TwitchClips returns the clips of a channel.
+func (l *Launcher) TwitchClips(ctx context.Context, channelID, cursor string) (twitch.Page[twitch.Clip], error) {
+	page, err := l.twitch.Clips(ctx, channelID, cursor)
+	return page, l.twitchError("clips", err)
+}
+
+// chatSignIn is why TwitchSay refuses when the session does not allow to write.
+const chatSignIn = "sign-in"
+
+// TwitchSay writes in a chat. It returns why the message was not shown, or "".
+func (l *Launcher) TwitchSay(ctx context.Context, channelID, text string) (string, error) {
+	sent, err := l.twitch.SendMessage(ctx, channelID, text)
+	switch {
+	case errors.Is(err, twitch.ErrChatNotGranted), errors.Is(err, source.ErrSignedOut), errors.Is(err, source.ErrSessionOver):
+		return chatSignIn, nil
+	case err != nil:
+		return "", l.twitchError("chat", err)
+	case sent.Sent:
+		return "", nil
+	case sent.Reason == "":
+		return "unknown", nil
+	}
+	return sent.Reason, nil
+}
+
+// twitchError logs what went wrong, unless the page has just given up.
+func (l *Launcher) twitchError(what string, err error) error {
+	if err != nil && !errors.Is(err, context.Canceled) {
+		l.log.Warn("Twitch", "asked", what, "error", err)
+	}
+	return err
+}
+
+// Play opens a live channel, a video or a clip in the player.
+func (l *Launcher) Play(kind, id string) error {
+	valid := map[string]func(string) bool{
+		"channel": twitch.ValidLogin, "video": twitch.ValidVideo, "clip": twitch.ValidClip,
+	}[kind]
+	if valid == nil || !valid(id) {
+		return fmt.Errorf("nothing to play: %s %q", kind, id)
+	}
+	l.mu.Lock()
+	l.channel = ""
+	if kind == "channel" {
+		l.channel = id
+	}
+	ui, chat := l.cfg.UI, l.cfg.Twitch.Chat
+	l.mu.Unlock()
+	l.apps.Close(playerID) // it may be closing
+	return l.apps.Open(playerID, "--"+kind+"="+id, "--language", ui.Language, "--theme", ui.Theme,
+		"--chat="+strconv.FormatBool(chat))
+}
+
+// player is the state of the program that plays Twitch.
+func player(channel string, state apps.State) Player {
+	return Player{Channel: channel, Status: state.Status, Reason: state.Reason}
+}

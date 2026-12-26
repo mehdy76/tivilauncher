@@ -32,6 +32,7 @@
     <section
       class={{ focused: i === view.focused }}
       aria-current={i === view.focused}
+      data-i={i}
       style:--hue={card.hue}
       style:--x={lefts[i]}
       style:--pad={padding(count, i)}

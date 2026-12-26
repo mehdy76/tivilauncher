@@ -77,8 +77,8 @@ func TestEngineFixture(t *testing.T) {
 		t.Run(fb.Name, func(t *testing.T) {
 			e := NewEngine(DefaultConfig())
 			key, mapped := mapping[fb.button]
-			if mapped == (fb.button == ButtonMic) {
-				t.Fatalf("mapped = %v", mapped)
+			if !mapped {
+				t.Fatal("not mapped")
 			}
 			send := func(report string, at int) []Action {
 				r, ok := ParseNotification(frame(t, f.Handle, report))
@@ -87,11 +87,8 @@ func TestEngineFixture(t *testing.T) {
 				}
 				return e.HandleReport(r, ms(at), ms(at))
 			}
-			var wantDown, wantUp []Action
-			if mapped {
-				wantDown = []Action{down(fb.button, key)}
-				wantUp = []Action{up(fb.button, key)}
-			}
+			wantDown := []Action{down(fb.button, key)}
+			wantUp := []Action{up(fb.button, key)}
 			if got := send(fb.Press, 1000); !slices.Equal(got, wantDown) {
 				t.Fatalf("press: %+v", got)
 			}
@@ -178,9 +175,9 @@ func TestEngine(t *testing.T) {
 			rep(17000, 17000, ButtonUp, upDown),
 			rep(17001, 17001, ButtonNone, upUp),
 		}},
-		{name: "unmapped button expires silently", stats: Stats{ForcedReleases: 1}, steps: []step{
-			rep(0, 0, ButtonMic),
-			tick(15000),
+		{name: "lost release of the mic", stats: Stats{ForcedReleases: 1}, steps: []step{
+			rep(0, 0, ButtonMic, down(ButtonMic, KeyF21)),
+			tick(15000, up(ButtonMic, KeyF21)),
 		}},
 
 		{name: "ghost after trace", stats: Stats{GhostsSuppressed: 1}, steps: []step{
@@ -250,10 +247,10 @@ func TestEngine(t *testing.T) {
 			tick(1300, kdown(KeyApps)),
 		}},
 		{name: "mic ghost", stats: Stats{GhostsSuppressed: 1}, steps: []step{
-			rep(1000, 1000, ButtonMic),
+			rep(1000, 1000, ButtonMic, down(ButtonMic, KeyF21)),
 			gd(1010, 1010, KeyApps),
 			gu(1190, 1190, KeyApps),
-			rep(1200, 1200, ButtonNone),
+			rep(1200, 1200, ButtonNone, up(ButtonMic, KeyF21)),
 		}},
 		{name: "report too late", stats: Stats{KeysReplayed: 1}, steps: []step{
 			gd(1000, 1000, KeyRight),
@@ -318,9 +315,9 @@ func TestEngine(t *testing.T) {
 			tick(20000),
 			releaseAll(),
 		}},
-		{name: "release all unmapped button", steps: []step{
-			rep(0, 0, ButtonMic),
-			releaseAll(),
+		{name: "release all mic", steps: []step{
+			rep(0, 0, ButtonMic, down(ButtonMic, KeyF21)),
+			releaseAll(up(ButtonMic, KeyF21)),
 		}},
 		{name: "release all pending keys", stats: Stats{KeysReplayed: 2}, steps: []step{
 			gd(0, 0, KeyApps),

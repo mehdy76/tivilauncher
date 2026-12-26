@@ -1,6 +1,7 @@
 <script lang="ts">
   import AlertIcon from "./AlertIcon.svelte";
   import type { HomeView } from "./types";
+  import WeatherIcon from "./WeatherIcon.svelte";
 
   let { view }: { view: HomeView } = $props();
 </script>
@@ -14,6 +15,9 @@
       </li>
     {/each}
   </ul>
+  {#if view.weather}
+    <p><span><WeatherIcon condition={view.weather.condition} day={view.weather.day} /></span>{view.weather.temperature}</p>
+  {/if}
   <time>{view.clock}</time>
 </div>
 
@@ -46,6 +50,19 @@
     font-weight: 500;
   }
 
+  p {
+    display: flex;
+    align-items: center;
+    gap: calc(14 * var(--u));
+    margin: 0;
+  }
+
+  p span {
+    width: calc(46 * var(--u));
+    height: calc(46 * var(--u));
+  }
+
+  p,
   time {
     color: var(--ink-soft);
     font-size: calc(44 * var(--u));

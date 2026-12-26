@@ -30,6 +30,7 @@ launcher*.json
 .env*
 
 # Tools of one developer
+/.tools/
 /.claude/*
 !/.claude/launch.json
 .vscode/

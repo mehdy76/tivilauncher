@@ -3,12 +3,41 @@ package main
 import (
 	"crypto/rand"
 	"crypto/subtle"
+	"errors"
 	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
 	"time"
+
+	"tivilauncher/internal/twitch"
 )
+
+// media checks what the command line asks to play, exactly one thing, and returns
+// it for the query of the page.
+func media(channel, video, clip string) (url.Values, error) {
+	page := url.Values{}
+	for _, m := range []struct {
+		name, value string
+		valid       func(string) bool
+	}{
+		{"channel", channel, twitch.ValidLogin},
+		{"video", video, twitch.ValidVideo},
+		{"clip", clip, twitch.ValidClip},
+	} {
+		if m.value == "" {
+			continue
+		}
+		if !m.valid(m.value) {
+			return nil, errors.New("--" + m.name + ": not what Twitch gives")
+		}
+		page.Set(m.name, m.value)
+	}
+	if len(page) != 1 {
+		return nil, errors.New("expected one of --channel, --video or --clip")
+	}
+	return page, nil
+}
 
 // Twitch only accepts to be embedded in a page from a named host, "localhost"
 // here, so the page comes from a server that only this PC can reach.
@@ -22,7 +51,7 @@ type server struct {
 // The page runs a script from Twitch: nothing else may load.
 const policy = "default-src 'none'; script-src 'self' https://player.twitch.tv; " +
 	"style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; " +
-	"frame-src https://player.twitch.tv https://www.twitch.tv; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	"frame-src https://player.twitch.tv https://www.twitch.tv https://clips.twitch.tv; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 // serve starts the server and returns the address of the page.
 func serve(dist fs.FS, page url.Values, closeWindow func()) (address string, err error) {

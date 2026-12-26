@@ -50,9 +50,31 @@ type fakeTwitch struct {
 	revoked  string
 	codes    int
 	validate int
+
+	// For the rest of the API: what each path answers, and what was asked.
+	answers   map[string]func(*http.Request) reply
+	asked     []*http.Request
+	scopes    []string
+	refreshes int
+	slow      time.Duration // before any answer
+	hang      string        // path that never answers
+}
+
+type reply struct {
+	status int // 200 when 0
+	body   string
+	header http.Header
 }
 
 func (f *fakeTwitch) RoundTrip(r *http.Request) (*http.Response, error) {
+	f.mu.Lock()
+	slow, hang := f.slow, f.hang
+	f.mu.Unlock()
+	if r.URL.Path == hang {
+		<-r.Context().Done()
+		return nil, r.Context().Err()
+	}
+	time.Sleep(slow)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.down {
@@ -82,6 +104,7 @@ func (f *fakeTwitch) RoundTrip(r *http.Request) (*http.Response, error) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"device_code": "d", "user_code": fmt.Sprint("CODE", f.codes),
 			"verification_uri": "https://www.twitch.tv/activate", "expires_in": 60, "interval": 5})
 	case path == "/oauth2/token" && r.Form.Get("grant_type") == "refresh_token":
+		f.refreshes++
 		if r.Form.Get("refresh_token") != f.refresh {
 			fail(400, "Invalid refresh token")
 			break
@@ -97,7 +120,7 @@ func (f *fakeTwitch) RoundTrip(r *http.Request) (*http.Response, error) {
 			fail(401, "invalid access token")
 			break
 		}
-		_, _ = w.WriteString(`{"user_id":"42","login":"me"}`)
+		_ = json.NewEncoder(w).Encode(map[string]any{"user_id": "42", "login": "me", "scopes": f.scopes})
 	case path == "/oauth2/revoke":
 		f.revoked = r.Form.Get("token")
 	case path == "/helix/streams/followed" && f.forbid:
@@ -108,9 +131,23 @@ func (f *fakeTwitch) RoundTrip(r *http.Request) (*http.Response, error) {
 			break
 		}
 		_, _ = w.WriteString(`{"data":[
-			{"user_login":"kodi","user_name":"Kodi","title":" Hi ","game_name":"Chess","viewer_count":12,"thumbnail_url":"https://static-cdn.jtvnw.net/a-{width}x{height}.jpg"},
-			{"user_login":"--evil","user_name":"x"},
-			{"user_login":"other","user_name":"Other","thumbnail_url":"http://elsewhere/x.jpg"}]}`)
+			{"user_id":"1","user_login":"kodi","user_name":"Kodi","title":" Hi ","game_name":"Chess","viewer_count":12,"thumbnail_url":"https://static-cdn.jtvnw.net/a-{width}x{height}.jpg"},
+			{"user_id":"2","user_login":"--evil","user_name":"x"},
+			{"user_id":"3","user_login":"other","user_name":"Other","thumbnail_url":"http://elsewhere/x.jpg"}]}`)
+	case f.answers[path] != nil:
+		f.asked = append(f.asked, r)
+		if r.Header.Get("Authorization") != "Bearer "+f.access || r.Header.Get("Client-Id") != "id" {
+			fail(401, "Invalid OAuth token")
+			break
+		}
+		a := f.answers[path](r)
+		for name, values := range a.header {
+			w.Header()[name] = values
+		}
+		if a.status != 0 {
+			w.WriteHeader(a.status)
+		}
+		_, _ = w.WriteString(a.body)
 	default:
 		fail(404, path)
 	}
@@ -136,7 +173,7 @@ func start(t *testing.T, f *fakeTwitch, store source.Store) (*Service, *bytes.Bu
 	var logs bytes.Buffer
 	p := &provider{client: newClient("id")}
 	p.client.http = &http.Client{Transport: f}
-	s := source.New(p, store, refreshInterval, slog.New(slog.NewTextHandler(&logs, nil)), func() {})
+	s := newService(p, store, slog.New(slog.NewTextHandler(&logs, nil)), func() {})
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { s.Run(ctx); close(done) }()

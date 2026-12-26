@@ -13,7 +13,7 @@
   <div class="window">
   <ul style:--row={row}>
     {#each view.items as item, i (item.id)}
-      <li class={{ focused: i === view.focused, choice: item.choice }} aria-current={i === view.focused}>
+      <li class={{ focused: i === view.focused, choice: item.choice }} aria-current={i === view.focused} data-i={i}>
         <span>{item.label}</span>
         <strong>
           {#if item.action}<kbd>{item.action.button}</kbd>{item.action.label}{:else}{item.value}{/if}

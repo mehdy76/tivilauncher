@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"net/url"
 	"os"
@@ -21,6 +22,55 @@ type Launcher struct {
 	Startup  []Program `json:"startup"`
 	Twitch   Twitch    `json:"twitch"`
 	Jellyfin Jellyfin  `json:"jellyfin"`
+	Weather  Weather   `json:"weather"`
+	// Assistant answers questions.
+	Assistant Assistant `json:"assistant"`
+}
+
+// Engines of the assistant.
+const (
+	EngineOllama = "ollama" // a model on this PC, or on another one at home
+	EngineClaude = "claude" // over the Internet, with the key of the user
+)
+
+// Assistant tells what answers the questions. The key of Claude is not here: it
+// is kept encrypted, in a file of its own.
+type Assistant struct {
+	Engine      string `json:"engine"`
+	Address     string `json:"address"`     // of Ollama, when it is not on this PC
+	Model       string `json:"model"`       // of Ollama, instead of the default one
+	ClaudeModel string `json:"claudeModel"` // the same for Claude
+}
+
+func (a Assistant) validate() error {
+	if a.Engine != EngineOllama && a.Engine != EngineClaude {
+		return fmt.Errorf("assistant.engine: unknown engine %q", a.Engine)
+	}
+	for _, name := range []string{a.Model, a.ClaudeModel} {
+		if name != "" && !modelName.MatchString(name) {
+			return fmt.Errorf("assistant: %q is not the name of a model", name)
+		}
+	}
+	return nil
+}
+
+var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
+
+// Weather tells where to forecast it. Without a place, nothing is asked to
+// anybody.
+type Weather struct {
+	Place *Place `json:"place,omitempty"`
+}
+
+// Place is a town. It has the fields of weather.Place.
+type Place struct {
+	Name      string  `json:"name"`
+	Region    string  `json:"region"`
+	District  string  `json:"district"`
+	Country   string  `json:"country"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	Timezone  string  `json:"timezone"`
 }
 
 // Jellyfin tells where the server is.
@@ -37,10 +87,38 @@ type Twitch struct {
 	// the one built in. It is not a secret.
 	ClientID string `json:"clientId"`
 	Chat     bool   `json:"chat"` // show the chat when a stream opens
+	// Language is that of the channels to discover, or LanguageAll.
+	Language string `json:"language"`
 }
 
-// ViewTwitch is the only built-in screen so far.
-const ViewTwitch = "twitch"
+// LanguageAll shows the channels to discover whatever their language.
+const LanguageAll = "all"
+
+var streamLanguage = regexp.MustCompile(`^([a-z]{2}|all)$`)
+
+// Built-in screens that an application can stand for.
+const (
+	ViewTwitch    = "twitch"
+	ViewWeather   = "weather"
+	ViewAssistant = "assistant"
+)
+
+var views = []string{ViewTwitch, ViewWeather, ViewAssistant}
+
+// newViews came after people had saved their list of applications.
+var newViews = []string{ViewWeather, ViewAssistant}
+
+// addNewViews puts the built-in screens that a saved list does not know about at
+// its end. Those that nobody wants are hidden, not removed.
+func addNewViews(list []App) []App {
+	for _, app := range DefaultLauncher().Apps {
+		known := func(a App) bool { return a.View == app.View || a.ID == app.ID }
+		if slices.Contains(newViews, app.View) && !slices.ContainsFunc(list, known) {
+			list = append(list, app)
+		}
+	}
+	return list
+}
 
 // SourceJellyfin marks the application that plays what the server offers.
 const SourceJellyfin = "jellyfin"
@@ -58,6 +136,7 @@ type UI struct {
 	Language string `json:"language"`
 	Theme    string `json:"theme"`
 	Layout   string `json:"layout"`
+	Keyboard string `json:"keyboard"` // arrangement of the letters on the TV
 }
 
 // App is an entry of the home screen: an external application, or a built-in
@@ -88,7 +167,7 @@ type launcherFile struct {
 // DefaultLauncher returns the settings used when a field, or the file, is missing.
 func DefaultLauncher() Launcher {
 	return Launcher{
-		UI: UI{Language: "fr", Theme: "velvet", Layout: "columns"},
+		UI: UI{Language: "fr", Theme: "velvet", Layout: "columns", Keyboard: "azerty"},
 		Apps: []App{
 			{
 				ID: "youtube", Name: "YouTube", Icon: "youtube", Hue: 25,
@@ -101,7 +180,11 @@ func DefaultLauncher() Launcher {
 				Args: []string{"--tv", "--fullscreen"}, Source: SourceJellyfin,
 			},
 			{ID: "twitch", Name: "Twitch", Icon: "twitch", Hue: 325, View: ViewTwitch},
+			{ID: "weather", Name: "Météo", Icon: "weather", Hue: 235, View: ViewWeather},
+			{ID: "assistant", Name: "Assistant", Icon: "assistant", Hue: 165, View: ViewAssistant},
 		},
+		Twitch:    Twitch{Language: "fr"},
+		Assistant: Assistant{Engine: EngineOllama},
 	}
 }
 
@@ -121,6 +204,7 @@ func LoadLauncher(path string) (Launcher, error) {
 	if err != nil {
 		return Launcher{}, fmt.Errorf("%s: %w", path, err)
 	}
+	l.Apps = addNewViews(l.Apps)
 	return l, nil
 }
 
@@ -152,7 +236,7 @@ var identifier = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 func (l Launcher) validate() error {
 	var errs []error
 	for name, value := range map[string]string{
-		"ui.language": l.UI.Language, "ui.theme": l.UI.Theme, "ui.layout": l.UI.Layout,
+		"ui.language": l.UI.Language, "ui.theme": l.UI.Theme, "ui.layout": l.UI.Layout, "ui.keyboard": l.UI.Keyboard,
 	} {
 		if !identifier.MatchString(value) {
 			errs = append(errs, fmt.Errorf("%s: %q is not a valid name", name, value))
@@ -176,7 +260,7 @@ func (l Launcher) validate() error {
 		if (app.Exe == "") == (app.View == "") {
 			errs = append(errs, fmt.Errorf("apps[%d]: either exe or view is required", i))
 		}
-		if app.View != "" && app.View != ViewTwitch {
+		if app.View != "" && !slices.Contains(views, app.View) {
 			errs = append(errs, fmt.Errorf("apps[%d]: unknown view %q", i, app.View))
 		}
 		if app.Source != "" && (app.Source != SourceJellyfin || app.Exe == "") {
@@ -193,6 +277,15 @@ func (l Launcher) validate() error {
 	}
 	if !ValidClientID(l.Twitch.ClientID) {
 		errs = append(errs, errors.New("twitch.clientId: expected letters and digits only"))
+	}
+	if !streamLanguage.MatchString(l.Twitch.Language) {
+		errs = append(errs, fmt.Errorf("twitch.language: expected two letters, or %q", LanguageAll))
+	}
+	if err := l.Assistant.validate(); err != nil {
+		errs = append(errs, err)
+	}
+	if p := l.Weather.Place; p != nil && (p.Name == "" || math.Abs(p.Latitude) > 90 || math.Abs(p.Longitude) > 180) {
+		errs = append(errs, errors.New("weather.place: expected a name and coordinates"))
 	}
 	if l.Jellyfin.URL != "" {
 		if err := checkServer(l.Jellyfin.URL); err != nil {

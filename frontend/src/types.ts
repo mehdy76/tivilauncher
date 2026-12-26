@@ -1,6 +1,10 @@
+import type { AssistantSnapshot } from "./screens/assistant";
+import type { LiveStream } from "./screens/twitch/api";
+import type { Board, KeyAction, KeyPlace } from "./screens/keyboard";
+
 /** Mirrors the Go type Snapshot in cmd/tivilauncher. */
 export interface Snapshot {
-  ui: { language: string; theme: string; layout: string };
+  ui: { language: string; theme: string; layout: string; keyboard: string };
   apps: AppSnapshot[];
   online: boolean;
   bridge: boolean;
@@ -11,8 +15,15 @@ export interface Snapshot {
   screen: "" | Screen;
   twitch: TwitchSnapshot;
   jellyfin: SourceSnapshot<{ resume: Item[] | null; latest: Item[] | null }>;
+  weather: WeatherSnapshot;
+  assistant: AssistantSnapshot;
+  voice: VoiceSnapshot;
   settings: {
     chat: boolean;
+    /** Language of the Twitch channels to discover, or "all". */
+    streams: string;
+    /** What answers the questions. */
+    engine: string;
     unsaved: boolean;
     /** Address of the Jellyfin server. */
     server: string;
@@ -26,7 +37,7 @@ export interface Snapshot {
   };
 }
 
-export type Screen = "twitch" | "jellyfin" | "settings" | "apps" | "server";
+export type Screen = "twitch" | "jellyfin" | "settings" | "apps" | "server" | "weather" | "city" | "assistant";
 
 /** Mirrors source.State. */
 export interface SourceSnapshot<T> {
@@ -48,17 +59,84 @@ export interface Item {
   image: string;
 }
 
-export interface TwitchSnapshot extends SourceSnapshot<Stream[] | null> {
+export interface TwitchSnapshot extends SourceSnapshot<LiveStream[] | null> {
   player: { channel: string; status: Status; reason: Reason };
 }
 
-export interface Stream {
-  login: string;
+/** Mirrors VoiceView in cmd/tivilauncher. */
+export interface VoiceSnapshot {
+  /** Speech recognition is installed. */
+  available: boolean;
+  /** "opening" until a microphone gives sound. */
+  status: "" | "opening" | "listening" | "transcribing";
+  source: "remote" | "pc" | "";
+  /** 0 to 1. */
+  level: number;
+  /** Why nothing was understood, until it is closed. */
+  code: VoiceCode;
+}
+
+export type VoiceCode = "" | "not_installed" | "no_microphone" | "microphone_blocked" | "nothing_heard" | "busy" | "failed";
+
+/** What a spoken command asks for; mirrors voice.Intent. */
+export interface Intent {
+  kind: "" | "open" | "volume_up" | "volume_down" | "mute" | "home" | "back" | "weather" | "twitch_search" | "ask";
+  app: string;
+  text: string;
+}
+
+/** Mirrors assistant.Facts: what a model cannot know by itself. */
+export interface Facts {
+  date: string;
+  time: string;
+  city: string;
+  weather: string;
+}
+
+/** Mirrors weather.State. */
+export interface WeatherSnapshot {
+  place: Place | null;
+  forecast: Forecast | null;
+  failed: boolean;
+}
+
+export interface Place {
   name: string;
-  title: string;
-  game: string;
-  viewers: number;
-  thumbnail: string;
+  region: string;
+  district: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+}
+
+export type Condition =
+  | "unknown" | "clear" | "partly-cloudy" | "cloudy" | "fog" | "drizzle" | "rain"
+  | "freezing-rain" | "snow" | "showers" | "snow-showers" | "thunderstorm";
+
+/** Times are those of the clocks there: they are cut, never converted. */
+export interface Forecast {
+  updated: string;
+  /** Seconds. */
+  utcOffset: number;
+  current: {
+    condition: Condition;
+    day: boolean;
+    temperature: number;
+    apparent: number | null;
+    humidity: number | null;
+    windSpeed: number | null;
+  };
+  hourly: { time: string; condition: Condition; day: boolean; temperature: number; probability: number | null }[];
+  daily: {
+    date: string;
+    condition: Condition;
+    min: number;
+    max: number;
+    probability: number | null;
+    sunrise: string;
+    sunset: string;
+  }[];
 }
 
 export type Status = "idle" | "starting" | "running" | "error";
@@ -86,6 +164,22 @@ export interface HomeView {
   focused: number;
   clock: string;
   alerts: string[];
+  weather?: Sky;
+}
+
+/** The weather in a glance. */
+export interface Sky {
+  condition: Condition;
+  day: boolean;
+  temperature: string;
+}
+
+export interface WeatherView extends ScreenView {
+  now?: Sky & { words: string; facts: { label: string; value: string }[] };
+  hours: (Sky & { time: string; rain: string })[];
+  days: { name: string; condition: Condition; min: string; max: string; rain: string }[];
+  change: Hint;
+  credit: string;
 }
 
 /** A picture with up to three lines. */
@@ -124,11 +218,6 @@ export interface Hint {
   label: string;
 }
 
-export interface TwitchView extends ScreenView {
-  tiles: Tile[];
-  focused: number;
-}
-
 export interface JellyfinView extends ScreenView {
   rows: { title: string; empty: string; tiles: Tile[]; focused: number }[];
   row: number;
@@ -139,15 +228,15 @@ export interface SettingsView extends ScreenView {
   focused: number;
 }
 
-/** Types an address with the remote. */
+/** Types a line of text with the remote. */
 export interface KeyboardView extends ScreenView {
   value: string;
   placeholder: string;
-  place: { row: number; column: number };
+  board: Board;
+  place: KeyPlace;
   message: string;
   alert: boolean;
-  erase: string;
-  done: string;
+  labels: Record<KeyAction, string>;
 }
 
 /** The Power menu, shown over any layout. */
