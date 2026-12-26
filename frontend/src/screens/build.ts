@@ -29,7 +29,7 @@ export function itemTile({ id, title, subtitle, season, episode, year, minutes, 
 
 export function videoTile({ id, title, channel, image, seconds, live }: Video, t: Messages): Tile {
   // Two lines: a third one would touch the next row, whose title tells the age.
-  return { id, name: title, title: "", details: join(live ? t.twitch.live : clock(seconds), channel), image, progress: 0 };
+  return { id, name: title, title: "", details: join(live ? t.twitch.live : seconds ? clock(seconds) : "", channel), image, progress: 0 };
 }
 
 const channelTile = ({ id, name, image }: Channel): Tile => ({ id, name, title: "", details: "", image, progress: 0 });
@@ -41,7 +41,7 @@ function clock(seconds: number): string {
   return `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
 }
 
-const join = (...parts: string[]): string => parts.filter(Boolean).join(" · ");
+export const join = (...parts: string[]): string => parts.filter(Boolean).join(" · ");
 
 /** Words that every service has for the same situations. */
 type ServiceText = Record<
@@ -271,14 +271,15 @@ const streamLanguages = ["fr", "en", "es", "de", "it", "pt", "all"];
 
 /** An "account" setting signs in or out; the others go through a list of values. */
 export type Setting =
-  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "apps" | "server" | "city" | "phone"; screen: "apps" | "server" | "city" | "phone" };
 
-export function settingsOf({ ui, settings, twitch, jellyfin, youtube, update }: Snapshot, choices: Choices): Setting[] {
+export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube, update }: Snapshot, choices: Choices): Setting[] {
   const account = (status: string) =>
     status === "unconfigured" ? status : ["ready", "offline", "loading"].includes(status) ? "in" : "out";
+  const models = settings.models ?? [];
   const installable = update.status === "ready" || update.status === "failed";
   const checkable = update.status === "current" || update.status === "offline";
   return [
@@ -295,6 +296,8 @@ export function settingsOf({ ui, settings, twitch, jellyfin, youtube, update }: 
     { id: "jellyfin", account: account(jellyfin.status) },
     { id: "city", screen: "city" },
     { id: "engine", values: ["ollama", "claude"], value: settings.engine },
+    // The one in use may be one that is not downloaded.
+    { id: "model", values: models.includes(assistant.model) ? models : [assistant.model, ...models], value: assistant.model },
     { id: "phone", screen: "phone" },
     { id: "update", next: installable ? "install" : checkable ? "check" : "" },
   ];

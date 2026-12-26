@@ -38,8 +38,10 @@ type Item struct {
 	Progress float64 `json:"progress"` // 0 to 1
 	Image    string  `json:"image"`    // empty when there is none
 
+	// Series is set for a whole series: playing it starts the next episode.
+	Series bool `json:"series"`
+
 	resume int64 // in ticks
-	series bool  // several new episodes, shown as one
 }
 
 // Items are the rows shown.
@@ -169,6 +171,17 @@ func (c *client) latest(ctx context.Context, s session) ([]Item, error) {
 	return c.items(list), err
 }
 
+// search returns the films and series matching a text, the best first.
+func (c *client) search(ctx context.Context, s session, text string) ([]Item, error) {
+	var page struct{ Items []dto }
+	query := url.Values{
+		"userId": {s.UserID}, "searchTerm": {text}, "recursive": {"true"}, "includeItemTypes": {"Movie,Series"},
+		"limit": {fmt.Sprint(rowLength)}, "enableTotalRecordCount": {"false"},
+	}
+	err := c.do(ctx, http.MethodGet, "/Items?"+query.Encode(), s, nil, &page)
+	return c.items(page.Items), err
+}
+
 // nextUp returns the episode to watch for a series, and where it was left.
 func (c *client) nextUp(ctx context.Context, s session, seriesID string) (id string, position int64, err error) {
 	var page struct{ Items []dto }
@@ -177,9 +190,25 @@ func (c *client) nextUp(ctx context.Context, s session, seriesID string) (id str
 		return "", 0, err
 	}
 	if len(page.Items) == 0 || !itemID.MatchString(page.Items[0].ID) {
-		return "", 0, errors.New("no next episode")
+		// A series watched to the end has none: it starts over.
+		id, err = c.firstEpisode(ctx, s, seriesID)
+		return id, 0, err
 	}
 	return page.Items[0].ID, page.Items[0].UserData.PlaybackPositionTicks, nil
+}
+
+// firstEpisode returns the episode that opens the first season of a series.
+func (c *client) firstEpisode(ctx context.Context, s session, seriesID string) (string, error) {
+	var page struct{ Items []dto }
+	query := url.Values{"userId": {s.UserID}, "season": {"1"}, "limit": {"1"}}
+	path := "/Shows/" + url.PathEscape(seriesID) + "/Episodes?" + query.Encode()
+	if err := c.do(ctx, http.MethodGet, path, s, nil, &page); err != nil {
+		return "", err
+	}
+	if len(page.Items) == 0 || !itemID.MatchString(page.Items[0].ID) {
+		return "", errors.New("no next episode")
+	}
+	return page.Items[0].ID, nil
 }
 
 // itemID keeps identifiers safe to put in an address.
@@ -202,7 +231,7 @@ func (c *client) items(list []dto) []Item {
 			item.Title, item.Subtitle = d.SeriesName, d.Name
 			item.Season, item.Episode = d.ParentIndexNumber, d.IndexNumber
 		}
-		item.series = d.Type == "Series"
+		item.Series = d.Type == "Series"
 		items = append(items, item)
 	}
 	return items

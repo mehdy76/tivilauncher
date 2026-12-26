@@ -6,7 +6,7 @@
   import { layoutFor, layoutNames, type Direction } from "./layouts";
   import { moveInGrid, moveInRow } from "./layouts/grid";
   import { buildJellyfin, buildSettings, buildApps, buildCity, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, settingsOf, step, type Choices, type CityState, type ServerState } from "./screens/build";
-  import { buildAssistant, moveAssistant } from "./screens/assistant";
+  import { buildAssistant, freshPage, isNewExchange, moveAssistant, playChoice } from "./screens/assistant";
   import Assistant from "./screens/Assistant.svelte";
   import Keyboard from "./screens/Keyboard.svelte";
   import { Entry, type Press } from "./screens/entry.svelte";
@@ -107,6 +107,8 @@
   let spokenSearch = "";
   /** How many exchanges before the latest one the assistant shows. */
   let exchange = $state(0);
+  /** Focus and fate of the choices of the latest one. */
+  let answered = $state(freshPage());
   let menuFocused = $state(0);
   let confirming = $state<"restart" | "shutdown">();
   let now = $state(new Date());
@@ -136,7 +138,7 @@
   const server = $derived(buildServer(entry, serverState, t));
   const weather = $derived(buildWeather(snapshot, now, t));
   const city = $derived(buildCity(entry, cityState, t));
-  const assistant = $derived(buildAssistant(snapshot, exchange, t));
+  const assistant = $derived(buildAssistant(snapshot, exchange, t, answered));
   const question = $derived(buildQuestion(entry, snapshot, t));
   const places = $derived(buildPlaces(towns, town, t));
   const menu = $derived(
@@ -210,7 +212,7 @@
       menuFocused = 0;
       confirming = undefined;
     }
-    if (next.assistant.turns.length > snapshot.assistant.turns.length) exchange = 0;
+    if (isNewExchange(snapshot.assistant, next.assistant)) newExchange();
     const opened = next.screen === "twitch" && snapshot.screen !== "twitch";
     const signedIn = snapshot.twitch.status === "code" && next.twitch.status !== "code";
     snapshot = next;
@@ -420,7 +422,12 @@
   }
 
   function onassistantkey(event: Press, direction?: Direction): void {
-    if (event.key === "Escape") {
+    if (assistant.panel) {
+      // Something starts: only Back does something.
+      if (event.key === "Escape" && !event.repeat) void backend.cancel();
+    } else if (assistant.grid) {
+      onchoicekey(event, direction);
+    } else if (event.key === "Escape") {
       if (event.repeat) return;
       void backend.stopAnswer();
       void backend.closeScreen();
@@ -429,6 +436,27 @@
     } else if (!direction && !event.repeat && !snapshot.assistant.busy) {
       entry = questionEntry();
     }
+  }
+
+  function onchoicekey(event: Press, direction?: Direction): void {
+    const { choices } = snapshot.assistant;
+    if (direction) {
+      answered.picked = moveInGrid(answered.picked, choices.length, streamColumns, direction);
+    } else if (event.repeat) {
+      return;
+    } else if (event.key === "Escape") {
+      answered.dismissed = true;
+    } else {
+      const choice = choices[answered.picked];
+      if (!choice) return;
+      answered.chosen = choice.source;
+      void playChoice(backend, choice);
+    }
+  }
+
+  function newExchange(): void {
+    exchange = 0;
+    answered = freshPage();
   }
 
   function questionEntry(): Entry {
@@ -447,7 +475,7 @@
   }
 
   function ask(text: string): Promise<void> {
-    exchange = 0;
+    newExchange();
     return backend.ask(text, factsOf(snapshot, new Date(), t));
   }
 
@@ -671,6 +699,7 @@
       setting = index;
     } else if (snapshot.screen === "apps") appSetting = index;
     else if (snapshot.screen === "city") town = index;
+    else if (snapshot.screen === "assistant") answered.picked = index;
     else if (!starting && !moving) homeFocused = index;
   }
 

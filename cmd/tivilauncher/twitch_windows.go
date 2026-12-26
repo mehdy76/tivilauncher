@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"tivilauncher/internal/apps"
+	"tivilauncher/internal/assistant"
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/source"
 	"tivilauncher/internal/twitch"
@@ -132,8 +133,12 @@ func (l *Launcher) Play(kind, id string) error {
 	ui, chat := l.cfg.UI, l.cfg.Twitch.Chat
 	l.mu.Unlock()
 	l.apps.Close(playerID) // it may be closing
-	return l.apps.Open(playerID, "--"+kind+"="+id, "--language", ui.Language, "--theme", ui.Theme,
+	err := l.apps.Open(playerID, "--"+kind+"="+id, "--language", ui.Language, "--theme", ui.Theme,
 		"--chat="+strconv.FormatBool(chat))
+	if err == nil && kind == "channel" {
+		l.media.Played(assistant.Choice{Source: assistant.SourceTwitch, ID: id, Title: id, Live: true})
+	}
+	return err
 }
 
 // player is the state of the program that plays Twitch.

@@ -11,12 +11,14 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"golang.org/x/sys/windows"
 
 	"tivilauncher/internal/apps"
+	"tivilauncher/internal/assistant"
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/elevate"
 	"tivilauncher/internal/jellyfin"
@@ -35,6 +37,8 @@ type Config struct {
 	key    secret.File // of Claude, never given to the page
 	google secret.File // the identifier for YouTube, the same
 	window *application.WebviewWindow
+	// percent of the model being downloaded.
+	percent atomic.Int64
 
 	mu   sync.Mutex // held while the file is read or written
 	last Settings   // what the page and the file last agreed on
@@ -48,7 +52,7 @@ type Settings struct {
 	Chat     bool      `json:"chat"`
 	Apps     []App     `json:"apps"`
 	Startup  []Program `json:"startup"`
-	// The page only edits the engine and the model of Ollama.
+	// The page does not edit the address.
 	Assistant config.Assistant `json:"assistant"`
 }
 
@@ -182,9 +186,11 @@ func save(path string, last, s Settings) string {
 	if !config.ValidClientID(clientID) {
 		return fieldClientID
 	}
-	model := strings.TrimSpace(s.Assistant.Model)
-	if model != "" && !modelName.MatchString(model) {
-		return fieldModel
+	model, claudeModel := strings.TrimSpace(s.Assistant.Model), s.Assistant.ClaudeModel
+	for _, name := range []string{model, claudeModel} {
+		if name != "" && !modelName.MatchString(name) {
+			return fieldModel
+		}
 	}
 	list := make([]config.App, 0, len(s.Apps))
 	shown := false
@@ -217,6 +223,7 @@ func save(path string, last, s Settings) string {
 		change(&l.UI.Keyboard, last.UI.Keyboard, s.UI.Keyboard, s.UI.Keyboard)
 		change(&l.Assistant.Engine, last.Assistant.Engine, s.Assistant.Engine, s.Assistant.Engine)
 		change(&l.Assistant.Model, last.Assistant.Model, s.Assistant.Model, model)
+		change(&l.Assistant.ClaudeModel, last.Assistant.ClaudeModel, s.Assistant.ClaudeModel, claudeModel)
 		change(&l.Jellyfin.URL, last.Server, s.Server, server)
 		change(&l.Twitch.ClientID, last.ClientID, s.ClientID, clientID)
 		change(&l.Twitch.Chat, last.Chat, s.Chat, s.Chat)
@@ -314,6 +321,44 @@ func (c *Config) ForgetYouTube() bool {
 	defer c.mu.Unlock()
 	return c.google.Delete() == nil
 }
+
+// Models are what the page proposes.
+type Models struct {
+	Ollama []assistant.Advised `json:"ollama"`
+	Claude []assistant.Advised `json:"claude"`
+	// Downloaded are the models of Ollama, null when Code tells why it did not say.
+	Downloaded []string       `json:"downloaded"`
+	Code       assistant.Code `json:"code"`
+}
+
+// Models asks Ollama for its own, and starts it if needed.
+func (c *Config) Models(ctx context.Context) Models {
+	m := Models{Ollama: assistant.OllamaModels, Claude: assistant.ClaudeModels}
+	var err error
+	if m.Downloaded, err = assistant.Downloaded(ctx, c.ollamaAddress()); err != nil {
+		m.Code = assistant.CodeOf(err)
+	}
+	return m
+}
+
+func (c *Config) ollamaAddress() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.last.Assistant.Address
+}
+
+// Download gets a model of Ollama, and tells whether it could. Ollama resumes one
+// that was interrupted.
+func (c *Config) Download(ctx context.Context, model string) bool {
+	c.percent.Store(0)
+	defer c.percent.Store(0)
+	return assistant.Pull(ctx, c.ollamaAddress(), strings.TrimSpace(model), func(done, total int64) {
+		c.percent.Store(done * 100 / max(total, 1))
+	}) == nil
+}
+
+// Progress returns the percentage of Download, 0 when unknown.
+func (c *Config) Progress() int64 { return c.percent.Load() }
 
 // CheckServer tells whether a Jellyfin server answers there.
 func (c *Config) CheckServer(address string) bool {

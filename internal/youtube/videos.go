@@ -23,6 +23,9 @@ const (
 	recent      = 24 * time.Hour
 	// The API does not tell a Short from a video, but none is longer.
 	shortest = 3 * time.Minute
+	// Many songs are no longer than a Short: a search only drops the briefest.
+	shortestFound = time.Minute
+	maxFound      = 25
 )
 
 // Video is something to watch.
@@ -80,7 +83,35 @@ func (c *client) channel(ctx context.Context, s session, id string) ([]Video, er
 	if err != nil {
 		return nil, err
 	}
-	return details(ctx, get, list)
+	videos, err := details(ctx, get, list, shortest)
+	latestFirst(videos)
+	return videos, err
+}
+
+// search looks into all of YouTube, the most relevant video first. Google only
+// allows 100 of them a day, for all the users of the identifier.
+func (c *client) search(ctx context.Context, s session, text string) ([]Video, error) {
+	get := func(ctx context.Context, path string, query url.Values, out any) error {
+		return c.get(ctx, s, path, query, out)
+	}
+	var page struct {
+		Items []struct {
+			ID struct {
+				VideoID string `json:"videoId"`
+			} `json:"id"`
+		} `json:"items"`
+	}
+	query := url.Values{"part": {"snippet"}, "type": {"video"}, "maxResults": {strconv.Itoa(maxFound)}, "q": {text}}
+	if err := get(ctx, "/search", query, &page); err != nil {
+		return nil, err
+	}
+	var list []found
+	for _, item := range page.Items {
+		if videoID.MatchString(item.ID.VideoID) {
+			list = append(list, found{id: item.ID.VideoID})
+		}
+	}
+	return details(ctx, get, list, shortestFound)
 }
 
 type getter func(ctx context.Context, path string, query url.Values, out any) error
@@ -98,10 +129,11 @@ func collect(ctx context.Context, get getter, now time.Time) (Items, error) {
 	if err != nil {
 		return Items{}, err
 	}
-	videos, err := details(ctx, get, list)
+	videos, err := details(ctx, get, list, shortest)
 	if err != nil {
 		return Items{}, err
 	}
+	latestFirst(videos)
 	items := Items{Recent: []Video{}, Earlier: []Video{}, Channels: channels}
 	for _, v := range videos {
 		row := &items.Earlier
@@ -246,8 +278,9 @@ type thumbnail struct {
 	URL string `json:"url"`
 }
 
-// details drops what is not worth showing: Shorts, and streams to come.
-func details(ctx context.Context, get getter, list []found) (videos []Video, err error) {
+// details keeps the order of the list. It drops what is not worth showing: streams
+// to come, and what is not longer than tooShort.
+func details(ctx context.Context, get getter, list []found, tooShort time.Duration) (videos []Video, err error) {
 	for chunk := range slices.Chunk(list, pageSize) {
 		ids := make([]string, len(chunk))
 		for i, f := range chunk {
@@ -274,7 +307,7 @@ func details(ctx context.Context, get getter, list []found) (videos []Video, err
 		}
 		for _, item := range page.Items {
 			live, length := item.Snippet.Live == "live", duration(item.Details.Duration)
-			if item.Snippet.Live == "upcoming" || (!live && length <= shortest) || !slices.Contains(ids, item.ID) {
+			if item.Snippet.Live == "upcoming" || (!live && length <= tooShort) || !slices.Contains(ids, item.ID) {
 				continue
 			}
 			v := Video{
@@ -287,8 +320,16 @@ func details(ctx context.Context, get getter, list []found) (videos []Video, err
 			videos = append(videos, v)
 		}
 	}
-	slices.SortStableFunc(videos, func(a, b Video) int { return b.Published.Compare(a.Published) })
+	place := make(map[string]int, len(list))
+	for i, f := range list {
+		place[f.id] = i
+	}
+	slices.SortStableFunc(videos, func(a, b Video) int { return place[a.ID] - place[b.ID] })
 	return videos, nil
+}
+
+func latestFirst(videos []Video) {
+	slices.SortStableFunc(videos, func(a, b Video) int { return b.Published.Compare(a.Published) })
 }
 
 // Sharp enough on a TV first, and no larger than needed.

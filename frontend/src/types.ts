@@ -38,6 +38,8 @@ export interface Snapshot {
     streams: string;
     /** What answers the questions. */
     engine: string;
+    /** Its models, null when unknown. The one in use is in assistant. */
+    models: string[] | null;
     unsaved: boolean;
     /** Address of the Jellyfin server. */
     server: string;

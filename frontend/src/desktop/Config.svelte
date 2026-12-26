@@ -4,7 +4,8 @@
   import { keyboardNames } from "../screens/keyboard";
   import { applyTheme, themeNames } from "../themes";
   import { moved, newApp } from "./apps";
-  import type { ConfigBackend, ConfigState, Refused } from "./backend";
+  import type { ConfigBackend, ConfigState, Models, Refused } from "./backend";
+  import { absent, chosen, defaults, ollamaChoices } from "./models";
   import { setLanguage } from "./mount";
 
   interface Props {
@@ -41,6 +42,35 @@
     applyTheme(settings.ui.theme);
     setLanguage(messages);
   });
+
+  let models = $state<Models>();
+  let otherModel = $state(false);
+  let downloading = $state(false);
+  let downloadFailed = $state(false);
+  let percent = $state(0);
+  const model = $derived(settings.assistant.model.trim() || defaults.ollama);
+  const ollama = $derived(models ? ollamaChoices(models) : [{ id: model, gb: 0 }]);
+  const other = $derived(otherModel || !chosen(ollama, model));
+  const claude = $derived([...new Set([...(models?.claude ?? []).map(({ id }) => id), settings.assistant.claudeModel || defaults.claude])]);
+
+  const findModels = async (): Promise<void> => void (models = await backend.models().catch(() => models));
+  void findModels();
+
+  /** From the list, whose "input" event has already asked to save. */
+  function chooseModel(id: string): void {
+    downloadFailed = false;
+    otherModel = id === "other";
+    if (!otherModel) settings.assistant.model = id;
+  }
+
+  async function download(): Promise<void> {
+    [downloading, downloadFailed, percent] = [true, false, 0];
+    const timer = setInterval(() => void backend.progress().then((now) => (percent = now), () => {}), 500);
+    const works = await backend.download(model).catch(() => false);
+    clearInterval(timer);
+    await findModels();
+    [downloading, downloadFailed] = [false, !works];
+  }
 
   let changedMeanwhile = false;
 
@@ -328,15 +358,42 @@
       </label>
       {#if settings.assistant.engine === "ollama"}
         <label>
-          {t.ollamaModel}
-          <input bind:value={settings.assistant.model} placeholder="ministral-3:3b" maxlength="128" spellcheck="false" />
+          {t.model}
+          <select value={other ? "other" : chosen(ollama, model)} onchange={(event) => chooseModel(event.currentTarget.value)}>
+            {#each ollama as { id, gb } (id)}
+              <option value={id}>{[id, t.modelNotes[id], gb && t.modelSize(gb)].filter(Boolean).join(" · ")}</option>
+            {/each}
+            <option value="other">{t.modelOther}</option>
+          </select>
         </label>
+        {#if other}
+          <label>
+            {t.modelName}
+            <input bind:value={settings.assistant.model} placeholder={defaults.ollama} maxlength="128" spellcheck="false" />
+          </label>
+          <p class="soft">{t.modelNameHelp}</p>
+        {/if}
         {#if refused === "model"}
           {@render alert("model")}
-        {:else}
-          <p class="soft">{t.ollamaHelp}</p>
+        {:else if downloading}
+          <p role="status">{t.modelDownloading(percent)}</p>
+          <p class="soft">{t.modelDownloadHelp}</p>
+        {:else if models?.code}
+          <p class="alert" role="alert">{models.code === "not_installed" ? t.ollamaErrors.not_installed : t.ollamaErrors.other}</p>
+        {:else if models && absent(models, model)}
+          <div class="row">
+            <span class="grow">{t.modelMissing}</span>
+            <button onclick={download}>{t.modelDownload}</button>
+          </div>
         {/if}
+        {#if downloadFailed}<p class="alert" role="alert">{t.modelFailed}</p>{/if}
       {:else}
+        <label>
+          {t.model}
+          <select value={settings.assistant.claudeModel || defaults.claude} onchange={(event) => (settings.assistant.claudeModel = event.currentTarget.value)}>
+            {#each claude as id (id)}<option value={id}>{[id, t.modelNotes[id]].filter(Boolean).join(" · ")}</option>{/each}
+          </select>
+        </label>
         <p>{t.claudeNotice}</p>
       {/if}
       {#if settings.assistant.engine === "claude" || pc.claudeKey}

@@ -1,12 +1,15 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 	"path/filepath"
 	"slices"
 	"testing"
 
 	"tivilauncher/internal/config"
+	"tivilauncher/internal/source"
 )
 
 func TestHealth(t *testing.T) {
@@ -52,6 +55,47 @@ func TestSettings(t *testing.T) {
 	}
 	if _ = l.SetOption("theme", "../x"); !l.Snapshot().Settings.Unsaved {
 		t.Error("an unsaved change was not reported")
+	}
+}
+
+func TestModelSettings(t *testing.T) {
+	at := testPaths(t)
+	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
+	told := make(chan Snapshot, 20)
+	l.emit = func(s Snapshot) { told <- s }
+	l.listModels = func(context.Context, string) ([]string, error) { return []string{"a:1", "b:1"}, nil }
+	if err := l.Show("settings"); err != nil {
+		t.Fatal(err)
+	}
+	for s := range told {
+		if slices.Equal(s.Settings.Models, []string{"a:1", "b:1"}) {
+			break
+		}
+	}
+	for _, step := range [][2]string{{"model", "b:1"}, {"engine", "claude"}, {"model", "claude-sonnet-5-6"}} {
+		if err := l.SetOption(step[0], step[1]); err != nil {
+			t.Error(err)
+		}
+	}
+	s := l.Snapshot()
+	saved, err := config.LoadLauncher(at.config)
+	if want := (config.Assistant{Engine: "claude", Model: "b:1", ClaudeModel: "claude-sonnet-5-6"}); err != nil || saved.Assistant != want {
+		t.Errorf("saved %+v, %v", saved.Assistant, err)
+	}
+	if s.Assistant.Model != "claude-sonnet-5-6" || !slices.Contains(s.Settings.Models, s.Assistant.Model) {
+		t.Errorf("model %q of %q", s.Assistant.Model, s.Settings.Models)
+	}
+}
+
+func TestSearchWithoutAccount(t *testing.T) {
+	l := newLauncher(config.DefaultLauncher(), false, testPaths(t), slog.New(slog.DiscardHandler))
+	if _, err := l.SearchJellyfin(t.Context(), "dune"); !errors.Is(err, source.ErrSignedOut) {
+		t.Errorf("Jellyfin: %v", err)
+	}
+	for _, everywhere := range []bool{false, true} {
+		if _, err := l.SearchYouTube(t.Context(), "dune", everywhere); !errors.Is(err, source.ErrSignedOut) {
+			t.Errorf("YouTube, everywhere = %v: %v", everywhere, err)
+		}
 	}
 }
 

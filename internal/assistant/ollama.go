@@ -140,7 +140,7 @@ func (o *Ollama) unreachable() Code {
 	return NotInstalled
 }
 
-// Models lists the models that are downloaded.
+// Models lists the models that are downloaded and can answer.
 func (o *Ollama) Models(ctx context.Context) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, probeTime)
 	defer cancel()
@@ -158,7 +158,8 @@ func (o *Ollama) Models(ctx context.Context) ([]string, error) {
 	}
 	var list struct {
 		Models []struct {
-			Name string `json:"name"`
+			Name         string   `json:"name"`
+			Capabilities []string `json:"capabilities"` // unknown to older versions
 		} `json:"models"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, maxBody)).Decode(&list); err != nil {
@@ -166,7 +167,7 @@ func (o *Ollama) Models(ctx context.Context) ([]string, error) {
 	}
 	names := make([]string, 0, len(list.Models))
 	for _, m := range list.Models {
-		if modelName.MatchString(m.Name) {
+		if modelName.MatchString(m.Name) && (len(m.Capabilities) == 0 || slices.Contains(m.Capabilities, "completion")) {
 			names = append(names, m.Name)
 		}
 	}
@@ -196,28 +197,75 @@ func (o *Ollama) Status(ctx context.Context) Code {
 // Ask implements Engine.
 func (o *Ollama) Ask(ctx context.Context, q Question, onText func(string)) (Answer, error) {
 	return ask(ctx, q, onText, o.limits, func(ctx context.Context, w *writer) error {
-		return o.stream(ctx, q, w)
+		system, messages := conversation(q)
+		c := &ollamaChat{Ollama: o, messages: []any{message{"system", system}}}
+		for _, m := range messages {
+			c.messages = append(c.messages, m)
+		}
+		if q.Tools != nil {
+			for _, tool := range q.Tools.Tools() {
+				c.tools = append(c.tools, map[string]any{"type": "function", "function": map[string]any{
+					"name": tool.Name, "description": tool.Description, "parameters": tool.Parameters,
+				}})
+			}
+		}
+		err := converse(ctx, c, q.Tools, w)
+		if errors.Is(err, errNoTools) { // an older model: it can still talk
+			q.Tools = nil
+			system, _ = conversation(q)
+			c.messages[0], c.tools = message{"system", system}, nil
+			err = converse(ctx, c, nil, w)
+		}
+		return err
 	})
 }
 
-func (o *Ollama) stream(ctx context.Context, q Question, w *writer) error {
-	system, messages := conversation(q)
+var errNoTools = errors.New("the model cannot call tools")
+
+type ollamaChat struct {
+	*Ollama
+	messages []any
+	tools    []any
+}
+
+type ollamaCall struct {
+	ID       string `json:"id,omitempty"`
+	Function struct {
+		Name      string          `json:"name"`
+		Arguments json.RawMessage `json:"arguments"`
+	} `json:"function"`
+}
+
+func (o *ollamaChat) give(calls []call, results []Result) {
+	for i, result := range results {
+		o.messages = append(o.messages, map[string]string{
+			"role": "tool", "tool_name": calls[i].name, "tool_call_id": calls[i].id, "content": result.Text,
+		})
+	}
+}
+
+func (o *ollamaChat) next(ctx context.Context, w *writer) ([]call, error) {
 	options := map[string]any{"temperature": 0.3, "num_ctx": 4096, "num_predict": 500}
-	body, err := json.Marshal(map[string]any{
-		"model": o.model, "messages": append([]message{{"system", system}}, messages...),
+	parameters := map[string]any{
+		"model": o.model, "messages": o.messages,
 		"stream": true, "think": false, "keep_alive": "10m", "options": options,
-	})
+	}
+	if o.tools != nil {
+		parameters["tools"] = o.tools
+		options["num_ctx"] = 8192 // for what the searches find
+	}
+	body, err := json.Marshal(parameters)
 	if err != nil {
-		return &Error{Failed, err}
+		return nil, &Error{Failed, err}
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, o.base+"/api/chat", bytes.NewReader(body))
 	if err != nil {
-		return &Error{Failed, err}
+		return nil, &Error{Failed, err}
 	}
 	request.Header.Set("Content-Type", "application/json")
 	response, err := o.http.Do(request)
 	if err != nil {
-		return &Error{o.unreachable(), err}
+		return nil, &Error{o.unreachable(), err}
 	}
 	defer response.Body.Close()
 
@@ -227,36 +275,81 @@ func (o *Ollama) stream(ctx context.Context, q Question, w *writer) error {
 			Error string `json:"error"`
 		}
 		_ = decoder.Decode(&failure)
+		if o.tools != nil && response.StatusCode == http.StatusBadRequest && strings.Contains(failure.Error, "does not support tools") {
+			return nil, errNoTools
+		}
 		code := Failed
 		if response.StatusCode == http.StatusNotFound && strings.Contains(failure.Error, "not found") {
 			code = ModelMissing
 		}
-		return &Error{code, fmt.Errorf("status %d from Ollama: %s", response.StatusCode, clip(failure.Error, maxFact))}
+		return nil, &Error{code, fmt.Errorf("status %d from Ollama: %s", response.StatusCode, clip(failure.Error, maxFact))}
 	}
+	var said strings.Builder
+	var made []ollamaCall
 	for {
 		var chunk struct {
 			Message struct {
-				Content  string `json:"content"`
-				Thinking string `json:"thinking"`
+				Content  string       `json:"content"`
+				Thinking string       `json:"thinking"`
+				Calls    []ollamaCall `json:"tool_calls"`
 			} `json:"message"`
 			Done       bool   `json:"done"`
 			DoneReason string `json:"done_reason"`
 			Error      string `json:"error"`
 		}
 		if err := decoder.Decode(&chunk); err != nil {
-			return &Error{Failed, fmt.Errorf("interrupted answer: %w", err)}
+			return nil, &Error{Failed, fmt.Errorf("interrupted answer: %w", err)}
 		}
 		if chunk.Error != "" {
-			return &Error{Failed, errors.New(clip(chunk.Error, maxFact))}
+			return nil, &Error{Failed, errors.New(clip(chunk.Error, maxFact))}
 		}
+		said.WriteString(chunk.Message.Content)
+		made = append(made, chunk.Message.Calls...)
 		if !w.add(chunk.Message.Content) {
-			return nil
+			return nil, nil
 		}
 		if chunk.Done {
 			if chunk.DoneReason == "length" {
 				w.cut(w.text)
+				return nil, nil
 			}
-			return nil
+			break
 		}
 	}
+	if len(made) == 0 && o.tools != nil {
+		made = writtenCall(said.String())
+	}
+	if len(made) == 0 {
+		return nil, nil
+	}
+	o.messages = append(o.messages, map[string]any{"role": "assistant", "content": said.String(), "tool_calls": made})
+	calls := make([]call, len(made))
+	for i, m := range made {
+		calls[i] = call{m.ID, m.Function.Name, m.Function.Arguments}
+	}
+	return calls, nil
+}
+
+var (
+	written  = regexp.MustCompile(`^\s*` + "`*" + `(search|my_list|play|choose|open_app)\((.*)\)` + "`*" + `\s*$`)
+	argument = regexp.MustCompile(`(\w+)\s*[=:]\s*("(?:[^"\\]|\\.)*"|\[[\d,\s]*\]|\d+|true|false)`)
+)
+
+// writtenCall reads a call that a small model wrote as its answer rather than made:
+// search(text="Dune", source="all"). It must be the whole answer.
+func writtenCall(said string) []ollamaCall {
+	parts := written.FindStringSubmatch(said)
+	if parts == nil {
+		return nil
+	}
+	arguments := map[string]json.RawMessage{}
+	for _, a := range argument.FindAllStringSubmatch(parts[2], -1) {
+		if json.Valid([]byte(a[2])) {
+			arguments[a[1]] = json.RawMessage(a[2])
+		}
+	}
+	var c ollamaCall
+	c.Function.Name = parts[1]
+	c.Function.Arguments, _ = json.Marshal(arguments)
+	return []ollamaCall{c}
 }

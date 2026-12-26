@@ -192,6 +192,28 @@ for the city chosen on the TV. The assistant uses either
 sends it the questions. The key of Claude is typed in `tivilauncher-config` and
 kept encrypted in `%LOCALAPPDATA%\TiviLauncher\claude.key`.
 
+The assistant can also search Jellyfin, YouTube and Twitch, start what it finds, and
+open an application: "mets le dernier Squeezie". When several results may suit, it
+shows them to choose from. It also knows what was last played, the results of the
+previous request, what is left to finish, what is new and who is live: "mets la
+suite", "plutôt le deuxième", "reprends ma série". It forgets the first two when the
+launcher stops. It has no other tool: it cannot turn the PC off or change a setting.
+With Claude, what was last played and the titles found are sent along with the
+question. Google
+allows 100 YouTube searches a day, so the subscriptions are looked at first.
+
+The model is chosen in Settings on the TV, among those that are downloaded, or in
+`tivilauncher-config`, which can also download one. It matters: with Ollama,
+`qwen3.5:4b` uses these tools far better than the default `ministral-3:3b`. The
+advised ones are listed in `internal/assistant/models.go`. To compare models on this PC:
+
+```powershell
+go test ./internal/assistant -run TestLive -v -live qwen3.5:4b,ministral-3:3b
+```
+
+The phrases are in `internal/assistant/live_test.go`, with a made up library. A
+model named `claude-…` is asked with the key of `ANTHROPIC_API_KEY`, which costs money.
+
 ### Languages, themes and layouts
 
 They are independent, and an unknown name falls back to the default.

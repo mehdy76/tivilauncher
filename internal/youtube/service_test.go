@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -37,8 +38,10 @@ type fakeGoogle struct {
 	access   string // the only valid access token
 	failure  string // reason given by the API, none when empty
 	channels int
+	names    []string // of the first channels, the others being N0, N1...
 	asked    map[string]int
 	revoked  string
+	searched url.Values // the last search
 }
 
 func (g *fakeGoogle) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -96,7 +99,11 @@ func (g *fakeGoogle) data(path string, r *http.Request) (int, string) {
 			next = "2"
 		}
 		for i := first; i < min(first+50, g.channels); i++ {
-			items = append(items, fmt.Sprintf(`{"snippet":{"title":"N%d","thumbnails":{"default":{"url":"https://yt3.ggpht.com/a"}},"resourceId":{"channelId":"c%d"}}}`, i, i))
+			name := fmt.Sprint("N", i)
+			if i < len(g.names) {
+				name = g.names[i]
+			}
+			items = append(items, fmt.Sprintf(`{"snippet":{"title":%q,"thumbnails":{"default":{"url":"https://yt3.ggpht.com/a"}},"resourceId":{"channelId":"c%d"}}}`, name, i))
 		}
 		return list(items, next)
 	case "/channels":
@@ -111,16 +118,26 @@ func (g *fakeGoogle) data(path string, r *http.Request) (int, string) {
 			items = append(items, fmt.Sprintf(`{"contentDetails":{"videoId":%q,"videoPublishedAt":"1999-12-0%dT00:00:00Z"}}`, id, i+1))
 		}
 		items = append(items, `{"contentDetails":{"videoId":"private----"}}`, `{"contentDetails":{"videoId":"--bad&id=1","videoPublishedAt":"1999-12-01T00:00:00Z"}}`)
+	case "/search":
+		g.searched = r.URL.Query()
+		for _, id := range []string{"yesterday--", "short------", "--bad&id=1", "tiny-------", "live-------", "upcoming---", "--today----"} {
+			items = append(items, fmt.Sprintf(`{"id":{"kind":"youtube#video","videoId":%q}}`, id))
+		}
 	case "/videos":
 		video := func(id, published, live, duration string) string {
-			return fmt.Sprintf(`{"id":%q,"snippet":{"title":"T","channelTitle":"C","publishedAt":%q,"liveBroadcastContent":%q,
+			title := "T"
+			if id == "yesterday--" {
+				title = "L'Été à Zürich"
+			}
+			return fmt.Sprintf(`{"id":%q,"snippet":{"title":%q,"channelTitle":"C","publishedAt":%q,"liveBroadcastContent":%q,
 				"thumbnails":{"high":{"url":"https://i.ytimg.com/h.jpg"},"default":{"url":"https://i.ytimg.com/d.jpg"}}},
-				"contentDetails":{"duration":%q}}`, id, published, live, duration)
+				"contentDetails":{"duration":%q}}`, id, title, published, live, duration)
 		}
 		// synctest starts at midnight UTC 2000-01-01.
 		return list([]string{
 			video("yesterday--", "1999-12-30T00:00:00Z", "none", "PT1H2M3S"),
 			video("short------", "1999-12-31T22:00:00Z", "none", "PT2M59S"),
+			video("tiny-------", "1999-12-31T23:00:00Z", "none", "PT1M"),
 			video("--today----", "1999-12-31T20:00:00Z", "none", "PT10M"),
 			video("upcoming---", "1999-12-31T21:00:00Z", "upcoming", "P0D"),
 			video("live-------", "1999-12-20T21:00:00Z", "live", "P0D"),
@@ -236,6 +253,173 @@ func TestChannel(t *testing.T) {
 			t.Error("gave a channel without an account")
 		}
 	})
+}
+
+func TestSearch(t *testing.T) {
+	g := &fakeGoogle{channels: 1, access: "first"}
+	run(t, g, kept("first"), func(s *Service) {
+		if _, ok := s.Find("short------"); ok {
+			t.Fatal("a Short is in the rows")
+		}
+		g.change(func() { g.failure = "quotaExceeded" })
+		if _, err := s.Search(context.Background(), "été"); !errors.Is(err, errQuota) {
+			t.Errorf("error %v", err)
+		}
+		g.change(func() { g.failure = "" })
+		search := func(text string, asked int) {
+			t.Helper()
+			videos, err := s.Search(context.Background(), text)
+			if err != nil || fmt.Sprint(ids(videos)) != "[yesterday-- short------ live------- --today----]" {
+				t.Fatalf("videos %v, %v", ids(videos), err)
+			}
+			if n := g.count("/search"); n != asked {
+				t.Errorf("%q: %d searches, not %d", text, n, asked)
+			}
+		}
+		search(" Été à Zürich ", 2) // the failure is not remembered
+		if q := g.searched; q.Get("q") != "Été à Zürich" || q.Get("type") != "video" || q.Get("part") != "snippet" || q.Get("maxResults") != "25" {
+			t.Errorf("asked %v", q)
+		}
+		search("ete a ZURICH !", 2)
+		search("another", 3)
+		if v, ok := s.Find("short------"); !ok || v.Seconds != 179 {
+			t.Errorf("found %+v, %v", v, ok)
+		}
+		time.Sleep(searchTime)
+		if _, ok := s.Find("short------"); !ok {
+			t.Error("forgot what may still be on screen")
+		}
+		search("été à zürich", 4)
+		for i := range 2 * maxSearchesAt {
+			search(fmt.Sprint("text ", i), 5+i)
+		}
+		if len(s.searches) > maxSearchesAt {
+			t.Errorf("keeps %d searches", len(s.searches))
+		}
+
+		before := g.count("/search")
+		for _, text := range []string{"", " \t", strings.Repeat("é", maxSearch+1)} {
+			if _, err := s.Search(context.Background(), text); err == nil {
+				t.Errorf("searched for %q", text)
+			}
+		}
+		s.SignOut()
+		if _, err := s.Search(context.Background(), "text 63"); !errors.Is(err, source.ErrSignedOut) {
+			t.Errorf("without an account: %v", err)
+		}
+		if n := g.count("/search"); n != before {
+			t.Errorf("%d useless searches", n-before)
+		}
+	})
+}
+
+func TestFollowed(t *testing.T) {
+	g := &fakeGoogle{channels: 2, access: "first"}
+	run(t, g, kept("first"), func(s *Service) {
+		followed := func(text, want string) {
+			t.Helper()
+			if videos, err := s.Followed(context.Background(), text); err != nil || fmt.Sprint(ids(videos)) != want {
+				t.Errorf("%q gave %v, %v", text, ids(videos), err)
+			}
+		}
+		followed("zurich ETE", "[yesterday--]")
+		followed("zurich c", "[yesterday--]") // the name of the channel counts
+		followed("zuri", "[]")
+		followed("zurich nothing", "[]")
+		followed("?!", "[]")
+		if n := g.count("/channels"); n != 1 {
+			t.Errorf("asked for a channel %d times", n-1)
+		}
+		followed("n 0", "[--today---- yesterday-- live-------]") // named N0
+		followed("t", "[--today---- live-------]")               // now known twice
+		s.mu.Lock()
+		s.channels["c1"] = remembered{videos: []Video{{ID: "old--------", Title: "Old one"}}}
+		s.channels["stranger"] = remembered{videos: []Video{{ID: "stranger---", Title: "Old one"}}}
+		s.mu.Unlock()
+		followed("old", "[old--------]")
+		if _, err := s.Followed(context.Background(), " "); err == nil {
+			t.Error("accepted an empty text")
+		}
+		s.SignOut()
+		if _, err := s.Followed(context.Background(), "zurich"); !errors.Is(err, source.ErrSignedOut) {
+			t.Errorf("without an account: %v", err)
+		}
+		if n := g.count("/search"); n != 0 {
+			t.Errorf("spent %d searches", n)
+		}
+	})
+}
+
+func TestFollowedBySound(t *testing.T) {
+	// Only c0 has videos, so what is given tells which channel was chosen.
+	for text, names := range map[string][]string{
+		"skizi":    {"Squeezie"},
+		"Squeezie": {"Squeezie", "Skizi"}, // the exact name, though both sound alike
+		"Skizi":    {"Skizi", "Squeezie"},
+		"zera tor": {"ZeratoR"},
+	} {
+		g := &fakeGoogle{channels: len(names), names: names, access: "first"}
+		run(t, g, kept("first"), func(s *Service) {
+			if videos, err := s.Followed(context.Background(), text); err != nil || len(videos) != 3 {
+				t.Errorf("%q gave %v, %v", text, ids(videos), err)
+			}
+			if n := g.count("/search"); n != 0 {
+				t.Errorf("spent %d searches", n)
+			}
+		})
+	}
+	// An exact name wins over one that only sounds alike and comes before.
+	g := &fakeGoogle{channels: 2, names: []string{"Squeezie", "Skizi"}, access: "first"}
+	run(t, g, kept("first"), func(s *Service) {
+		if videos, err := s.Followed(context.Background(), "skizi"); err != nil || len(videos) != 0 {
+			t.Errorf("gave %v, %v", ids(videos), err)
+		}
+	})
+	// Too short a sound tells nothing.
+	g = &fakeGoogle{channels: 1, names: []string{"Sia"}, access: "first"}
+	run(t, g, kept("first"), func(s *Service) {
+		if videos, err := s.Followed(context.Background(), "cya"); err != nil || len(videos) != 0 {
+			t.Errorf("gave %v, %v", ids(videos), err)
+		}
+	})
+}
+
+func TestNamed(t *testing.T) {
+	names := []string{"Squeezie", "Mister V", "Joueur du Grenier", "ZeratoR", "Cyprien", "Sia"}
+	g := &fakeGoogle{channels: 60, names: names, access: "first"}
+	run(t, g, kept("first"), func(s *Service) {
+		asked := g.count("/subscriptions") + g.count("/channels")
+		for text, want := range map[string]string{
+			"mets la dernière vidéo de skizi":      "[Squeezie]",
+			"lance mister vi":                      "[Mister V]",
+			"le joueur du grenier":                 "[Joueur du Grenier]",
+			"une vidéo de zera tor":                "[ZeratoR]",
+			"skizi ou siprien ou Sia":              "[Sia Squeezie Cyprien]", // exact first
+			"skizi, zerator, siprien et mister vi": "[ZeratoR Squeezie Mister V]",
+			"la chaîne N 12":                       "[N12]",
+			"cya":                                  "[]",
+			"quelle heure est-il":                  "[]",
+			"":                                     "[]",
+		} {
+			got := s.Named(text)
+			if fmt.Sprint(got) != want || (want == "[]" && got != nil) {
+				t.Errorf("%q gave %q", text, got)
+			}
+		}
+		if n := g.count("/subscriptions") + g.count("/channels") - asked; n != 0 || g.count("/search") != 0 {
+			t.Errorf("asked %v", g.asked)
+		}
+	})
+}
+
+func TestSearchUnconfigured(t *testing.T) {
+	s := New(Credentials{}, &memory{}, slog.New(slog.DiscardHandler), func() {})
+	if _, err := s.Search(t.Context(), "text"); !errors.Is(err, source.ErrSignedOut) {
+		t.Errorf("search: %v", err)
+	}
+	if _, err := s.Followed(t.Context(), "text"); !errors.Is(err, source.ErrSignedOut) {
+		t.Errorf("followed: %v", err)
+	}
 }
 
 func TestQuota(t *testing.T) {

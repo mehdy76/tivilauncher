@@ -2,16 +2,8 @@ package voice
 
 import (
 	"strings"
-	"unicode"
-)
 
-var plainLetters = strings.NewReplacer(
-	"à", "a", "â", "a", "ä", "a", "á", "a", "ã", "a", "å", "a",
-	"é", "e", "è", "e", "ê", "e", "ë", "e",
-	"î", "i", "ï", "i", "í", "i", "ì", "i",
-	"ô", "o", "ö", "o", "ó", "o", "ò", "o", "õ", "o",
-	"û", "u", "ü", "u", "ù", "u", "ú", "u",
-	"ç", "c", "ñ", "n", "ÿ", "y", "œ", "oe", "æ", "ae",
+	"tivilauncher/internal/plain"
 )
 
 // word is a word as it is compared, and where it stands in the text.
@@ -26,12 +18,12 @@ func words(text string) []word {
 	start := -1
 	flush := func(end int) {
 		if start >= 0 {
-			out = append(out, word{plainLetters.Replace(strings.ToLower(text[start:end])), start, end})
+			out = append(out, word{plain.Letters(text[start:end]), start, end})
 			start = -1
 		}
 	}
 	for i, r := range text {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.Is(unicode.Mn, r) {
+		if plain.InWord(r) {
 			if start < 0 {
 				start = i
 			}

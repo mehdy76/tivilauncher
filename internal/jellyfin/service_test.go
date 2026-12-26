@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -28,6 +29,8 @@ const (
 	episode = "22222222222222222222222222222222"
 	series  = "33333333333333333333333333333333"
 	userID  = "44444444444444444444444444444444"
+	old     = "66666666666666666666666666666666" // a film in no row
+	seen    = "77777777777777777777777777777777" // a series in no row
 )
 
 type fakeServer struct {
@@ -40,6 +43,11 @@ type fakeServer struct {
 	sessions  string
 	played    string
 	header    string
+	searched  url.Values
+	episodes  url.Values // asked of a series
+	watched   bool       // the series has no next episode
+	empty     bool       // the series has no first episode either
+	broken    bool       // NextUp fails
 }
 
 func (f *fakeServer) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -70,6 +78,20 @@ func (f *fakeServer) RoundTrip(r *http.Request) (*http.Response, error) {
 			{"Id":"../evil","Name":"x"}]}`)
 	case path == "/Items/Latest":
 		_, _ = w.WriteString(`[{"Id":"` + film + `","Name":"Film","Type":"Movie","ProductionYear":1999,"ImageTags":{"Primary":"p"},"BackdropImageTags":["b"]},{"Id":"` + series + `","Name":"Other show","Type":"Series"}]`)
+	case path == "/Items":
+		f.searched = r.URL.Query()
+		_, _ = w.WriteString(`{"Items":[{"Id":"` + old + `","Name":"Old film","Type":"Movie"},{"Id":"../evil","Name":"x"},{"Id":"` + seen + `","Name":"Seen show","Type":"Series"}]}`)
+	case path == "/Shows/NextUp" && f.broken:
+		w.WriteHeader(500)
+	case path == "/Shows/NextUp" && f.watched:
+		_, _ = w.WriteString(`{"Items":[]}`)
+	case path == "/Shows/"+seen+"/Episodes":
+		f.episodes = r.URL.Query()
+		if f.empty {
+			_, _ = w.WriteString(`{"Items":[]}`)
+		} else {
+			_, _ = w.WriteString(`{"Items":[{"Id":"` + strings.Repeat("8", 32) + `","UserData":{"PlaybackPositionTicks":99}}]}`)
+		}
 	case path == "/Shows/NextUp":
 		_, _ = w.WriteString(`{"Items":[{"Id":"` + strings.Repeat("5", 32) + `","UserData":{"PlaybackPositionTicks":77}}]}`)
 	case path == "/Sessions":
@@ -207,6 +229,106 @@ func TestPlay(t *testing.T) {
 		}
 		f.set(func() { f.sessions, f.played = `[]`, "" })
 		if err := s.Play(t.Context(), item); !errors.Is(err, errNoPlayer) || f.played != "" {
+			t.Errorf("err = %v, played %q", err, f.played)
+		}
+	})
+}
+
+const here = `[{"Id":"here","Client":"Jellyfin Media Player","DeviceName":"salon","SupportsRemoteControl":true}]`
+
+func TestSearch(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeServer{sessions: here}
+		s, _ := start(t, f, &memory{[]byte(`{"token":"token","userId":"` + userID + `","deviceId":"d"}`)})
+		expect(t, s, source.StatusReady)
+		if _, ok := s.Find(old); ok {
+			t.Fatal("known before the search")
+		}
+		items, err := s.Search(t.Context(), "  old  ")
+		if err != nil || len(items) != 2 || items[0].ID != old || items[1].ID != seen {
+			t.Fatalf("items = %+v, %v", items, err)
+		}
+		for key, want := range map[string]string{
+			"userId": userID, "searchTerm": "old", "recursive": "true", "includeItemTypes": "Movie,Series",
+			"limit": "12", "enableTotalRecordCount": "false",
+		} {
+			if got := f.searched.Get(key); got != want {
+				t.Errorf("%s = %q, want %q", key, got, want)
+			}
+		}
+		item, ok := s.Find(old)
+		if !ok {
+			t.Fatal("the film found is unknown")
+		}
+		if err := s.Play(t.Context(), item); err != nil || !strings.Contains(f.played, "itemIds="+old) {
+			t.Errorf("err = %v, played %q", err, f.played)
+		}
+
+		f.set(func() { f.searched = nil })
+		for _, text := range []string{"", "   ", strings.Repeat("é", maxSearch+1)} {
+			if _, err := s.Search(t.Context(), text); err == nil || f.searched != nil {
+				t.Errorf("%q: err = %v, sent %v", text, err, f.searched)
+			}
+		}
+		if _, err := s.Search(t.Context(), strings.Repeat("é", maxSearch)); err != nil {
+			t.Error(err)
+		}
+
+		f.set(func() { f.down = true })
+		if _, err := s.Search(t.Context(), "private"); err == nil || strings.Contains(err.Error(), "private") {
+			t.Errorf("err = %v", err)
+		}
+
+		f.set(func() { f.down, f.searched = false, nil })
+		s.SignOut()
+		if _, err := s.Search(t.Context(), "old"); !errors.Is(err, source.ErrSignedOut) || f.searched != nil {
+			t.Errorf("err = %v, sent %v", err, f.searched)
+		}
+	})
+}
+
+func TestSearchWithoutAccount(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeServer{}
+		s, _ := start(t, f, &memory{})
+		expect(t, s, source.StatusSignedOut)
+		if _, err := s.Search(t.Context(), "old"); !errors.Is(err, source.ErrSignedOut) || f.searched != nil {
+			t.Errorf("err = %v, sent %v", err, f.searched)
+		}
+	})
+	s := New("", "SALON", &memory{}, slog.New(slog.DiscardHandler), func() {})
+	if _, err := s.Search(t.Context(), "old"); !errors.Is(err, source.ErrSignedOut) {
+		t.Errorf("without a server: %v", err)
+	}
+}
+
+func TestPlayWatchedSeries(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeServer{sessions: here, watched: true}
+		s, _ := start(t, f, &memory{[]byte(`{"token":"token","userId":"` + userID + `","deviceId":"d"}`)})
+		expect(t, s, source.StatusReady)
+		if _, err := s.Search(t.Context(), "seen"); err != nil {
+			t.Fatal(err)
+		}
+		show, ok := s.Find(seen)
+		if !ok {
+			t.Fatal("the series found is unknown")
+		}
+		if err := s.Play(t.Context(), show); err != nil || !strings.Contains(f.played, "itemIds=8888") ||
+			!strings.Contains(f.played, "startPositionTicks=0") {
+			t.Errorf("err = %v, played %q", err, f.played)
+		}
+		if f.episodes.Get("userId") != userID || f.episodes.Get("season") != "1" || f.episodes.Get("limit") != "1" {
+			t.Errorf("asked %v", f.episodes)
+		}
+
+		f.set(func() { f.empty, f.played = true, "" })
+		if err := s.Play(t.Context(), show); err == nil || err.Error() != "no next episode" || f.played != "" {
+			t.Errorf("err = %v, played %q", err, f.played)
+		}
+
+		f.set(func() { f.broken, f.episodes = true, nil })
+		if err := s.Play(t.Context(), show); !hasStatus(err, http.StatusInternalServerError) || f.episodes != nil || f.played != "" {
 			t.Errorf("err = %v, played %q", err, f.played)
 		}
 	})

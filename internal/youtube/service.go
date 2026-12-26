@@ -8,9 +8,12 @@ import (
 	"log/slog"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
+	"tivilauncher/internal/plain"
 	"tivilauncher/internal/source"
 )
 
@@ -79,7 +82,14 @@ const (
 	channelTime    = 15 * time.Minute // before asking again for the same channel
 	channelTimeout = 20 * time.Second
 	maxChannelsAt  = 32 // kept at once
+
+	searchTime    = time.Hour // before spending another one on the same text
+	searchTimeout = 20 * time.Second
+	maxSearchesAt = 32  // kept at once
+	maxSearch     = 200 // characters
 )
+
+var errNoText = errors.New("nothing to search for")
 
 // Service follows the subscriptions of one account.
 type Service struct {
@@ -87,10 +97,11 @@ type Service struct {
 	client *client // nil without credentials
 
 	mu       sync.Mutex
-	channels map[string]channelVideos // those opened lately
+	channels map[string]remembered // those opened lately
+	searches map[string]remembered // by plain words
 }
 
-type channelVideos struct {
+type remembered struct {
 	videos  []Video
 	expires time.Time
 }
@@ -140,13 +151,151 @@ func (s *Service) Channel(ctx context.Context, id string) ([]Video, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.channels == nil || len(s.channels) >= maxChannelsAt {
-		s.channels = map[string]channelVideos{}
+		s.channels = map[string]remembered{}
 	}
-	s.channels[id] = channelVideos{videos, time.Now().Add(channelTime)}
+	s.channels[id] = remembered{videos, time.Now().Add(channelTime)}
 	return videos, nil
 }
 
-// Find returns a known video.
+// Followed returns what the subscriptions have for a text, without spending a
+// search: the latest videos of the channel of that name, or else of one that
+// sounds like it, or else the known videos whose title and channel have all its
+// words.
+func (s *Service) Followed(ctx context.Context, text string) ([]Video, error) {
+	if strings.TrimSpace(text) == "" {
+		return nil, errNoText
+	}
+	// Only to know whether there is an account.
+	if err := s.Do(ctx, func(context.Context, []byte) error { return nil }); err != nil {
+		return nil, err
+	}
+	wanted := plain.Words(text)
+	if len(wanted) == 0 {
+		return nil, nil
+	}
+	items := s.State().Items
+	// Without spaces, because a name heard may be cut anywhere.
+	name := strings.Join(wanted, "")
+	for _, channel := range items.Channels {
+		if strings.Join(plain.Words(channel.Name), "") == name {
+			return s.Channel(ctx, channel.ID)
+		}
+	}
+	// After all the names, for an exact one to win.
+	if sound := plain.Sounds(text); telling(sound) {
+		for _, channel := range items.Channels {
+			if plain.Sounds(channel.Name) == sound {
+				return s.Channel(ctx, channel.ID)
+			}
+		}
+	}
+
+	known := slices.Concat(items.Recent, items.Earlier)
+	s.mu.Lock()
+	for _, channel := range items.Channels { // not those of a previous account
+		known = append(known, s.channels[channel.ID].videos...)
+	}
+	s.mu.Unlock()
+	var videos []Video
+	seen := map[string]bool{}
+	for _, video := range known {
+		if seen[video.ID] {
+			continue
+		}
+		seen[video.ID] = true
+		words := plain.Words(video.Title + " " + video.Channel)
+		if !slices.ContainsFunc(wanted, func(w string) bool { return !slices.Contains(words, w) }) {
+			videos = append(videos, video)
+		}
+	}
+	return videos, nil
+}
+
+const (
+	maxNamed = 3 // channels given for one sentence
+	maxRun   = 4 // words that a name may be heard as
+)
+
+// telling reports whether a sound is long enough not to be that of any word.
+func telling(sound string) bool { return utf8.RuneCountInString(sound) >= 4 }
+
+// Named returns the names of the subscribed channels that a sentence seems to
+// mention, those written exactly first.
+func (s *Service) Named(text string) []string {
+	words := plain.Words(text)
+	written, heard := map[string]bool{}, map[string]bool{}
+	for i := range words {
+		for j := i + 1; j <= min(i+maxRun, len(words)); j++ {
+			if run := strings.Join(words[i:j], ""); len(run) > 2 { // a channel may be called "Le"
+				written[run] = true
+			}
+			if sound := plain.Sounds(strings.Join(words[i:j], " ")); telling(sound) {
+				heard[sound] = true
+			}
+		}
+	}
+	var exact, alike []string
+	for _, channel := range s.State().Items.Channels {
+		switch {
+		case written[strings.Join(plain.Words(channel.Name), "")]:
+			exact = append(exact, channel.Name)
+		case heard[plain.Sounds(channel.Name)]:
+			alike = append(alike, channel.Name)
+		}
+	}
+	names := append(exact, alike...)
+	return names[:min(len(names), maxNamed)]
+}
+
+// Search looks into all of YouTube, the most relevant video first. Google allows
+// few searches a day: see what Followed gives before.
+func (s *Service) Search(ctx context.Context, text string) ([]Video, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return nil, errNoText
+	}
+	if utf8.RuneCountInString(text) > maxSearch {
+		return nil, errors.New("too long to search for")
+	}
+	key := strings.Join(plain.Words(text), " ")
+	if key == "" { // only symbols
+		key = text
+	}
+	ctx, cancel := context.WithTimeout(ctx, searchTimeout)
+	defer cancel()
+	var videos []Video
+	err := s.Do(ctx, func(ctx context.Context, data []byte) error {
+		s.mu.Lock()
+		known, ok := s.searches[key]
+		s.mu.Unlock()
+		if ok && time.Now().Before(known.expires) {
+			videos = known.videos
+			return nil
+		}
+		var held session
+		if err := json.Unmarshal(data, &held); err != nil {
+			return err
+		}
+		var err error
+		if videos, err = s.client.search(ctx, held, text); err != nil {
+			return err
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.searches == nil || len(s.searches) >= maxSearchesAt {
+			s.searches = map[string]remembered{}
+		}
+		s.searches[key] = remembered{videos, time.Now().Add(searchTime)}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return videos, nil
+}
+
+// Find returns a known video, even one found by a search that has expired since:
+// it may still be on screen.
 func (s *Service) Find(id string) (Video, bool) {
 	items := s.State().Items
 	for _, row := range [][]Video{items.Recent, items.Earlier} {
@@ -158,10 +307,12 @@ func (s *Service) Find(id string) (Video, bool) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, channel := range s.channels {
-		for _, video := range channel.videos {
-			if video.ID == id {
-				return video, true
+	for _, all := range []map[string]remembered{s.channels, s.searches} {
+		for _, known := range all {
+			for _, video := range known.videos {
+				if video.ID == id {
+					return video, true
+				}
 			}
 		}
 	}

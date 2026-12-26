@@ -2,11 +2,12 @@
   import Tile from "../../Tile.svelte";
   import type { GridView } from "./view";
 
-  let { grid }: { grid: GridView } = $props();
+  /** compact leaves room above the two rows, and gives the names two lines. */
+  let { grid, compact = false }: { grid: GridView; compact?: boolean } = $props();
 </script>
 
 <!-- The place of each tile is explicit: those out of sight are not there. -->
-<ul class={grid.shape} style:--row={grid.row} style:--columns={grid.columns}>
+<ul class={[grid.shape, { compact }]} style:--row={grid.row} style:--columns={grid.columns}>
   {#each grid.tiles as { tile, index } (tile.id)}
     {const focused = $derived(index === grid.focused)}
     <li
@@ -44,5 +45,28 @@
 
   li {
     min-width: 0;
+  }
+
+  .compact {
+    --height: 346;
+    justify-content: start;
+    column-gap: calc(72 * var(--u));
+    padding-block: calc(18 * var(--u)) 0;
+  }
+
+  .compact.wide {
+    grid-template-columns: repeat(var(--columns), calc(384 * var(--u)));
+  }
+
+  .compact :global(h3) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    margin-top: calc(8 * var(--u));
+    font-size: calc(30 * var(--u));
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 </style>

@@ -1,6 +1,6 @@
 // Simulated programs for "npm run dev":
 // /setup.html?tracing&filter&filterold&nofilter&installed&old&user&desktop&vacuumtube&jellyfin&voice&ollama&assistant&offline, ?result=restart|refused|bridge|filter…
-// /config.html?broken&twitch&uninstall&claude&key&google, ?boots=no-rescue|not-installed…
+// /config.html?noollama&broken&twitch&uninstall&claude&key&google, ?boots=no-rescue|not-installed…
 import type { ConfigBackend, ConfigState, Refused, SetupBackend, SetupResult } from "./backend";
 
 const query = new URLSearchParams(location.search);
@@ -43,6 +43,7 @@ export const setup: SetupBackend = {
   close: async () => {},
 };
 
+const downloaded = ["ministral-3:3b", "llama3.2:latest"];
 const app = { exe: "", args: "", view: "", source: "", hidden: false };
 const state: ConfigState = {
   settings: {
@@ -80,6 +81,23 @@ export const config: ConfigBackend = {
     else if (settings.apps.some(({ name }) => !name.trim()) || settings.apps.every(({ hidden }) => hidden)) refused = "apps";
     return { refused, missing: state.missing };
   },
+  models: async () => {
+    await wait(300);
+    return {
+      ollama: [{ id: "qwen3.5:4b", gb: 3.3 }, { id: "ministral-3:3b", gb: 3 }],
+      claude: [{ id: "claude-haiku-5-5" }, { id: "claude-sonnet-5-6" }, { id: "claude-opus-5-6" }],
+      downloaded: query.has("noollama") ? null : downloaded,
+      code: query.has("noollama") ? "not_installed" : "",
+    };
+  },
+  download: async (model) => {
+    for (percent = 0; percent < 100; percent += 10) await wait(300);
+    percent = 0;
+    if (query.has("offline")) return false;
+    downloaded.push(model);
+    return true;
+  },
+  progress: async () => percent,
   checkServer: async (address) => {
     await wait(1000);
     return address.includes("example");

@@ -1,5 +1,6 @@
 import { arrange } from "./arrange";
 import type { Backend } from "./backend";
+import type { Choice } from "./screens/assistant";
 import { simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
 import type { AppSnapshot, Condition, Intent, Item, Place, Snapshot, TwitchSnapshot, Video } from "./types";
 
@@ -93,10 +94,26 @@ const weather: Snapshot["weather"] = {
   },
 };
 
-// ?assistant=ready, or any code of a failure
+// ?assistant=ready, choices, or any code of a failure
 const assistantCode = query.get("assistant") ?? "";
-const answer = "Canberra. On pense souvent à Sydney ou à Melbourne, qui sont plus grandes.";
-const exchange = { question: "Quelle est la capitale de l’Australie ?", answer: assistantCode === "ready" ? answer : "", truncated: false };
+const choosing = assistantCode === "choices";
+const answer = choosing
+  ? "J’ai trouvé plusieurs vidéos qui peuvent correspondre. Laquelle voulez-vous regarder ?"
+  : "Canberra. On pense souvent à Sydney ou à Melbourne, qui sont plus grandes.";
+const exchange = {
+  question: choosing ? "Mets quelque chose sur l’Islande" : "Quelle est la capitale de l’Australie ?",
+  answer: choosing || assistantCode === "ready" ? answer : "",
+  truncated: false,
+};
+const found = (source: Choice["source"], id: string, title: string, more: Partial<Choice> = {}): Choice =>
+  ({ source, id, title, by: "", year: 0, seconds: 0, live: false, image: "", ...more });
+const choices: Choice[] = [
+  found("youtube", "1-0", "On a traversé l’Islande à vélo en plein hiver, et ce n’était pas prévu", { by: "Carnets de route", seconds: 3723 }),
+  found("jellyfin", "latest0", "Islande, au pays du feu et de la glace", { year: 2021, seconds: 5400 }),
+  found("twitch", "zerator", "On visite l’Islande en direct avec vous", { by: "Just Chatting", live: true }),
+  found("youtube", "1-1", "Volcans : ce que personne ne vous dit", { by: "Science étonnante", seconds: 1284 }),
+  found("jellyfin", "resume1", "Un très long titre de documentaire qui ne tient pas sur deux lignes, même petites", { year: 2019 }),
+];
 
 const heard = query.get("voice") ?? "";
 
@@ -105,8 +122,11 @@ const state: Snapshot = {
   assistant: {
     turns: assistantCode ? [exchange] : [],
     busy: false,
-    code: (assistantCode === "ready" ? "" : assistantCode) as Snapshot["assistant"]["code"],
+    code: (assistantCode === "ready" || choosing ? "" : assistantCode) as Snapshot["assistant"]["code"],
     engine: "ollama",
+    model: "ministral-3:3b",
+    choices: choosing ? choices : [],
+    launched: "",
   },
   ui: {
     language: query.get("language") ?? "fr",
@@ -139,6 +159,7 @@ const state: Snapshot = {
     chat: false,
     streams: "fr",
     engine: "ollama",
+    models: ["ministral-3:3b", "qwen3.5:4b"],
     unsaved: query.has("unsaved"),
     server: "https://tv.example.com",
     apps: all.map(({ id, name }) => ({ id, name, hidden: false, installed: id !== "youtube" })),
@@ -232,7 +253,12 @@ export const simulated: Backend = {
   },
   setOption: async (name, value) => {
     if (name === "chat") state.settings.chat = value === "true";
-    else if (name === "streams" || name === "engine") state.settings[name] = value;
+    else if (name === "streams") state.settings.streams = value;
+    else if (name === "engine") {
+      state.settings.engine = state.assistant.engine = value;
+      state.settings.models = value === "claude" ? ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"] : ["ministral-3:3b", "qwen3.5:4b"];
+      state.assistant.model = state.settings.models[0]!;
+    } else if (name === "model") state.assistant.model = value;
     else state.ui = { ...state.ui, [name]: value };
     notify(structuredClone(state));
   },
@@ -270,7 +296,7 @@ export const simulated: Backend = {
   },
   ask: async (question) => {
     const turn = { ...exchange, question, answer: "" };
-    state.assistant = { ...state.assistant, turns: [...state.assistant.turns, turn], busy: true, code: "" };
+    state.assistant = { ...state.assistant, turns: [...state.assistant.turns, turn], busy: true, code: "", choices: [], launched: "" };
     notify(structuredClone(state));
     await wait(1200);
     for (const word of answer.split(" ")) {
@@ -279,6 +305,7 @@ export const simulated: Backend = {
       await wait(80);
     }
     state.assistant.busy = false;
+    if (choosing) state.assistant.choices = choices;
     notify(structuredClone(state));
   },
   stopAnswer: async () => {},

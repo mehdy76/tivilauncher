@@ -67,7 +67,7 @@ export interface Settings {
   chat: boolean;
   apps: AppEntry[];
   startup: { exe: string; args: string }[];
-  /** The page only edits the engine and the model of Ollama. */
+  /** The page does not edit the address. */
   assistant: { engine: string; address: string; model: string; claudeModel: string };
 }
 
@@ -88,12 +88,26 @@ export interface ConfigState {
   builtInYouTube: boolean;
 }
 
+export interface Models {
+  /** Advised, the best first. gb is what there is to download. */
+  ollama: { id: string; gb: number }[];
+  claude: { id: string }[];
+  /** Null when code tells why Ollama did not say. */
+  downloaded: string[] | null;
+  code: string;
+}
+
 export type Refused = "" | keyof DesktopMessages["config"]["refused"];
 
 export interface ConfigBackend {
   state(): Promise<ConfigState>;
   /** Saves everything, or nothing if a field is refused. */
   save(settings: Settings): Promise<{ refused: Refused; missing: string[] }>;
+  models(): Promise<Models>;
+  /** Whether the model of Ollama is there now. */
+  download(model: string): Promise<boolean>;
+  /** The percentage of the download, 0 when unknown. */
+  progress(): Promise<number>;
   checkServer(address: string): Promise<boolean>;
   /** The path of a program, or "". */
   pickProgram(title: string): Promise<string>;
@@ -121,6 +135,9 @@ const setup: SetupBackend = {
 const config: ConfigBackend = {
   state: () => Call.ByName("main.Config.State"),
   save: (settings) => Call.ByName("main.Config.Save", settings),
+  models: () => Call.ByName("main.Config.Models"),
+  download: (model) => Call.ByName("main.Config.Download", model),
+  progress: () => Call.ByName("main.Config.Progress"),
   checkServer: (address) => Call.ByName("main.Config.CheckServer", address),
   pickProgram: (title) => Call.ByName("main.Config.PickProgram", title),
   reset: () => Call.ByName("main.Config.Reset"),

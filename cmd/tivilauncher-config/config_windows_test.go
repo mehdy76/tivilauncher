@@ -86,12 +86,13 @@ func TestSaveWritesTheKeyboardAndTheAssistant(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "launcher.json")
 	last := fromLauncher(config.DefaultLauncher())
 	s := last
-	s.UI.Keyboard, s.Assistant.Engine, s.Assistant.Model = "abc", config.EngineClaude, " qwen3.5:4b "
+	s.UI.Keyboard = "abc"
+	s.Assistant = config.Assistant{Engine: config.EngineClaude, Model: " qwen3.5:4b ", ClaudeModel: "claude-sonnet-5-6"}
 	if refused := save(path, last, s); refused != "" {
 		t.Fatalf("refused %q", refused)
 	}
 	got, err := config.LoadLauncher(path)
-	want := config.Assistant{Engine: config.EngineClaude, Model: "qwen3.5:4b"}
+	want := config.Assistant{Engine: config.EngineClaude, Model: "qwen3.5:4b", ClaudeModel: "claude-sonnet-5-6"}
 	if err != nil || got.UI.Keyboard != "abc" || got.Assistant != want {
 		t.Errorf("got %+v, %+v, %v", got.UI, got.Assistant, err)
 	}

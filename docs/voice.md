@@ -76,6 +76,8 @@ the `.wav` files hold your voice, so delete them afterwards.
 | 5 | "Monte le son", "coupe le son", "quel temps fait-il" | Done |
 | 6 | "Cherche Zerator sur Twitch" | The search |
 | 7 | "Qui a inventé le téléphone ?" | An answer of the assistant |
+| 7b | "Lance" and a film of the Jellyfin library | It starts, or a few results show to choose from |
+| 7c | Then "plutôt le deuxième", or "mets la suite" after a series | The other result; the next episode |
 | 8 | "Éteins l'ordinateur" | Nothing is turned off |
 | 9 | Button, then silence | It gives up after 6 s |
 | 10 | With the driver 1.1.0, hold the button and speak at once, with YouTube in front | The first word is there. `tivilauncher.log` says `"through":"driver"` and `"lost":0` |

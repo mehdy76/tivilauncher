@@ -2,6 +2,7 @@
   import ActionHint from "../ActionHint.svelte";
   import type { AssistantView } from "./assistant";
   import Screen from "./Screen.svelte";
+  import Grid from "./twitch/Grid.svelte";
 
   let { view, open, clock }: { view: AssistantView; open: boolean; clock: string } = $props();
 </script>
@@ -16,7 +17,7 @@
       </ul>
     </section>
   {:else}
-    <section class="exchange">
+    <section class={["exchange", { choosing: view.grid }]}>
       <div class="asked">
         <h2>{view.question}</h2>
         {#if view.position}
@@ -37,6 +38,7 @@
           </div>
         {/if}
       </div>
+      {#if view.grid}<div class="choices"><Grid grid={view.grid} compact /></div>{/if}
     </section>
   {/if}
   <footer>
@@ -130,6 +132,37 @@
   .problem strong {
     color: var(--alert);
     font-size: calc(48 * var(--u));
+  }
+
+  /* Two rows of tiles must end above the footer. */
+  .choosing {
+    top: calc(150 * var(--u));
+    bottom: calc(90 * var(--u));
+    gap: calc(6 * var(--u));
+  }
+
+  .choosing .asked h2 {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    font-size: calc(36 * var(--u));
+  }
+
+  .choosing .answer {
+    flex: none;
+  }
+
+  .choosing .answer p {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    line-height: 1.25;
+  }
+
+  /* The grid brings its own margins. */
+  .choices {
+    margin: 0 calc(-96 * var(--u));
   }
 
   .empty {

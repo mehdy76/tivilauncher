@@ -85,6 +85,7 @@ type Settings struct {
 	Chat    bool         `json:"chat"`
 	Streams string       `json:"streams"` // language of the Twitch channels to discover
 	Engine  string       `json:"engine"`  // of the assistant
+	Models  []string     `json:"models"`  // of that engine, null when unknown; the one in use is in Assistant
 	Unsaved bool         `json:"unsaved"` // the last change will be lost on exit
 	Server  string       `json:"server"`  // of Jellyfin
 	Apps    []AppSetting `json:"apps"`
@@ -136,17 +137,22 @@ type Menu struct {
 // are callable from the page, so it must never be bound to a window that shows
 // third-party content.
 type Launcher struct {
-	cfg          config.Launcher // UI, Apps and Twitch.Chat change, under mu
-	configPath   string
-	configError  bool
-	log          *slog.Logger
-	apps         *apps.Manager
-	twitch       *twitch.Service
-	jellyfin     *jellyfin.Service
-	youtube      *youtube.Service
-	youtubeFile  string // of its identifier
-	weather      *weather.Service
-	assistant    *assistant.Session
+	cfg         config.Launcher // UI, Apps and Twitch.Chat change, under mu
+	configPath  string
+	configError bool
+	log         *slog.Logger
+	apps        *apps.Manager
+	twitch      *twitch.Service
+	jellyfin    *jellyfin.Service
+	youtube     *youtube.Service
+	youtubeFile string // of its identifier
+	weather     *weather.Service
+	assistant   *assistant.Session
+	media       assistant.Memory // of what was played and found
+	// listModels asks Ollama for its models. It is nil in the tests, for them not to
+	// start it. models is what the settings screen offers.
+	listModels   func(ctx context.Context, address string) ([]string, error)
+	models       []string
 	voice        *voice.Service
 	update       *update.Service
 	phone        *phone.Service
@@ -270,7 +276,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	l.mu.Lock()
 	s := Snapshot{UI: l.cfg.UI, Online: l.online.good, Bridge: l.bridge.good, ConfigError: l.configError, Menu: l.menu, Screen: l.screen}
 	s.Twitch.Player.Channel = l.channel
-	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
+	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Models: l.models, Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
 	s.Voice = l.heard
 	list := l.cfg.Apps
 	l.revision++
@@ -335,6 +341,7 @@ func (l *Launcher) PlayItem(id string) error {
 	if err := l.apps.Open(list[i].ID); err != nil {
 		return err
 	}
+	l.media.Played(itemChoice(item))
 	go func() {
 		defer cancel()
 		// Without it the application still shows, on its own home page.
@@ -359,7 +366,37 @@ func (l *Launcher) YouTubeChannel(ctx context.Context, id string) ([]youtube.Vid
 	return videos, err
 }
 
-// PlayVideo starts a video of the YouTube rows or channels, in the application that plays it.
+// SearchJellyfin looks for films and series in the whole library. PlayItem starts
+// what it returns.
+func (l *Launcher) SearchJellyfin(ctx context.Context, text string) ([]jellyfin.Item, error) {
+	items, err := l.jellyfin.Search(ctx, text)
+	if err != nil {
+		l.log.Warn("cannot search Jellyfin", "error", err)
+	}
+	return items, err
+}
+
+// SearchYouTube looks for videos in the subscriptions, then in all of YouTube when
+// they have nothing or when everywhere is set: Google allows few searches a day.
+// PlayVideo starts what it returns.
+func (l *Launcher) SearchYouTube(ctx context.Context, text string, everywhere bool) ([]youtube.Video, error) {
+	if !everywhere {
+		videos, err := l.youtube.Followed(ctx, text)
+		if err != nil {
+			l.log.Warn("cannot search the YouTube subscriptions", "error", err)
+		} else if len(videos) > 0 {
+			return videos, nil
+		}
+	}
+	videos, err := l.youtube.Search(ctx, text)
+	if err != nil {
+		l.log.Warn("cannot search YouTube", "error", err)
+	}
+	return videos, err
+}
+
+// PlayVideo starts a video that the YouTube rows, channels or searches gave, in the
+// application that plays it.
 func (l *Launcher) PlayVideo(id string) error {
 	video, known := l.youtube.Find(id)
 	list := l.appList()
@@ -371,7 +408,11 @@ func (l *Launcher) PlayVideo(id string) error {
 	l.stopPlay()
 	l.playedAt = time.Now()
 	l.mu.Unlock()
-	return l.apps.OpenWith(list[i].ID, "--deeplink", video.Address())
+	if err := l.apps.OpenWith(list[i].ID, "--deeplink", video.Address()); err != nil {
+		return err
+	}
+	l.media.Played(videoChoice(video))
+	return nil
 }
 
 // Show opens a built-in screen, from the home screen or the Power menu.
@@ -382,9 +423,44 @@ func (l *Launcher) Show(screen string) error {
 	if screen == screenPhone {
 		l.openPhones()
 	}
+	if screen == screenSettings {
+		l.findModels()
+	}
 	l.setMenu(Menu{}, "")
 	l.setScreen(screen)
 	return nil
+}
+
+// findModels lists those of the engine in use, for the settings screen.
+func (l *Launcher) findModels() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	engine, address, list := l.cfg.Assistant.Engine, l.cfg.Assistant.Address, l.listModels
+	l.models = nil
+	if engine == config.EngineClaude {
+		for _, m := range assistant.ClaudeModels {
+			l.models = append(l.models, m.ID)
+		}
+		return
+	}
+	if list == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		models, err := list(ctx, address)
+		if err != nil {
+			l.log.Info("no list of models", "error", err)
+			return
+		}
+		l.mu.Lock()
+		if l.cfg.Assistant.Engine == engine { // not changed meanwhile
+			l.models = models
+		}
+		l.mu.Unlock()
+		l.publish()
+	}()
 }
 
 // SetOption changes a setting now, and for the next times if it can be saved.
@@ -397,6 +473,13 @@ func (l *Launcher) SetOption(name, value string) error {
 		"chat":     func(c *config.Launcher) { c.Twitch.Chat = value == "true" },
 		"streams":  func(c *config.Launcher) { c.Twitch.Language = value },
 		"engine":   func(c *config.Launcher) { c.Assistant.Engine = value },
+		"model": func(c *config.Launcher) {
+			if c.Assistant.Engine == config.EngineClaude {
+				c.Assistant.ClaudeModel = value
+			} else {
+				c.Assistant.Model = value
+			}
+		},
 	}[name]
 	if set == nil {
 		return fmt.Errorf("unknown option %q", name)
@@ -408,6 +491,9 @@ func (l *Launcher) SetOption(name, value string) error {
 		return nil
 	})
 	l.mu.Unlock()
+	if name == "engine" {
+		l.findModels()
+	}
 	l.publish()
 	return nil
 }
@@ -600,6 +686,7 @@ func (l *Launcher) SignOut(service string) error {
 	default:
 		return fmt.Errorf("unknown service %q", service)
 	}
+	l.media.Forget(service) // sources have the same names
 	return nil
 }
 

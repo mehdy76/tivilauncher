@@ -28,6 +28,7 @@ func (l *Launcher) newAssistant(data string) {
 		return string(key)
 	}
 	l.assistant = assistant.NewSession(settings, key, l.log.With("source", "assistant"), func() { l.publish() })
+	l.assistant.Tools = l.assistantTools
 }
 
 // Ask gives a question to the assistant, along with what the page knows. The

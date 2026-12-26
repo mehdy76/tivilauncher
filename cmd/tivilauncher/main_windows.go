@@ -20,6 +20,7 @@ import (
 
 	"tivilauncher/frontend"
 	"tivilauncher/internal/apps"
+	"tivilauncher/internal/assistant"
 	"tivilauncher/internal/bridgestate"
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/hotkey"
@@ -144,6 +145,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	}
 	home := app.Window.NewWithOptions(options)
 
+	launcher.listModels = assistant.Downloaded
 	launcher.emit = func(s Snapshot) { app.Event.Emit("snapshot", s) }
 	cover := func() {
 		if windowed {

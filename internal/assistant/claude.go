@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -132,34 +133,92 @@ func (c *Claude) Ask(ctx context.Context, q Question, onText func(string)) (Answ
 		return Answer{}, &Error{Code: KeyMissing}
 	}
 	return ask(ctx, q, onText, c.limits, func(ctx context.Context, w *writer) error {
-		return c.stream(ctx, q, w)
+		system, messages := conversation(q)
+		chat := &claudeChat{Claude: c, system: system}
+		for _, m := range messages {
+			chat.messages = append(chat.messages, m)
+		}
+		if q.Tools != nil {
+			for _, tool := range q.Tools.Tools() {
+				chat.tools = append(chat.tools, map[string]any{
+					"name": tool.Name, "description": tool.Description, "input_schema": tool.Parameters,
+				})
+			}
+		}
+		return converse(ctx, chat, q.Tools, w)
 	})
 }
 
-func (c *Claude) stream(ctx context.Context, q Question, w *writer) error {
-	system, messages := conversation(q)
+type claudeChat struct {
+	*Claude
+	system   string
+	messages []any
+	tools    []any
+}
+
+func (c *claudeChat) give(calls []call, results []Result) {
+	blocks := make([]any, len(results))
+	for i, result := range results {
+		blocks[i] = map[string]any{
+			"type": "tool_result", "tool_use_id": calls[i].id, "content": result.Text, "is_error": result.Failed,
+		}
+	}
+	c.messages = append(c.messages, map[string]any{"role": "user", "content": blocks})
+}
+
+// block is a part of a reply. It goes back as it came, reasoning included: the API
+// refuses a reply that was changed.
+type block struct {
+	fields                           map[string]any
+	text, thinking, signature, input strings.Builder
+}
+
+func (b *block) whole() (map[string]any, error) {
+	for name, more := range map[string]*strings.Builder{"text": &b.text, "thinking": &b.thinking, "signature": &b.signature} {
+		if more.Len() > 0 {
+			start, _ := b.fields[name].(string)
+			b.fields[name] = start + more.String()
+		}
+	}
+	if b.input.Len() > 0 {
+		if !json.Valid([]byte(b.input.String())) {
+			return nil, &Error{Failed, errors.New("unreadable arguments of a call")}
+		}
+		b.fields["input"] = json.RawMessage(b.input.String())
+	}
+	return b.fields, nil
+}
+
+func (c *claudeChat) next(ctx context.Context, w *writer) ([]call, error) {
 	parameters := map[string]any{
-		"model": c.model, "system": system, "messages": messages, "stream": true, "max_tokens": 4096,
+		"model": c.model, "system": c.system, "messages": c.messages, "stream": true, "max_tokens": 4096,
+	}
+	if c.tools != nil {
+		parameters["tools"] = c.tools
 	}
 	// A Haiku answers sooner and cheaper without thinking. Larger models
 	// refuse to have it turned off.
 	if strings.HasPrefix(c.model, "claude-haiku-") {
 		parameters["thinking"] = map[string]string{"type": "disabled"}
 		parameters["max_tokens"] = 1024
+	} else if slices.ContainsFunc(ClaudeModels, func(m Advised) bool { return m.ID == c.model }) {
+		parameters["output_config"] = map[string]string{"effort": "low"} // someone is waiting
 	}
 	body, err := json.Marshal(parameters)
 	if err != nil {
-		return &Error{Failed, err}
+		return nil, &Error{Failed, err}
 	}
 	response, err := c.request(ctx, http.MethodPost, "/v1/messages", body)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return c.refusal(response)
+		return nil, c.refusal(response)
 	}
 
+	var blocks []*block
+	reason := ""
 	// Server-sent events. Every "data" line is a whole JSON object that names
 	// its type, so the "event" lines add nothing.
 	lines := bufio.NewScanner(io.LimitReader(response.Body, maxStream))
@@ -170,42 +229,86 @@ func (c *Claude) stream(ctx context.Context, q Question, w *writer) error {
 			continue
 		}
 		var event struct {
-			Type  string `json:"type"`
+			Type  string         `json:"type"`
+			Block map[string]any `json:"content_block"`
 			Delta struct {
 				Type       string `json:"type"`
 				Text       string `json:"text"`
+				Thinking   string `json:"thinking"`
+				Signature  string `json:"signature"`
+				Input      string `json:"partial_json"`
 				StopReason string `json:"stop_reason"`
 			} `json:"delta"`
 			Error apiError `json:"error"`
 		}
 		if err := json.Unmarshal([]byte(data), &event); err != nil {
-			return &Error{Failed, fmt.Errorf("unexpected event: %w", err)}
+			return nil, &Error{Failed, fmt.Errorf("unexpected event: %w", err)}
 		}
 		switch event.Type {
+		case "content_block_start":
+			blocks = append(blocks, &block{fields: event.Block})
 		case "content_block_delta":
+			if n := len(blocks); n > 0 { // blocks come one after the other
+				last := blocks[n-1]
+				last.text.WriteString(event.Delta.Text)
+				last.thinking.WriteString(event.Delta.Thinking)
+				last.signature.WriteString(event.Delta.Signature)
+				last.input.WriteString(event.Delta.Input)
+			}
 			token := ""
 			if event.Delta.Type == "text_delta" {
 				token = event.Delta.Text
 			}
 			if !w.add(token) {
-				return nil
+				return nil, nil
 			}
 		case "message_delta":
-			switch event.Delta.StopReason {
+			reason = event.Delta.StopReason
+			switch reason {
 			case "refusal":
 				w.show("") // what came before a refusal must not be kept
-				return &Error{Code: Refused}
+				return nil, &Error{Code: Refused}
 			case "max_tokens":
 				w.cut(w.text)
 			}
 		case "message_stop":
-			return nil
+			if reason != "tool_use" {
+				return nil, nil
+			}
+			return c.calls(blocks)
 		case "error":
-			return c.failure(0, event.Error)
+			return nil, c.failure(0, event.Error)
 		}
 	}
 	if err := lines.Err(); err != nil {
-		return &Error{Failed, c.scrub("interrupted answer: " + err.Error())}
+		return nil, &Error{Failed, c.scrub("interrupted answer: " + err.Error())}
 	}
-	return &Error{Failed, errors.New("interrupted answer")}
+	return nil, &Error{Failed, errors.New("interrupted answer")}
+}
+
+// calls keeps the reply for the next request, and returns the calls in it.
+func (c *claudeChat) calls(blocks []*block) (calls []call, err error) {
+	var reply []any
+	for _, b := range blocks {
+		fields, err := b.whole()
+		if err != nil {
+			return nil, err
+		}
+		if fields["type"] == "text" && fields["text"] == "" {
+			continue // the API gives some but takes none
+		}
+		reply = append(reply, fields)
+		if fields["type"] != "tool_use" {
+			continue
+		}
+		id, _ := fields["id"].(string)
+		name, _ := fields["name"].(string)
+		input, err := json.Marshal(fields["input"])
+		if err != nil {
+			return nil, &Error{Failed, err}
+		}
+		calls = append(calls, call{id, name, input})
+	}
+	c.messages = append(c.messages, map[string]any{"role": "assistant", "content": reply})
+	return calls, nil
 }

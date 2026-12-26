@@ -53,6 +53,9 @@ type State struct {
 	Code   Code   `json:"code"`
 	Engine string `json:"engine"`
 	Model  string `json:"model"` // of that engine, to tell how to get it
+	// Of the last question; see Answer.
+	Choices  []Choice `json:"choices"` // never null
+	Launched string   `json:"launched"`
 }
 
 type turn struct {
@@ -67,6 +70,8 @@ type Session struct {
 	key      func() string
 	log      *slog.Logger
 	changed  func()
+	// Tools gives those of a question. It may be nil, and is set before any use.
+	Tools func(question, language string) Toolbox
 
 	// Replaced by the tests.
 	engine      func(Settings, string) (Engine, error)
@@ -78,7 +83,9 @@ type Session struct {
 	turns   []turn
 	busy    bool
 	code    Code
-	run     int // of the question being answered; an older one is ignored
+	choices []Choice
+	started string // by the last question
+	run     int    // of the question being answered; an older one is ignored
 	cancel  context.CancelFunc
 	told    time.Time   // of the last notice
 	pending *time.Timer // the notice to come
@@ -125,7 +132,10 @@ func (s *Session) State() State {
 	for i, t := range s.turns {
 		turns[i] = t.Exchange
 	}
-	return State{Turns: turns, Busy: s.busy, Code: s.code, Engine: engine, Model: model}
+	return State{
+		Turns: turns, Busy: s.busy, Code: s.code, Engine: engine, Model: model,
+		Choices: append([]Choice{}, s.choices...), Launched: s.started,
+	}
 }
 
 // Ask takes a question and returns at once: the answer comes in the background,
@@ -135,6 +145,10 @@ func (s *Session) Ask(ctx context.Context, text, language string, facts Facts) e
 	if text == "" {
 		return ErrEmpty
 	}
+	var tools Toolbox
+	if s.Tools != nil {
+		tools = s.Tools(text, language)
+	}
 	s.mu.Lock()
 	if s.busy {
 		s.mu.Unlock()
@@ -142,7 +156,7 @@ func (s *Session) Ask(ctx context.Context, text, language string, facts Facts) e
 	}
 	// A question that got no answer at all is not worth keeping.
 	s.turns = slices.DeleteFunc(s.turns, func(t turn) bool { return t.Answer == "" })
-	question := Question{Text: text, Language: language, Facts: facts}
+	question := Question{Text: text, Language: language, Facts: facts, Tools: tools}
 	for _, t := range s.turns {
 		if t.complete {
 			question.History = append(question.History, Turn{t.Question, t.Answer})
@@ -155,6 +169,7 @@ func (s *Session) Ask(ctx context.Context, text, language string, facts Facts) e
 	ctx, s.cancel = context.WithCancel(ctx)
 	s.run++
 	s.busy, s.code, s.told = true, "", time.Now()
+	s.choices, s.started = nil, ""
 	run := s.run
 	s.mu.Unlock()
 
@@ -190,7 +205,11 @@ func (s *Session) answer(ctx context.Context, run int, q Question) {
 		s.code = code
 		s.log.Warn("assistant: no complete answer", "engine", settings.Engine, "code", code, "error", err)
 	default:
-		s.finish(answer.Text, answer.Truncated, true)
+		// "I start this film" in the history would teach the model to say so
+		// rather than to call the tool.
+		acted := answer.Launched != "" || len(answer.Choices) > 0
+		s.finish(answer.Text, answer.Truncated, !acted)
+		s.choices, s.started = answer.Choices, answer.Launched
 	}
 	s.mu.Unlock()
 	s.changed()
@@ -207,11 +226,7 @@ func (s *Session) wake(ctx context.Context, engine Engine, address string) {
 	if err != nil {
 		return
 	}
-	host := ""
-	if base != DefaultOllamaAddress {
-		_, host, _ = strings.Cut(base, "://")
-	}
-	if err := s.start(host); err != nil {
+	if err := s.start(listen(base)); err != nil {
 		s.log.Warn("assistant: cannot start Ollama", "error", err)
 		return
 	}
@@ -326,7 +341,7 @@ func (s *Session) Clear() {
 		s.busy = false
 		s.cancel()
 	}
-	s.turns, s.code = nil, ""
+	s.turns, s.code, s.choices, s.started = nil, "", nil, ""
 	s.mu.Unlock()
 	s.changed()
 }
