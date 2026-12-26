@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import { languages, messagesFor } from "../i18n";
   import { layoutNames } from "../layouts";
   import { keyboardNames } from "../screens/keyboard";
@@ -54,7 +53,9 @@
     saving = true;
     do {
       changedMeanwhile = false;
-      await tick(); // the bindings run after this event
+      // Lists and checkboxes are bound to the "change" event, which follows this
+      // "input" one in the same task: a microtask, like tick(), would be too early.
+      await new Promise((done) => setTimeout(done));
       const result = await backend
         .save($state.snapshot(settings))
         .catch(() => ({ refused: "file" as const, missing: pc.missing }));
