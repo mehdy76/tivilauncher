@@ -123,4 +123,5 @@ export const simulatedTwitch: TwitchApi = {
     console.info("play", kind, id);
     if (id === "ponce") throw new Error("simulated");
   },
+  playBeside: async (login) => console.info("play beside", login),
 };

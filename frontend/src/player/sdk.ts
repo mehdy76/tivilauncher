@@ -2,13 +2,16 @@
 export interface TwitchPlayer {
   play(): void;
   pause(): void;
-  isPaused(): boolean;
   /** In seconds, as the two below: only for a video. */
   seek(position: number): void;
   getCurrentTime(): number;
+  /** Of a live stream: 0 during the advertisement before it, then Infinity. */
   getDuration(): number;
   /** "Ready" before it starts. */
   getPlayerState(): { playback: string };
+  setMuted(muted: boolean): void;
+  /** From 0 to 1. Twitch remembers it for the next times. */
+  setVolume(volume: number): void;
   addEventListener(event: string, listener: () => void): void;
 }
 

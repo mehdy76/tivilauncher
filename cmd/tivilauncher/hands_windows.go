@@ -111,7 +111,7 @@ func (h *windowHands) previewing() func([]PreviewArea) {
 		var list []apps.Preview
 		for _, a := range areas {
 			if w := h.l.apps.Window(a.ID); w != 0 {
-				list = append(list, apps.Preview{Source: w, X: a.X, Y: a.Y, Width: a.Width, Height: a.Height})
+				list = append(list, apps.Preview{Source: apps.Picture(w), X: a.X, Y: a.Y, Width: a.Width, Height: a.Height})
 			}
 		}
 		if len(list) == 0 {

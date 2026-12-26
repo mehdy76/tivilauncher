@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -9,6 +11,7 @@ import (
 
 	"tivilauncher/internal/apps"
 	"tivilauncher/internal/assistant"
+	"tivilauncher/internal/atomicfile"
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/source"
 	"tivilauncher/internal/stage"
@@ -118,8 +121,15 @@ func (l *Launcher) twitchError(what string, err error) error {
 	return err
 }
 
-// Play opens a live channel, a video or a clip in the player.
-func (l *Launcher) Play(kind, id string) error {
+// Play shows a live channel, a video or a clip in the player. One that is open goes
+// from what it plays to that by itself, for a channel to stay while the next one
+// shows its advertisement.
+func (l *Launcher) Play(kind, id string) error { return l.play(kind, id, false) }
+
+// PlayBeside adds a live channel to those that the player shows.
+func (l *Launcher) PlayBeside(login string) error { return l.play("channel", login, true) }
+
+func (l *Launcher) play(kind, id string, beside bool) error {
 	valid := map[string]func(string) bool{
 		"channel": twitch.ValidLogin, "video": twitch.ValidVideo, "clip": twitch.ValidClip,
 	}[kind]
@@ -133,23 +143,43 @@ func (l *Launcher) Play(kind, id string) error {
 	}
 	ui, chat := l.cfg.UI, l.cfg.Twitch.Chat
 	l.mu.Unlock()
-	if l.isOpen(playerID) {
-		l.arrange(func(s *stage.Stage) {
-			if s.Main() == playerID {
-				s.Leave() // for no other application to take its place
-			}
-		})
-		l.end(playerID)
-		l.arrange(func(s *stage.Stage) { s.Closed(playerID) }) // appClosed may come too late
-	}
-	l.apps.Close(playerID) // it may be closing
 	l.hush()
-	err := l.apps.Open(playerID, "--"+kind+"="+id, "--language", ui.Language, "--theme", ui.Theme,
-		"--chat="+strconv.FormatBool(chat))
+	what := "--" + kind + "=" + id
+	var err error
+	if l.isOpen(playerID) && l.apps.Window(playerID) != 0 {
+		err = l.bring(playerID, what, "--beside="+strconv.FormatBool(beside))
+	} else {
+		l.apps.Close(playerID)  // it may be closing
+		if l.isOpen(playerID) { // appClosed may come too late
+			l.arrange(func(s *stage.Stage) {
+				if s.Main() == playerID {
+					s.Leave() // for no other application to take its place
+				}
+				s.Closed(playerID)
+			})
+		}
+		err = l.apps.Open(playerID, what, "--language", ui.Language, "--theme", ui.Theme, "--chat="+strconv.FormatBool(chat))
+	}
 	if err == nil && kind == "channel" {
 		l.media.Played(assistant.Choice{Source: assistant.SourceTwitch, ID: id, Title: id, Live: true})
 	}
 	return err
+}
+
+// twitchChanged tells the page, and the player: it has no session of its own.
+func (l *Launcher) twitchChanged() {
+	l.publish()
+	lives, err := json.Marshal(twitch.Lives(l.twitch.State().Items))
+	l.livesMu.Lock()
+	defer l.livesMu.Unlock()
+	if err != nil || bytes.Equal(lives, l.lives) {
+		return
+	}
+	if err := atomicfile.Write(l.livesFile, lives); err != nil {
+		l.log.Warn("the player does not know who is live", "error", err)
+		return
+	}
+	l.lives = lives
 }
 
 // player is the state of the program that plays Twitch.

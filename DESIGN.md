@@ -37,7 +37,15 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   with a bar; what disturbs nothing is done at once and can be taken back for 6.
 - **Twitch.** A full screen that slides over any layout: 3 columns, 2 rows, moved
   by the focus and never scrolled freely. The focused channel has a frame and
-  brighter text. Nothing covers a stream while it loads.
+  brighter text. OK plays a live channel, holding OK opens its page. Nothing covers
+  a stream while it loads.
+- **Twitch player.** The video fills the screen and the menus come only when asked:
+  round buttons at the bottom, with the name of the focused one, a row of live
+  channels, or a strip to adjust the chat. A short reminder of the keys shows when a
+  stream starts. Up to four streams: small pictures, a column or a mosaic, where a
+  frame marks the one heard while menus show. The chat is over the video, on an
+  adjustable dark ground, or next to it. It hides over a stream that shows an
+  advertisement.
 - **Previews.** The focused application shows a line of its content; what does not
   fit is left out, never shrunk. Every picture with text is a `Tile`.
 - **Built-in screens.** All in `Screen`, with the same header and the same panel

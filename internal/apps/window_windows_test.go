@@ -56,3 +56,22 @@ func TestThumbnailPropertiesArePacked(t *testing.T) {
 		t.Errorf("offsets %d, %d, %d", o, v, c)
 	}
 }
+
+func TestPart(t *testing.T) {
+	// A second monitor, left of and above the first one.
+	screen := windows.Rect{Left: -1000, Top: -100, Right: 0, Bottom: 900}
+	third := 1.0 / 3
+	for _, test := range []struct {
+		x, y, width, height float64
+		want                windows.Rect
+	}{
+		{0, 0, 1, 1, screen},
+		{0, 0, third, third, windows.Rect{Left: -1000, Top: -100, Right: -667, Bottom: 233}},
+		{third, third, third, third, windows.Rect{Left: -667, Top: 233, Right: -333, Bottom: 567}},
+		{2 * third, 2 * third, third, third, windows.Rect{Left: -333, Top: 567, Right: 0, Bottom: 900}},
+	} {
+		if got := part(screen, test.x, test.y, test.width, test.height); got != test.want {
+			t.Errorf("%+v: %v", test, got)
+		}
+	}
+}

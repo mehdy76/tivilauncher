@@ -18,6 +18,8 @@ export interface GridView {
   tiles: { tile: Tile; index: number }[];
   /** -1 when the focus is elsewhere. */
   focused: number;
+  /** On the picture that has the focus: what else it does. */
+  hint?: string;
 }
 
 export interface RowView {
@@ -158,7 +160,7 @@ export function buildPages(pages: TwitchPages, hue: number, note: string, t: Mes
     const { streams, category } = page;
     const nothing = { ...text.empty.category, action: { button: t.back, label: text.goBack } };
     const message = emptyMessage(streams, nothing, t, text);
-    const grid = message ? undefined : buildGrid(streams, "wide", true, (stream) => streamTile(stream, t));
+    const grid = message ? undefined : { ...buildGrid(streams, "wide", true, (stream) => streamTile(stream, t)), hint: text.hold };
     return { key, title: cut(category.name), hue, note: said(streams), message, grid };
   }
   if (page.kind === "results") {
@@ -186,9 +188,9 @@ function tabGrid(pages: TwitchPages, t: Messages, text: TwitchTexts): GridView |
     case "channels":
       return buildGrid(pages.channels, "round", active, (channel) => channelTile(channel, channel.live?.game ?? "", t, text));
     case "live":
-      return buildGrid(pages.live, "wide", active, stream);
+      return { ...buildGrid(pages.live, "wide", active, stream), hint: text.hold };
     default:
-      return buildGrid(pages.following, "wide", active, stream);
+      return { ...buildGrid(pages.following, "wide", active, stream), hint: text.hold };
   }
 }
 

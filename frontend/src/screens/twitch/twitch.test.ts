@@ -32,6 +32,7 @@ function fake(more: Partial<TwitchApi> = {}) {
     clips: vi.fn<TwitchApi["clips"]>(async () => page([{ id: "k1", title: "K", creator: "x", thumbnail: "", created: 0, seconds: 9, views: 2 }])),
     say: vi.fn<TwitchApi["say"]>(async () => ""),
     play: vi.fn<TwitchApi["play"]>(async () => {}),
+    playBeside: vi.fn<TwitchApi["playBeside"]>(async () => {}),
     ...more,
   };
 }
@@ -39,17 +40,24 @@ function fake(more: Partial<TwitchApi> = {}) {
 const keys: Record<string, [string, Direction?]> = {
   l: ["ArrowLeft", "left"], r: ["ArrowRight", "right"], u: ["ArrowUp", "up"], d: ["ArrowDown", "down"], o: ["Enter"], b: ["Escape"],
 };
+/** Whether the player is open. */
+let playing = false;
 const settle = () => new Promise((done) => setTimeout(done));
 
 function start(more: Partial<TwitchApi> = {}, following = range(1, 8)) {
   const api = fake(more);
   const home = vi.fn();
   const signIn = vi.fn();
-  const pages = new TwitchPages({ api, home, signIn, keyboard: () => "azerty", dictate: (write) => write("salut") });
+  const pages = new TwitchPages({ api, playing: () => playing, home, signIn, keyboard: () => "azerty", dictate: (write) => write("salut") });
   pages.follow(following);
   pages.reset();
   const press = async (letters: string, repeat = false) => {
     for (const letter of letters) {
+      if (letter === "h") {
+        pages.hold();
+        await settle();
+        continue;
+      }
       const [key, direction] = keys[letter]!;
       pages.press({ key, repeat }, direction);
       await settle();
@@ -66,13 +74,31 @@ function later<T>() {
 }
 
 describe("navigation", () => {
-  test("a stream is OK, OK away, before anything has loaded", () => {
-    const { api, pages } = start({ channel: () => new Promise(() => {}) });
+  test("OK plays a stream, OK held opens its page, before anything has loaded", () => {
+    const { api, pages, view } = start({ channel: () => new Promise(() => {}) });
+    expect(view().grid!.hint).toBeTruthy();
     pages.press({ key: "Enter", repeat: false });
     pages.press({ key: "Enter", repeat: true }); // still held
-    expect(api.play).not.toHaveBeenCalled();
+    expect(api.play).toHaveBeenCalledExactlyOnceWith("channel", "c1");
+    expect(pages.page).toBeUndefined();
+    pages.hold();
+    pages.hold(); // told twice
+    expect(pages.stack.map(({ kind }) => kind)).toEqual(["channel"]);
     pages.press({ key: "Enter", repeat: false });
-    expect(api.play).toHaveBeenCalledWith("channel", "c1");
+    expect(api.play).toHaveBeenCalledTimes(2);
+  });
+
+  test("adds a stream to the one that plays, if there is one", async () => {
+    const { api, pages, press, view } = start();
+    await press("h");
+    expect(view().channel!.actions.map(({ id }) => id)).not.toContain("beside");
+    await press("b");
+    playing = true;
+    await press("hro");
+    playing = false;
+    expect(api.playBeside).toHaveBeenCalledWith("c1");
+    expect(api.play).not.toHaveBeenCalled();
+    expect(pages.page?.kind).toBe("channel");
   });
 
   test("goes through the tabs, and asks only for the one shown", async () => {
@@ -98,7 +124,7 @@ describe("navigation", () => {
 
   test("Back pops a page, then leaves, and holding it does not", async () => {
     const { home, pages, press } = start();
-    await press("oro");
+    await press("hro");
     expect(pages.page?.kind).toBe("chat");
     await press("b");
     await press("b", true);
@@ -112,7 +138,7 @@ describe("navigation", () => {
 
   test("goes from a channel to its category, videos and clips", async () => {
     const { api, pages, press } = start();
-    await press("o");
+    await press("h");
     await press("do");
     expect(api.play).toHaveBeenLastCalledWith("video", "v1");
     await press("do");
@@ -124,7 +150,7 @@ describe("navigation", () => {
 
   test("skips an empty row", async () => {
     const { api, press } = start({ videos: async () => page([]) });
-    await press("odo");
+    await press("hdo");
     expect(api.play).toHaveBeenCalledWith("clip", "k1");
     await press("uo");
     expect(api.play).toHaveBeenLastCalledWith("channel", "c1");
@@ -133,7 +159,7 @@ describe("navigation", () => {
   test("the mouse points at tabs, tiles and actions", async () => {
     const { api, pages, press } = start();
     pages.point(3, 0);
-    await press("o");
+    await press("h");
     expect(api.channel).toHaveBeenCalledWith("c4");
     pages.point(1, 0);
     await press("o");
@@ -150,7 +176,7 @@ describe("navigation", () => {
 
   test("says when playing fails, until the next press", async () => {
     const { view, press } = start({ play: () => Promise.reject(new Error()) });
-    await press("oo");
+    await press("o");
     expect(view().note).toBe(twitchLanguages["fr"]!.playFailed);
     await press("r");
     expect(view().note).toBe("");
@@ -252,8 +278,8 @@ describe("lists", () => {
     expect(pages.tab).toBe("following");
     expect(pages.live.items).toHaveLength(0);
     expect(answers).toHaveLength(1);
-    await press("ob");
-    await press("ro");
+    await press("hb");
+    await press("rh");
     details.answers[0]!.resolve(channel("c1", { title: "Late" }));
     await settle();
     expect(view().title).toBe("C2");
@@ -275,7 +301,7 @@ describe("channel", () => {
   test("a failure leaves what is known, and can be retried", async () => {
     const answer = vi.fn<TwitchApi["channel"]>().mockRejectedValueOnce(new Error()).mockResolvedValue(channel("c1", { description: "Hello" }));
     const { view, press } = start({ channel: answer });
-    await press("o");
+    await press("h");
     expect(view().note).toBeTruthy();
     expect(view().channel!.actions.map(({ id }) => id)).toEqual(["watch", "chat", "category", "retry"]);
     await press("rrro");
@@ -284,7 +310,7 @@ describe("channel", () => {
 
   test("the focus does not leave a stream that a list says is over", async () => {
     const { api, press, view } = start({ channel: async (login) => channel(login, { live: null }) });
-    await press("oo");
+    await press("ho");
     expect(view().channel!.actions[0]!.id).toBe("watch");
     expect(api.play).toHaveBeenCalledWith("channel", "c1");
   });
@@ -345,7 +371,7 @@ describe("search", () => {
 describe("chat", () => {
   async function chatting(say: TwitchApi["say"]) {
     const all = start({ say: vi.fn(say) });
-    await all.press("oro");
+    await all.press("hro");
     const typing = (language = "fr") => buildTyping(all.pages, 0, languages[language]!, twitchTextsFor(language));
     return { ...all, typing, chat: all.pages.page as ChatPage };
   }

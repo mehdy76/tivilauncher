@@ -1,0 +1,198 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { ask, onWord, reload, tell } from "./link";
+  import { loadSdk, type TwitchPlayer } from "./sdk";
+  import type { Command, Kind, Status } from "./session.svelte";
+
+  // One stream, alone in its window: Twitch stops a player that anything of its page
+  // covers. What the user sees above comes from another window, see Overlay.svelte.
+  let { id, kind, value, silent, starting }: {
+    id: number;
+    kind: Kind;
+    value: string;
+    /** For development. */
+    silent: boolean;
+    starting: string;
+  } = $props();
+
+  const startTimeout = 20_000;
+  // With an advertisement to show first, Twitch often waits for a click on its play
+  // button. It ignores play(), and says that it is not paused.
+  const waitCheck = 1_000;
+  const maxClicks = 3;
+  const statusCheck = 300;
+  /** The longest advertisements last 3 minutes. After that, the sign no longer holds. */
+  const longestAd = 200_000;
+  const soundWait = 1_000;
+  const volume = 0.5; // what Twitch starts with
+  const lowVolume = 0.08;
+
+  let status = $state<Status>("opening");
+  let player: TwitchPlayer | undefined;
+  let sound = { muted: false, low: false };
+  let soundKnown: () => void;
+  const soundAsked = new Promise<void>((resolve) => (soundKnown = resolve));
+  let adSince = 0;
+  let waited = 0;
+  let clicks = 0;
+
+  onMount(() => {
+    onWord((word) => {
+      if (word.from === "overlay" && word.id === id) obey(word.command);
+    });
+    // Were a frame from Twitch to take the focus, the remote would stop working.
+    const refocus = () => setTimeout(() => ask("/focus"));
+    window.addEventListener("blur", refocus);
+    window.addEventListener("focus", refocus);
+    tell({ from: "stream", id, status });
+    if (kind === "clip") {
+      // A frame of its own: there is nothing to start or to follow.
+      become("playing");
+      return;
+    }
+    const late = setTimeout(() => {
+      if (status === "opening" || status === "loading") become("blocked");
+    }, startTimeout);
+    const waiting = setInterval(checkWaiting, waitCheck);
+    const checking = setInterval(check, statusCheck);
+    void start();
+    return () => {
+      clearTimeout(late);
+      clearInterval(waiting);
+      clearInterval(checking);
+    };
+  });
+
+  function become(next: Status): void {
+    if (status === next) return;
+    status = next;
+    tell({ from: "stream", id, status });
+  }
+
+  /** The window may show seconds after its page has loaded. */
+  function visible(): Promise<void> {
+    return new Promise((resolve) => {
+      const look = () => {
+        if (document.visibilityState !== "visible") return;
+        document.removeEventListener("visibilitychange", look);
+        resolve();
+      };
+      document.addEventListener("visibilitychange", look);
+      look();
+    });
+  }
+
+  async function start(): Promise<void> {
+    try {
+      const [sdk] = await Promise.all([loadSdk(), Promise.race([soundAsked, new Promise((done) => setTimeout(done, soundWait))])]);
+      await visible(); // Twitch never starts a video in a hidden page
+      become("loading");
+      player = new sdk.Player("player", {
+        ...(kind === "video" ? { video: `v${value}` } : { channel: value }),
+        width: "100%",
+        height: "100%",
+        parent: ["localhost"],
+        autoplay: true,
+        muted: silent || sound.muted,
+        controls: false,
+      });
+      player.addEventListener("ready", applySound);
+      player.addEventListener("playing", playing);
+      player.addEventListener("pause", () => {
+        if (status === "playing" || status === "ad") become("paused");
+      });
+      player.addEventListener("ended", () => become("ended"));
+      player.addEventListener("offline", () => become("ended"));
+      player.addEventListener("playbackBlocked", () => become("blocked"));
+    } catch {
+      become("blocked");
+    }
+  }
+
+  function playing(): void {
+    adSince ||= performance.now();
+    become(inAd() ? "ad" : "playing");
+    applySound();
+  }
+
+  /** Twitch does not tell, but gives a live stream no length until it really starts. */
+  function inAd(): boolean {
+    return kind === "channel" && player?.getDuration() === 0 && performance.now() - adSince < longestAd;
+  }
+
+  function check(): void {
+    if (status === "ad" && !inAd()) {
+      become("playing");
+      applySound();
+    }
+    if (kind === "video" && player && (status === "playing" || status === "paused")) {
+      tell({ from: "stream", id, position: player.getCurrentTime(), duration: player.getDuration() });
+    }
+  }
+
+  function applySound(): void {
+    player?.setMuted(silent || sound.muted);
+    player?.setVolume(status === "ad" && sound.low ? lowVolume : volume);
+  }
+
+  function obey(command: Command): void {
+    if (command.do === "sound") {
+      sound = command;
+      soundKnown();
+      applySound();
+    } else if (command.do === "retry") reload();
+    else if (command.do === "pause") player?.pause();
+    else if (command.do === "play") player?.play();
+    else if (command.do === "seek") player?.seek(command.to);
+  }
+
+  function checkWaiting(): void {
+    const waiting = status === "loading" && player?.getPlayerState().playback === "Ready";
+    waited = waiting ? waited + 1 : 0;
+    // Not at the first sight: it may be about to start.
+    if (waited < 2 || clicks >= maxClicks) return;
+    waited = 0;
+    clicks++;
+    ask(`/click?id=${id}&x=0.5&y=0.5`);
+  }
+</script>
+
+{#if kind === "clip"}
+  <iframe
+    title="Twitch"
+    tabindex="-1"
+    allow="autoplay"
+    src="https://clips.twitch.tv/embed?clip={encodeURIComponent(value)}&parent=localhost&autoplay=true&muted={silent}"
+  ></iframe>
+{:else}
+  <div id="player"></div>
+{/if}
+{#if status === "opening"}<p>{starting}</p>{/if}
+
+<style>
+  div,
+  iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  #player :global(iframe) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  p {
+    position: absolute;
+    left: calc(96 * var(--u));
+    bottom: calc(54 * var(--u));
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: calc(32 * var(--u));
+  }
+</style>

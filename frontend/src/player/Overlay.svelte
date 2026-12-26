@@ -1,0 +1,584 @@
+<script lang="ts">
+  import { onMount, untrack } from "svelte";
+  import ActionHint from "../ActionHint.svelte";
+  import AlertIcon from "../AlertIcon.svelte";
+  import type { Messages } from "../i18n";
+  import Tile from "../Tile.svelte";
+  import type { Hint } from "../types";
+  import Chat from "./Chat.svelte";
+  import { followChat, type ChatMessage } from "./irc";
+  import type { Link } from "./link";
+  import { Session, tuneSteps, type BarAction, type Choice, type Kind } from "./session.svelte";
+  import { readSettings } from "./settings";
+  import { wordsFor } from "./words";
+
+  // Everything above the streams: the chat, the buttons and the messages.
+  let { kind, value, chat, t, link, settings, follow = followChat }: {
+    kind: Kind;
+    value: string;
+    chat: boolean;
+    t: Messages;
+    link: Link;
+    /** As they were saved. */
+    settings: unknown;
+    follow?: typeof followChat;
+  } = $props();
+
+  const words = $derived(wordsFor(t.locale));
+  const shownTiles = 4;
+  const refreshLives = 60_000;
+
+  // Only the first values matter: the remote changes them afterwards.
+  // svelte-ignore state_referenced_locally
+  const session = new Session({
+    settings: readSettings(settings),
+    chat,
+    tell: (id, command) => link.tell(id, command),
+    save: (changed) => link.save(changed),
+    refresh: () => void refresh(),
+    close: () => link.close(),
+  });
+
+  let messages = $state.raw<ChatMessage[]>([]);
+  let connected = $state(false);
+  let pointing: ReturnType<typeof setTimeout> | undefined;
+
+  const main = $derived(session.current);
+  const live = $derived(session.lives.find(({ login }) => login === main?.value));
+  const chatLogin = $derived(session.chatShown && main?.kind === "channel" ? main.value : "");
+
+  async function refresh(): Promise<void> {
+    try {
+      session.lives = (await link.state()).lives;
+    } catch {
+      // The list only gets older.
+    }
+  }
+
+  onMount(() => {
+    session.obey({ kind, value, beside: false });
+    link.onWord((word) => {
+      if (word.from === "host") session.press(word.key, word.repeat);
+      if (word.from !== "stream") return;
+      const { from: _, id, ...news } = word;
+      if (news.status === "opening") sayLoudness(id);
+      session.report(id, news);
+    });
+    link.onOrder((order) => {
+      void refresh();
+      session.obey(order);
+    });
+    void refresh();
+    const timer = setInterval(() => void refresh(), refreshLives);
+    return () => clearInterval(timer);
+  });
+
+  function sayLoudness(id: number): void {
+    const { ads } = session.settings;
+    const heard = id === session.main;
+    const muted = !heard || (ads === "off" && session.current?.status === "ad");
+    link.tell(id, { do: "sound", muted, low: ads === "low" });
+  }
+
+  const loudness = $derived([session.main, main?.status === "ad", session.settings.ads].join());
+  $effect(() => {
+    void loudness;
+    untrack(() => session.streams.forEach(({ id }) => sayLoudness(id)));
+  });
+
+  const parts = $derived.by(() => {
+    const { places } = session;
+    // The main one first: it goes below the others.
+    return session.streams
+      .toSorted((a, b) => Number(b.id === session.main) - Number(a.id === session.main) || a.id - b.id)
+      .map(({ id, kind, value }) => ({ id, kind, value, ...places.get(id)! }));
+  });
+  const arranged = $derived(JSON.stringify(parts));
+  $effect(() => {
+    void arranged;
+    untrack(() => parts.length > 0 && link.arrange(parts));
+  });
+
+  $effect(() => {
+    messages = [];
+    connected = false;
+    if (chatLogin) {
+      return follow(chatLogin, (list, online) => {
+        messages = list;
+        connected = online;
+      });
+    }
+  });
+
+  // Stroked on a 24 x 24 grid.
+  const icons: Record<BarAction | "play", string> = {
+    pause: "M8.5 5v14 M15.5 5v14",
+    play: "M8 5.5v13l10.5-6.5Z",
+    lives: "M3 5h18v14H3Z M12 9v6 M9 12h6",
+    next: "M4 8h13 M13.5 4.5 17 8l-3.5 3.5 M20 16H7 M10.5 12.5 7 16l3.5 3.5",
+    layout: "M3 5h18v14H3Z M14 5v14 M14 12h7",
+    corner: "M3 5h18v14H3Z M13 12.5h5v3.5h-5Z M7 9h3 M7 9v3",
+    chat: "M4 5h16v11H11l-4.5 3.5V16H4Z",
+    tune: "M4 7h9 M19 7h1 M4 17h1 M11 17h9 M16 4.5v5 M8 14.5v5",
+    ads: "M4 10v4h3l8 4.5v-13L7 10Z M18.5 9.5a4 4 0 0 1 0 5",
+    close: "M6 6l12 12 M18 6 6 18",
+  };
+
+  const stopped = $derived(main?.status === "paused");
+  const barIcon = (action: BarAction): string => icons[action === "pause" && stopped ? "play" : action];
+
+  function barLabel(action: BarAction): string {
+    const { layout, chat, ads } = session.settings;
+    if (action === "pause" && stopped) return t.resume;
+    const state = {
+      layout: words.layouts[layout],
+      chat: words.chat[session.chatShown ? chat.mode : "off"],
+      ads: words.ads[ads],
+    }[action as string];
+    return state ? `${words.bar[action]} : ${state}` : words.bar[action];
+  }
+
+  const compact = (n: number): string => new Intl.NumberFormat(t.locale, { notation: "compact", maximumFractionDigits: 1 }).format(n);
+  const facts = $derived(live ? [live.game, t.twitch.viewers(live.viewers, compact(live.viewers))].filter(Boolean).join(" · ") : "");
+
+  const shift = $derived(Math.max(0, Math.min(session.focus.lives, session.choices.length - shownTiles)));
+  const tile = ({ login, live, stream }: Choice) => ({
+    id: login,
+    name: live?.name ?? login,
+    title: live?.title ?? "",
+    details: stream ? words.onScreen : live ? `${compact(live.viewers)} · ${live.game}` : "",
+    image: live?.thumbnail ?? "",
+    progress: 0,
+  });
+
+  const message = $derived.by((): { title: string; hints: Hint[] } | undefined => {
+    if (!main || session.panel) return undefined;
+    const back = { button: t.back, label: main.kind === "channel" ? t.twitch.live : words.close };
+    if (main.status === "paused") return { title: t.twitch.paused, hints: [{ button: t.ok, label: t.resume }, back] };
+    if (main.status === "blocked") return { title: t.twitch.blocked, hints: [{ button: t.ok, label: t.retry }, back] };
+    if (main.status !== "ended") return undefined;
+    if (main.kind === "channel") return { title: t.twitch.ended, hints: [{ button: t.ok, label: words.others }, back] };
+    return { title: words.videoEnded, hints: [back] };
+  });
+  const timed = $derived(main?.kind === "video" && main.duration > 0 && (session.seeking || (stopped && !session.panel)));
+  const tuningLow = $derived((session.chat?.y ?? 0) + (session.chat?.height ?? 0) / 2 > 0.5);
+
+  const time = (seconds: number): string => {
+    const s = Math.floor(seconds);
+    const two = (n: number) => String(n).padStart(2, "0");
+    return `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+  };
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (session.press(event.key, event.repeat)) event.preventDefault();
+  }
+
+  function onclick(event: MouseEvent): void {
+    const place = (event.target as Element).closest<HTMLElement>("[data-i]");
+    if (place) {
+      session.point(Number(place.dataset["i"]));
+      session.press("Enter", false);
+    } else if (session.panel) session.press("Escape", false);
+    else session.press("Enter", false);
+  }
+
+  function oncontextmenu(event: MouseEvent): void {
+    event.preventDefault();
+    session.press("Escape", false);
+  }
+
+  function onpointermove(): void {
+    document.documentElement.classList.add("pointing");
+    clearTimeout(pointing);
+    pointing = setTimeout(() => document.documentElement.classList.remove("pointing"), 3000);
+  }
+
+  function onresize(): void {
+    // Hidden while the launcher makes the player a small picture.
+    if (innerWidth > 0) session.screen = { width: innerWidth, height: innerHeight };
+  }
+  onresize();
+</script>
+
+<svelte:window {onkeydown} {onclick} {oncontextmenu} {onpointermove} {onresize} />
+
+{#if session.chat}
+  <Chat
+    {messages}
+    note={connected ? "" : words.connecting}
+    rect={session.chat}
+    text={session.settings.chat.text}
+    ground={session.settings.chat.ground}
+    over={session.settings.chat.mode === "over"}
+    tuning={session.panel === "tune"}
+  />
+{/if}
+
+{#if session.streams.length > 1 && session.settings.layout === "grid" && (session.panel || session.welcome)}
+  {const heard = $derived(session.places.get(session.main)!)}
+  <div class="heard" style:left="{heard.x * 100}%" style:top="{heard.y * 100}%" style:width="{heard.width * 100}%" style:height="{heard.height * 100}%"></div>
+{/if}
+
+{#if session.notice}
+  <p class="notice" role="status">
+    {#if session.notice.what !== "coming"}<AlertIcon />{/if}{words.notices[session.notice.what](session.notice.name)}
+  </p>
+{/if}
+
+{#if message || timed}
+  <section class="message">
+    <h1>{message?.title ?? ""}</h1>
+    {#if timed}<ActionHint action={{ button: "◀ ▶", label: "30 s" }} />{/if}
+    {#each message?.hints ?? [] as hint (hint.button)}<ActionHint action={hint} />{/each}
+    {#if timed && main}
+      <div class="times">
+        <span>{time(main.position)}</span>
+        <progress max={main.duration} value={main.position}></progress>
+        <span>{time(main.duration)}</span>
+      </div>
+    {/if}
+  </section>
+{:else if session.welcome && !session.panel && main?.kind === "channel"}
+  <section class="message">
+    <div class={["who", { alone: session.streams.length > 1 }]}>
+      <h2>{session.nameOf(main)}</h2>
+      {#if facts}<p>{facts}</p>{/if}
+    </div>
+    <ActionHint action={{ button: t.ok, label: words.controls }} />
+    <ActionHint action={{ button: words.up, label: words.others }} />
+    {#if session.streams.length > 1}<ActionHint action={{ button: words.left, label: words.switch }} />{/if}
+    <ActionHint action={{ button: t.twitch.right, label: t.twitch.chat }} />
+  </section>
+{/if}
+
+{#if session.panel === "bar"}
+  <section class="bar">
+    <div class="who">
+      <h2>{session.nameOf(main)}</h2>
+      <p>{[facts, live?.title].filter(Boolean).join(" · ")}</p>
+    </div>
+    <ul>
+      {#each session.bar as action, i (action)}
+        {const focused = $derived(i === Math.min(session.focus.bar, session.bar.length - 1))}
+        <li class={{ focused }} aria-current={focused} data-i={i}>
+          <span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={barIcon(action)} /></svg></span>
+          <span class="label">{barLabel(action)}</span>
+        </li>
+      {/each}
+    </ul>
+  </section>
+{:else if session.panel === "lives" || session.panel === "choice"}
+  <section class="lives">
+    <h2>{words.lives}</h2>
+    <ol style:--shift={shift}>
+      {#each session.choices as choice, i (choice.login)}
+        {const focused = $derived(i === Math.min(session.focus.lives, session.choices.length - 1))}
+        <li class={{ aside: session.panel === "choice" && !focused }} aria-current={focused} data-i={session.panel === "lives" ? i : undefined}>
+          <Tile tile={tile(choice)} {focused} />
+        </li>
+      {/each}
+    </ol>
+    <div class="offers">
+      {#if session.panel === "choice"}
+        {#each session.offers as offer, i (offer)}
+          <span class={{ focused: i === session.focus.choice }} aria-current={i === session.focus.choice} data-i={i}>{words.offers[offer]}</span>
+        {/each}
+      {:else if session.choices.every(({ stream }) => stream)}
+        <p><strong>{words.nobody}</strong> {words.elsewhere}</p>
+      {:else}
+        <ActionHint action={{ button: t.ok, label: words.choose }} />
+        <ActionHint action={{ button: t.back, label: words.close }} />
+      {/if}
+    </div>
+  </section>
+{:else if session.panel === "tune"}
+  <section class={["tune", { top: tuningLow }]}>
+    <ol>
+      {#each tuneSteps as step (step)}
+        <li class={{ focused: step === session.tuning }} aria-current={step === session.tuning}>{words.tune[step]}</li>
+      {/each}
+    </ol>
+    <ActionHint action={{ button: "◀ ▲ ▼ ▶", label: words.tuneKeys[session.tuning] }} />
+    <ActionHint action={{ button: t.ok, label: session.tuning === tuneSteps.at(-1) ? words.done : words.next }} />
+  </section>
+{/if}
+
+<style>
+  :global(html.overlay),
+  :global(html.overlay body) {
+    background: transparent;
+  }
+
+  section,
+  .notice,
+  .heard {
+    position: absolute;
+    z-index: 2;
+    color: var(--ink);
+    animation: enter 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(calc(40 * var(--u)));
+    }
+  }
+
+  .heard {
+    z-index: 1;
+    box-sizing: border-box;
+    border: calc(7 * var(--u)) solid var(--ink);
+    pointer-events: none;
+    animation: none;
+  }
+
+  h1,
+  h2,
+  p,
+  ul,
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .notice {
+    top: calc(54 * var(--u));
+    left: calc(96 * var(--u));
+    display: flex;
+    align-items: center;
+    gap: calc(18 * var(--u));
+    padding: calc(20 * var(--u)) calc(36 * var(--u));
+    border-radius: calc(999 * var(--u));
+    background: color-mix(in oklch, var(--ground) 92%, transparent);
+    font-size: calc(32 * var(--u));
+    font-weight: 600;
+  }
+
+  .message,
+  .bar {
+    inset: auto 0 0;
+    background: linear-gradient(transparent, oklch(0 0 0 / 0.85) 60%);
+  }
+
+  .message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(36 * var(--u)) calc(56 * var(--u));
+    padding: calc(140 * var(--u)) calc(96 * var(--u)) calc(64 * var(--u));
+  }
+
+  h1 {
+    margin-right: auto;
+    font-size: calc(56 * var(--u));
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  h2 {
+    font-size: calc(48 * var(--u));
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .who {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* The hints need the whole width. */
+  .alone {
+    flex-basis: 100%;
+  }
+
+  .who p {
+    overflow: hidden;
+    color: var(--ink-soft);
+    font-size: calc(30 * var(--u));
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .times {
+    display: flex;
+    flex-basis: 100%;
+    align-items: center;
+    gap: calc(32 * var(--u));
+    font-size: calc(32 * var(--u));
+    font-variant-numeric: tabular-nums;
+  }
+
+  progress {
+    flex: 1;
+    height: calc(12 * var(--u));
+    appearance: none;
+    border: 0;
+    border-radius: calc(999 * var(--u));
+    overflow: hidden;
+    background: oklch(1 0 0 / 0.25);
+  }
+
+  progress::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  progress::-webkit-progress-value {
+    background: var(--key);
+  }
+
+  .bar {
+    padding: calc(160 * var(--u)) calc(96 * var(--u)) calc(116 * var(--u));
+  }
+
+  .bar ul {
+    display: flex;
+    gap: calc(32 * var(--u));
+    margin-top: calc(32 * var(--u));
+  }
+
+  .bar li {
+    position: relative;
+  }
+
+  .disc {
+    display: grid;
+    place-items: center;
+    width: calc(104 * var(--u));
+    height: calc(104 * var(--u));
+    border-radius: 50%;
+    background: oklch(1 0 0 / 0.14);
+    transition: transform var(--move, 200ms);
+  }
+
+  .bar .focused .disc {
+    background: var(--key);
+    color: var(--key-ink);
+    box-shadow: var(--focus-shadow);
+    transform: scale(1.1);
+  }
+
+  svg {
+    width: calc(48 * var(--u));
+    height: calc(48 * var(--u));
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Only of the focused button: it says what the icon does not. */
+  .label {
+    position: absolute;
+    top: calc(122 * var(--u));
+    left: 0;
+    font-size: calc(32 * var(--u));
+    font-weight: 600;
+    white-space: nowrap;
+    visibility: hidden;
+  }
+
+  .focused .label {
+    visibility: visible;
+  }
+
+  .lives {
+    inset: auto 0 0;
+    padding: calc(40 * var(--u)) calc(96 * var(--u)) calc(54 * var(--u));
+    overflow: hidden;
+    background: color-mix(in oklch, var(--ground) 94%, transparent);
+  }
+
+  .lives h2 {
+    font-size: calc(40 * var(--u));
+  }
+
+  .lives ol {
+    display: flex;
+    gap: calc(42 * var(--u));
+    margin-top: calc(32 * var(--u));
+    transform: translateX(calc(var(--shift) * -442 * var(--u)));
+    transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .lives li {
+    flex: none;
+    width: calc(400 * var(--u));
+    --hue: 325;
+    transition: opacity 200ms;
+  }
+
+  .aside {
+    opacity: 0.35;
+  }
+
+  .offers {
+    display: flex;
+    align-items: center;
+    gap: calc(28 * var(--u));
+    height: calc(84 * var(--u));
+    margin-top: calc(28 * var(--u));
+    font-size: calc(32 * var(--u));
+  }
+
+  .offers p {
+    color: var(--ink-soft);
+  }
+
+  .offers > span[data-i] {
+    padding: 0 calc(40 * var(--u));
+    border-radius: calc(20 * var(--u));
+    background: oklch(1 0 0 / 0.09);
+    color: var(--ink-soft);
+    font-size: calc(36 * var(--u));
+    font-weight: 600;
+    line-height: calc(84 * var(--u));
+    white-space: nowrap;
+  }
+
+  .offers > span.focused {
+    background: var(--key);
+    color: var(--key-ink);
+    font-weight: 700;
+  }
+
+  .tune {
+    right: calc(96 * var(--u));
+    bottom: calc(54 * var(--u));
+    left: calc(96 * var(--u));
+    display: flex;
+    align-items: center;
+    gap: calc(56 * var(--u));
+    padding: calc(24 * var(--u)) calc(36 * var(--u));
+    border-radius: calc(36 * var(--u));
+    background: color-mix(in oklch, var(--ground) 94%, transparent);
+  }
+
+  .tune.top {
+    top: calc(54 * var(--u));
+    bottom: auto;
+  }
+
+  .tune ol {
+    display: flex;
+    gap: calc(12 * var(--u));
+    margin-right: auto;
+  }
+
+  .tune li {
+    padding: calc(14 * var(--u)) calc(30 * var(--u));
+    border-radius: calc(20 * var(--u));
+    color: var(--ink-soft);
+    font-size: calc(34 * var(--u));
+    font-weight: 600;
+  }
+
+  .tune .focused {
+    background: var(--key);
+    color: var(--key-ink);
+  }
+</style>

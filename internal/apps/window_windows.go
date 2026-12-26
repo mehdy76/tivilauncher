@@ -2,6 +2,7 @@ package apps
 
 import (
 	"fmt"
+	"math"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -24,7 +25,10 @@ const (
 	swpAsync         = 0x4000
 
 	swShowNoActivate = 4
+	swShowNA         = 8
+	swHide           = 0
 
+	gwlOwner   = ^uintptr(7)  // -8, GWLP_HWNDPARENT
 	gwlStyle   = ^uintptr(15) // -16
 	gwlExStyle = ^uintptr(19) // -20
 
@@ -48,7 +52,13 @@ var (
 	procIsHung            = user32.NewProc("IsHungAppWindow")
 	procGetWindowLong     = user32.NewProc("GetWindowLongPtrW")
 	procSetWindowLong     = user32.NewProc("SetWindowLongPtrW")
+	procSetProp           = user32.NewProc("SetPropW")
+	procGetProp           = user32.NewProc("GetPropW")
+	procIsWindow          = user32.NewProc("IsWindow")
 )
+
+// pictureProperty is where a window names the one that shows what it plays.
+var pictureProperty = windows.StringToUTF16Ptr("TiviLauncher.Picture")
 
 // screenOf returns the rectangle of the monitor that shows most of a window.
 func screenOf(handle uintptr) (windows.Rect, error) {
@@ -199,4 +209,69 @@ func Under(handle, other uintptr) error {
 // OnTop puts a window above everything, without the focus.
 func OnTop(handle uintptr) error {
 	return setPos(handle, hwndTopmost, windows.Rect{}, swpNoMove|swpNoSize|swpNoActivate)
+}
+
+// Attach makes a window of this program part of another one, its owner: it stays
+// above it, moves up and down with it, and is no application of its own.
+func Attach(handle, owner uintptr) error {
+	style, _, _ := procGetWindowLong.Call(handle, gwlStyle)
+	extended, _, _ := procGetWindowLong.Call(handle, gwlExStyle)
+	_, _, _ = procSetWindowLong.Call(handle, gwlStyle, wsPopup|wsClipSiblings|style&wsVisible)
+	_, _, _ = procSetWindowLong.Call(handle, gwlExStyle, extended&^(wsExTaskbar|wsExFrames)|wsExToolWindow)
+	_, _, _ = procSetWindowLong.Call(handle, gwlOwner, owner)
+	return setPos(handle, hwndTop, windows.Rect{}, swpNoMove|swpNoSize|swpNoActivate|swpFrameChanged)
+}
+
+// Lay moves a window, without the focus, to a part of the rectangle of another one
+// given as fractions, and right below a third one, 0 to leave its height as it is.
+func Lay(handle, in, under uintptr, x, y, width, height float64) error {
+	var r windows.Rect
+	if ok, _, err := procGetWindowRect.Call(in, uintptr(unsafe.Pointer(&r))); ok == 0 {
+		return fmt.Errorf("GetWindowRect: %w", err)
+	}
+	flags := uintptr(swpNoActivate)
+	if under == 0 {
+		flags |= swpNoZOrder
+	}
+	return setPos(handle, under, part(r, x, y, width, height), flags)
+}
+
+// part rounds edges rather than sizes: neighbours touch.
+func part(r windows.Rect, x, y, width, height float64) windows.Rect {
+	w, h := float64(r.Right-r.Left), float64(r.Bottom-r.Top)
+	at := func(from int32, v float64) int32 { return from + int32(math.Round(v)) }
+	return windows.Rect{Left: at(r.Left, x*w), Top: at(r.Top, y*h), Right: at(r.Left, (x+width)*w), Bottom: at(r.Top, (y+height)*h)}
+}
+
+// Small reports whether a window is the small picture in a corner of its screen.
+func Small(handle uintptr) bool {
+	screen, err := screenOf(handle)
+	var r windows.Rect
+	ok, _, _ := procGetWindowRect.Call(handle, uintptr(unsafe.Pointer(&r)))
+	return err == nil && ok != 0 && (r.Right-r.Left)*2 < screen.Right-screen.Left
+}
+
+// SetPicture names the window that shows what a window plays, for Picture.
+func SetPicture(handle, picture uintptr) {
+	_, _, _ = procSetProp.Call(handle, uintptr(unsafe.Pointer(pictureProperty)), picture)
+}
+
+// Picture returns the window to draw as the live picture of another one: itself,
+// unless its program plays in a window attached to it.
+func Picture(handle uintptr) uintptr {
+	picture, _, _ := procGetProp.Call(handle, uintptr(unsafe.Pointer(pictureProperty)))
+	if exists, _, _ := procIsWindow.Call(picture); exists == 0 {
+		return handle
+	}
+	return picture
+}
+
+// Hide hides a window of this program without telling its page, which goes on drawing.
+func Hide(handle uintptr) {
+	_, _, _ = procShowWindow.Call(handle, swHide)
+}
+
+// ShowBehind shows a hidden window without the focus, at the height it had.
+func ShowBehind(handle uintptr) {
+	_, _, _ = procShowWindow.Call(handle, swShowNA)
 }

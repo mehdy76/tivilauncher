@@ -191,6 +191,10 @@ type Launcher struct {
 	spoken     *phone.Microphone  // the next one to listen to, instead of the usual ones
 	line       phone.Line         // that the page has to fill
 	multi      multitask
+
+	livesMu   sync.Mutex // not with mu
+	livesFile string     // for the player of Twitch
+	lives     []byte     // as last written
 }
 
 // playerID is an application that the home screen does not list. The player is a
@@ -234,8 +238,9 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	if clientID == "" {
 		clientID = twitch.BuiltInClientID
 	}
+	l.livesFile = filepath.Join(at.data, twitch.LivesFile)
 	l.twitch = twitch.New(clientID, secret.File(filepath.Join(at.data, "twitch.token")),
-		log.With("source", "twitch"), l.publish)
+		log.With("source", "twitch"), l.twitchChanged)
 	l.weather = weather.New(log.With("source", "weather"), l.publish)
 	l.newAssistant(at.data)
 	l.newVoice(at.data)

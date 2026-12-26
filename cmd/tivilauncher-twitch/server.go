@@ -3,73 +3,151 @@ package main
 import (
 	"crypto/rand"
 	"crypto/subtle"
+	"encoding/json"
 	"errors"
-	"io/fs"
+	"flag"
+	"io"
+	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"time"
 
+	"tivilauncher/internal/atomicfile"
 	"tivilauncher/internal/twitch"
 )
 
-// media checks what the command line asks to play, exactly one thing, and returns
-// it for the query of the page.
-func media(channel, video, clip string) (url.Values, error) {
-	page := url.Values{}
-	for _, m := range []struct {
-		name, value string
-		valid       func(string) bool
-	}{
-		{"channel", channel, twitch.ValidLogin},
-		{"video", video, twitch.ValidVideo},
-		{"clip", clip, twitch.ValidClip},
-	} {
-		if m.value == "" {
+const (
+	// maxStreams is how many play at once. It is also in frontend/src/player/session.svelte.ts.
+	maxStreams = 4
+	maxBody    = 1 << 14
+	// orderWait is how long the page waits for an order before asking again.
+	orderWait = 25 * time.Second
+)
+
+// order is what a command line asks to play, exactly one thing.
+type order struct {
+	Kind   string `json:"kind"` // "channel", "video" or "clip"
+	Value  string `json:"value"`
+	Beside bool   `json:"beside"` // next to what plays, rather than instead
+}
+
+func (o order) valid() bool {
+	valid := map[string]func(string) bool{
+		"channel": twitch.ValidLogin, "video": twitch.ValidVideo, "clip": twitch.ValidClip,
+	}[o.Kind]
+	return valid != nil && valid(o.Value)
+}
+
+// request is a whole command line. Only the order counts when the player runs already.
+type request struct {
+	order
+	language, theme string
+	chat, windowed  bool
+}
+
+func parse(args []string) (request, error) {
+	var r request
+	flags := flag.NewFlagSet("tivilauncher-twitch", flag.ContinueOnError)
+	channel := flags.String("channel", "", "channel to play live")
+	video := flags.String("video", "", "identifier of a video to play")
+	clip := flags.String("clip", "", "identifier of a clip to play")
+	flags.BoolVar(&r.Beside, "beside", false, "play next to what a running player shows")
+	flags.StringVar(&r.language, "language", "fr", "language of the messages")
+	flags.StringVar(&r.theme, "theme", "velvet", "theme of the messages")
+	flags.BoolVar(&r.chat, "chat", false, "show the chat")
+	flags.BoolVar(&r.windowed, "windowed", false, "show a normal window, without sound, for development")
+	if err := flags.Parse(args); err != nil {
+		return r, err
+	}
+	given := 0
+	for _, m := range []order{{Kind: "channel", Value: *channel}, {Kind: "video", Value: *video}, {Kind: "clip", Value: *clip}} {
+		if m.Value == "" {
 			continue
 		}
-		if !m.valid(m.value) {
-			return nil, errors.New("--" + m.name + ": not what Twitch gives")
+		if !m.valid() {
+			return r, errors.New("--" + m.Kind + ": not what Twitch gives")
 		}
-		page.Set(m.name, m.value)
+		r.Kind, r.Value = m.Kind, m.Value
+		given++
 	}
-	if len(page) != 1 {
-		return nil, errors.New("expected one of --channel, --video or --clip")
+	if given != 1 {
+		return r, errors.New("expected one of --channel, --video or --clip")
 	}
-	return page, nil
+	return r, nil
+}
+
+// part is where a stream shows, as fractions of the screen.
+type part struct {
+	ID     int     `json:"id"`
+	Kind   string  `json:"kind"`
+	Value  string  `json:"value"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Width  float64 `json:"width"`
+	Height float64 `json:"height"`
+}
+
+func validParts(parts []part) bool {
+	seen := make(map[int]bool)
+	for _, p := range parts {
+		inside := p.X >= 0 && p.Y >= 0 && p.Width > 0 && p.Height > 0 && p.X+p.Width <= 1.001 && p.Y+p.Height <= 1.001
+		if !inside || seen[p.ID] || !(order{Kind: p.Kind, Value: p.Value}).valid() {
+			return false
+		}
+		seen[p.ID] = true
+	}
+	return len(parts) > 0 && len(parts) <= maxStreams
 }
 
 // Twitch only accepts to be embedded in a page from a named host, "localhost"
-// here, so the page comes from a server that only this PC can reach.
+// here, so the pages come from a server that only this PC can reach.
 type server struct {
-	host  string // host and port, as the browser writes them
-	token string // proves that a request comes from our own page
-	close func()
-	click func(x, y float64) // parts of the window
-	files http.Handler
+	host     string // host and port, as the browser writes them
+	token    string // proves that a request comes from our own pages
+	files    http.Handler
+	log      *slog.Logger
+	orders   chan order
+	settings string // file of what the user chose in the player
+	lives    string // file in which the launcher tells who is live
+
+	// What the pages may ask of the windows.
+	close   func()
+	focus   func()
+	click   func(id int, x, y float64) // parts of the window
+	arrange func([]part)
 }
 
-// The page runs a script from Twitch: nothing else may load.
+// The page of a stream runs a script from Twitch, and the one above reads the chat
+// and shows its pictures: nothing else may load.
 const policy = "default-src 'none'; script-src 'self' https://player.twitch.tv; " +
-	"style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; " +
-	"frame-src https://player.twitch.tv https://www.twitch.tv https://clips.twitch.tv; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	"style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' wss://irc-ws.chat.twitch.tv; " +
+	"img-src 'self' data: https://static-cdn.jtvnw.net; " +
+	"frame-src https://player.twitch.tv https://clips.twitch.tv; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
-// serve starts the server and returns the address of the page.
-func serve(dist fs.FS, page url.Values, closeWindow func(), click func(x, y float64)) (address string, err error) {
+// listen starts the server.
+func (s *server) listen() error {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		return "", err
+		return err
 	}
 	_, port, err := net.SplitHostPort(listener.Addr().String())
 	if err != nil {
-		return "", err
+		return err
 	}
-	s := &server{host: "localhost:" + port, token: rand.Text(), close: closeWindow, click: click, files: http.FileServerFS(dist)}
-	page.Set("token", s.token)
+	s.host, s.token = "localhost:"+port, rand.Text()
 	httpServer := &http.Server{Handler: s, ReadHeaderTimeout: 5 * time.Second}
 	go func() { _ = httpServer.Serve(listener) }()
-	return "http://" + s.host + "/player.html?" + page.Encode(), nil
+	return nil
+}
+
+// address returns the one of a page.
+func (s *server) address(query url.Values) string {
+	query.Set("token", s.token)
+	return "http://" + s.host + "/player.html?" + query.Encode()
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -78,24 +156,17 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown host", http.StatusForbidden)
 		return
 	}
-	if r.URL.Path == "/close" || r.URL.Path == "/click" {
+	answer := map[string]http.HandlerFunc{
+		"/close": s.onClose, "/focus": s.onFocus, "/click": s.onClick, "/arrange": s.onArrange,
+		"/order": s.onOrder, "/state": s.onState, "/settings": s.onSettings,
+	}[r.URL.Path]
+	if answer != nil {
 		if r.Method != http.MethodPost || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Token")), []byte(s.token)) != 1 {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		if r.URL.Path == "/click" {
-			x, errX := strconv.ParseFloat(r.URL.Query().Get("x"), 64)
-			y, errY := strconv.ParseFloat(r.URL.Query().Get("y"), 64)
-			if errX != nil || errY != nil || !(x >= 0 && x <= 1 && y >= 0 && y <= 1) {
-				http.Error(w, "bad place", http.StatusBadRequest)
-				return
-			}
-			w.WriteHeader(http.StatusNoContent)
-			s.click(x, y)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-		s.close()
+		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		answer(w, r)
 		return
 	}
 	w.Header().Set("Content-Security-Policy", policy)
@@ -104,4 +175,82 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// address holds the token.
 	w.Header().Set("Referrer-Policy", "origin")
 	s.files.ServeHTTP(w, r)
+}
+
+func (s *server) onClose(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusNoContent)
+	s.close()
+}
+
+func (s *server) onFocus(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusNoContent)
+	s.focus()
+}
+
+func (s *server) onClick(w http.ResponseWriter, r *http.Request) {
+	id, errID := strconv.Atoi(r.URL.Query().Get("id"))
+	x, errX := strconv.ParseFloat(r.URL.Query().Get("x"), 64)
+	y, errY := strconv.ParseFloat(r.URL.Query().Get("y"), 64)
+	if errors.Join(errID, errX, errY) != nil || math.IsNaN(x+y) || min(x, y) < 0 || max(x, y) > 1 {
+		http.Error(w, "bad place", http.StatusBadRequest)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+	s.click(id, x, y)
+}
+
+func (s *server) onArrange(w http.ResponseWriter, r *http.Request) {
+	var parts []part
+	if err := json.NewDecoder(r.Body).Decode(&parts); err != nil || !validParts(parts) {
+		http.Error(w, "bad arrangement", http.StatusBadRequest)
+		return
+	}
+	s.arrange(parts) // before the answer: the page sends one at a time
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// onOrder answers once the launcher asks for something else to play, or with nothing
+// after a while.
+func (s *server) onOrder(w http.ResponseWriter, r *http.Request) {
+	select {
+	case o := <-s.orders:
+		s.answer(w, o)
+	case <-time.After(orderWait):
+		w.WriteHeader(http.StatusNoContent)
+	case <-r.Context().Done():
+	}
+}
+
+// onState gives the files as they are: the page checks what they hold.
+func (s *server) onState(w http.ResponseWriter, _ *http.Request) {
+	s.answer(w, map[string]json.RawMessage{"settings": readJSON(s.settings), "lives": readJSON(s.lives)})
+}
+
+func readJSON(path string) json.RawMessage {
+	data, err := os.ReadFile(path)
+	if err != nil || !json.Valid(data) {
+		return json.RawMessage("null")
+	}
+	return data
+}
+
+func (s *server) onSettings(w http.ResponseWriter, r *http.Request) {
+	data, err := io.ReadAll(r.Body)
+	if err != nil || !json.Valid(data) {
+		http.Error(w, "bad settings", http.StatusBadRequest)
+		return
+	}
+	if err := atomicfile.Write(s.settings, data); err != nil {
+		s.log.Warn("settings not saved", "error", err)
+		http.Error(w, "not saved", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) answer(w http.ResponseWriter, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(value); err != nil {
+		s.log.Warn("no answer to the page", "error", err)
+	}
 }

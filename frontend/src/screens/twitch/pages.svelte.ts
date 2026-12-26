@@ -37,7 +37,7 @@ export interface KnownChannel {
   followed?: boolean;
 }
 
-export type ChannelAction = "watch" | "chat" | "category" | "retry";
+export type ChannelAction = "watch" | "beside" | "chat" | "category" | "retry";
 
 let created = 0;
 
@@ -103,7 +103,7 @@ export class ChannelPage {
   private wanted = $state(0);
   private action = $state<ChannelAction>();
 
-  constructor(private readonly api: TwitchApi, readonly known: KnownChannel) {
+  constructor(private readonly api: TwitchApi, readonly known: KnownChannel, private readonly playing = () => false) {
     this.videos = new Feed(({ id }) => id, (cursor) => api.videos(this.channelId, cursor));
     this.clips = new Feed(({ id }) => id, (cursor) => api.clips(this.channelId, cursor));
   }
@@ -129,6 +129,7 @@ export class ChannelPage {
   get actions(): ChannelAction[] {
     const actions: ChannelAction[] = [];
     if (this.live) actions.push("watch");
+    if (this.live && this.playing()) actions.push("beside");
     if (this.channelId) actions.push("chat");
     if (this.category) actions.push("category");
     if (this.incomplete) actions.push("retry");
@@ -188,6 +189,8 @@ export type TwitchPage = CategoryPage | ResultsPage | ChannelPage | SearchPage |
 
 export interface TwitchOptions {
   api: TwitchApi;
+  /** Whether a live channel shows already, for another one to go beside. */
+  playing?: () => boolean;
   /** Name of the arrangement of the letters. */
   keyboard: () => string;
   /** Listens to the user, when there is a microphone. */
@@ -234,6 +237,21 @@ export class TwitchPages {
   /** Whether the focus is on the tabs, rather than under them. */
   get onTabs(): boolean {
     return !this.inside || !this.feed?.items.length;
+  }
+
+  /** The live channel that has the focus in a list: OK plays it, OK held opens its page. */
+  get stream(): KnownChannel | undefined {
+    const page = this.page;
+    if (page) return page.kind === "category" ? knownStream(page.streams.current) : undefined;
+    if (this.onTabs) return undefined;
+    if (this.tab === "live") return knownStream(this.live.current);
+    return this.tab === "following" ? knownStream(this.following.current, true) : undefined;
+  }
+
+  /** OK held. */
+  hold(): void {
+    this.playFailed = false;
+    this.openChannel(this.stream);
   }
 
   /** The screen opens, or the account changed. The list of follow() stays. */
@@ -357,8 +375,7 @@ export class TwitchPages {
     else if (direction) feed.go(moveInGrid(feed.index, feed.items.length, columns, direction));
     else if (this.tab === "categories") this.openCategory(this.categories.current);
     else if (this.tab === "channels") this.openChannel(knownFollowed(this.channels.current));
-    else if (this.tab === "live") this.openChannel(knownStream(this.live.current));
-    else this.openChannel(knownStream(this.following.current, true));
+    else this.watch(this.stream);
   }
 
   private pressCategory({ streams }: CategoryPage, direction?: Direction): void {
@@ -367,7 +384,7 @@ export class TwitchPages {
     } else if (direction) {
       streams.go(moveInGrid(streams.index, streams.items.length, streamColumns, direction));
     } else {
-      this.openChannel(knownStream(streams.current));
+      this.watch(this.stream);
     }
   }
 
@@ -410,13 +427,18 @@ export class TwitchPages {
   }
 
   private act(page: ChannelPage, action?: ChannelAction): void {
-    if (action === "watch") this.play("channel", page.known.login);
+    if (action === "watch") this.watch(page.known);
+    else if (action === "beside") this.options.api.playBeside(page.known.login).catch(() => (this.playFailed = true));
     else if (action === "chat") this.write(page);
     else if (action === "category") this.openCategory(page.category);
     else if (action === "retry") {
       if (page.failed) void page.load().then(() => this.fill());
       for (const row of page.rows) if (row.status === "failed") this.load(row);
     }
+  }
+
+  private watch(channel?: { login: string }): void {
+    if (channel) this.play("channel", channel.login);
   }
 
   private play(kind: "channel" | "video" | "clip", id: string): void {
@@ -429,7 +451,7 @@ export class TwitchPages {
 
   private openChannel(known?: KnownChannel): void {
     if (!known) return;
-    const page = new ChannelPage(this.options.api, known);
+    const page = new ChannelPage(this.options.api, known, this.options.playing);
     // The videos may have to wait for the identifier that this gives.
     void page.load().then(() => this.fill());
     this.push(page);

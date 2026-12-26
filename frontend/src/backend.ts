@@ -104,6 +104,7 @@ const wails: Backend = {
     clips: (channel, cursor) => Call.ByName("main.Launcher.TwitchClips", channel, cursor),
     say: (channel, text) => Call.ByName("main.Launcher.TwitchSay", channel, text),
     play: (kind, id) => Call.ByName("main.Launcher.Play", kind, id),
+    playBeside: (login) => Call.ByName("main.Launcher.PlayBeside", login),
   },
   playItem: (id) => Call.ByName("main.Launcher.PlayItem", id),
   youtubeChannel: (id) => Call.ByName("main.Launcher.YouTubeChannel", id),

@@ -7,7 +7,8 @@ between the first two (Home is F24, Power is F23, the microphone is F21):
 - `tivilauncher-bridge`, elevated, turns the remote's buttons into keystrokes;
 - `tivilauncher`, not elevated, is the home screen that opens YouTube and Jellyfin, and
   browses Twitch, tells the weather and answers questions;
-- `tivilauncher-twitch`, started by the home screen, plays one Twitch channel, video or clip;
+- `tivilauncher-twitch`, started by the home screen, plays up to four Twitch channels,
+  or one video or clip;
 - `tivilauncher-shell`, not elevated, runs the home screen instead of the desktop;
 - `tivilauncher-update`, elevated, installs signed updates, see
   [updates](docs/updates.md);
@@ -114,8 +115,24 @@ every language with `all`. The
 session is in `%LOCALAPPDATA%\TiviLauncher\twitch.token`, which only the same Windows
 account can decrypt. Signing out is in the settings screen.
 
-The player is the official one, not signed in: it shows advertising. Right shows
-the chat. The first time, Twitch may ask about cookies there, which takes a mouse.
+OK on a live channel plays it at once. Holding OK opens its page: videos, clips,
+chat, and "Ajouter à côté" while the player is open.
+
+In the player, OK or Down shows the buttons, Up the followed channels that are live,
+Left goes to the next stream (or the list, with one), Right shows the chat and Back
+closes. Up to four streams show as small pictures in a corner, a column or a mosaic;
+only the main one is heard. The chat goes over the video, where its position, size,
+text and background can be set, or next to it. It is only read there: writing is on
+the page of the channel.
+
+The player is the official one, not signed in: it shows advertising, which is never
+blocked or skipped. The sound of the advertisements is normal, low or off. When you
+change channel, the present one stays until the advertisement of the new one is
+over. Twitch asks that embedded players be at least 400 x 300 and not obscured: a
+chat or a small picture over a video is your choice, at your own judgement.
+
+See [docs/twitch.md](docs/twitch.md) for the details, the development options and a
+checklist.
 
 ### Jellyfin
 
@@ -245,6 +262,11 @@ where the arrows lead; it holds no state, text or launching code.
   Twitch only plays inside a named host.
 - Nothing may cover the Twitch player while it loads, not even a text: Twitch
   would not start.
+- Each Twitch stream has its own window: Twitch pauses a player that anything of its
+  own page covers. The menus and the chat are a transparent window above. Moving a
+  stream does not restart it.
+- A live stream whose duration is still 0 is showing an advertisement. This is not
+  documented by Twitch, and advertisements in the middle of a stream are not detected.
 - With an advertisement first, Twitch often waits for a click on its play button and
   ignores `play()`. The page then asks its program for a click in the middle of the
   video, three times at most. The advertisement plays as usual.

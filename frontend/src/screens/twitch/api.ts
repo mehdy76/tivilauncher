@@ -16,6 +16,8 @@ export interface TwitchApi {
   say(channelId: string, text: string): Promise<string>;
   /** Plays a live channel, a video or a clip, over the launcher. */
   play(kind: "channel" | "video" | "clip", id: string): Promise<void>;
+  /** Adds a live channel to those that already show. */
+  playBeside(login: string): Promise<void>;
 }
 
 /** Twitch may add others, to be worded like "unknown". */

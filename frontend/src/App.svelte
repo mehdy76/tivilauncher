@@ -100,6 +100,7 @@
   // svelte-ignore state_referenced_locally
   const pages = new TwitchPages({
     api: backend.twitch,
+    playing: () => snapshot.stage.open.some(({ id }) => id === "twitch-player"),
     keyboard: () => snapshot.ui.keyboard,
     dictate,
     home: () => void backend.closeScreen(),
@@ -221,7 +222,9 @@
       wake();
     });
     backend.onHold(() => {
-      if (!wake()) openTileMenu();
+      if (wake()) return;
+      if (atHome && snapshot.screen === "twitch") openStreamPage();
+      else openTileMenu();
     });
     backend.onChange(update);
     backend.onVoice(() => void listen());
@@ -573,9 +576,16 @@
     else if (event.key === "Escape" || snapshot.voice.code) void backend.closeVoice(atHome);
   }
 
+  function openStreamPage(): void {
+    hold.cancel();
+    if (!twitch.panel && !updating && !voice && !snapshot.menu.open) pages.hold();
+  }
+
   function ontwitchkey(event: Press, direction?: Direction): void {
     const opening = snapshot.twitch.player.status === "starting";
-    if (!twitch.panel) pages.press(event, direction);
+    if (!twitch.panel && event.key === "Enter" && pages.stream) {
+      if (!event.repeat) hold.start(() => pages.press(event), openStreamPage);
+    } else if (!twitch.panel) pages.press(event, direction);
     else if (event.key === "Escape" && !event.repeat) void (opening ? backend.cancel() : backend.closeScreen());
   }
 

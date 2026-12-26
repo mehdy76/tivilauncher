@@ -17,6 +17,7 @@
       style:grid-area="{Math.floor(index / grid.columns) + 1} / {(index % grid.columns) + 1}"
     >
       <Tile {tile} {focused} shape={grid.shape} />
+      {#if focused && grid.hint}<p>{grid.hint}</p>{/if}
     </li>
   {/each}
 </ul>
@@ -44,7 +45,23 @@
   }
 
   li {
+    position: relative;
     min-width: 0;
+  }
+
+  /* At the bottom of the picture, which is 500 x 281. */
+  p {
+    position: absolute;
+    left: calc(16 * var(--u));
+    top: calc(213 * var(--u));
+    margin: 0;
+    padding: 0 calc(20 * var(--u));
+    border-radius: calc(26 * var(--u));
+    background: color-mix(in oklch, var(--ground) 88%, transparent);
+    font-size: calc(28 * var(--u));
+    font-weight: 600;
+    line-height: calc(52 * var(--u));
+    white-space: nowrap;
   }
 
   .compact {

@@ -1,24 +1,28 @@
-// Command tivilauncher-twitch plays one Twitch channel, video or clip, full screen,
-// in the official player. It is separate from the launcher so that web content from Twitch never
-// shares a program with Go services. It must not be elevated.
+// Command tivilauncher-twitch plays Twitch channels, up to four at once, a video or a
+// clip, full screen, in the official player. It is separate from the launcher so that
+// web content from Twitch never shares a program with Go services. It must not be
+// elevated.
 package main
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"tivilauncher/frontend"
-	"tivilauncher/internal/apps"
 	"tivilauncher/internal/logfile"
+	"tivilauncher/internal/twitch"
 )
 
 const (
@@ -34,14 +38,7 @@ func main() {
 }
 
 func run() error {
-	channel := flag.String("channel", "", "channel to play live")
-	video := flag.String("video", "", "identifier of a video to play")
-	clip := flag.String("clip", "", "identifier of a clip to play")
-	language := flag.String("language", "fr", "language of the messages")
-	theme := flag.String("theme", "velvet", "theme of the messages")
-	chat := flag.Bool("chat", false, "show the chat")
-	flag.Parse()
-	page, err := media(*channel, *video, *clip)
+	r, err := parse(os.Args[1:])
 	if err != nil {
 		return err
 	}
@@ -61,10 +58,26 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	s := &server{
+		files: http.FileServerFS(dist), log: log, orders: make(chan order, 8),
+		settings: filepath.Join(dataDir, "twitch-player.json"), lives: filepath.Join(dataDir, twitch.LivesFile),
+	}
+	instance := "tivilauncher-twitch"
+	if r.windowed {
+		instance += "-windowed"
+	}
 	app := application.New(application.Options{
 		Name:      "TiviLauncher Twitch",
 		Logger:    log,
 		Transport: noTransport{},
+		// The launcher starts the program again to play something else: this instance
+		// does it, without losing what it plays.
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: instance,
+			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
+				s.receive(data.Args)
+			},
+		},
 		Windows: application.WindowsOptions{
 			WebviewUserDataPath: filepath.Join(dataDir, "webview-twitch"),
 			// There is no mouse to click "play" with.
@@ -73,41 +86,46 @@ func run() error {
 			DisabledFeatures: []string{"CalculateNativeWinOcclusion"},
 		},
 	})
-	page.Set("language", *language)
-	page.Set("theme", *theme)
-	page.Set("chat", strconv.FormatBool(*chat))
-	var window *application.WebviewWindow
-	address, err := serve(dist, page, app.Quit, func(x, y float64) {
-		if err := click(uintptr(window.NativeWindow()), x, y); err != nil {
-			log.Warn("cannot press play", "error", err)
-		}
-	})
-	if err != nil {
+	if err := s.listen(); err != nil {
 		return err
 	}
-	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:                       "player",
-		Title:                      "Twitch",
-		URL:                        address,
-		Width:                      1280,
-		Height:                     720,
-		Frameless:                  true,
-		StartState:                 application.WindowStateFullscreen,
-		BackgroundColour:           application.NewRGB(0, 0, 0),
-		DefaultContextMenuDisabled: true,
+	view := newScreen(app, log, r.windowed, func(role string, more url.Values) string {
+		query := url.Values{"role": {role}, "language": {r.language}, "theme": {r.theme}}
+		if r.windowed {
+			query.Set("silent", "true")
+		}
+		maps.Copy(query, more)
+		return s.address(query)
 	})
-	cover := func(*application.WindowEvent) {
-		if apps.Topmost(uintptr(window.NativeWindow())) {
-			return // the launcher has put it in a corner
-		}
-		if err := apps.Cover(uintptr(window.NativeWindow())); err != nil {
-			log.Warn("player does not fill the screen", "error", err)
-		}
-	}
-	window.OnWindowEvent(events.Common.WindowShow, cover)
-	// Wails moves the window once more after showing it.
-	window.OnWindowEvent(events.Windows.WebViewNavigationCompleted, cover)
+	s.close, s.focus, s.click, s.arrange = app.Quit, view.focus, view.click, view.arrange
+	// The other windows belong to this one: both it and Wails must be ready for them.
+	var once sync.Once
+	ready := make(chan struct{})
+	view.host.OnWindowEvent(events.Windows.WebViewNavigationCompleted, func(*application.WindowEvent) {
+		once.Do(func() { close(ready) })
+	})
+	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		<-ready
+		view.open(url.Values{r.Kind: {r.Value}, "chat": {strconv.FormatBool(r.chat)}})
+	})
 	return app.Run()
+}
+
+// receive takes the command line of another instance, whose first word is the program.
+func (s *server) receive(args []string) {
+	if len(args) == 0 {
+		return
+	}
+	r, err := parse(args[1:])
+	if err != nil {
+		s.log.Warn("order not understood", "error", err)
+		return
+	}
+	select {
+	case s.orders <- r.order:
+	default: // the page is gone
+		s.log.Warn("too many orders")
+	}
 }
 
 // noTransport cuts the channel through which Wails lets pages call Go, its own

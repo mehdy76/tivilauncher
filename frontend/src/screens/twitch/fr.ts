@@ -3,6 +3,8 @@ const fr = {
   tabs: { following: "Suivis", live: "En direct", categories: "Catégories", channels: "Mes chaînes", search: "Recherche" },
   loading: "Chargement…",
   goBack: "Page précédente",
+  /** On the picture that has the focus. */
+  hold: "Maintenir OK : la chaîne",
   failedText: "Ce contenu n’a pas pu être chargé.",
   moreFailed: "La suite de la liste n’a pas pu être chargée. Descendez encore pour réessayer.",
   playFailed: "La lecture n’a pas pu commencer. Réessayez.",
@@ -34,7 +36,7 @@ const fr = {
     notFollowed: "Chaîne non suivie",
     mature: "Contenu réservé à un public averti",
     failed: "Une partie de cette page n’a pas pu être chargée",
-    actions: { watch: "Regarder le direct", chat: "Écrire dans le chat", category: "Voir la catégorie", retry: "Réessayer" },
+    actions: { watch: "Regarder le direct", beside: "Ajouter à côté", chat: "Écrire dans le chat", category: "Voir la catégorie", retry: "Réessayer" },
     videos: "Vidéos",
     noVideos: "Aucune vidéo.",
     clips: "Clips",

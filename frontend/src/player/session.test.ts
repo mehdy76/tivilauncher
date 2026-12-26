@@ -1,0 +1,302 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { overlap } from "./geometry";
+import { maxStreams, Session, type Kind, type Live, type Status } from "./session.svelte";
+import { defaults, type PlayerSettings } from "./settings";
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+const live = (login: string): Live => ({ login, name: login.toUpperCase(), title: "", game: "", viewers: 1, thumbnail: "" });
+const keys: Record<string, string> = { l: "ArrowLeft", r: "ArrowRight", u: "ArrowUp", d: "ArrowDown", o: "Enter", b: "Escape" };
+
+function start(settings: Partial<PlayerSettings> = {}, chat = false) {
+  const calls = { tell: vi.fn(), save: vi.fn(), refresh: vi.fn(), close: vi.fn() };
+  const session = new Session({ settings: { ...defaults, ...settings }, chat, ...calls });
+  session.lives = ["a", "b", "c", "d", "e"].map(live);
+  const play = (value: string, beside = false, kind: Kind = "channel") => session.obey({ kind, value, beside });
+  const of = (value: string) => session.streams.find((stream) => stream.value === value)!;
+  const report = (value: string, status: Status) => session.report(of(value).id, { status });
+  const press = (letters: string, repeat = false) => [...letters].forEach((letter) => session.press(keys[letter]!, repeat));
+  const names = () => session.streams.map(({ value }) => value);
+  /** Each one playing, next to the ones before. */
+  const watch = (...values: string[]) => values.forEach((value) => (play(value, true), report(value, "playing")));
+  return { session, ...calls, play, of, report, press, names, watch };
+}
+
+describe("orders", () => {
+  test("the first one plays, and is greeted once its advertisement is over", () => {
+    const { session, play, report, names } = start();
+    play("a");
+    expect(names()).toEqual(["a"]);
+    expect(session.current).toMatchObject({ value: "a", status: "opening" });
+    report("a", "ad");
+    expect(session.welcome).toBe(false);
+    report("a", "playing");
+    expect(session.welcome).toBe(true);
+    vi.advanceTimersByTime(6000);
+    expect(session.welcome).toBe(false);
+  });
+
+  test("zapping keeps the old stream until the new one is past its advertisement", () => {
+    const { session, watch, play, report, names } = start();
+    watch("a", "b");
+    play("c");
+    report("c", "ad");
+    expect(names()).toEqual(["a", "b", "c"]);
+    expect(session.current!.value).toBe("a");
+    expect(session.notice).toEqual({ what: "coming", name: "C" });
+    report("c", "playing");
+    expect(names()).toEqual(["c", "b"]);
+    expect(session.current!.value).toBe("c");
+    expect(session.notice).toBeUndefined();
+  });
+
+  test("zapping twice drops the one that was coming", () => {
+    const { watch, play, names } = start();
+    watch("a");
+    play("b");
+    play("c");
+    expect(names()).toEqual(["a", "c"]);
+  });
+
+  test.each<Status>(["ad", "paused", "blocked"])("what is %s is replaced at once", (status) => {
+    const { session, watch, play, report, names } = start();
+    watch("a");
+    report("a", status);
+    play("b");
+    expect(names()).toEqual(["b"]);
+    expect(session.current!.value).toBe("b");
+  });
+
+  test.each([["ended", "offline"], ["blocked", "blocked"]] as const)("a channel that is %s leaves the old one", (status, what) => {
+    const { session, watch, play, report, names, close } = start();
+    watch("a");
+    play("b");
+    report("b", status);
+    expect(names()).toEqual(["a"]);
+    expect(session.notice).toEqual({ what, name: "B" });
+    vi.advanceTimersByTime(6000);
+    expect(session.notice).toBeUndefined();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  test("beside adds, up to four", () => {
+    const { session, watch, play, names } = start();
+    watch("a", "b", "c", "d");
+    expect(names()).toHaveLength(maxStreams);
+    play("e", true);
+    expect(names()).toEqual(["a", "b", "c", "d"]);
+    expect(session.notice?.what).toBe("full");
+  });
+
+  test("with four, changing one does not wait", () => {
+    const { session, watch, play, names } = start();
+    watch("a", "b", "c", "d");
+    play("e");
+    expect(names()).toEqual(["e", "b", "c", "d"]);
+    expect(session.current!.value).toBe("e");
+  });
+
+  test("a stream that ends gives its place to the one that was coming", () => {
+    const { session, watch, play, report, names } = start();
+    watch("a", "b");
+    play("c");
+    report("a", "ended");
+    expect(names()).toEqual(["b", "c"]);
+    expect(session.current!.value).toBe("c");
+    report("c", "playing");
+    expect(names()).toEqual(["b", "c"]);
+  });
+
+  test("what is open already comes to the front", () => {
+    const { session, watch, play, names } = start();
+    watch("a", "b");
+    play("b");
+    expect(names()).toEqual(["a", "b"]);
+    expect(session.current!.value).toBe("b");
+    play("a", true);
+    expect(session.current!.value).toBe("a");
+  });
+
+  test("a video takes the whole screen", () => {
+    const { watch, play, names } = start();
+    watch("a", "b");
+    play("1", false, "video");
+    expect(names()).toEqual(["1"]);
+  });
+
+  test("a secondary stream that ends goes away, the last one stays", () => {
+    const { session, watch, report, names, close } = start();
+    watch("a", "b");
+    report("b", "ended");
+    expect(names()).toEqual(["a"]);
+    expect(session.notice).toEqual({ what: "ended", name: "B" });
+    report("a", "ended");
+    expect(names()).toEqual(["a"]);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  test("closing the last one closes the player", () => {
+    const { session, watch, press, names, close } = start();
+    watch("a", "b");
+    press("o");
+    session.focus.bar = session.bar.indexOf("close");
+    press("o");
+    expect(names()).toEqual(["b"]);
+    expect(session.panel).toBe("");
+    expect(close).not.toHaveBeenCalled();
+    press("b");
+    expect(close).toHaveBeenCalledOnce();
+  });
+});
+
+describe("chat", () => {
+  const over = { ...defaults.chat, x: 0, y: 0, width: 0.5, height: 0.9 };
+
+  test("only of a channel, when shown", () => {
+    const { session, play } = start({ chat: over }, true);
+    expect(session.chat).toBeUndefined();
+    play("1", false, "video");
+    expect(session.chat).toBeUndefined();
+  });
+
+  test("never covers an advertisement", () => {
+    const { session, play, report } = start({ chat: over }, true);
+    play("a");
+    for (const status of ["opening", "loading", "ad"] as const) {
+      report("a", status);
+      expect(session.chat).toBeUndefined();
+    }
+    report("a", "playing");
+    expect(session.chat).toEqual({ x: 0, y: 0, width: 0.5, height: 0.9 });
+    play("b"); // coming in the column, under no chat
+    const coming = session.places.get(session.streams[1]!.id)!;
+    expect(session.chat && overlap(session.chat, coming)).toBeFalsy();
+  });
+
+  test("beside, it shows even during an advertisement, next to it", () => {
+    const { session, play } = start({ chat: { ...over, mode: "beside" } }, true);
+    play("a");
+    expect(overlap(session.chat!, session.places.get(session.main)!)).toBe(false);
+  });
+});
+
+describe("keys", () => {
+  test("others are left to the page", () => {
+    const { session, watch } = start();
+    watch("a");
+    expect(session.press("x", false)).toBe(false);
+    expect(session.press("Backspace", false)).toBe(true);
+    expect(session.press(" ", false)).toBe(true);
+  });
+
+  test.each([["u", "lives"], ["l", "lives"], ["o", "bar"], ["d", "bar"]] as const)("%s opens the %s", (letter, panel) => {
+    const { session, watch, press, refresh } = start();
+    watch("a");
+    press(letter);
+    expect(session.panel).toBe(panel);
+    expect(refresh).toHaveBeenCalledTimes(panel === "lives" ? 1 : 0);
+  });
+
+  test("left goes to the next one, right shows the chat", () => {
+    const { session, watch, press } = start();
+    watch("a", "b");
+    press("l");
+    expect(session.current!.value).toBe("b");
+    press("r");
+    expect(session.chatShown).toBe(true);
+    press("r");
+    expect(session.chatShown).toBe(false);
+  });
+
+  test("back closes the panel, then the player", () => {
+    const { session, watch, press, close } = start();
+    watch("a");
+    press("o");
+    press("b");
+    expect(session.panel).toBe("");
+    expect(close).not.toHaveBeenCalled();
+    press("b");
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  test("held OK and back do nothing", () => {
+    const { session, watch, press, close } = start();
+    watch("a");
+    press("obul", true);
+    expect(session.panel).toBe("");
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  test("the bar closes by itself", () => {
+    const { session, watch, press } = start();
+    watch("a");
+    press("o");
+    vi.advanceTimersByTime(8000);
+    expect(session.panel).toBe("");
+  });
+
+  test("the list offers to watch, or to watch beside", () => {
+    const { session, watch, press, names } = start();
+    watch("a");
+    press("u");
+    expect(session.chosen?.login).toBe("b"); // the first that does not play
+    press("o");
+    expect(session.offers).toEqual(["watch", "beside"]);
+    press("ro");
+    expect(names()).toEqual(["a", "b"]);
+    expect(session.panel).toBe("");
+  });
+
+  test("OK pauses and resumes a video", () => {
+    const { session, play, report, press, tell } = start();
+    play("1", false, "video");
+    report("1", "playing");
+    press("o");
+    expect(tell).toHaveBeenLastCalledWith(session.main, { do: "pause" });
+    report("1", "paused");
+    press("o");
+    expect(tell).toHaveBeenLastCalledWith(session.main, { do: "play" });
+    expect(session.panel).toBe("");
+  });
+
+  test("seeking adds up, and asks once", () => {
+    const { session, play, press, tell } = start();
+    play("1", false, "video");
+    session.report(session.main, { status: "playing", position: 100, duration: 200 });
+    press("r");
+    press("rr", true);
+    session.report(session.main, { position: 101 }); // the player is late
+    expect(session.current!.position).toBe(190);
+    press("r", true);
+    press("r", true);
+    expect(session.current!.position).toBe(200);
+    vi.advanceTimersByTime(699);
+    expect(tell).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(tell.mock.calls).toEqual([[session.main, { do: "seek", to: 200 }]]);
+    expect(session.seeking).toBe(false);
+  });
+
+  test("tunes the chat: moves, resizes and saves", () => {
+    const { session, watch, press, save } = start({}, true);
+    watch("a");
+    press("o");
+    session.focus.bar = session.bar.indexOf("tune");
+    press("o");
+    const { width, height, text, ground } = defaults.chat;
+    press("ld");
+    expect(session.settings.chat).toMatchObject({ x: 0.68, y: 0.08 });
+    press("orr");
+    expect(session.settings.chat.width).toBeCloseTo(width + 0.04);
+    press("u");
+    expect(session.settings.chat.height).toBeCloseTo(height - 0.04);
+    press("ou");
+    expect(session.settings.chat.text).toBe(text + 4);
+    press("od");
+    expect(session.settings.chat.ground).toBeCloseTo(ground - 0.1);
+    expect(save).toHaveBeenLastCalledWith(session.settings);
+    press("o");
+    expect(session.panel).toBe("");
+  });
+});
