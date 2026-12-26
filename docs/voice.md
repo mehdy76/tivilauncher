@@ -8,7 +8,8 @@ the PC.
 
 ## Install the recognition
 
-Once per Windows account, not elevated (265 MB):
+`tivilauncher-setup.exe` offers it, and installs the Visual C++ runtime if it is
+missing. By hand, once per Windows account, not elevated (265 MB):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\install-voice.ps1

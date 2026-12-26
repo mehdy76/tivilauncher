@@ -25,6 +25,33 @@ var shortcuts = map[string]string{
 	"Configurer TiviLauncher.lnk": programs.Config,
 }
 
+// desktopShortcut is on the desktop of all accounts: another administrator may
+// install for the account of the TV.
+const desktopShortcut = "TiviLauncher.lnk"
+
+func desktopShortcutPath() (string, error) {
+	desktop, err := windows.KnownFolderPath(windows.FOLDERID_PublicDesktop, 0)
+	return filepath.Join(desktop, desktopShortcut), err
+}
+
+// OnDesktop reports whether the shortcut is there.
+func OnDesktop() bool {
+	path, err := desktopShortcutPath()
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(path)
+	return err == nil
+}
+
+func addDesktopShortcut(dir string) error {
+	path, err := desktopShortcutPath()
+	if err != nil {
+		return err
+	}
+	return createShortcut(path, filepath.Join(dir, programs.Launcher))
+}
+
 func shortcutDir() (string, error) {
 	return windows.KnownFolderPath(windows.FOLDERID_CommonPrograms, 0)
 }
@@ -122,7 +149,11 @@ func removeFromWindows() error {
 	if err != nil {
 		return err
 	}
-	var errs []error
+	desktop, err := desktopShortcutPath()
+	if err != nil {
+		return err
+	}
+	errs := []error{ignoreMissing(os.Remove(desktop))}
 	for name := range shortcuts {
 		errs = append(errs, ignoreMissing(os.Remove(filepath.Join(menu, name))))
 	}

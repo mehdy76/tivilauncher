@@ -188,8 +188,16 @@ where the arrows lead; it holds no state, text or launching code.
 ## Install
 
 `tivilauncher-setup.exe`, which `build.ps1` also builds, does all of this from a
-window, for the current account, and turns the Bluetooth setting on. The rest of
-this section is the same by hand. From an elevated PowerShell in this directory:
+window, for the current account, and turns the Bluetooth setting on. It also offers
+a shortcut on the desktop and these programs, downloaded from their authors:
+[VacuumTube](https://github.com/shy1132/VacuumTube) for YouTube, Jellyfin Media
+Player, the [speech recognition](docs/voice.md), and Ollama with the model of the
+assistant. `internal/extras` holds the address and the SHA-256 of each installer, to
+change together; Ollama checks its models itself. Uninstalling TiviLauncher removes
+the shortcut and leaves these programs.
+
+The rest of this section is the same by hand. From an elevated PowerShell in this
+directory:
 
 ```powershell
 .\bin\tivilauncher-bridge.exe install

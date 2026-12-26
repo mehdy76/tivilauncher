@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"errors"
 	"flag"
@@ -12,21 +13,27 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync/atomic"
 
 	_ "dllguard" // before anything loads a DLL
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"tivilauncher/internal/apps"
+	"tivilauncher/internal/assistant"
 	"tivilauncher/internal/bridgestate"
+	"tivilauncher/internal/config"
 	"tivilauncher/internal/desktop"
 	"tivilauncher/internal/elevate"
 	"tivilauncher/internal/etw"
+	"tivilauncher/internal/extras"
 	"tivilauncher/internal/logfile"
 	"tivilauncher/internal/power"
 	"tivilauncher/internal/programs"
 	"tivilauncher/internal/setup"
 	"tivilauncher/internal/shell"
 	"tivilauncher/internal/update"
+	"tivilauncher/internal/voice"
 )
 
 const (
@@ -43,9 +50,12 @@ var payload embed.FS
 func main() {
 	install := flag.Bool("install", false, "install without a window, as administrator")
 	user := flag.String("user", "", "with --install, account of the TV (default: the current one)")
+	desktopIcon := flag.Bool("desktop", false, "with --install, add a shortcut on the desktop")
+	jellyfin := flag.Bool("jellyfin", false, "with --install, install Jellyfin Media Player too")
+	voiceRuntime := flag.Bool("voice-runtime", false, "with --install, install what the speech recognition needs")
 	flag.Parse()
 	if *install {
-		err := installPrograms(*user)
+		err := installPrograms(*user, *desktopIcon, *jellyfin, *voiceRuntime)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "tivilauncher-setup:", err)
 		}
@@ -53,7 +63,7 @@ func main() {
 	}
 	s := &Setup{}
 	if err := desktop.Run(desktop.Window{
-		Title: "TiviLauncher", Page: "/setup.html", Width: 860, Height: 640,
+		Title: "TiviLauncher", Page: "/setup.html", Width: 860, Height: 760,
 		Service: application.NewService(s),
 		Ready:   func(w *application.WebviewWindow) { s.window = w },
 	}); err != nil {
@@ -61,7 +71,7 @@ func main() {
 	}
 }
 
-func installPrograms(user string) (err error) {
+func installPrograms(user string, desktopIcon, jellyfin, voiceRuntime bool) (err error) {
 	archive, err := payload.ReadFile("payload/programs.zip")
 	if err != nil {
 		return errors.New("this program was built without its content: use build.ps1")
@@ -82,7 +92,7 @@ func installPrograms(user string) (err error) {
 	log := slog.New(slog.NewJSONHandler(file, nil))
 	log.Info("installing", "version", update.Version)
 	err = setup.Install(setup.Options{
-		Files: files, Version: update.Version, User: user, EnableTracing: true,
+		Files: files, Version: update.Version, User: user, EnableTracing: true, Desktop: desktopIcon,
 		SessionName: bridgestate.TraceSession,
 		Started:     func() bool { return bridgestate.Held(bridgestate.Instance) },
 		Ready:       func() bool { return bridgestate.Held(bridgestate.Ready) },
@@ -99,12 +109,30 @@ func installPrograms(user string) (err error) {
 			log.Warn("the previous launcher still runs", "error", err)
 		}
 	}
+	// TiviLauncher is installed whatever happens to these: the page looks for them.
+	for _, wanted := range []struct {
+		extra extras.Extra
+		yes   bool
+	}{
+		{extras.Jellyfin, jellyfin && !appInstalled(extras.Jellyfin)},
+		{extras.VoiceRuntime, voiceRuntime && extras.VoiceRuntimeMissing()},
+	} {
+		if !wanted.yes {
+			continue
+		}
+		if err := wanted.extra.Install(context.Background(), dir, nil); err != nil {
+			log.Error("not installed", "name", wanted.extra.Name, "error", err)
+		} else {
+			log.Info("installed", "name", wanted.extra.Name)
+		}
+	}
 	return err
 }
 
 // Setup is what the page can do.
 type Setup struct {
-	window *application.WebviewWindow
+	window  *application.WebviewWindow
+	percent atomic.Int64 // of the current download, 0 when unknown
 }
 
 // State describes the PC before the installation.
@@ -114,15 +142,46 @@ type State struct {
 	OldVersion    bool   `json:"oldVersion"`    // under the former name
 	Tracing       bool   `json:"tracing"`       // the Bluetooth trace is on already
 	Administrator bool   `json:"administrator"` // the current account is one
+	Desktop       bool   `json:"desktop"`       // the shortcut is there
+	VacuumTube    bool   `json:"vacuumTube"`    // installed already
+	Jellyfin      bool   `json:"jellyfin"`      // the same
+	Voice         bool   `json:"voice"`         // the speech recognition
+	Ollama        bool   `json:"ollama"`
+	Assistant     bool   `json:"assistant"` // Ollama and its model
 }
 
 // State returns it.
-func (*Setup) State() State {
+func (*Setup) State(ctx context.Context) State {
+	ollama, model := assistant.Installed(ctx)
+	voiceDir, voiceErr := voiceDir()
 	administrator, err := shell.IsAdministrator()
 	return State{
 		Version: update.Version, Installed: installed(), OldVersion: setup.OldVersion(),
 		Tracing: etw.CheckBluetoothTracing() == nil, Administrator: administrator || err != nil,
+		Desktop: setup.OnDesktop(), VacuumTube: appInstalled(extras.VacuumTube), Jellyfin: appInstalled(extras.Jellyfin),
+		Voice: voiceErr == nil && voice.Installed(voiceDir), Ollama: ollama, Assistant: ollama && model,
 	}
+}
+
+// voiceDir is where the launcher looks for the speech recognition.
+func voiceDir() (string, error) {
+	data, err := localData()
+	return filepath.Join(data, "whisper"), err
+}
+
+func localData() (string, error) {
+	cache, err := os.UserCacheDir() // %LOCALAPPDATA%
+	return filepath.Join(cache, "TiviLauncher"), err
+}
+
+// appInstalled looks where the default settings expect the application.
+func appInstalled(e extras.Extra) bool {
+	for _, app := range config.DefaultLauncher().Apps {
+		if app.ID == e.ID {
+			return apps.Installed(app)
+		}
+	}
+	return false
 }
 
 func installed() bool {
@@ -146,8 +205,16 @@ const (
 	resultFailed  = "failed"
 )
 
-// Install asks for the administrator rights and installs the programs.
-func (s *Setup) Install() string {
+// Choices is what Install adds to the programs.
+type Choices struct {
+	Desktop  bool `json:"desktop"`
+	Jellyfin bool `json:"jellyfin"`
+	Voice    bool `json:"voice"` // only what it needs from an administrator
+}
+
+// Install asks for the administrator rights and installs the programs. State then
+// tells whether Jellyfin, which needs the same rights, is there.
+func (s *Setup) Install(c Choices) string {
 	exe, err := os.Executable()
 	if err != nil {
 		return resultFailed
@@ -157,7 +224,17 @@ func (s *Setup) Install() string {
 	if err != nil {
 		return resultFailed
 	}
-	code, err := elevate.Run(uintptr(s.window.NativeWindow()), exe, "--install", "--user", user)
+	args := []string{"--install", "--user", user}
+	if c.Desktop {
+		args = append(args, "--desktop")
+	}
+	if c.Jellyfin {
+		args = append(args, "--jellyfin")
+	}
+	if c.Voice {
+		args = append(args, "--voice-runtime")
+	}
+	code, err := elevate.Run(uintptr(s.window.NativeWindow()), exe, args...)
 	if errors.Is(err, elevate.ErrRefused) {
 		return resultRefused
 	}
@@ -174,6 +251,63 @@ func (s *Setup) Install() string {
 		}
 	}
 	return resultFailed
+}
+
+// Names of what InstallExtra installs.
+const (
+	extraVacuumTube = "vacuumTube"
+	extraVoice      = "voice"
+	extraOllama     = "ollama"
+	extraModel      = "model"
+)
+
+// InstallExtra installs for the current account, hence not from the elevated
+// program, which another administrator may run.
+func (s *Setup) InstallExtra(ctx context.Context, name string) error {
+	s.percent.Store(0)
+	defer s.percent.Store(0)
+	err := s.installExtra(ctx, name)
+	if err != nil {
+		logFailure(name, err)
+	}
+	return err
+}
+
+func (s *Setup) installExtra(ctx context.Context, name string) error {
+	progress := func(done, total int64) { s.percent.Store(done * 100 / total) }
+	switch name {
+	case extraVacuumTube:
+		return extras.VacuumTube.Install(ctx, "", progress)
+	case extraOllama:
+		return extras.Ollama.Install(ctx, "", progress)
+	case extraModel:
+		return assistant.PullDefault(ctx, progress)
+	case extraVoice:
+		dir, err := voiceDir()
+		if err != nil {
+			return err
+		}
+		return extras.InstallVoice(ctx, dir)
+	}
+	return fmt.Errorf("unknown: %q", name)
+}
+
+// Progress returns the percentage of the current download, 0 when unknown.
+func (s *Setup) Progress() int64 { return s.percent.Load() }
+
+// logFailure writes next to the logs of the launcher: only administrators can
+// write in the other one.
+func logFailure(name string, failure error) {
+	data, err := localData()
+	if err != nil {
+		return
+	}
+	file, err := logfile.Open(filepath.Join(data, "logs", logName), logBytes, logBackups)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+	slog.New(slog.NewJSONHandler(file, nil)).Error("not installed", "name", name, "error", failure)
 }
 
 // Configure opens the settings and closes this window.

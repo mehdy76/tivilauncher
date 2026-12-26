@@ -7,13 +7,28 @@ export interface SetupState {
   oldVersion: boolean;
   tracing: boolean;
   administrator: boolean;
+  /** What is there already. */
+  desktop: boolean;
+  vacuumTube: boolean;
+  jellyfin: boolean;
+  voice: boolean;
+  ollama: boolean;
+  /** Ollama and its model. */
+  assistant: boolean;
 }
+
+/** What is installed for the current account, once the programs are. */
+export type Extra = "vacuumTube" | "voice" | "ollama" | "model";
 
 export type SetupResult = "done" | "restart" | keyof DesktopMessages["setup"]["errors"];
 
 export interface SetupBackend {
   state(): Promise<SetupState>;
-  install(): Promise<SetupResult>;
+  /** Jellyfin may be missing afterwards: see state(). */
+  install(choices: { desktop: boolean; jellyfin: boolean; voice: boolean }): Promise<SetupResult>;
+  installExtra(name: Extra): Promise<void>;
+  /** The percentage of the current download, 0 when unknown. */
+  progress(): Promise<number>;
   configure(): Promise<void>;
   restart(): Promise<void>;
   close(): Promise<void>;
@@ -75,7 +90,9 @@ export interface ConfigBackend {
 
 const setup: SetupBackend = {
   state: () => Call.ByName("main.Setup.State"),
-  install: () => Call.ByName("main.Setup.Install"),
+  install: (choices) => Call.ByName("main.Setup.Install", choices),
+  installExtra: (name) => Call.ByName("main.Setup.InstallExtra", name),
+  progress: () => Call.ByName("main.Setup.Progress"),
   configure: () => Call.ByName("main.Setup.Configure"),
   restart: () => Call.ByName("main.Setup.Restart"),
   close: () => Call.ByName("main.Setup.Close"),

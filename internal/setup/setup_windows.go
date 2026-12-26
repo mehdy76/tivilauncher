@@ -44,6 +44,7 @@ type Options struct {
 	Version   string            // of the programs, for Windows to show
 	// EnableTracing turns the Bluetooth trace on instead of refusing without it.
 	EnableTracing bool
+	Desktop       bool        // adds a shortcut on the desktop; without it, one that is there stays
 	User          string      // name or SID of the account the task runs for, empty for the current one
 	SessionName   string      // ETW session to clean up on removal
 	Started       func() bool // whether a bridge process exists in this session
@@ -172,6 +173,11 @@ func Install(o Options) (err error) {
 	}
 	if err := errors.Join(register(o.Out, dir, sid), addToWindows(dir, o.Version)); err != nil {
 		return err
+	}
+	if o.Desktop {
+		if err := addDesktopShortcut(dir); err != nil {
+			return fmt.Errorf("shortcut on the desktop: %w", err)
+		}
 	}
 	if tracing != nil {
 		// Last: from now on Windows records more, and only for an installed bridge.

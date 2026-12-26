@@ -124,6 +124,9 @@ func New(o Options) *Service {
 	return s
 }
 
+// Installed tells whether whisper and a model are in dir.
+func Installed(dir string) bool { return whisper{dir: dir}.available() }
+
 // Available tells whether whisper and a model are installed.
 func (s *Service) Available() bool { return whisper{dir: s.options.Dir}.available() }
 

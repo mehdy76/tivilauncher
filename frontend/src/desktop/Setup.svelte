@@ -3,13 +3,23 @@
   import symbol from "../../../brand/logo/symbole.svg";
   import pattern from "../../../brand/trame/emboitee-tuile.svg";
   import { messagesFor } from "../i18n";
-  import type { SetupBackend, SetupResult, SetupState } from "./backend";
+  import type { Extra, SetupBackend, SetupResult, SetupState } from "./backend";
 
-  let { backend, state: pc, language }: { backend: SetupBackend; state: SetupState; language: string } = $props();
+  let { backend, state: initial, language }: { backend: SetupBackend; state: SetupState; language: string } = $props();
 
   const t = $derived(messagesFor(language).desktop.setup);
+  const optional = ["desktop", "vacuumTube", "jellyfin", "voice", "assistant"] as const;
+  // svelte-ignore state_referenced_locally
+  let pc = $state(initial);
   let accepted = $state(false);
-  let step = $state<"" | "installing" | SetupResult>("");
+  // Only the shortcut is offered checked: the others are large, and not ours.
+  // svelte-ignore state_referenced_locally
+  let wanted = $state({ desktop: !initial.installed, vacuumTube: false, jellyfin: false, voice: false, assistant: false });
+  let step = $state<"" | "installing" | "extra" | SetupResult>("");
+  let missing = $state<string[]>([]);
+  let extra = $state<Extra>("vacuumTube");
+  let percent = $state(0);
+  const busy = $derived(step === "installing" || step === "extra");
   let restartFailed = $state(false);
   const finished = $derived(step === "done" || step === "restart");
   const title = $derived(
@@ -18,7 +28,36 @@
 
   async function install(): Promise<void> {
     step = "installing";
-    step = await backend.install().catch(() => "failed" as const);
+    const add = (option: (typeof optional)[number]) => wanted[option] && !pc[option];
+    const result = await backend
+      .install({ desktop: add("desktop"), jellyfin: add("jellyfin"), voice: add("voice") })
+      .catch(() => "failed" as const);
+    if (result === "done" || result === "restart") {
+      const failed: (keyof typeof t.names)[] = [];
+      if (add("jellyfin") && !(await backend.state().catch(() => pc)).jellyfin) failed.push("jellyfin");
+      if (add("vacuumTube") && !(await installExtra("vacuumTube"))) failed.push("vacuumTube");
+      if (add("voice") && !(await installExtra("voice"))) failed.push("voice");
+      if (add("assistant")) {
+        // The model needs Ollama.
+        if (!pc.ollama && !(await installExtra("ollama"))) failed.push("ollama", "model");
+        else if (!(await installExtra("model"))) failed.push("model");
+      }
+      missing = failed.map((name) => t.names[name]);
+    }
+    step = result;
+  }
+
+  async function installExtra(name: Extra): Promise<boolean> {
+    [extra, percent, step] = [name, 0, "extra"];
+    const timer = setInterval(() => void backend.progress().then((now) => (percent = now), () => {}), 500);
+    try {
+      await backend.installExtra(name);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      clearInterval(timer);
+    }
   }
 </script>
 
@@ -33,6 +72,7 @@
   <div class="stack">
     {#if finished}
       <p>{step === "done" ? t.done : t.restart}</p>
+      {#if missing.length > 0}<p class="alert" role="alert">{t.missing(missing.join(", "))}</p>{/if}
       {#if restartFailed}<p class="alert" role="alert">{t.restartFailed}</p>{/if}
     {:else}
       <p>{t.intro}</p>
@@ -42,36 +82,53 @@
         {#if pc.tracing}
           <p>{t.tracingOn}</p>
         {:else}
-          <label class="row"><input type="checkbox" bind:checked={accepted} disabled={step === "installing"} />{t.accept}</label>
+          <label class="row"><input type="checkbox" bind:checked={accepted} disabled={busy} />{t.accept}</label>
         {/if}
       </section>
+      <section class="stack">
+        <h2>{t.optionsTitle}</h2>
+        {#each optional as option (option)}
+          {#if pc[option]}
+            <label class="row soft"><input type="checkbox" checked disabled />{t.options[option]} – {t.present}</label>
+          {:else}
+            <label class="row"><input type="checkbox" bind:checked={wanted[option]} disabled={busy} />{option === "assistant" && pc.ollama ? t.modelOnly : t.options[option]}</label>
+          {/if}
+        {/each}
+        <p class="soft">{t.extrasNote}</p>
+      </section>
       {#if !pc.administrator}<p class="alert">{t.notAdministrator}</p>{/if}
+    {/if}
+  </div>
+
+  <footer class="stack">
+    {#if !finished}
       {#if step === "installing"}
-        <p role="status">{t.installing}</p>
+        <p role="status">{wanted.jellyfin || wanted.voice ? t.installingMore : t.installing}</p>
+      {:else if step === "extra"}
+        <p role="status">{t.installingExtra(t.names[extra], percent)}</p>
       {:else if step !== ""}
         <p class="alert" role="alert">{t.errors[step as keyof typeof t.errors]}</p>
       {:else if pc.oldVersion}
         <p class="alert">{t.old}</p>
       {/if}
     {/if}
-  </div>
-
-  <footer class="row">
-    {#if step === "restart"}
-      <button class="main" onclick={() => backend.restart().catch(() => (restartFailed = true))}>{t.restartNow}</button>
-      <button onclick={() => backend.configure()}>{t.configure}</button>
-    {:else if step === "done"}
-      <button class="main" onclick={() => backend.configure()}>{t.configure}</button>
-    {:else}
-      <button
-        class="main"
-        onclick={install}
-        disabled={step === "installing" || pc.oldVersion || (!pc.tracing && !accepted)}
-      >
-        {step !== "" && step !== "installing" ? t.retry : pc.installed ? t.installUpdate : t.install}
-      </button>
-    {/if}
-    <button onclick={() => backend.close()} disabled={step === "installing"}>{t.close}</button>
+    <div class="row">
+      {#if step === "restart"}
+        <button class="main" onclick={() => backend.restart().catch(() => (restartFailed = true))}>{t.restartNow}</button>
+        <button onclick={() => backend.configure()}>{t.configure}</button>
+      {:else if step === "done"}
+        <button class="main" onclick={() => backend.configure()}>{t.configure}</button>
+      {:else}
+        <button
+          class="main"
+          onclick={install}
+          disabled={busy || pc.oldVersion || (!pc.tracing && !accepted)}
+        >
+          {step !== "" && !busy ? t.retry : pc.installed ? t.installUpdate : t.install}
+        </button>
+      {/if}
+      <button onclick={() => backend.close()} disabled={busy}>{t.close}</button>
+    </div>
   </footer>
 </main>
 
@@ -108,6 +165,15 @@
 
   .stack {
     align-content: start;
+  }
+
+  /* Always in sight, with what is going on, on a screen too low for the rest. */
+  footer {
+    position: sticky;
+    bottom: 0;
+    margin-bottom: -40px;
+    padding: 12px 0 40px;
+    background: var(--ground);
   }
 
   section {
