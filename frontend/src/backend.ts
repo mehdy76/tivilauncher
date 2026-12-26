@@ -63,7 +63,7 @@ export interface Backend {
   power(action: PowerAction): Promise<void>;
   /** Like the Home button. */
   goHome(): Promise<void>;
-  /** From the home screen, the list or the card, back to the application. */
+  /** From the home screen, the list or the card, back to the application. From the Twitch screens too, while a stream is being added. */
   returnToApp(): Promise<void>;
   /** Fills the screen. The one in a corner takes the place of the main one, and gives its own. */
   switchTo(id: string): Promise<void>;
@@ -75,7 +75,7 @@ export interface Backend {
   /** Shows live pictures of applications, or none. */
   preview(pictures: LivePicture[]): Promise<void>;
   /** The page needs this side: the application in a corner, drawn above it, leaves it meanwhile. */
-  makeRoom(side: "" | "right" | "bottom"): Promise<void>;
+  makeRoom(side: "" | "left" | "right" | "bottom"): Promise<void>;
   /** Does it in 3 seconds, for the user to change their mind. */
   soon(action: "open" | "close", id: string): Promise<void>;
   cancelPending(): Promise<void>;

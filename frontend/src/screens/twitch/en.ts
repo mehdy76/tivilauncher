@@ -5,6 +5,7 @@ const en: TwitchTexts = {
   loading: "Loading…",
   goBack: "Previous page",
   hold: "Hold OK: the channel",
+  adding: { title: "Add a stream", ok: "Add beside", back: "Back to the stream" },
   failedText: "This content could not be loaded.",
   moreFailed: "The rest of the list could not be loaded. Go down again to retry.",
   playFailed: "Playback could not start. Try again.",

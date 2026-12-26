@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -14,23 +15,40 @@ import (
 
 const answer = `{"utc_offset_seconds":3600,"timezone":"Europe/Paris",
 "current":{"time":"2026-12-26T16:30","temperature_2m":9.7,"apparent_temperature":7.0,"relative_humidity_2m":84,
-"wind_speed_10m":13.4,"wind_direction_10m":204,"precipitation":0.00,"is_day":0,"weather_code":3},
+"wind_speed_10m":13.4,"wind_direction_10m":204,"precipitation":0.00,"is_day":0,"weather_code":3,
+"wind_gusts_10m":30,"pressure_msl":1024.5,"cloud_cover":100,"dew_point_2m":5.8,"visibility":35680,"uv_index":0},
 "hourly":{"time":["2026-12-26T16:00","2026-12-26T17:00"],"temperature_2m":[9.6,null],"precipitation":[0,0.8],
-"precipitation_probability":[0,90],"is_day":[1,0],"weather_code":[3,61]},
+"precipitation_probability":[0,90],"is_day":[1,0],"weather_code":[3,61],"apparent_temperature":[7,6],
+"wind_speed_10m":[10,11],"wind_gusts_10m":[20,21],"wind_direction_10m":[200,210],"uv_index":[0.5,null]},
 "daily":{"time":["2026-12-26","2026-12-27"],"weather_code":[61,1234],"temperature_2m_min":[9.0,7.6],
 "temperature_2m_max":[10.6,10.7],"precipitation_probability_max":[90,null],
-"sunrise":["2026-12-26T08:43",null],"sunset":["2026-12-26T16:59"]}}`
+"sunrise":["2026-12-26T08:43",null],"sunset":["2026-12-26T16:59"],"precipitation_sum":[0.6,10.2],
+"snowfall_sum":[0,1.5],"wind_speed_10m_max":[13.7,14.1],"wind_gusts_10m_max":[29.2,28.8],
+"wind_direction_10m_dominant":[258,266],"uv_index_max":[1.2,1],"sunshine_duration":[4641.23,null],
+"apparent_temperature_min":[6.1,4],"apparent_temperature_max":[8.2,9],"relative_humidity_2m_mean":[86,null],
+"pressure_msl_mean":[1021.3,1019],"visibility_mean":[24000,18000],"cloud_cover_mean":[97,60]}}`
+
+const airAnswer = `{"current":{"time":"2026-12-26T16:00","european_aqi":42,"pm2_5":8.1,"pm10":12,
+"nitrogen_dioxide":20.5,"ozone":31,"alder_pollen":0.5,"birch_pollen":0,"grass_pollen":3,"mugwort_pollen":null,
+"olive_pollen":0.5},
+"hourly":{"time":["2026-12-26T09:00","2026-12-26T17:00","2026-12-26T16:00","2026-12-28T00:00"],
+"european_aqi":[70,30,42,99]}}`
+
+func serveAir(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(airAnswer)) }
 
 var paris = Place{Name: "Paris", Latitude: 48.85341, Longitude: 2.3488, Timezone: "Europe/Paris"}
 
-// start runs a service against a fake server; changes receives one value per call.
-func start(t *testing.T, handler http.HandlerFunc) (*Service, chan struct{}) {
+// start runs a service against fake servers, one for the air, which answers
+// airAnswer unless told otherwise; changes receives one value per call.
+func start(t *testing.T, handler http.HandlerFunc, air ...http.HandlerFunc) (*Service, chan struct{}) {
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
+	airServer := httptest.NewServer(append(air, serveAir)[0])
+	t.Cleanup(airServer.Close)
 	changes := make(chan struct{}, 100)
 	s := New(nil, func() { changes <- struct{}{} })
-	s.client.forecastURL, s.client.searchURL = server.URL, server.URL
+	s.client.forecastURL, s.client.searchURL, s.client.airURL = server.URL, server.URL, airServer.URL
 	s.retry = time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -68,9 +86,13 @@ func received(s State) bool { return s.Forecast != nil }
 
 func TestForecast(t *testing.T) {
 	queries := make(chan *http.Request, 10)
+	airQueries := make(chan *http.Request, 10)
 	s, changes := start(t, func(w http.ResponseWriter, r *http.Request) {
 		queries <- r
 		_, _ = w.Write([]byte(answer))
+	}, func(w http.ResponseWriter, r *http.Request) {
+		airQueries <- r
+		serveAir(w, r)
 	})
 	if err := s.SetPlace(&paris); err != nil {
 		t.Fatal(err)
@@ -102,6 +124,72 @@ func TestForecast(t *testing.T) {
 		f.Daily[1].Condition != Unknown || *f.Daily[1].Max != 10.7 {
 		t.Errorf("daily %+v", f.Daily)
 	}
+	if *now.Gusts != 30 || *now.Pressure != 1024.5 || *now.Clouds != 100 || *now.DewPoint != 5.8 ||
+		*now.Visibility != 35680 || *now.UV != 0 {
+		t.Errorf("current %+v", now)
+	}
+	if h := f.Hourly[0]; *h.Apparent != 7 || *h.WindSpeed != 10 || *h.Gusts != 20 || *h.WindDirection != 200 ||
+		*h.UV != 0.5 || f.Hourly[1].UV != nil {
+		t.Errorf("hourly %+v", f.Hourly)
+	}
+	if d := f.Daily[0]; *d.Precipitation != 0.6 || *d.Snowfall != 0 || *d.WindSpeed != 13.7 || *d.Gusts != 29.2 ||
+		*d.WindDirection != 258 || *d.UV != 1.2 || *d.Sunshine != 4641.23 || f.Daily[1].Sunshine != nil {
+		t.Errorf("daily %+v", f.Daily)
+	}
+	if d := f.Daily[0]; *d.ApparentMin != 6.1 || *d.ApparentMax != 8.2 || *d.Humidity != 86 || *d.Pressure != 1021.3 ||
+		*d.Visibility != 24000 || *d.Clouds != 97 || f.Daily[1].Humidity != nil {
+		t.Errorf("daily %+v", f.Daily)
+	}
+
+	q = (<-airQueries).URL.Query()
+	if q.Get("latitude") != "48.85" || q.Get("longitude") != "2.35" || q.Get("timezone") != "Europe/Paris" ||
+		q.Get("forecast_days") != "7" || q.Get("hourly") != "european_aqi" || q.Has("daily") || q.Has("forecast_hours") {
+		t.Errorf("air query %v", q)
+	}
+	air := f.Air
+	if air == nil || *air.AQI != 42 || *air.PM25 != 8.1 || *air.PM10 != 12 || *air.NO2 != 20.5 || *air.Ozone != 31 ||
+		!slices.Equal(air.Pollens, []Pollen{{"grass", 3}, {"alder", 0.5}, {"olive", 0.5}}) {
+		t.Fatalf("air %+v", air)
+	}
+	// By time, not by position; the highest of the date, or none.
+	if *f.Hourly[0].AQI != 42 || *f.Hourly[1].AQI != 30 || *f.Daily[0].AQI != 70 || f.Daily[1].AQI != nil {
+		t.Errorf("aqi %+v %+v", f.Hourly, f.Daily)
+	}
+}
+
+func TestAirUnavailable(t *testing.T) {
+	for name, air := range map[string]http.HandlerFunc{
+		"error": func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusInternalServerError) },
+		"empty": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{}`)) },
+		"slow":  func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, changes := start(t, func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(answer))
+			}, air)
+			s.client.airTimeout = 50 * time.Millisecond
+			_ = s.SetPlace(&paris)
+			state := waitFor(t, s, changes, received)
+			f := state.Forecast
+			if state.Failed || f.Air != nil || f.Hourly[0].AQI != nil || f.Daily[0].AQI != nil {
+				t.Errorf("state %+v %+v", state, f)
+			}
+		})
+	}
+}
+
+// Stopping does not wait for the air.
+func TestStopDuringAir(t *testing.T) {
+	arrived := make(chan struct{}, 1)
+	s, _ := start(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(answer))
+	}, func(_ http.ResponseWriter, r *http.Request) {
+		arrived <- struct{}{}
+		<-r.Context().Done()
+	})
+	s.client.airTimeout = time.Hour
+	_ = s.SetPlace(&paris)
+	<-arrived
 }
 
 func TestMissingFields(t *testing.T) {
@@ -263,7 +351,9 @@ func TestOnceAtStart(t *testing.T) {
 	}))
 	defer server.Close()
 	s := New(nil, nil)
-	s.client.forecastURL = server.URL
+	air := httptest.NewServer(http.HandlerFunc(serveAir))
+	defer air.Close()
+	s.client.forecastURL, s.client.airURL = server.URL, air.URL
 	_ = s.SetPlace(&paris)
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()

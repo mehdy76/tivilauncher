@@ -1,77 +1,88 @@
 <script lang="ts">
   import ActionHint from "../ActionHint.svelte";
-  import type { WeatherView } from "../types";
+  import type { Fact, WeatherView } from "../types";
   import WeatherIcon from "../WeatherIcon.svelte";
   import Screen from "./Screen.svelte";
 
   let { view, open, clock }: { view: WeatherView; open: boolean; clock: string } = $props();
+
+  const detail = $derived(view.detail);
+  const curve = $derived(view.hours.map(({ height }, i) => `${i ? "L" : "M"}${i + 0.5} ${1 - height}`).join(""));
 </script>
 
-<Screen {view} {open} {clock}>
-  {#if view.now}
-    <section class="now">
-      <div class="sky">
-        <span><WeatherIcon condition={view.now.condition} day={view.now.day} /></span>
-        <strong>{view.now.temperature}</strong>
+{#snippet list(facts: Fact[])}
+  <dl>
+    {#each facts as { label, value, note, level } (label)}
+      <div>
+        <dt>{label}</dt>
+        <dd data-level={level}>{value}</dd>
+        {#if note}<dd class="note">{note}</dd>{/if}
       </div>
-      <p>{view.now.words}</p>
-      <dl>
-        {#each view.now.facts as { label, value } (label)}
-          <div><dt>{label}</dt><dd>{value}</dd></div>
-        {/each}
-      </dl>
+    {/each}
+  </dl>
+{/snippet}
+
+<Screen {view} {open} {clock}>
+  <ul class="days" data-hover>
+    {#each view.days as day, i (day.name)}
+      <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i} data-pick>
+        <b>{day.name}</b>
+        <span class="icon"><WeatherIcon condition={day.condition} /></span>
+        <span class="range"><strong>{day.max}</strong>{day.min}</span>
+        <span class="rain">{day.rain}</span>
+      </li>
+    {/each}
+  </ul>
+
+  {#if detail}
+    <section class="detail">
+      <span class="sky"><WeatherIcon condition={detail.condition} day={detail.day} /></span>
+      <div class="words">
+        <strong>{detail.temperature}{#if detail.low}<small>{detail.low}</small>{/if}</strong>
+        <p>{detail.words}</p>
+      </div>
+      <div class="facts">{@render list(detail.facts)}{@render list(detail.more)}</div>
     </section>
   {/if}
-  <ul class="days">
-    {#each view.days as day (day.name)}
-      <li>
-        <b>{day.name}</b>
-        <span class="rain">{day.rain}</span>
-        <span class="icon"><WeatherIcon condition={day.condition} /></span>
-        <span class="min">{day.min}</span>
-        <span class="max">{day.max}</span>
-      </li>
-    {/each}
-  </ul>
-  <ul class="hours">
-    {#each view.hours as hour (hour.time)}
-      <li>
-        <span>{hour.time}</span>
-        <span class="icon"><WeatherIcon condition={hour.condition} day={hour.day} /></span>
-        <b>{hour.temperature}</b>
-        <span class="rain">{hour.rain}</span>
-      </li>
-    {/each}
-  </ul>
+
+  {#if view.hours.length > 0}
+    <section class="hours" style:--count={view.hours.length}>
+      <div class="row times"><i></i>{#each view.hours as hour (hour.time)}<span>{hour.time}</span>{/each}</div>
+      <div class="row icons"><i></i>{#each view.hours as hour (hour.time)}<span><WeatherIcon condition={hour.condition} day={hour.day} /></span>{/each}</div>
+      <div class="row curve">
+        <i>{view.rows.temperature}</i>
+        <svg viewBox="0 0 {view.hours.length} 1" preserveAspectRatio="none" aria-hidden="true"><path d={curve} /></svg>
+        {#each view.hours as hour (hour.time)}<b style:--height={hour.height}>{hour.temperature}</b>{/each}
+      </div>
+      {#if view.rows.rain}
+        <div class="row chances"><i>{view.rows.rain}</i>{#each view.hours as hour (hour.time)}<span style:--chance={hour.chance}>{hour.rain}</span>{/each}</div>
+      {/if}
+      {#if view.rows.wind}
+        <div class="row">
+          <i>{view.rows.wind}<small>km/h</small></i>
+          {#each view.hours as hour (hour.time)}
+            <span>
+              {#if hour.heading !== undefined}<svg class="arrow" viewBox="0 0 24 24" style:rotate="{hour.heading}deg" aria-hidden="true"><path d="M12 21V4M5 11l7-7 7 7" /></svg>{/if}
+              {hour.wind}
+            </span>
+          {/each}
+        </div>
+      {/if}
+      {#if view.rows.uv}
+        <div class="row"><i>{view.rows.uv}</i>{#each view.hours as hour (hour.time)}<span data-level={hour.uvLevel}>{hour.uv}</span>{/each}</div>
+      {/if}
+      {#if view.rows.air}
+        <div class="row"><i>{view.rows.air}</i>{#each view.hours as hour (hour.time)}<span data-level={hour.airLevel}>{hour.air}</span>{/each}</div>
+      {/if}
+      {#if view.air}
+        <p class="row"><i>{view.rows.pollutants}</i><span class="pollutants">{view.air}</span></p>
+      {/if}
+    </section>
+  {/if}
   <footer><ActionHint action={view.change} /><span>{view.credit}</span></footer>
 </Screen>
 
 <style>
-  .now {
-    position: absolute;
-    left: calc(96 * var(--u));
-    top: calc(168 * var(--u));
-    width: calc(780 * var(--u));
-  }
-
-  .sky {
-    display: flex;
-    align-items: center;
-    gap: calc(48 * var(--u));
-  }
-
-  .sky span {
-    width: calc(220 * var(--u));
-    height: calc(220 * var(--u));
-  }
-
-  .sky strong {
-    font-size: calc(200 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.04em;
-    line-height: 1.1;
-  }
-
   p,
   dl,
   dd,
@@ -80,97 +91,252 @@
     padding: 0;
   }
 
-  .now p {
-    font-size: calc(48 * var(--u));
-    font-weight: 600;
-  }
-
-  dl {
-    display: flex;
-    flex-wrap: wrap;
-    gap: calc(16 * var(--u)) calc(44 * var(--u));
-    margin-top: calc(28 * var(--u));
-    font-size: calc(32 * var(--u));
-  }
-
-  dt {
-    color: var(--ink-soft);
-    font-size: calc(28 * var(--u));
-  }
-
-  dd {
-    font-weight: 650;
-  }
-
-  ul {
-    position: absolute;
-    list-style: none;
-  }
-
-  .icon {
-    width: calc(52 * var(--u));
-    height: calc(52 * var(--u));
-  }
-
-  .rain {
-    color: var(--ink-soft);
-    font-size: calc(28 * var(--u));
-  }
-
   .days {
-    right: calc(96 * var(--u));
-    top: calc(160 * var(--u));
-    width: calc(860 * var(--u));
-    font-size: calc(36 * var(--u));
+    position: absolute;
+    inset: calc(140 * var(--u)) calc(96 * var(--u)) auto;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: calc(16 * var(--u));
+    list-style: none;
   }
 
   .days li {
     display: grid;
-    grid-template-columns: 1fr calc(100 * var(--u)) calc(52 * var(--u)) calc(100 * var(--u)) calc(100 * var(--u));
+    grid-template-columns: auto 1fr;
     align-items: center;
-    gap: calc(28 * var(--u));
-    height: calc(76 * var(--u));
-  }
-
-  .days span {
-    text-align: right;
-  }
-
-  .days .min {
+    column-gap: calc(18 * var(--u));
+    height: calc(144 * var(--u));
+    padding: calc(10 * var(--u)) calc(20 * var(--u));
+    box-sizing: border-box;
+    border-radius: calc(20 * var(--u));
     color: var(--ink-soft);
+    font-size: calc(30 * var(--u));
+    outline: calc(5 * var(--u)) solid transparent;
+    outline-offset: calc(4 * var(--u));
+    transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .days .max,
-  b {
+  .days .focused {
+    background: oklch(var(--lit-l) var(--lit-c) var(--hue));
+    color: var(--ink);
+    outline-color: var(--ring);
+    box-shadow: var(--focus-shadow);
+    transform: scale(var(--tile-scale));
+  }
+
+  .days b {
+    grid-column: 1 / -1;
     font-weight: 650;
   }
 
-  .hours {
-    inset: calc(724 * var(--u)) calc(96 * var(--u)) auto;
-    display: grid;
-    grid-template-columns: repeat(12, 1fr);
-    padding: calc(24 * var(--u)) 0;
-    border-radius: calc(20 * var(--u));
-    background: oklch(1 0 0 / 0.07);
-    font-size: calc(34 * var(--u));
+  .days .icon {
+    grid-row: 2 / span 2;
+    width: calc(64 * var(--u));
+    height: calc(64 * var(--u));
   }
 
-  .hours li {
-    display: grid;
-    justify-items: center;
-    align-content: start;
-    gap: calc(8 * var(--u));
-    min-height: calc(200 * var(--u));
+  .range {
+    display: flex;
+    gap: calc(12 * var(--u));
   }
 
-  .hours li > span:first-child {
+  .range strong {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .days .rain {
+    min-height: 1.2em;
+    font-size: calc(28 * var(--u));
+    line-height: 1.2;
+  }
+
+  .detail {
+    position: absolute;
+    inset: calc(306 * var(--u)) calc(96 * var(--u)) auto;
+    display: flex;
+    align-items: center;
+    height: calc(218 * var(--u));
+  }
+
+  .sky {
+    flex: none;
+    width: calc(150 * var(--u));
+    height: calc(150 * var(--u));
+  }
+
+  .words {
+    flex: none;
+    width: calc(330 * var(--u));
+    margin-left: calc(30 * var(--u));
+  }
+
+  .words strong {
+    font-size: calc(124 * var(--u));
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+
+  .words small {
+    margin-left: calc(22 * var(--u));
+    color: var(--ink-soft);
+    font-size: calc(56 * var(--u));
+    font-weight: 600;
+    letter-spacing: normal;
+  }
+
+  .words p {
+    font-size: calc(36 * var(--u));
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .facts {
+    flex: 1;
+    display: grid;
+    gap: calc(18 * var(--u));
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    column-gap: calc(20 * var(--u));
+    white-space: nowrap;
+  }
+
+  dt,
+  .note {
     color: var(--ink-soft);
     font-size: calc(28 * var(--u));
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  dd {
+    font-size: calc(36 * var(--u));
+    font-weight: 650;
+    line-height: 1.2;
+  }
+
+  .hours {
+    position: absolute;
+    inset: calc(536 * var(--u)) calc(96 * var(--u)) auto;
+    padding: calc(16 * var(--u)) 0;
+    border-radius: calc(20 * var(--u));
+    background: oklch(1 0 0 / 0.07);
+    font-size: calc(30 * var(--u));
+    font-weight: 600;
+  }
+
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: calc(228 * var(--u)) repeat(var(--count), 1fr);
+    align-items: center;
+    height: calc(42 * var(--u));
+    padding-right: calc(16 * var(--u));
+  }
+
+  .row i {
+    padding-left: calc(28 * var(--u));
+    color: var(--ink-soft);
+    font-size: calc(28 * var(--u));
+    font-style: normal;
+    font-weight: 500;
+  }
+
+  .row small {
+    margin-left: calc(10 * var(--u));
+    font-size: inherit;
+  }
+
+  .row span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .row .pollutants {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+    padding-left: calc(20 * var(--u));
+    color: var(--ink-soft);
+    font-size: calc(28 * var(--u));
+    white-space: pre;
+  }
+
+  .times span {
+    color: var(--ink-soft);
+    font-size: calc(28 * var(--u));
+    font-weight: 500;
+  }
+
+  .icons {
+    height: calc(52 * var(--u));
+  }
+
+  .icons :global(svg) {
+    width: calc(48 * var(--u));
+    height: calc(48 * var(--u));
+  }
+
+  .curve {
+    height: calc(96 * var(--u));
+  }
+
+  /* The curve keeps to the bottom, each number stands above it. */
+  .curve svg {
+    position: absolute;
+    left: calc(228 * var(--u));
+    right: calc(16 * var(--u));
+    bottom: calc(14 * var(--u));
+    width: calc(100% - 244 * var(--u));
+    height: calc(36 * var(--u));
+    overflow: visible;
+  }
+
+  .curve path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: calc(4 * var(--u));
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .curve b {
+    align-self: end;
+    justify-self: center;
+    margin-bottom: calc(24 * var(--u));
+    font-size: calc(32 * var(--u));
+    font-weight: 700;
+    line-height: 1;
+    transform: translateY(calc(var(--height) * -36 * var(--u)));
+  }
+
+  /* The likelier, the bluer; the number says how much. */
+  .chances span {
+    align-self: stretch;
+    margin: calc(2 * var(--u)) calc(1 * var(--u));
+    border-radius: calc(4 * var(--u));
+    background: oklch(0.55 0.15 250 / calc(var(--chance) * 0.85));
+  }
+
+  .arrow {
+    width: calc(24 * var(--u));
+    height: calc(24 * var(--u));
+    margin-right: calc(8 * var(--u));
+    fill: none;
+    stroke: var(--ink-soft);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   footer {
     position: absolute;
-    inset: auto calc(96 * var(--u)) calc(38 * var(--u));
+    inset: auto calc(96 * var(--u)) calc(30 * var(--u));
     display: flex;
     align-items: center;
     justify-content: space-between;

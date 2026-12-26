@@ -1,17 +1,36 @@
 import type { Messages } from "../i18n";
-import type { Forecast, Place, SettingsView, Sky, Snapshot, WeatherView } from "../types";
+import type { DayForecast, Fact, Forecast, Glance, HourForecast, HourView, Level, Place, SettingsView, Sky, Snapshot, WeatherView } from "../types";
 
 const hoursShown = 12;
 const daysShown = 7;
 
-const degrees = (value: number): string => `${Math.round(value) || 0}°`; // no "-0°"
-const percent = (value: number | null): string => (value === null ? "" : `${value} %`);
+type Value = number | null | undefined;
+
+/** Writes a number, or nothing when it is unknown. */
+const write = (value: Value, words: (value: number) => string): string => (value == null ? "" : words(value));
+const degrees = (value: Value): string => write(value, (n) => `${Math.round(n) || 0}°`); // no "-0°"
+const percent = (value: Value): string => write(value, (n) => `${Math.round(n)} %`);
+const whole = (value: Value): string => write(value, (n) => String(Math.round(n) || 0));
 /** "2026-12-26T16:30" is a time of the clocks there: no conversion. */
 const clock = (time: string): string => time.slice(11, 16);
+const between = (from: string, to: string, by: string): string => (from && to ? from + by + to : "");
+const known = ({ value }: Fact): boolean => value !== "";
+export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What time it is there, written like the times of the forecast. */
 const thereNow = (forecast: Forecast, now: Date): string =>
   new Date(now.getTime() + forecast.utcOffset * 1000).toISOString().slice(0, 16);
+
+/** Where a number falls on a scale, given where its levels end. */
+const levelIn = (ends: number[], value: Value): Level | undefined => {
+  if (value == null) return undefined;
+  const index = ends.findIndex((end) => value < end);
+  return (index < 0 ? ends.length : index) as Level;
+};
+/** Of the World Health Organization, whose index is a whole number. */
+const uvLevel = (uv: Value) => levelIn([1, 3, 6, 8, 11], uv == null ? uv : Math.round(uv));
+/** Of the European Environment Agency. */
+const airLevel = (aqi: Value) => levelIn([20, 40, 60, 80, 100], aqi);
 
 export function skyOf({ weather }: Snapshot): Sky | undefined {
   if (!weather.place || !weather.forecast) return undefined;
@@ -19,7 +38,34 @@ export function skyOf({ weather }: Snapshot): Sky | undefined {
   return { condition, day, temperature: degrees(temperature) };
 }
 
-export function buildWeather({ weather, apps, settings }: Snapshot, now: Date, t: Messages): WeatherView {
+/** Old data may start with days that are over. */
+const daysFrom = (forecast: Forecast, there: string): DayForecast[] =>
+  forecast.daily.filter(({ date }) => date >= there.slice(0, 10)).slice(0, daysShown);
+
+const wordsOf = (condition: Sky["condition"], t: Messages): string => t.weather.conditions[condition] ?? t.weather.conditions.unknown;
+
+/** Today in a few words, for the home screen. */
+export function glanceOf(snapshot: Snapshot, now: Date, t: Messages): Glance | undefined {
+  const sky = skyOf(snapshot);
+  const { forecast } = snapshot.weather;
+  if (!sky || !forecast) return undefined;
+  const text = t.weather;
+  const { current } = forecast;
+  const there = thereNow(forecast, now);
+  const today = daysFrom(forecast, there).find(({ date }) => date === there.slice(0, 10));
+  const [uv, aqi] = [uvLevel(today?.uv), airLevel(forecast.air?.aqi)];
+  const facts: Fact[] = [
+    { label: text.range, value: between(degrees(today?.min), degrees(today?.max), " / ") },
+    { label: text.rain, value: percent(today?.probability) },
+    { label: text.wind, value: write(current.windSpeed, (n) => text.speed(Math.round(n))) },
+    { label: text.feels, value: degrees(current.apparent) },
+    { label: text.uv, value: whole(today?.uv), level: uv },
+    { label: text.air, value: aqi === undefined ? "" : text.airLevels[aqi]!, level: aqi },
+  ];
+  return { ...sky, words: wordsOf(sky.condition, t), facts: facts.filter(known) };
+}
+
+export function buildWeather({ weather, apps, settings }: Snapshot, now: Date, t: Messages, chosen = 0): WeatherView {
   const text = t.weather;
   const { place, forecast, failed } = weather;
   const app = apps.find(({ view }) => view === "weather");
@@ -28,7 +74,10 @@ export function buildWeather({ weather, apps, settings }: Snapshot, now: Date, t
     hue: app?.hue ?? 235,
     note: settings.unsaved ? t.settings.unsaved : "",
     hours: [],
+    rows: { temperature: "", rain: "", wind: "", uv: "", air: "", pollutants: "" },
     days: [],
+    focused: 0,
+    air: "",
     change: { button: t.ok, label: text.change },
     credit: text.credit,
   };
@@ -43,38 +92,121 @@ export function buildWeather({ weather, apps, settings }: Snapshot, now: Date, t
     return { ...empty, panel };
   }
   const there = thereNow(forecast, now);
-  const { current } = forecast;
-  // Old data may start with days and hours that are over.
-  const days = forecast.daily.filter(({ date }) => date >= there.slice(0, 10)).slice(0, daysShown);
-  const today = days[0];
-  const facts = [
-    { label: text.feels, value: current.apparent === null ? "" : degrees(current.apparent) },
-    { label: text.wind, value: current.windSpeed === null ? "" : text.speed(Math.round(current.windSpeed)) },
-    { label: text.humidity, value: percent(current.humidity) },
-    { label: text.sunrise, value: clock(today?.sunrise ?? "") },
-    { label: text.sunset, value: clock(today?.sunset ?? "") },
-  ].filter(({ value }) => value);
+  const days = daysFrom(forecast, there);
+  const focused = Math.max(0, Math.min(chosen, days.length - 1));
+  const day = days[focused];
+  const today = !day || day.date === there.slice(0, 10);
+  const hours = hoursOf(forecast, there, today ? "" : day.date);
+  const has = (key: "rain" | "wind" | "uv" | "air", name: string) => (hours.some((hour) => hour[key]) ? name : "");
   const updated = new Date(forecast.updated).toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" });
   return {
     ...empty,
     note: failed ? text.stale(updated) : empty.note,
-    now: { ...skyOf({ weather } as Snapshot)!, words: text.conditions[current.condition] ?? text.conditions.unknown, facts },
-    hours: forecast.hourly
-      .filter(({ time }) => time.slice(0, 13) >= there.slice(0, 13))
-      .slice(0, hoursShown)
-      .map(({ time, condition, day, temperature, probability }) => ({
-        time: clock(time), condition, day, temperature: degrees(temperature), rain: probability ? percent(probability) : "",
-      })),
+    focused,
     days: days.map(({ date, condition, min, max, probability }) => ({
       name: date === there.slice(0, 10) ? text.today : dayName(date, t),
       condition, min: degrees(min), max: degrees(max), rain: probability ? percent(probability) : "",
     })),
+    detail: today ? nowDetail(forecast, day, t) : dayDetail(day, t),
+    hours,
+    rows: { temperature: text.hours, rain: has("rain", text.rain), wind: has("wind", text.wind), uv: has("uv", text.uv), air: has("air", text.air), pollutants: text.airNow },
+    air: today ? airWords(forecast.air, t) : "",
   };
 }
 
+/** The next hours, or one hour in two of another day. */
+function hoursOf(forecast: Forecast, there: string, date: string): HourView[] {
+  const all = forecast.hourly;
+  const picked = date
+    ? all.flatMap((hour, i) => (hour.time.startsWith(date) && Number(hour.time.slice(11, 13)) % 2 === 0 ? [[hour, all[i + 1] ?? hour] as const] : []))
+    : all.filter(({ time }) => time.slice(0, 13) >= there.slice(0, 13)).map((hour) => [hour, hour] as const);
+  const shown = picked.slice(0, hoursShown);
+  const temperatures = shown.flatMap(([{ temperature }]) => (temperature === null ? [] : [temperature]));
+  const [low, high] = [Math.min(...temperatures), Math.max(...temperatures)];
+  // Less than 4 degrees apart, a full-height curve would exaggerate.
+  const span = Math.max(4, high - low);
+  return shown.map(([hour, next]) => {
+    // Rain in the hour that is not shown would be missed.
+    const probability = highest(hour, next);
+    const { time, condition, day, temperature, windSpeed, windDirection, uv, aqi } = hour;
+    return {
+      time: clock(time), condition, day, temperature: degrees(temperature),
+      height: temperature === null ? 0.5 : (temperature - (low + high) / 2) / span + 0.5,
+      rain: percent(probability), chance: (probability ?? 0) / 100,
+      wind: whole(windSpeed), heading: windDirection == null ? undefined : (windDirection + 180) % 360,
+      uv: whole(uv), uvLevel: uvLevel(uv), air: whole(aqi), airLevel: airLevel(aqi),
+    } satisfies HourView;
+  });
+}
+
+const highest = (a: HourForecast, b: HourForecast): number | null =>
+  a.probability === null && b.probability === null ? null : Math.max(a.probability ?? 0, b.probability ?? 0);
+
+type Measures = Pick<DayForecast, "windSpeed" | "windDirection" | "gusts" | "uv" | "aqi" | "humidity" | "pressure" | "visibility" | "clouds">;
+
+/** What is worth reading first, then the rest. */
+function factsOf(day: DayForecast | undefined, measures: Measures, feels: string, t: Messages): { facts: Fact[]; more: Fact[] } {
+  const text = t.weather;
+  const { windSpeed, windDirection, gusts, uv, aqi, humidity, pressure, visibility, clouds } = measures;
+  const number = new Intl.NumberFormat(t.locale, { maximumFractionDigits: 1 });
+  const from = write(windDirection, (n) => text.winds[Math.round(n / 45) % 8]!);
+  const fallen = day?.snowfall ? text.snow(number.format(day.snowfall)) : day?.precipitation ? text.millimetres(number.format(day.precipitation)) : text.dry;
+  const minutes = Math.round((day?.sunshine ?? 0) / 60);
+  const [uvAt, airAt] = [uvLevel(uv), airLevel(aqi)];
+  return {
+    facts: [
+      { label: text.rain, value: percent(day?.probability), note: day?.precipitation == null ? "" : fallen },
+      { label: text.wind, value: write(windSpeed, (n) => `${text.speed(Math.round(n))} ${from}`.trim()), note: write(gusts, (n) => text.gusts(Math.round(n))) },
+      { label: text.uv, value: whole(uv), note: uvAt === undefined ? "" : text.uvLevels[uvAt], level: uvAt },
+      {
+        label: text.sun,
+        value: write(day?.sunshine, () => text.sunshine(Math.floor(minutes / 60), String(minutes % 60).padStart(2, "0"))),
+        note: between(clock(day?.sunrise ?? ""), clock(day?.sunset ?? ""), " – "),
+      },
+      // Last: the end of the week has none, and the others must not move.
+      { label: text.air, value: whole(aqi), note: airAt === undefined ? "" : text.airLevels[airAt], level: airAt },
+    ].filter((fact) => known(fact) || fact.note),
+    more: [
+      { label: text.feels, value: feels },
+      { label: text.humidity, value: percent(humidity) },
+      { label: text.pressure, value: write(pressure, (n) => `${Math.round(n)} hPa`) },
+      { label: text.visibility, value: write(visibility, (n) => `${number.format(n < 10_000 ? n / 1000 : Math.round(n / 1000))} km`) },
+      { label: text.clouds, value: percent(clouds) },
+    ].filter(known),
+  };
+}
+
+/** The highest UV of the day matters more than the one of this minute. */
+function nowDetail({ current, air }: Forecast, day: DayForecast | undefined, t: Messages): WeatherView["detail"] {
+  const { condition, temperature, apparent } = current;
+  return {
+    condition, day: current.day, temperature: degrees(temperature), low: "", words: wordsOf(condition, t),
+    ...factsOf(day, { ...current, uv: day?.uv ?? current.uv, aqi: air?.aqi ?? null }, degrees(apparent), t),
+  };
+}
+
+function dayDetail(day: DayForecast, t: Messages): WeatherView["detail"] {
+  return {
+    condition: day.condition, day: true, temperature: degrees(day.max), low: degrees(day.min), words: wordsOf(day.condition, t),
+    ...factsOf(day, day, between(degrees(day.apparentMin), degrees(day.apparentMax), " / "), t),
+  };
+}
+
+function airWords(air: Forecast["air"], t: Messages): string {
+  if (!air) return "";
+  const text = t.weather;
+  const gases = ([["PM2.5", air.pm25], ["PM10", air.pm10], ["NO₂", air.no2], ["O₃", air.ozone]] as const)
+    .filter(([, value]) => value !== null)
+    .map(([name, value]) => `${name} ${whole(value)}`);
+  const pollens = air.pollens.slice(0, 2).map(({ kind }) => text.pollen[kind] ?? kind);
+  return [
+    gases.length > 0 ? `${gases.join(" · ")} µg/m³` : "",
+    pollens.length > 0 ? `${text.pollens} : ${pollens.join(", ")}` : "",
+  ].filter(Boolean).join("      ");
+}
+
 function dayName(date: string, t: Messages): string {
-  const name = new Date(`${date}T12:00:00Z`).toLocaleDateString(t.locale, { weekday: "long", timeZone: "UTC" });
-  return name.charAt(0).toUpperCase() + name.slice(1);
+  return capital(new Date(`${date}T12:00:00Z`).toLocaleDateString(t.locale, { weekday: "long", timeZone: "UTC" }));
 }
 
 /** Tells apart the towns that share a name. */

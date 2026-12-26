@@ -33,7 +33,7 @@ export interface Order {
 
 export type Command = { do: "play" | "pause" | "retry" } | { do: "seek"; to: number } | { do: "sound"; muted: boolean; low: boolean };
 
-export type BarAction = "pause" | "lives" | "next" | "layout" | "corner" | "chat" | "tune" | "ads" | "close";
+export type BarAction = "pause" | "add" | "lives" | "next" | "layout" | "corner" | "chat" | "tune" | "ads" | "close";
 export type LiveAction = "watch" | "beside" | "front" | "close";
 export const tuneSteps = ["place", "size", "text", "ground"] as const;
 export type TuneStep = (typeof tuneSteps)[number];
@@ -61,6 +61,8 @@ export interface SessionOptions {
   save: (settings: PlayerSettings) => void;
   /** Reads again who is live. */
   refresh: () => void;
+  /** Lets the user choose one more channel, among all of them. */
+  add: () => void;
   close: () => void;
 }
 
@@ -126,7 +128,7 @@ export class Session {
     const live = this.current?.kind === "channel";
     const actions: BarAction[] = [];
     if (this.current?.kind !== "clip") actions.push("pause");
-    actions.push("lives");
+    actions.push(live ? "add" : "lives");
     if (several) actions.push("next", "layout");
     if (several && this.settings.layout === "corner") actions.push("corner");
     if (live) actions.push("chat");
@@ -172,11 +174,11 @@ export class Session {
     const { current } = this;
     if (beside && kind === "channel" && current?.kind === "channel") {
       if (this.streams.length >= maxStreams) return this.say("full", "");
-      this.add(kind, value);
+      this.start(kind, value);
     } else if (kind === "channel" && current?.kind === "channel") {
       this.zap(value);
     } else {
-      const id = this.add(kind, value);
+      const id = this.start(kind, value);
       this.streams = this.streams.filter((stream) => stream.id === id);
       this.main = id;
       this.coming = undefined;
@@ -208,7 +210,7 @@ export class Session {
     }
   }
 
-  private add(kind: Kind, value: string): number {
+  private start(kind: Kind, value: string): number {
     const id = ++this.created;
     this.streams = [...this.streams, { id, kind, value, status: "opening", position: 0, duration: 0 }];
     return id;
@@ -221,7 +223,7 @@ export class Session {
   private zap(value: string): void {
     if (this.coming) this.remove(this.coming.id);
     const replaced = this.current!;
-    const id = this.add("channel", value);
+    const id = this.start("channel", value);
     // One more than the usual ones would leave them less room than Twitch asks for.
     if (replaced.status !== "playing" || this.streams.length > maxStreams) {
       this.main = id;
@@ -331,7 +333,14 @@ export class Session {
     else if (current.kind === "channel") this.chatShown = !this.chatShown;
   }
 
-  private browse(): void {
+  private add(): void {
+    this.panel = "";
+    if (this.streams.length >= maxStreams) this.say("full", "");
+    else this.options.add();
+  }
+
+  /** The followed channels that are live. */
+  browse(): void {
     // On the first one that does not play yet.
     const first = this.choices.findIndex(({ stream }) => !stream);
     this.focus.lives = Math.max(0, first);
@@ -359,6 +368,8 @@ export class Session {
     switch (action) {
       case "pause":
         return this.toggle();
+      case "add":
+        return this.add();
       case "lives":
         return this.browse();
       case "next":
@@ -392,6 +403,7 @@ export class Session {
     if (key === "ArrowLeft" || key === "ArrowRight") {
       this.focus.lives = within(this.focus.lives + (key === "ArrowLeft" ? -1 : 1), this.choices.length);
     } else if (repeat || key === "ArrowUp") return;
+    else if (key === "ArrowDown" && this.current?.kind === "channel") this.add();
     else if (key !== "Enter") this.panel = "";
     else if (this.offers.length > 0) {
       this.focus.choice = 0;
@@ -426,7 +438,7 @@ export class Session {
     const next = {
       place: { x: chat.x + x * 0.02, y: chat.y + y * 0.03 },
       size: { width: chat.width + x * 0.02, height: chat.height + y * 0.04 },
-      text: { text: chat.text + more * 4 },
+      text: { text: chat.text + more * 2 },
       ground: { ground: chat.ground + more * 0.1 },
     }[this.tuning];
     this.change({ chat: fitChat({ ...chat, ...next }) });

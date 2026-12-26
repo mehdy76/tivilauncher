@@ -121,6 +121,8 @@ const (
 type TwitchView struct {
 	source.State[[]twitch.Stream]
 	Player Player `json:"player"`
+	// Adding: what is chosen goes next to what the player shows, in the corner meanwhile.
+	Adding bool `json:"adding"`
 }
 
 // Player is the state of the window that plays a stream.
@@ -282,6 +284,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	l.mu.Lock()
 	s := Snapshot{UI: l.cfg.UI, Online: l.online.good, Bridge: l.bridge.good, ConfigError: l.configError, Menu: l.menu, Screen: l.screen}
 	s.Twitch.Player.Channel = l.channel
+	s.Twitch.Adding = l.isAdding()
 	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
 	s.Voice = l.heard
 	list := l.cfg.Apps
@@ -772,6 +775,7 @@ func (l *Launcher) setScreen(screen string) {
 	changed := l.screen != screen
 	l.screen = screen
 	if changed { // under the lock, for the last screen to win
+		l.multi.adding = nil
 		l.twitch.Leave()
 		l.jellyfin.Leave()
 		l.youtube.Leave()

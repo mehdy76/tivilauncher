@@ -103,7 +103,7 @@ export class ChannelPage {
   private wanted = $state(0);
   private action = $state<ChannelAction>();
 
-  constructor(private readonly api: TwitchApi, readonly known: KnownChannel, private readonly playing = () => false) {
+  constructor(private readonly api: TwitchApi, readonly known: KnownChannel, private readonly playing = () => false, private readonly adding = () => false) {
     this.videos = new Feed(({ id }) => id, (cursor) => api.videos(this.channelId, cursor));
     this.clips = new Feed(({ id }) => id, (cursor) => api.clips(this.channelId, cursor));
   }
@@ -130,6 +130,7 @@ export class ChannelPage {
     const actions: ChannelAction[] = [];
     if (this.live) actions.push("watch");
     if (this.live && this.playing()) actions.push("beside");
+    if (this.adding()) actions.reverse();
     if (this.channelId) actions.push("chat");
     if (this.category) actions.push("category");
     if (this.incomplete) actions.push("retry");
@@ -191,6 +192,8 @@ export interface TwitchOptions {
   api: TwitchApi;
   /** Whether a live channel shows already, for another one to go beside. */
   playing?: () => boolean;
+  /** Whether what is chosen goes next to what plays. */
+  adding?: () => boolean;
   /** Name of the arrangement of the letters. */
   keyboard: () => string;
   /** Listens to the user, when there is a microphone. */
@@ -217,6 +220,10 @@ export class TwitchPages {
   private inside = $state(true);
 
   constructor(private readonly options: TwitchOptions) {}
+
+  get adding(): boolean {
+    return this.options.adding?.() ?? false;
+  }
 
   get page(): TwitchPage | undefined {
     return this.stack.at(-1);
@@ -375,7 +382,7 @@ export class TwitchPages {
     else if (direction) feed.go(moveInGrid(feed.index, feed.items.length, columns, direction));
     else if (this.tab === "categories") this.openCategory(this.categories.current);
     else if (this.tab === "channels") this.openChannel(knownFollowed(this.channels.current));
-    else this.watch(this.stream);
+    else this.choose(this.stream);
   }
 
   private pressCategory({ streams }: CategoryPage, direction?: Direction): void {
@@ -384,7 +391,7 @@ export class TwitchPages {
     } else if (direction) {
       streams.go(moveInGrid(streams.index, streams.items.length, streamColumns, direction));
     } else {
-      this.watch(this.stream);
+      this.choose(this.stream);
     }
   }
 
@@ -428,13 +435,22 @@ export class TwitchPages {
 
   private act(page: ChannelPage, action?: ChannelAction): void {
     if (action === "watch") this.watch(page.known);
-    else if (action === "beside") this.options.api.playBeside(page.known.login).catch(() => (this.playFailed = true));
+    else if (action === "beside") this.beside(page.known);
     else if (action === "chat") this.write(page);
     else if (action === "category") this.openCategory(page.category);
     else if (action === "retry") {
       if (page.failed) void page.load().then(() => this.fill());
       for (const row of page.rows) if (row.status === "failed") this.load(row);
     }
+  }
+
+  private choose(channel?: { login: string }): void {
+    if (this.adding) this.beside(channel);
+    else this.watch(channel);
+  }
+
+  private beside(channel?: { login: string }): void {
+    if (channel) this.options.api.playBeside(channel.login).catch(() => (this.playFailed = true));
   }
 
   private watch(channel?: { login: string }): void {
@@ -451,7 +467,7 @@ export class TwitchPages {
 
   private openChannel(known?: KnownChannel): void {
     if (!known) return;
-    const page = new ChannelPage(this.options.api, known, this.options.playing);
+    const page = new ChannelPage(this.options.api, known, this.options.playing, this.options.adding);
     // The videos may have to wait for the identifier that this gives.
     void page.load().then(() => this.fill());
     this.push(page);

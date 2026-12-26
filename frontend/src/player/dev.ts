@@ -69,6 +69,10 @@ export const simulated: Link = {
   },
   save: (settings) => console.info("save", JSON.stringify(settings)),
   close: () => console.info("close"),
+  add: async () => {
+    console.info("add");
+    return !query.has("alone");
+  },
   state: async () => ({ settings: undefined, lives: query.has("alone") ? [] : simulatedFollowing }),
   onWord: (listener) => (hear = listener),
   onOrder: (listener) =>

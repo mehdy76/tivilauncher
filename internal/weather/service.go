@@ -151,7 +151,7 @@ func (s *Service) refresh(ctx context.Context) (asked bool, err error) {
 	}
 	s.mu.Unlock()
 
-	forecast, err := s.client.forecast(ctx, place)
+	forecast, airErr, err := s.client.forecast(ctx, place)
 
 	s.mu.Lock()
 	s.cancel = nil
@@ -171,6 +171,9 @@ func (s *Service) refresh(ctx context.Context) (asked bool, err error) {
 	s.mu.Unlock()
 	if err != nil {
 		s.log.Warn("weather not refreshed", "error", err)
+	}
+	if airErr != nil {
+		s.log.Warn("air quality not refreshed", "error", airErr)
 	}
 	if changed {
 		s.changed()

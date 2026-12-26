@@ -118,18 +118,22 @@ account can decrypt. Signing out is in the settings screen.
 OK on a live channel plays it at once. Holding OK opens its page: videos, clips,
 chat, and "Ajouter à côté" while the player is open.
 
-In the player, OK or Down shows the buttons, Up the followed channels that are live,
-Left goes to the next stream (or the list, with one), Right shows the chat and Back
-closes. Up to four streams show as small pictures in a corner, a column or a mosaic;
+In the player, OK or Down shows the buttons, Up the followed channels that are live
+(then Down, all the channels), Left goes to the next stream (or the list, with one),
+Right shows the chat and Back closes. "Add a stream" goes to the Twitch screens, while
+what plays goes on in the corner: OK there puts a channel beside, Back returns to the
+player. Up to four streams show as small pictures in a corner, a column or a mosaic;
 only the main one is heard. The chat goes over the video, where its position, size,
 text and background can be set, or next to it. It is only read there: writing is on
 the page of the channel.
 
 The player is the official one, not signed in: it shows advertising, which is never
-blocked or skipped. The sound of the advertisements is normal, low or off. When you
-change channel, the present one stays until the advertisement of the new one is
-over. Twitch asks that embedded players be at least 400 x 300 and not obscured: a
-chat or a small picture over a video is your choice, at your own judgement.
+blocked or skipped. When Twitch asks to confirm that you want to see content for
+certain audiences, the player accepts for you. The sound of the advertisements is
+normal, low or off. When you change channel, the present one stays until the
+advertisement of the new one is over. Twitch asks that embedded players be at least
+400 x 300 and not obscured: a chat or a small picture over a video is your choice, at
+your own judgement.
 
 See [docs/twitch.md](docs/twitch.md) for the details, the development options and a
 checklist.
@@ -210,7 +214,8 @@ Phone. See [phone](docs/phone.md).
 ### Weather and assistant
 
 The weather comes from [Open-Meteo](https://open-meteo.com), without an account,
-for the city chosen on the TV. The assistant uses either
+for the city chosen on the TV: rain, wind, UV, air quality and pollens, hour by hour
+for a week (4 or 5 days for the air). The assistant uses either
 [Ollama](https://ollama.com), on the PC, or the Claude API, which costs money and
 sends it the questions. The key of Claude is typed in `tivilauncher-config` and
 kept encrypted in `%LOCALAPPDATA%\TiviLauncher\claude.key`.

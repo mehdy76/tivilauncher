@@ -29,7 +29,7 @@ the launcher. Follow [voice](voice.md) before the microphone.
 
 | # | Action | Expected |
 |---|---|---|
-| 13 | Open the weather, choose a city | Now, the next hours and 7 days; the home screen shows it |
+| 13 | Open the weather, choose a city | Now, the next hours and 7 days, with rain, wind, UV and air; the home screen shows the date and today's weather. Left and right show another day |
 | 14 | Ask a question with Ollama running | An answer that appears as it is written |
 | 15 | Quit Ollama, ask again | The screen says what to do |
 | 16 | Type a Claude key in `tivilauncher-config`, choose Claude | It answers |

@@ -36,6 +36,8 @@
     tell: (id, command) => link.tell(id, command),
     save: (changed) => link.save(changed),
     refresh: () => void refresh(),
+    // Without a launcher, there are only the followed channels to choose from.
+    add: () => void link.add().then((shown) => !shown && session.browse()),
     close: () => link.close(),
   });
 
@@ -114,7 +116,8 @@
   const icons: Record<BarAction | "play", string> = {
     pause: "M8.5 5v14 M15.5 5v14",
     play: "M8 5.5v13l10.5-6.5Z",
-    lives: "M3 5h18v14H3Z M12 9v6 M9 12h6",
+    add: "M3 5h18v14H3Z M12 9v6 M9 12h6",
+    lives: "M3 5h18v14H3Z M8 9.5h8 M8 14.5h8",
     next: "M4 8h13 M13.5 4.5 17 8l-3.5 3.5 M20 16H7 M10.5 12.5 7 16l3.5 3.5",
     layout: "M3 5h18v14H3Z M14 5v14 M14 12h7",
     corner: "M3 5h18v14H3Z M13 12.5h5v3.5h-5Z M7 9h3 M7 9v3",
@@ -283,10 +286,10 @@
         {#each session.offers as offer, i (offer)}
           <span class={{ focused: i === session.focus.choice }} aria-current={i === session.focus.choice} data-i={i}>{words.offers[offer]}</span>
         {/each}
-      {:else if session.choices.every(({ stream }) => stream)}
-        <p><strong>{words.nobody}</strong> {words.elsewhere}</p>
       {:else}
-        <ActionHint action={{ button: t.ok, label: words.choose }} />
+        {#if session.choices.every(({ stream }) => stream)}<p>{words.nobody}</p>{/if}
+        {#if session.choices.length > 0}<ActionHint action={{ button: t.ok, label: words.choose }} />{/if}
+        {#if main?.kind === "channel"}<ActionHint action={{ button: words.down, label: words.all }} />{/if}
         <ActionHint action={{ button: t.back, label: words.close }} />
       {/if}
     </div>

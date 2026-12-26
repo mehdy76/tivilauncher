@@ -3,7 +3,8 @@
 
   // What can be clicked says so with an attribute, for the layouts to stay free of
   // code: data-i (and data-row) is a place that can have the focus, data-key a key
-  // of the remote, data-button the name of a button on the screen.
+  // of the remote, data-button the name of a button on the screen. With data-pick,
+  // a click only moves the focus.
   let { wake, point, press, pressHint, options, menu, home, labels }: {
     wake: () => boolean;
     point: (index: number, row: number) => void;
@@ -65,7 +66,7 @@
     }
     if (i === undefined) return;
     place(element);
-    press({ key: "Enter", repeat: false });
+    if (element.dataset["pick"] === undefined) press({ key: "Enter", repeat: false });
   }
 
   function oncontextmenu(event: MouseEvent): void {

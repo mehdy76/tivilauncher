@@ -47,6 +47,8 @@ export interface Link {
   tell(id: number, command: Command): void;
   save(settings: PlayerSettings): void;
   close(): void;
+  /** Shows the Twitch screens of the launcher, to choose one more channel. False without a launcher. */
+  add(): Promise<boolean>;
   state(): Promise<{ settings: unknown; lives: Live[] }>;
   onWord(listener: (word: Word) => void): void;
   onOrder(listener: (order: Order) => void): void;
@@ -76,6 +78,7 @@ export const link: Link = {
   tell: (id, command) => tell({ from: "overlay", id, command }),
   save: latest((settings) => post("/settings", settings)),
   close: () => ask("/close"),
+  add: () => post("/add").then(({ ok }) => ok, () => false),
   state: async () => {
     const { settings, lives } = await post("/state").then((answer) => answer.json());
     return { settings, lives: Array.isArray(lives) ? lives : [] };

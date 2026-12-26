@@ -43,8 +43,15 @@
       {/each}
     </nav>
   {/if}
-  {#if view.note}<p class="note" role="status"><AlertIcon />{view.note}</p>{/if}
-  <div class={["body", { noted: view.note }]}>
+  {#if view.note}
+    <p class="note" role="status"><AlertIcon />{view.note}</p>
+  {:else if view.adding}
+    <div class="note adding" role="status">
+      <strong>{view.adding.title}</strong>
+      {#each view.adding.hints as hint (hint.button)}<ActionHint action={hint} />{/each}
+    </div>
+  {/if}
+  <div class={["body", { noted: view.note || view.adding }]}>
     {#key view.key}
       <div class="page" style:--from={pages.returning ? -1 : 1}>
         {#if view.message}
@@ -59,7 +66,7 @@
         {:else if view.grid}
           <Grid grid={view.grid} />
         {:else if view.rows}
-          {#each view.rows as row, i (row.id)}<Row {row} top={(view.note ? 10 : 22) + i * 452} />{/each}
+          {#each view.rows as row, i (row.id)}<Row {row} top={(view.note || view.adding ? 10 : 22) + i * 452} />{/each}
         {/if}
       </div>
     {/key}
@@ -118,6 +125,17 @@
     font-size: calc(28 * var(--u));
     font-weight: 500;
     line-height: 1.2;
+  }
+
+  .adding {
+    top: calc(130 * var(--u));
+    gap: calc(28 * var(--u));
+    color: var(--ink);
+  }
+
+  /* Between the tabs and the frame of the first picture. */
+  .adding > :global(:not(strong)) {
+    zoom: 0.75;
   }
 
   /* What moves up leaves under the header. */

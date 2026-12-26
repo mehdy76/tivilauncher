@@ -160,10 +160,60 @@ func (l *Launcher) play(kind, id string, beside bool) error {
 		}
 		err = l.apps.Open(playerID, what, "--language", ui.Language, "--theme", ui.Theme, "--chat="+strconv.FormatBool(chat))
 	}
+	if err == nil {
+		l.added()
+	}
 	if err == nil && kind == "channel" {
 		l.media.Played(assistant.Choice{Source: assistant.SourceTwitch, ID: id, Title: id, Live: true})
 	}
 	return err
+}
+
+// addStream is what the player asks for: the Twitch screens, to choose one more
+// channel. What plays goes on in the corner meanwhile.
+func (l *Launcher) addStream() {
+	l.mu.Lock()
+	ready := l.multi.stage.Main() == playerID && l.multi.stage.Layer() != stage.Page
+	corner := l.multi.stage.Corner()
+	l.mu.Unlock()
+	if !ready || l.updating() {
+		return
+	}
+	l.hush()
+	l.setMenu(Menu{})
+	l.CloseVoice(false)
+	l.CancelPending()
+	l.Cancel()
+	l.setScreen(screenTwitch)
+	l.mu.Lock()
+	l.multi.adding = &adding{corner}
+	l.mu.Unlock()
+	l.arrange(func(s *stage.Stage) {
+		s.Leave() // for no other application to take its place
+		s.ToCorner(playerID)
+	})
+	l.showHome()
+}
+
+// isAdding needs l.mu. The user may have gone elsewhere meanwhile.
+func (l *Launcher) isAdding() bool {
+	s := &l.multi.stage
+	return l.multi.adding != nil && l.screen == screenTwitch && s.Layer() == stage.Page && s.Corner() == playerID
+}
+
+// added puts back in the corner what was there before a channel was chosen.
+func (l *Launcher) added() {
+	l.mu.Lock()
+	last := l.multi.adding
+	l.multi.adding = nil
+	l.mu.Unlock()
+	if last != nil && last.corner != "" && l.isOpen(last.corner) {
+		l.arrange(func(s *stage.Stage) {
+			if s.Main() == playerID && s.Corner() == "" {
+				s.ToCorner(last.corner)
+			}
+		})
+	}
 }
 
 // twitchChanged tells the page, and the player: it has no session of its own.

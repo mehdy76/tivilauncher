@@ -5,7 +5,7 @@ import type { Channel, LiveStream, Page, TwitchApi } from "./api";
 import { Feed, maxItems } from "./feed.svelte";
 import { TwitchPages, type ChatPage } from "./pages.svelte";
 import { twitchLanguages, twitchTextsFor } from "./texts";
-import { buildPages, buildTyping, duration } from "./view";
+import { buildPages, neededSide, buildTyping, duration } from "./view";
 
 const stream = (i: number, more: Partial<LiveStream> = {}): LiveStream => ({
   channelId: String(i), login: `c${i}`, name: `C${i}`, title: `Title ${i}`, game: "Chess", gameId: "9", viewers: 1000 * i,
@@ -42,13 +42,15 @@ const keys: Record<string, [string, Direction?]> = {
 };
 /** Whether the player is open. */
 let playing = false;
+/** Whether what is chosen goes beside. */
+let adding = false;
 const settle = () => new Promise((done) => setTimeout(done));
 
 function start(more: Partial<TwitchApi> = {}, following = range(1, 8)) {
   const api = fake(more);
   const home = vi.fn();
   const signIn = vi.fn();
-  const pages = new TwitchPages({ api, playing: () => playing, home, signIn, keyboard: () => "azerty", dictate: (write) => write("salut") });
+  const pages = new TwitchPages({ api, playing: () => playing, adding: () => adding, home, signIn, keyboard: () => "azerty", dictate: (write) => write("salut") });
   pages.follow(following);
   pages.reset();
   const press = async (letters: string, repeat = false) => {
@@ -99,6 +101,33 @@ describe("navigation", () => {
     expect(api.playBeside).toHaveBeenCalledWith("c1");
     expect(api.play).not.toHaveBeenCalled();
     expect(pages.page?.kind).toBe("channel");
+  });
+
+  test("while adding, OK puts a stream beside and Back returns to the player", async () => {
+    adding = playing = true;
+    const { api, home, press, view } = start();
+    expect(view().adding!.hints.map(({ button }) => button)).toHaveLength(2);
+    await press("o");
+    await press("ho"); // its page offers the same first
+    expect(vi.mocked(api.playBeside).mock.calls).toEqual([["c1"], ["c1"]]);
+    expect(api.play).not.toHaveBeenCalled();
+    await press("bb");
+    expect(home).toHaveBeenCalledOnce();
+    adding = playing = false;
+    expect(view().adding).toBeUndefined();
+  });
+
+  test("a small picture above the page leaves the side of the focus", async () => {
+    const { pages, press, view } = start({}, range(0, 9));
+    expect(neededSide(view())).toBe("");
+    await press("dd"); // the last row is the second one shown
+    expect(neededSide(view())).toBe("left");
+    await press("r");
+    expect(neededSide(view())).toBe("");
+    await press("r");
+    expect(neededSide(view())).toBe("right");
+    pages.point(0, -1);
+    expect(neededSide(view())).toBe("");
   });
 
   test("goes through the tabs, and asks only for the one shown", async () => {

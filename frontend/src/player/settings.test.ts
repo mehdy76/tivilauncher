@@ -30,6 +30,11 @@ describe("settings", () => {
     onScreen(readSettings({ chat }).chat);
   });
 
+  test("the smallest text of before becomes the usual one, unless chosen since", () => {
+    expect(readSettings({ chat: { text: 28 } }).chat.text).toBe(defaults.chat.text);
+    expect(readSettings({ version: 2, chat: { text: 28 } }).chat.text).toBe(28);
+  });
+
   test("steps add up without noise", () => {
     expect(fitChat({ ...defaults.chat, x: 0.1 + 0.2, text: 30.6 })).toMatchObject({ x: 0.3, text: 31 });
   });

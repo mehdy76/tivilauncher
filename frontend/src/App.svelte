@@ -20,6 +20,8 @@
   import Settings from "./screens/Settings.svelte";
   import ShelfScreen from "./screens/Shelf.svelte";
   import { streamColumns, TwitchPages } from "./screens/twitch/pages.svelte";
+  import { twitchTextsFor } from "./screens/twitch/texts";
+  import { buildPages, neededSide } from "./screens/twitch/view";
   import TwitchScreens from "./screens/twitch/TwitchScreens.svelte";
   import { buildPlaces, buildWeather } from "./screens/weather";
   import Weather from "./screens/Weather.svelte";
@@ -88,6 +90,7 @@
   let forgetting = $state(false);
   /** Network card that has the focus on the screen of the phones. */
   let phoneCard = $state("");
+  let weatherDay = $state(0);
   let serverState = $state<ServerState>("");
   let cityState = $state<CityState>("");
   let towns = $state.raw<Town[]>([]);
@@ -101,9 +104,10 @@
   const pages = new TwitchPages({
     api: backend.twitch,
     playing: () => snapshot.stage.open.some(({ id }) => id === "twitch-player"),
+    adding: () => snapshot.twitch.adding,
     keyboard: () => snapshot.ui.keyboard,
     dictate,
-    home: () => void backend.closeScreen(),
+    home: () => void (snapshot.twitch.adding ? backend.returnToApp() : backend.closeScreen()),
     // Opening the screen again asks for a code.
     signIn: () => void backend.closeScreen().then(() => backend.signOut("twitch")).then(() => backend.show("twitch")),
   });
@@ -146,7 +150,7 @@
   const appSettings = $derived(buildApps(snapshot, appSetting, t));
   const phone = $derived(buildPhone(snapshot, forgetting, t, phoneCard));
   const server = $derived(buildServer(entry, serverState, t));
-  const weather = $derived(buildWeather(snapshot, now, t));
+  const weather = $derived(buildWeather(snapshot, now, t, weatherDay));
   const city = $derived(buildCity(entry, cityState, t));
   const assistant = $derived(buildAssistant(snapshot, exchange, t, answered));
   const question = $derived(buildQuestion(entry, snapshot, t));
@@ -170,9 +174,12 @@
   /** The home screen or one of its screens shows. */
   const atHome = $derived(layer === "" || layer === "home");
   const panels = $derived(layer === "" || layer === "menu");
+  const twitchSide = $derived(
+    atHome && snapshot.screen === "twitch" && !twitch.panel ? neededSide(buildPages(pages, 0, "", t, twitchTextsFor(snapshot.ui.language))) : "",
+  );
   // An application in a corner is a window above this page.
   const side = $derived(
-    tileMenu ? "right" : voice || card.view || (switcher.open && !switcher.view.moving) ? "bottom" : "",
+    tileMenu ? "right" : voice || card.view || (switcher.open && !switcher.view.moving) ? "bottom" : twitchSide,
   );
   let sideAsked = "";
   $effect(() => {
@@ -247,6 +254,7 @@
   function update(next: Snapshot): void {
     if (next.revision < snapshot.revision) return; // arrived late
     if (next.screen !== snapshot.screen) {
+      if (next.screen === "weather") weatherDay = 0;
       if (next.screen === "city") cityFrom = snapshot.screen === "settings" ? "settings" : "weather";
       if (next.screen === "phone") phoneFrom = snapshot.screen === "settings" ? "settings" : "";
       entry = entryFor(next);
@@ -281,7 +289,7 @@
     }
     // Something else needs the screen.
     if (next.menu.open || next.screen || updating || starting) leaveTile();
-    if (opened || signedIn) pages.reset();
+    if (opened || signedIn || (next.twitch.adding && !before.twitch.adding)) pages.reset();
     pages.follow(next.twitch.items);
     if (opened) searchSpoken();
   }
@@ -416,6 +424,7 @@
       onassistantkey(event, direction);
     } else if (snapshot.screen === "weather") {
       if (event.key === "Escape") void backend.closeScreen();
+      else if (direction === "left" || direction === "right") weatherDay = moveInRow(weather.focused, weather.days.length, direction);
       else if (event.key === "Enter" && !event.repeat) void backend.show("city");
     } else if (snapshot.screen === "city") {
       ontownkey(event, direction);
@@ -798,6 +807,7 @@
       if (index !== setting) signingOut = false;
       setting = index;
     } else if (snapshot.screen === "apps") appSetting = index;
+    else if (snapshot.screen === "weather") weatherDay = index;
     else if (snapshot.screen === "city") town = index;
     else if (snapshot.screen === "assistant") answered.picked = index;
     else if (!starting && !moving) homeFocused = index;

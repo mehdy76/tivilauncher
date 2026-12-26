@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ask, onWord, reload, tell } from "./link";
+  import { ask, onWord, post, reload, tell } from "./link";
   import { loadSdk, type TwitchPlayer } from "./sdk";
   import type { Command, Kind, Status } from "./session.svelte";
 
@@ -20,6 +20,10 @@
   // button. It ignores play(), and says that it is not paused.
   const waitCheck = 1_000;
   const maxClicks = 3;
+  /** To look for the button that confirms the content, a second apart. */
+  const maxConfirms = 10;
+  /** Else it is only paused. Twitch does so itself for a few seconds, after an advertisement. */
+  const maxStopped = 3;
   const statusCheck = 300;
   /** The longest advertisements last 3 minutes. After that, the sign no longer holds. */
   const longestAd = 200_000;
@@ -35,6 +39,12 @@
   let adSince = 0;
   let waited = 0;
   let clicks = 0;
+  let confirms = 0;
+  let confirming = false;
+  /** The user paused it. */
+  let resting = false;
+  /** It paused by itself. */
+  let stopped = false;
 
   onMount(() => {
     onWord((word) => {
@@ -53,7 +63,10 @@
     const late = setTimeout(() => {
       if (status === "opening" || status === "loading") become("blocked");
     }, startTimeout);
-    const waiting = setInterval(checkWaiting, waitCheck);
+    const waiting = setInterval(() => {
+      checkWaiting();
+      void checkWarning();
+    }, waitCheck);
     const checking = setInterval(check, statusCheck);
     void start();
     return () => {
@@ -99,7 +112,8 @@
       player.addEventListener("ready", applySound);
       player.addEventListener("playing", playing);
       player.addEventListener("pause", () => {
-        if (status === "playing" || status === "ad") become("paused");
+        if (!resting) stopped = true;
+        else if (status === "playing" || status === "ad") become("paused");
       });
       player.addEventListener("ended", () => become("ended"));
       player.addEventListener("offline", () => become("ended"));
@@ -110,6 +124,8 @@
   }
 
   function playing(): void {
+    resting = stopped = false;
+    confirms = 0;
     adSince ||= performance.now();
     become(inAd() ? "ad" : "playing");
     applySound();
@@ -120,9 +136,29 @@
     return kind === "channel" && player?.getDuration() === 0 && performance.now() - adSince < longestAd;
   }
 
+  /** Twitch asks to confirm that the content is for the user: before or after the advertisement. */
+  function warned(): boolean {
+    if (!player || resting || !["loading", "ad", "playing"].includes(status)) return false;
+    return player.getPlayerState().playback === "Idle" && (stopped || player.getDuration() !== 0);
+  }
+
+  /** The page of Twitch is out of reach: the program looks for its button. */
+  async function checkWarning(): Promise<void> {
+    if (confirming || !warned()) return;
+    if (confirms >= (stopped ? maxStopped : maxConfirms)) return become(stopped ? "paused" : "blocked");
+    confirms++;
+    confirming = true;
+    await post(`/confirm?id=${id}`).catch(() => {});
+    confirming = false;
+  }
+
   function check(): void {
-    if (status === "ad" && !inAd()) {
+    if (status === "ad" && !inAd() && !warned()) {
       become("playing");
+      applySound();
+    } else if (status === "playing" && inAd()) {
+      // It says that it plays a little before it shows the advertisement.
+      become("ad");
       applySound();
     }
     if (kind === "video" && player && (status === "playing" || status === "paused")) {
@@ -141,8 +177,10 @@
       soundKnown();
       applySound();
     } else if (command.do === "retry") reload();
-    else if (command.do === "pause") player?.pause();
-    else if (command.do === "play") player?.play();
+    else if (command.do === "pause") {
+      resting = true;
+      player?.pause();
+    } else if (command.do === "play") player?.play();
     else if (command.do === "seek") player?.seek(command.to);
   }
 

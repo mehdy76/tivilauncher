@@ -7,7 +7,7 @@ export interface TwitchPlayer {
   getCurrentTime(): number;
   /** Of a live stream: 0 during the advertisement before it, then Infinity. */
   getDuration(): number;
-  /** "Ready" before it starts. */
+  /** "Ready" before it starts, "Idle" when it is stopped. */
   getPlayerState(): { playback: string };
   setMuted(muted: boolean): void;
   /** From 0 to 1. Twitch remembers it for the next times. */

@@ -1,5 +1,5 @@
 import type { Messages } from "../../i18n";
-import type { KeyboardView, Panel, ScreenView, Tile } from "../../types";
+import type { Hint, KeyboardView, Panel, ScreenView, Tile } from "../../types";
 import { buildEntry, streamTile } from "../build";
 import type { Category, Clip, FollowedChannel, FoundChannel, LiveStream, Video } from "./api";
 import type { Feed } from "./feed.svelte";
@@ -59,6 +59,8 @@ export interface TwitchPagesView extends ScreenView {
   grid?: GridView;
   rows?: RowView[];
   channel?: ChannelView;
+  /** What is chosen goes next to what plays. */
+  adding?: { title: string; hints: Hint[] };
 }
 
 const gridRows = 2;
@@ -136,6 +138,24 @@ function emptyMessage({ items, status }: Pick<Feed<unknown>, "items" | "status">
 
 /** Everything but the keyboard, which lies over it. */
 export function buildPages(pages: TwitchPages, hue: number, note: string, t: Messages, text: TwitchTexts): TwitchPagesView {
+  const view = buildPage(pages, hue, note, t, text);
+  if (!pages.adding) return view;
+  const { title, ok, back } = text.adding;
+  const hints = [
+    ...(pages.stream ? [{ button: t.ok, label: ok }] : []),
+    { button: t.back, label: pages.page ? text.goBack : back },
+  ];
+  return { ...view, adding: { title, hints } };
+}
+
+/** The side that the focus needs, for a small picture above the page not to hide it. */
+export function neededSide({ grid }: TwitchPagesView): "" | "left" | "right" {
+  if (!grid || grid.focused < 0 || Math.floor(grid.focused / grid.columns) === grid.row) return "";
+  const at = (grid.focused % grid.columns) / grid.columns;
+  return at < 1 / 3 ? "left" : at >= 2 / 3 - 0.01 ? "right" : "";
+}
+
+function buildPage(pages: TwitchPages, hue: number, note: string, t: Messages, text: TwitchTexts): TwitchPagesView {
   const page = pages.stack.findLast((page) => page.kind !== "search" && page.kind !== "chat");
   const top = pages.page;
   const said = (feed?: Pick<Feed<unknown>, "items" | "status">, failed = false) =>

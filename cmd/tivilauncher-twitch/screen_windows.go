@@ -174,6 +174,17 @@ func (s *screen) click(id int, x, y float64) {
 	}
 }
 
+// confirm accepts the warning that Twitch shows before some channels.
+func (s *screen) confirm(id int) {
+	s.mu.Lock()
+	window := s.streams[id]
+	s.mu.Unlock()
+	if window != nil {
+		_, err := confirm(uintptr(window.NativeWindow()))
+		s.warn("confirm the content", err)
+	}
+}
+
 // focus gives the keyboard back to the host, unless another program has it.
 func (s *screen) focus() {
 	if apps.InFront() {

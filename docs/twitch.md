@@ -6,7 +6,7 @@ official player.
 | Press | On a live stream |
 | --- | --- |
 | OK, Down | The buttons |
-| Up | The followed channels that are live |
+| Up | The followed channels that are live; then Down, all the channels |
 | Left | The next stream; with one stream, the list |
 | Right | The chat, shown or hidden |
 | Back | Closes what is open, else the player |
@@ -15,6 +15,10 @@ On a video, Left and Right move 30 s and OK pauses.
 
 While the player is open, OK on Twitch on the home screen goes back to it. Down on
 Twitch opens the Twitch screens, to choose another channel or add one beside.
+
+"Ajouter un direct" opens these screens too, on all the channels. The player goes on
+in the corner meanwhile. OK adds the channel beside, OK held opens its page, and Back
+from the tabs returns to the player without a change.
 
 ## How it works
 
@@ -29,6 +33,15 @@ Twitch opens the Twitch screens, to choose another channel or add one beside.
 - An advertisement is recognised by a duration of 0 until the live begins. This was
   seen in tests, Twitch does not document it. Advertisements in the middle of a
   stream are not detected.
+- Before some channels, Twitch asks to confirm that the content, for certain
+  audiences, is wanted. The player accepts for the user, before the advertisement or
+  after it. The page of Twitch is out of reach of ours, so Windows finds the button by
+  its name, in French or in English (`confirm_windows.go`), when the player says that
+  it is "Idle". If Twitch renames it, "La lecture n'a pas démarré" shows after about
+  10 s. A channel that asks to sign in or to prove an age does not play.
+- The player asks the launcher for its Twitch screens through an event of Windows, as
+  it has no other link to it. Without a launcher, "Ajouter un direct" only offers the
+  followed channels.
 - The chat does not show over a stream that starts or shows an advertisement. The
   messages of the player, such as "arrives after the advertisement", are not checked
   against it.
@@ -69,3 +82,6 @@ Automatic tests cannot check the real player, the remote or the TV.
 | 14 | Hold Home, put the player in a corner, then full screen | The main stream alone in the corner, then all of them |
 | 15 | Home over the player, then Back | The home screen over the video, then the player |
 | 16 | After a list of the launcher, an advertisement, a new stream | The remote still works in the player |
+| 17 | A channel for certain audiences | It plays without a question, after the advertisement |
+| 18 | "Ajouter un direct", then OK on a channel | The player goes on in the corner; the channel joins it, full screen |
+| 19 | "Ajouter un direct", then Back | The player again, with nothing changed |

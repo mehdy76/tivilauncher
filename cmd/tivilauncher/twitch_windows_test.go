@@ -62,3 +62,34 @@ func TestPlayAgain(t *testing.T) {
 		}
 	}
 }
+
+func TestAddStream(t *testing.T) {
+	l := testLauncher(t)
+	expect := func(what, stageIs string, adding bool) {
+		t.Helper()
+		l.mu.Lock()
+		s := &l.multi.stage
+		got := string(s.Layer()) + ":" + s.Main() + "/" + s.Corner()
+		l.mu.Unlock()
+		if got != stageIs || l.Snapshot().Twitch.Adding != adding {
+			t.Errorf("%s: %s, adding %v", what, got, !adding)
+		}
+	}
+	l.addStream()
+	expect("no player", ":/", false)
+	l.arrange(func(s *stage.Stage) { s.Full("youtube"); s.Full(playerID); s.ToCorner("youtube") })
+	l.addStream()
+	expect("the player goes on in the corner", ":/"+playerID, true)
+	if got := l.Snapshot().Screen; got != screenTwitch {
+		t.Errorf("screen %q", got)
+	}
+	l.addStream()
+	expect("asked twice", ":/"+playerID, true)
+	l.ReturnToApp()
+	expect("nothing chosen", "app:"+playerID+"/youtube", false)
+	l.addStream()
+	l.goHome()
+	expect("Home", ":/"+playerID, false)
+	l.ReturnToApp()
+	expect("nothing to go back to", ":/"+playerID, false)
+}

@@ -28,6 +28,7 @@ import (
 	"tivilauncher/internal/remote"
 	"tivilauncher/internal/shell"
 	"tivilauncher/internal/speech"
+	"tivilauncher/internal/twitch"
 )
 
 const (
@@ -193,6 +194,11 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	defer cancel()
 	go launcher.watchHealth(ctx)
 	go launcher.direct(ctx, windows)
+	go func() {
+		if err := twitch.OnAdd(ctx, launcher.addStream); err != nil {
+			log.Warn("the player cannot ask for one more channel", "error", err)
+		}
+	}()
 	go launcher.update.Run(ctx)
 	launcher.watchPads(ctx, func(p PadPress) { app.Event.Emit("pad", p) })
 	go launcher.watchPage(ctx, home, func() { app.Event.Emit("ping") })

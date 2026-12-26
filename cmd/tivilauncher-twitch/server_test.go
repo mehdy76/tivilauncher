@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -21,7 +22,7 @@ func testServer(t *testing.T) *server {
 		host: "localhost:1", token: "secret", log: slog.New(slog.DiscardHandler), orders: make(chan order, 8),
 		files:    http.FileServerFS(fstest.MapFS{"player.html": {Data: []byte("page")}}),
 		settings: filepath.Join(dir, "settings.json"), lives: filepath.Join(dir, "lives.json"),
-		close: func() {}, focus: func() {}, click: func(int, float64, float64) {}, arrange: func([]part) {},
+		close: func() {}, focus: func() {}, click: func(int, float64, float64) {}, confirm: func(int) {}, add: func() error { return nil }, arrange: func([]part) {},
 	}
 }
 
@@ -41,6 +42,8 @@ func TestSecurity(t *testing.T) {
 	s.focus = func() { called++ }
 	s.click = func(int, float64, float64) { called++ }
 	s.arrange = func([]part) { called++ }
+	s.confirm = func(int) { called++ }
+	s.add = func() error { called++; return nil }
 	s.orders <- order{Kind: "channel", Value: "kodi"}
 	type call struct {
 		method, host, path, token string
@@ -51,7 +54,7 @@ func TestSecurity(t *testing.T) {
 		{"GET", "evil.example", "/player.html", "", 403},
 		{"GET", "127.0.0.1:1", "/player.html", "", 403},
 	}
-	for _, path := range []string{"/close", "/focus", "/click?id=1&x=0&y=0", "/arrange", "/order", "/state", "/settings"} {
+	for _, path := range []string{"/close", "/focus", "/click?id=1&x=0&y=0", "/confirm?id=1", "/add", "/arrange", "/order", "/state", "/settings"} {
 		tests = append(tests,
 			call{"POST", "localhost:1", path, "", 403},
 			call{"POST", "localhost:1", path, "wrong", 403},
@@ -106,6 +109,25 @@ func TestClick(t *testing.T) {
 		if w := post(s, "/click?"+test.query, ""); w.Code != status || got != test.want {
 			t.Errorf("%s: status %d, %q", test.query, w.Code, got)
 		}
+	}
+}
+
+func TestConfirmAndAdd(t *testing.T) {
+	s := testServer(t)
+	got := 0
+	s.confirm = func(id int) { got = id }
+	if w := post(s, "/confirm?id=2", ""); w.Code != 204 || got != 2 {
+		t.Errorf("confirm: status %d, stream %d", w.Code, got)
+	}
+	if w := post(s, "/confirm?id=x", ""); w.Code != 400 {
+		t.Errorf("confirm nothing: status %d", w.Code)
+	}
+	if w := post(s, "/add", ""); w.Code != 204 {
+		t.Errorf("add: status %d", w.Code)
+	}
+	s.add = func() error { return errors.New("no launcher") }
+	if w := post(s, "/add", ""); w.Code != 503 {
+		t.Errorf("add without a launcher: status %d", w.Code)
 	}
 }
 

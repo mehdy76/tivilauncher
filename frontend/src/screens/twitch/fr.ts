@@ -5,6 +5,8 @@ const fr = {
   goBack: "Page précédente",
   /** On the picture that has the focus. */
   hold: "Maintenir OK : la chaîne",
+  /** To choose a channel that goes next to what plays. */
+  adding: { title: "Ajouter un direct", ok: "Ajouter à côté", back: "Revenir au direct" },
   failedText: "Ce contenu n’a pas pu être chargé.",
   moreFailed: "La suite de la liste n’a pas pu être chargée. Descendez encore pour réessayer.",
   playFailed: "La lecture n’a pas pu commencer. Réessayez.",

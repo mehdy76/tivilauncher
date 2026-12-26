@@ -45,3 +45,23 @@ html.pointing :is([data-i], [data-key], [data-button]) {
     transition: none !important;
   }
 }
+
+/* How bad UV and air are: a dot next to a number or a word, never alone. */
+[data-level]::before {
+  display: inline-block;
+  flex: none;
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+  margin-right: calc(10 * var(--u));
+  border-radius: 50%;
+  background: var(--level);
+  vertical-align: 0.1em;
+  content: "";
+}
+
+[data-level="0"] { --level: oklch(0.76 0.12 185); }
+[data-level="1"] { --level: oklch(0.79 0.17 145); }
+[data-level="2"] { --level: oklch(0.88 0.16 95); }
+[data-level="3"] { --level: oklch(0.75 0.17 55); }
+[data-level="4"] { --level: oklch(0.65 0.22 25); }
+[data-level="5"] { --level: oklch(0.68 0.2 315); }

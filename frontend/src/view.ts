@@ -1,6 +1,6 @@
 import type { Messages } from "./i18n";
 import { iconOf, openAs } from "./multitask";
-import { skyOf } from "./screens/weather";
+import { capital, glanceOf, skyOf } from "./screens/weather";
 import { itemTile, streamTile, videoTile } from "./screens/build";
 import type { Direction } from "./layouts";
 import type { AppSnapshot, Card, Hint, HomeView, MenuAction, MenuView, OpenApp, Snapshot, Tile, TileAction, TwitchSnapshot } from "./types";
@@ -17,10 +17,11 @@ export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Mes
   const cards = snapshot.apps.map((app) => buildTile(app, snapshot, t));
   return {
     cards: moving ? cards.map((card, i) => (i === focused ? { ...card, ...movingWords(t) } : card)) : cards,
-    weather: skyOf(snapshot),
+    weather: glanceOf(snapshot, now, t),
     focused,
     moving,
     clock: now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }),
+    date: capital(now.toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "long" })),
     alerts,
     over,
     place: corner.startsWith("bottom") ? "raised" : over || corner ? "low" : "",

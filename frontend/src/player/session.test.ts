@@ -10,7 +10,7 @@ const live = (login: string): Live => ({ login, name: login.toUpperCase(), title
 const keys: Record<string, string> = { l: "ArrowLeft", r: "ArrowRight", u: "ArrowUp", d: "ArrowDown", o: "Enter", b: "Escape" };
 
 function start(settings: Partial<PlayerSettings> = {}, chat = false) {
-  const calls = { tell: vi.fn(), save: vi.fn(), refresh: vi.fn(), close: vi.fn() };
+  const calls = { tell: vi.fn(), save: vi.fn(), refresh: vi.fn(), add: vi.fn(), close: vi.fn() };
   const session = new Session({ settings: { ...defaults, ...settings }, chat, ...calls });
   session.lives = ["a", "b", "c", "d", "e"].map(live);
   const play = (value: string, beside = false, kind: Kind = "channel") => session.obey({ kind, value, beside });
@@ -248,6 +248,22 @@ describe("keys", () => {
     expect(session.panel).toBe("");
   });
 
+  test("adding a stream leads to all the channels, unless there are four", () => {
+    const { session, watch, press, add } = start();
+    watch("a");
+    press("o");
+    expect(session.bar.slice(0, 2)).toEqual(["pause", "add"]);
+    press("ro");
+    expect(session.panel).toBe("");
+    press("ud"); // from the list too
+    expect(session.panel).toBe("");
+    expect(add).toHaveBeenCalledTimes(2);
+    watch("b", "c", "d");
+    press("ud");
+    expect(add).toHaveBeenCalledTimes(2);
+    expect(session.notice?.what).toBe("full");
+  });
+
   test("OK pauses and resumes a video", () => {
     const { session, play, report, press, tell } = start();
     play("1", false, "video");
@@ -292,7 +308,7 @@ describe("keys", () => {
     press("u");
     expect(session.settings.chat.height).toBeCloseTo(height - 0.04);
     press("ou");
-    expect(session.settings.chat.text).toBe(text + 4);
+    expect(session.settings.chat.text).toBe(text + 2);
     press("od");
     expect(session.settings.chat.ground).toBeCloseTo(ground - 0.1);
     expect(save).toHaveBeenLastCalledWith(session.settings);

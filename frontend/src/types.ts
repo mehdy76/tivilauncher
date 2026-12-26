@@ -140,6 +140,8 @@ export interface Channel {
 
 export interface TwitchSnapshot extends SourceSnapshot<LiveStream[] | null> {
   player: { channel: string; status: Status; reason: Reason };
+  /** What is chosen goes next to what the player shows, in the corner meanwhile. */
+  adding: boolean;
 }
 
 /** Mirrors VoiceView in cmd/tivilauncher. */
@@ -205,17 +207,76 @@ export interface Forecast {
     apparent: number | null;
     humidity: number | null;
     windSpeed: number | null;
+    /** Where it comes from, in degrees. */
+    windDirection: number | null;
+    gusts: number | null;
+    precipitation: number | null;
+    pressure: number | null;
+    clouds: number | null;
+    dewPoint: number | null;
+    /** Metres. */
+    visibility: number | null;
+    uv: number | null;
   };
-  hourly: { time: string; condition: Condition; day: boolean; temperature: number; probability: number | null }[];
-  daily: {
-    date: string;
-    condition: Condition;
-    min: number;
-    max: number;
-    probability: number | null;
-    sunrise: string;
-    sunset: string;
-  }[];
+  /** From the current hour to the end of the last day. */
+  hourly: HourForecast[];
+  daily: DayForecast[];
+  /** What the air holds now. Null when unknown. */
+  air: {
+    /** European index, 0 for the best. */
+    aqi: number | null;
+    /** µg/m³, like the next ones. */
+    pm25: number | null;
+    pm10: number | null;
+    no2: number | null;
+    ozone: number | null;
+    /** In grains per m³, the highest first. */
+    pollens: { kind: Pollen; level: number }[];
+  } | null;
+}
+
+export type Pollen = "alder" | "birch" | "grass" | "mugwort" | "olive" | "ragweed";
+
+export interface HourForecast {
+  time: string;
+  condition: Condition;
+  day: boolean;
+  temperature: number | null;
+  apparent: number | null;
+  precipitation: number | null;
+  probability: number | null;
+  windSpeed: number | null;
+  windDirection: number | null;
+  gusts: number | null;
+  uv: number | null;
+  aqi: number | null;
+}
+
+export interface DayForecast {
+  date: string;
+  condition: Condition;
+  min: number | null;
+  max: number | null;
+  apparentMin: number | null;
+  apparentMax: number | null;
+  probability: number | null;
+  /** Millimetres. */
+  precipitation: number | null;
+  /** Centimetres. */
+  snowfall: number | null;
+  windSpeed: number | null;
+  windDirection: number | null;
+  gusts: number | null;
+  uv: number | null;
+  aqi: number | null;
+  humidity: number | null;
+  pressure: number | null;
+  visibility: number | null;
+  clouds: number | null;
+  sunrise: string;
+  sunset: string;
+  /** Seconds. */
+  sunshine: number | null;
 }
 
 export type Status = "idle" | "starting" | "running" | "error";
@@ -245,7 +306,8 @@ export interface HomeView {
   moving: boolean;
   clock: string;
   alerts: string[];
-  weather?: Sky;
+  weather?: Glance;
+  date: string;
   /** Something plays behind: the page lets it show. */
   over: boolean;
   /** Where the names go, away from the application in a corner. */
@@ -261,10 +323,48 @@ export interface Sky {
   temperature: string;
 }
 
+/** What the home screen tells without opening anything. */
+export interface Glance extends Sky {
+  words: string;
+  facts: Fact[];
+}
+
+/** How bad, from 0 to 5. Always next to its number, never alone. */
+export type Level = 0 | 1 | 2 | 3 | 4 | 5;
+
+export interface Fact {
+  label: string;
+  value: string;
+  note?: string;
+  level?: Level;
+}
+
+export interface HourView extends Sky {
+  time: string;
+  /** Height on the curve, 0 to 1. */
+  height: number;
+  rain: string;
+  /** 0 to 1. */
+  chance: number;
+  wind: string;
+  /** Where the wind goes, in degrees. */
+  heading?: number;
+  uv: string;
+  uvLevel?: Level;
+  air: string;
+  airLevel?: Level;
+}
+
 export interface WeatherView extends ScreenView {
-  now?: Sky & { words: string; facts: { label: string; value: string }[] };
-  hours: (Sky & { time: string; rain: string })[];
   days: { name: string; condition: Condition; min: string; max: string; rain: string }[];
+  focused: number;
+  /** Of the focused day: now, for today. */
+  detail?: { condition: Condition; day: boolean; temperature: string; low: string; words: string; facts: Fact[]; more: Fact[] };
+  hours: HourView[];
+  /** Names of the rows of the hours, empty for one that has nothing to show. */
+  rows: { temperature: string; rain: string; wind: string; uv: string; air: string; pollutants: string };
+  /** What the air holds now. */
+  air: string;
   change: Hint;
   credit: string;
 }

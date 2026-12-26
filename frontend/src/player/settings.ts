@@ -19,6 +19,8 @@ export interface ChatSettings extends Rect {
 
 /** What the user chose in the player. Go keeps it as it is. */
 export interface PlayerSettings {
+  /** Before 2, the text of the chat was 28 at least, and at first. */
+  version: 2;
   layout: Layout;
   corner: Corner;
   chat: ChatSettings;
@@ -28,15 +30,17 @@ export interface PlayerSettings {
 export const limits = {
   width: [0.16, 0.5],
   height: [0.2, 0.9],
-  text: [28, 48],
+  // Smaller than anywhere else: the chat is there to glance at, over a video.
+  text: [12, 48],
   ground: [0, 1],
 } as const;
 
 export const defaults: PlayerSettings = {
+  version: 2,
   layout: "corner",
   corner: "bottom-right",
   // Above the small picture, at its usual place.
-  chat: { mode: "over", x: 0.7, y: 0.05, width: 0.27, height: 0.58, text: 28, ground: 0.5 },
+  chat: { mode: "over", x: 0.7, y: 0.05, width: 0.27, height: 0.58, text: 20, ground: 0.5 },
   ads: "low",
 };
 
@@ -68,13 +72,15 @@ export function readSettings(value: unknown): PlayerSettings {
     const found = chat[name];
     return typeof found === "number" && Number.isFinite(found) ? found : defaults.chat[name];
   };
+  const oldText = given["version"] !== defaults.version && chat["text"] === 28;
   return {
+    version: defaults.version,
     layout: one(layouts, given["layout"], defaults.layout),
     corner: one(corners, given["corner"], defaults.corner),
     ads: one(adSounds, given["ads"], defaults.ads),
     chat: fitChat({
       mode: one(["over", "beside"] as const, chat["mode"], defaults.chat.mode),
-      x: number("x"), y: number("y"), width: number("width"), height: number("height"), text: number("text"), ground: number("ground"),
+      x: number("x"), y: number("y"), width: number("width"), height: number("height"), text: oldText ? defaults.chat.text : number("text"), ground: number("ground"),
     }),
   };
 }

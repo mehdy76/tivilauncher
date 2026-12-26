@@ -76,7 +76,8 @@ type multitask struct {
 	pending *pending
 	undo    *undo
 	count   uint64 // of the pending and undo ones
-	raise   bool   // the page must come to the front, even if it should be there already
+	adding  *adding
+	raise   bool // the page must come to the front, even if it should be there already
 
 	painted stage.Layer
 	paint   chan struct{} // painted changed
@@ -87,6 +88,11 @@ type multitask struct {
 type pending struct {
 	PendingView
 	timer *time.Timer
+}
+
+// adding is a channel being chosen to go next to those of the player.
+type adding struct {
+	corner string // what was in the corner before the player
 }
 
 type undo struct {
@@ -328,8 +334,8 @@ func (l *Launcher) MoveCorner(place apps.Place) error {
 	return nil
 }
 
-// MakeRoom moves the small picture away from a side that the page needs: "right",
-// "bottom", or "" for none. The picture is above the page.
+// MakeRoom moves the small picture away from a side that the page needs: "left",
+// "right", "bottom", or "" for none. The picture is above the page.
 func (l *Launcher) MakeRoom(side string) {
 	l.mu.Lock()
 	l.multi.room = side
@@ -340,6 +346,10 @@ func (l *Launcher) MakeRoom(side string) {
 // freeCorner is where the small picture goes, given the side that the page needs.
 func freeCorner(place apps.Place, room string) apps.Place {
 	switch {
+	case room == "left" && place == apps.TopLeft:
+		return apps.TopRight
+	case room == "left" && place == apps.BottomLeft:
+		return apps.BottomRight
 	case room == "right" && place == apps.TopRight:
 		return apps.TopLeft
 	case room == "right" && place == apps.BottomRight:
@@ -374,9 +384,16 @@ func (l *Launcher) end(id string) {
 	l.apps.Close(id)
 }
 
-// ReturnToApp gives the remote back to the application under the page.
+// ReturnToApp gives the remote back to the application under the page, or to the
+// player when no channel is added to it after all.
 func (l *Launcher) ReturnToApp() {
-	if l.layer() != stage.Page {
+	l.mu.Lock()
+	adding := l.isAdding()
+	l.mu.Unlock()
+	if adding {
+		l.arrange(func(s *stage.Stage) { s.Full(playerID) })
+		l.added()
+	} else if l.layer() != stage.Page {
 		l.closePanel()
 		l.arrange(func(s *stage.Stage) { s.Return() })
 	}

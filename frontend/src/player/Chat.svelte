@@ -63,14 +63,14 @@
 
   ul {
     display: grid;
-    gap: calc(12 * var(--u));
+    gap: 0.4em;
     margin: 0;
     padding: 0;
     list-style: none;
+    font-size: calc(var(--text) * var(--u));
   }
 
   li {
-    font-size: calc(var(--text) * var(--u));
     font-weight: 500;
     line-height: 1.3;
     overflow-wrap: anywhere;

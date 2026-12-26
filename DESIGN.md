@@ -13,7 +13,8 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   manner of Apple TV, the element grows over a shadow. It goes best with the shelf,
   where the focused source also lights the background.
 - **Type.** Schibsted Grotesk, except `glass`, which uses a font of the system. At 1080p: names 148 px, messages 40, actions 38,
-  reminders 30, alerts 28, which is the minimum.
+  reminders 30, alerts 28, which is the minimum. Only the chat over a stream may be smaller, 20 at
+  first and down to 12: the user chooses.
 - **Space.** 96 px at the sides and 54 px at the top, 5 % of a 1080p screen. All
   sizes are multiples of `--u`, one 1080p pixel, so 4K and Windows scaling
   change nothing.
@@ -38,7 +39,9 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
 - **Twitch.** A full screen that slides over any layout: 3 columns, 2 rows, moved
   by the focus and never scrolled freely. The focused channel has a frame and
   brighter text. OK plays a live channel, holding OK opens its page. Nothing covers
-  a stream while it loads.
+  a stream while it loads. While a stream is being added, the player goes on in the
+  corner, a line under the tabs says what OK and Back do, and the picture changes
+  side when the focus gets under it.
 - **Twitch player.** The video fills the screen and the menus come only when asked:
   round buttons at the bottom, with the name of the focused one, a row of live
   channels, or a strip to adjust the chat. A short reminder of the keys shows when a
@@ -48,6 +51,10 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   advertisement.
 - **Previews.** The focused application shows a line of its content; what does not
   fit is left out, never shrunk. Every picture with text is a `Tile`.
+- **Weather.** The home screen tells the time, the date and today's weather in one band at
+  the top, which no layout covers; an alert takes the place of the details. The screen
+  is one page: left and right choose the day, and all below follows. A coloured dot tells
+  how bad UV and air are, always next to a number or a word.
 - **Built-in screens.** All in `Screen`, with the same header and the same panel
   for a code, an error or a wait.
 - **Typing.** A keyboard on the TV only for an address: 10 columns, no layers, and
