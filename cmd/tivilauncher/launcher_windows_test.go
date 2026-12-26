@@ -47,7 +47,7 @@ func TestSettings(t *testing.T) {
 		s.Settings.Streams != "all" || saved.Assistant.Engine != "claude" || !s.Settings.Chat || !saved.Twitch.Chat || s.Settings.Unsaved {
 		t.Errorf("now %+v %+v, saved %+v, %v", s.UI, s.Settings, saved, err)
 	}
-	if l.SetOption("x", "y") == nil || l.Show("x") == nil || l.SignOut("x") == nil || l.PlayItem("x") == nil {
+	if l.SetOption("x", "y") == nil || l.Show("x") == nil || l.SignOut("x") == nil || l.PlayItem("x") == nil || l.PlayVideo("x") == nil {
 		t.Error("accepted something unknown")
 	}
 	if _ = l.SetOption("theme", "../x"); !l.Snapshot().Settings.Unsaved {

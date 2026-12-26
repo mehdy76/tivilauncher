@@ -1,6 +1,6 @@
 // Simulated programs for "npm run dev":
 // /setup.html?tracing&filter&filterold&nofilter&installed&old&user&desktop&vacuumtube&jellyfin&voice&ollama&assistant&offline, ?result=restart|refused|bridge|filter…
-// /config.html?broken&twitch&uninstall&claude&key, ?boots=no-rescue|not-installed…
+// /config.html?broken&twitch&uninstall&claude&key&google, ?boots=no-rescue|not-installed…
 import type { ConfigBackend, ConfigState, Refused, SetupBackend, SetupResult } from "./backend";
 
 const query = new URLSearchParams(location.search);
@@ -51,7 +51,7 @@ const state: ConfigState = {
     clientId: "",
     chat: false,
     apps: [
-      { ...app, id: "youtube", name: "YouTube", icon: "youtube", hue: 25, exe: "%LOCALAPPDATA%\\Programs\\VacuumTube\\VacuumTube.exe", args: "--fullscreen" },
+      { ...app, id: "youtube", name: "YouTube", icon: "youtube", hue: 25, exe: "%LOCALAPPDATA%\\Programs\\VacuumTube\\VacuumTube.exe", args: "--fullscreen", source: "youtube" },
       { ...app, id: "jellyfin", name: "Jellyfin", icon: "jellyfin", hue: 295, exe: "%ProgramFiles%\\Jellyfin\\Jellyfin Media Player\\JellyfinMediaPlayer.exe", args: "--tv --fullscreen", source: "jellyfin" },
       { ...app, id: "twitch", name: "Twitch", icon: "twitch", hue: 325, view: "twitch" },
     ],
@@ -65,6 +65,8 @@ const state: ConfigState = {
   installed: true,
   boots: false,
   claudeKey: query.has("key"),
+  youtube: query.has("google"),
+  builtInYouTube: query.has("builtin"),
 };
 
 export const config: ConfigBackend = {
@@ -99,5 +101,10 @@ export const config: ConfigBackend = {
     state.claudeKey = false;
     return true;
   },
+  saveYouTube: async (id, secret) => {
+    await wait(200);
+    return id.trim().endsWith(".apps.googleusercontent.com") && secret.trim().length >= 8 ? "" : "invalid";
+  },
+  forgetYouTube: async () => true,
   close: async () => {},
 };

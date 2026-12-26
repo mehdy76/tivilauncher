@@ -179,6 +179,10 @@ func Install(o Options) (err error) {
 	if err := errors.Join(register(o.Out, dir, sid), addToWindows(dir, o.Version)); err != nil {
 		return err
 	}
+	if err := allowPhone(dir); err != nil {
+		// Windows will ask instead.
+		fmt.Fprintf(o.Out, "The firewall was not opened for phones: %v\n", err)
+	}
 	if o.Desktop {
 		if err := addDesktopShortcut(dir); err != nil {
 			return fmt.Errorf("shortcut on the desktop: %w", err)
@@ -403,6 +407,10 @@ func Uninstall(o Options) error {
 			return err
 		}
 		onRestart = onRestart || later
+	}
+	if err := removePhoneRule(); err != nil {
+		// Harmless: it only opens the port to a program that is gone.
+		fmt.Fprintf(o.Out, "The firewall rule %q was not removed: %v\n", phoneRule, err)
 	}
 	// Late, for a failure to leave a way to try again.
 	if err := removeFromWindows(); err != nil {

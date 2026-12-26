@@ -15,6 +15,7 @@ import (
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/desktop"
 	"tivilauncher/internal/secret"
+	"tivilauncher/internal/youtube"
 )
 
 const (
@@ -58,7 +59,11 @@ func run() error {
 		return err
 	}
 	// Where the launcher reads it.
-	c := &Config{path: *path, key: secret.File(filepath.Join(local, "TiviLauncher", "claude.key"))}
+	data := filepath.Join(local, "TiviLauncher")
+	c := &Config{
+		path: *path, key: secret.File(filepath.Join(data, "claude.key")),
+		google: secret.File(filepath.Join(data, youtube.ClientFile)),
+	}
 	err = desktop.Run(desktop.Window{
 		Title: windowTitle, Page: page, Width: 1000, Height: 760,
 		Service: application.NewService(c),

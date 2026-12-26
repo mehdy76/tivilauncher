@@ -3,7 +3,9 @@
 # that no window shows up on the TV.
 #
 # TIVILAUNCHER_TWITCH_CLIENT_ID, from the environment, is the identifier of the
-# Twitch application to build in. Without it, each user enters their own.
+# Twitch application to build in. Without it, each user enters their own. The same
+# goes for TIVILAUNCHER_GOOGLE_CLIENT_ID and TIVILAUNCHER_GOOGLE_CLIENT_SECRET, of
+# the application that reads the YouTube subscriptions.
 param(
     # Of a release, like 1.2.3. Without it, the programs do not update themselves.
     [ValidatePattern('^(\d+\.\d+\.\d+)?$')][string]$Version = '',
@@ -12,8 +14,14 @@ param(
 $ErrorActionPreference = 'Stop'
 $clientId = "$env:TIVILAUNCHER_TWITCH_CLIENT_ID".Trim()
 if ($clientId -notmatch '^[A-Za-z0-9]{0,64}$') { throw 'TIVILAUNCHER_TWITCH_CLIENT_ID: expected letters and digits only' }
+$googleId = "$env:TIVILAUNCHER_GOOGLE_CLIENT_ID".Trim()
+$googleSecret = "$env:TIVILAUNCHER_GOOGLE_CLIENT_SECRET".Trim()
+if ([bool]$googleId -ne [bool]$googleSecret) { throw 'TIVILAUNCHER_GOOGLE_CLIENT_ID and TIVILAUNCHER_GOOGLE_CLIENT_SECRET go together' }
+if ($googleId -and $googleId -notmatch '^[A-Za-z0-9_-]{1,128}\.apps\.googleusercontent\.com$') { throw 'TIVILAUNCHER_GOOGLE_CLIENT_ID: expected to end with .apps.googleusercontent.com' }
+if ($googleSecret -and $googleSecret -notmatch '^[A-Za-z0-9_-]{8,128}$') { throw 'TIVILAUNCHER_GOOGLE_CLIENT_SECRET: unexpected characters or length' }
 $stamp = if ($Version) { "-X tivilauncher/internal/update.Version=$Version" } else { '' }
 $twitch = if ($clientId) { "-X tivilauncher/internal/twitch.BuiltInClientID=$clientId" } else { '' }
+$google = if ($googleId) { "-X tivilauncher/internal/youtube.BuiltInClientID=$googleId -X tivilauncher/internal/youtube.BuiltInClientSecret=$googleSecret" } else { '' }
 
 function Build-Program([string]$Command, [string]$Flags, [string]$Name = $Command) {
     # In one word: PowerShell drops an empty argument.
@@ -33,7 +41,7 @@ try {
     npm --prefix frontend run build
     if ($LASTEXITCODE -ne 0) { throw 'frontend build failed' }
     foreach ($name in 'tivilauncher', 'tivilauncher-config') {
-        Build-Program $name "-H windowsgui $stamp $twitch"
+        Build-Program $name "-H windowsgui $stamp $twitch $google"
     }
     Build-Program 'tivilauncher-twitch' '-H windowsgui'
     Build-Program 'tivilauncher-update' "-H windowsgui $stamp"

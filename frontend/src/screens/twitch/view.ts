@@ -106,7 +106,7 @@ function recordTile(item: Video | Clip, t: Messages, text: TwitchTexts["channel"
   };
 }
 
-function buildGrid<T>(feed: Feed<T>, shape: Shape, active: boolean, tile: (item: T) => Tile): GridView {
+export function buildGrid<T>(feed: Pick<Feed<T>, "items" | "index">, shape: Shape, active: boolean, tile: (item: T) => Tile): GridView {
   const columns = shape === "wide" ? streamColumns : smallColumns;
   const { items, index } = feed;
   // The focused row comes first, unless it is the last of all.

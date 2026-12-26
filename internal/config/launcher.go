@@ -25,6 +25,12 @@ type Launcher struct {
 	Weather  Weather   `json:"weather"`
 	// Assistant answers questions.
 	Assistant Assistant `json:"assistant"`
+	Phone     Phone     `json:"phone"`
+}
+
+// Phone lets phones of the local network be a remote.
+type Phone struct {
+	Enabled bool `json:"enabled"`
 }
 
 // Engines of the assistant.
@@ -120,8 +126,22 @@ func addNewViews(list []App) []App {
 	return list
 }
 
-// SourceJellyfin marks the application that plays what the server offers.
-const SourceJellyfin = "jellyfin"
+// Services whose content an application plays.
+const (
+	SourceJellyfin = "jellyfin"
+	SourceYouTube  = "youtube" // only VacuumTube, for its --deeplink option
+)
+
+var sources = []string{SourceJellyfin, SourceYouTube}
+
+// addNewSources completes a list saved before YouTube had any content.
+func addNewSources(list []App) {
+	for i, app := range list {
+		if app.ID == SourceYouTube && app.Source == "" && strings.HasSuffix(strings.ToLower(app.Exe), `\vacuumtube.exe`) {
+			list[i].Source = SourceYouTube
+		}
+	}
+}
 
 // Program is a program to start in the background.
 type Program struct {
@@ -172,7 +192,7 @@ func DefaultLauncher() Launcher {
 			{
 				ID: "youtube", Name: "YouTube", Icon: "youtube", Hue: 25,
 				Exe:  `%LOCALAPPDATA%\Programs\VacuumTube\VacuumTube.exe`,
-				Args: []string{"--fullscreen"},
+				Args: []string{"--fullscreen"}, Source: SourceYouTube,
 			},
 			{
 				ID: "jellyfin", Name: "Jellyfin", Icon: "jellyfin", Hue: 295,
@@ -205,6 +225,7 @@ func LoadLauncher(path string) (Launcher, error) {
 		return Launcher{}, fmt.Errorf("%s: %w", path, err)
 	}
 	l.Apps = addNewViews(l.Apps)
+	addNewSources(l.Apps)
 	return l, nil
 }
 
@@ -263,7 +284,7 @@ func (l Launcher) validate() error {
 		if app.View != "" && !slices.Contains(views, app.View) {
 			errs = append(errs, fmt.Errorf("apps[%d]: unknown view %q", i, app.View))
 		}
-		if app.Source != "" && (app.Source != SourceJellyfin || app.Exe == "") {
+		if app.Source != "" && (!slices.Contains(sources, app.Source) || app.Exe == "") {
 			errs = append(errs, fmt.Errorf("apps[%d]: unknown source %q, or no exe to play it", i, app.Source))
 		}
 		if app.Hue < 0 || app.Hue > 359 {

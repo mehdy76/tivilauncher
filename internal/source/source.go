@@ -21,7 +21,7 @@ const (
 	StatusCode         Status = "code"    // waiting for the user to confirm a code
 	StatusReady        Status = "ready"   // Items are up to date
 	StatusOffline      Status = "offline" // unreachable; Items may be old
-	StatusRefused      Status = "refused" // the service does not allow signing in
+	StatusRefused      Status = "refused" // the service does not allow signing in, or reading
 )
 
 // State is what the interface shows.
@@ -46,7 +46,8 @@ var (
 	ErrPending     = errors.New("waiting for the user")
 	ErrSlowDown    = errors.New("asked too often")
 	ErrCodeExpired = errors.New("the code is no longer valid")
-	ErrRefused     = errors.New("signing in is not allowed")
+	// ErrRefused, from Fetch, means that something has to be allowed first.
+	ErrRefused     = errors.New("not allowed")
 	ErrSessionOver = errors.New("the user must sign in again")
 	// ErrExpired asks for the session to be renewed, by a Renewer.
 	ErrExpired = errors.New("the session has expired")
@@ -210,6 +211,9 @@ func (s *Service[T]) Run(ctx context.Context) {
 			s.forget()
 			s.unlock()
 			continue
+		case errors.Is(err, ErrRefused):
+			s.log.Warn("the service refuses", "error", err)
+			s.set(State[T]{Status: StatusRefused, Items: s.State().Items})
 		case ctx.Err() == nil:
 			s.log.Warn("service unreachable", "error", err)
 			s.set(State[T]{Status: StatusOffline, Items: s.State().Items})

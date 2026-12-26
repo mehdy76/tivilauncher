@@ -109,7 +109,8 @@ func addShortcuts(dir string) error {
 	return nil
 }
 
-func createShortcut(path, target string) error {
+// withObject creates an object of Windows by name, for the time of the action.
+func withObject(name string, action func(*ole.IDispatch) error) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	if err := ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED); err != nil {
@@ -119,7 +120,7 @@ func createShortcut(path, target string) error {
 		}
 	}
 	defer ole.CoUninitialize()
-	object, err := oleutil.CreateObject("WScript.Shell")
+	object, err := oleutil.CreateObject(name)
 	if err != nil {
 		return err
 	}
@@ -129,19 +130,25 @@ func createShortcut(path, target string) error {
 		return err
 	}
 	defer host.Release()
-	made, err := oleutil.CallMethod(host, "CreateShortcut", path)
-	if err != nil {
-		return err
-	}
-	link := made.ToIDispatch()
-	defer link.Release()
-	for name, value := range map[string]string{"TargetPath": target, "WorkingDirectory": filepath.Dir(target)} {
-		if _, err := oleutil.PutProperty(link, name, value); err != nil {
+	return action(host)
+}
+
+func createShortcut(path, target string) error {
+	return withObject("WScript.Shell", func(host *ole.IDispatch) error {
+		made, err := oleutil.CallMethod(host, "CreateShortcut", path)
+		if err != nil {
 			return err
 		}
-	}
-	_, err = oleutil.CallMethod(link, "Save")
-	return err
+		link := made.ToIDispatch()
+		defer link.Release()
+		for name, value := range map[string]string{"TargetPath": target, "WorkingDirectory": filepath.Dir(target)} {
+			if _, err := oleutil.PutProperty(link, name, value); err != nil {
+				return err
+			}
+		}
+		_, err = oleutil.CallMethod(link, "Save")
+		return err
+	})
 }
 
 func removeFromWindows() error {

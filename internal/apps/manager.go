@@ -151,6 +151,26 @@ func (m *Manager) Open(id string, extraArgs ...string) error {
 	return nil
 }
 
+// OpenWith does the same with something to show, which args name. An instance
+// already running gets them from a second one, which must then end by itself:
+// only for applications known to work that way.
+func (m *Manager) OpenWith(id string, args ...string) error {
+	app, ok := m.lookup(id)
+	if !ok {
+		return ErrUnknown
+	}
+	if m.sys.find(app) == 0 {
+		return m.Open(id, args...)
+	}
+	app.Args = append(slices.Clone(app.Args), args...)
+	proc, err := m.sys.start(app)
+	if err != nil {
+		return err
+	}
+	proc.release()
+	return m.Open(id)
+}
+
 // Close ends a running application and waits until it can be opened again. It
 // does nothing to an application that the manager did not start itself.
 func (m *Manager) Close(id string) {

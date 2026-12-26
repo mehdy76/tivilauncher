@@ -19,6 +19,7 @@ type fakeSystem struct {
 	appearsIn time.Duration // 0 = never
 	exits     bool
 	starts    int
+	args      []string // of the last start
 	focused   int
 	killed    bool
 	released  bool
@@ -27,10 +28,11 @@ type fakeSystem struct {
 
 func (f *fakeSystem) installed(config.App) bool { return !f.missing }
 
-func (f *fakeSystem) start(config.App) (process, error) {
+func (f *fakeSystem) start(app config.App) (process, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.starts++
+	f.args = app.Args
 	if f.startErr != nil {
 		return nil, f.startErr
 	}
@@ -121,6 +123,28 @@ func TestReturnAndReopen(t *testing.T) {
 		if *closed != 0 {
 			t.Error("home was forced although the user was already there")
 		}
+	})
+}
+
+func TestOpenWith(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sys := &fakeSystem{appearsIn: time.Second}
+		m, _ := setup(sys)
+		for i, link := range []string{"first", "second"} {
+			if err := m.OpenWith("a", link); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(2 * time.Second)
+			expect(t, m, StatusRunning, "")
+			if sys.starts != i+1 || len(sys.args) != 1 || sys.args[0] != link || sys.focused != i+1 || sys.killed {
+				t.Errorf("%s: %+v", link, sys)
+			}
+		}
+		if m.OpenWith("x") == nil {
+			t.Error("opened an unknown application")
+		}
+		sys.set(0)
+		time.Sleep(3 * time.Second)
 	})
 }
 

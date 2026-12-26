@@ -4,23 +4,25 @@
   import { languages, messagesFor } from "./i18n";
   import PowerMenu from "./PowerMenu.svelte";
   import { layoutFor, layoutNames, type Direction } from "./layouts";
-  import { moveInRow } from "./layouts/grid";
-  import { buildJellyfin, buildSettings, buildApps, buildCity, buildQuestion, buildServer, buildTwitch, buildUpdating, factsOf, settingsOf, step, type Choices, type CityState, type ServerState } from "./screens/build";
+  import { moveInGrid, moveInRow } from "./layouts/grid";
+  import { buildJellyfin, buildSettings, buildApps, buildCity, buildPhone, buildQuestion, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, settingsOf, step, type Choices, type CityState, type ServerState } from "./screens/build";
   import { buildAssistant, moveAssistant } from "./screens/assistant";
   import Assistant from "./screens/Assistant.svelte";
-  import Jellyfin from "./screens/Jellyfin.svelte";
   import Keyboard from "./screens/Keyboard.svelte";
   import { Entry, type Press } from "./screens/entry.svelte";
   import { keyboardNames } from "./screens/keyboard";
   import Pointer from "./Pointer.svelte";
   import Screen from "./screens/Screen.svelte";
   import Settings from "./screens/Settings.svelte";
-  import { TwitchPages } from "./screens/twitch/pages.svelte";
+  import ShelfScreen from "./screens/Shelf.svelte";
+  import { streamColumns, TwitchPages } from "./screens/twitch/pages.svelte";
   import TwitchScreens from "./screens/twitch/TwitchScreens.svelte";
   import { buildPlaces, buildWeather } from "./screens/weather";
   import Weather from "./screens/Weather.svelte";
+  import { buildYouTubeChannel, type OpenChannel } from "./screens/youtube";
+  import YouTubeChannel from "./screens/YouTubeChannel.svelte";
   import { applyTheme, themeNames } from "./themes";
-  import type { Intent, Place as Town, Snapshot } from "./types";
+  import type { Intent, Place as Town, Shelf, Snapshot } from "./types";
   import VoicePanel from "./VoicePanel.svelte";
   import { buildConfirmation, buildMenu, buildTileMenu, buildView, buildVoice, menuActions, needsConfirmation } from "./view";
 
@@ -65,11 +67,21 @@
     index: number;
   }
   const start = (): Place => ({ id: "", index: 0 });
-  let items = $state([start(), start()]);
-  let itemRow = $state(0);
+  /** The one on screen, or the last one that was. */
+  // svelte-ignore state_referenced_locally
+  let shelf = $state<Shelf>(initial.screen === "youtube" ? "youtube" : "jellyfin");
+  const shelves = $state({
+    jellyfin: { items: [start(), start()], row: 0 },
+    youtube: { items: [start(), start(), start()], row: 0 },
+  });
+  /** Kept while its page slides away. */
+  let channel = $state.raw<OpenChannel>();
+  let channelOpen = $state(false);
+  let channelIndex = $state(0);
   let setting = $state(0);
   let signingOut = $state(false);
   let appSetting = $state(0);
+  let forgetting = $state(false);
   let serverState = $state<ServerState>("");
   let cityState = $state<CityState>("");
   let towns = $state.raw<Town[]>([]);
@@ -103,16 +115,22 @@
   const layout = $derived(layoutFor(snapshot.ui.layout));
   const view = $derived(buildView({ ...snapshot, apps }, focused, now, t, moving));
   const tileOptions = $derived(buildTileMenu(apps[focused]?.name ?? "", apps.length, tileFocused, t));
-  const rows = $derived(
-    [snapshot.jellyfin.items.resume, snapshot.jellyfin.items.latest].map((row) => (row ?? []).map((item) => item.id)),
-  );
-  const itemIndexes = $derived(rows.map((row, i) => locate(row, items[i]!)));
+  const rows = $derived.by(() => {
+    const { jellyfin, youtube } = snapshot;
+    const lists = shelf === "youtube" ? [youtube.items.recent, youtube.items.channels, youtube.items.earlier] : [jellyfin.items.resume, jellyfin.items.latest];
+    return lists.map((row) => (row ?? []).map(({ id }) => id));
+  });
+  const itemIndexes = $derived(rows.map((row, i) => locate(row, shelves[shelf].items[i]!)));
   // An empty row cannot have the focus.
-  const row = $derived(rows[itemRow]?.length ? itemRow : Math.max(0, rows.findIndex((ids) => ids.length > 0)));
+  const row = $derived(rows[shelves[shelf].row]?.length ? shelves[shelf].row : Math.max(0, rows.findIndex((ids) => ids.length > 0)));
   const twitch = $derived(buildTwitch(snapshot, t));
-  const jellyfin = $derived(buildJellyfin(snapshot, row, itemIndexes, t));
+  const shelfView = $derived(
+    shelf === "youtube" ? buildYouTube(snapshot, row, itemIndexes, t) : buildJellyfin(snapshot, row, itemIndexes, t),
+  );
+  const channelView = $derived(buildYouTubeChannel(channel, channelIndex, snapshot, t));
   const settings = $derived(buildSettings(snapshot, choices, setting, signingOut, t));
   const appSettings = $derived(buildApps(snapshot, appSetting, t));
+  const phone = $derived(buildPhone(snapshot, forgetting, t));
   const server = $derived(buildServer(entry, serverState, t));
   const weather = $derived(buildWeather(snapshot, now, t));
   const city = $derived(buildCity(entry, cityState, t));
@@ -126,7 +144,9 @@
   const focusedSource = $derived.by(() => {
     const app = apps[focused];
     if (app?.view === "twitch") return "twitch";
-    return app?.source === "jellyfin" && snapshot.jellyfin.status !== "unconfigured" ? "jellyfin" : undefined;
+    const source = app?.source;
+    if (source !== "jellyfin" && source !== "youtube") return undefined;
+    return snapshot[source].status === "unconfigured" ? undefined : source;
   });
   const voice = $derived(buildVoice(snapshot, Boolean(typing()?.dictates), t));
   const updating = $derived(snapshot.update.status === "installing");
@@ -137,7 +157,21 @@
   $effect(() => {
     document.documentElement.lang = t.locale;
   });
+  // Phones show the same line, to fill it with their own keyboard.
+  const line = $derived(snapshot.menu.open || updating ? undefined : typing());
+  const lineValue = $derived(line?.value ?? "");
+  const lineAddress = $derived(Boolean(line?.address));
+  $effect(() => void backend.typing(Boolean(line), lineValue, lineAddress));
   $effect(() => {
+    backend.onText(({ text, done }) => {
+      wake();
+      line?.replace(text);
+      if (done) line?.submit();
+    });
+    backend.onOrder((intent) => {
+      wake();
+      if (!updating && !snapshot.menu.open) void obey(intent);
+    });
     backend.onHome(() => {
       leaveTile();
       wake();
@@ -165,7 +199,10 @@
     if (next.screen !== snapshot.screen) {
       if (next.screen === "city") cityFrom = snapshot.screen === "settings" ? "settings" : "weather";
       entry = entryFor(next);
+      forgetting = false;
     }
+    if (next.screen === "jellyfin" || next.screen === "youtube") shelf = next.screen;
+    if (next.screen !== "youtube" || !next.youtube.items.channels?.length) channelOpen = false;
     if (!next.menu.open) {
       menuFocused = 0;
       confirming = undefined;
@@ -284,12 +321,14 @@
       onmenukey(event, direction);
     } else if (snapshot.screen === "twitch") {
       ontwitchkey(event, direction);
-    } else if (snapshot.screen === "jellyfin") {
-      onjellyfinkey(event, direction);
+    } else if (snapshot.screen === "jellyfin" || snapshot.screen === "youtube") {
+      onshelfkey(event, direction);
     } else if (snapshot.screen === "settings") {
       onsettingskey(event, direction);
     } else if (snapshot.screen === "apps") {
       onappskey(event, direction);
+    } else if (snapshot.screen === "phone") {
+      onphonekey(event);
     } else if (entry) {
       entry.press(event, direction);
     } else if (snapshot.screen === "assistant") {
@@ -421,20 +460,56 @@
     else if (event.key === "Escape" && !event.repeat) void (opening ? backend.cancel() : backend.closeScreen());
   }
 
-  function onjellyfinkey(event: Press, direction?: Direction): void {
+  function openChannel(chosen: OpenChannel["channel"]): void {
+    const opened: OpenChannel = { channel: chosen, status: "loading", videos: [] };
+    channel = opened;
+    channelOpen = true;
+    channelIndex = 0;
+    const show = (change: Partial<OpenChannel>) => {
+      if (channel === opened) channel = { ...opened, ...change }; // else another one was opened
+    };
+    void backend.youtubeChannel(chosen.id).then(
+      (videos) => show({ status: "done", videos: videos ?? [] }),
+      () => show({ status: "failed" }),
+    );
+  }
+
+  function onchannelkey(event: Press, direction?: Direction): void {
+    const { status, videos } = channel!;
+    if (event.key === "Escape") {
+      if (event.repeat) return;
+      if (starting) void backend.cancel();
+      else channelOpen = false;
+    } else if (starting) {
+      // Only Back does something here.
+    } else if (direction) {
+      channelIndex = moveInGrid(channelIndex, videos.length, streamColumns, direction);
+    } else if (!event.repeat) {
+      const video = videos[channelIndex];
+      if (video) void backend.playVideo(video.id);
+      else if (status === "failed") openChannel(channel!.channel);
+    }
+  }
+
+  function onshelfkey(event: Press, direction?: Direction): void {
+    if (channelOpen) return onchannelkey(event, direction);
     const ids = rows[row]!;
+    const focus = shelves[shelf];
     if (event.key === "Escape") {
       void (starting ? backend.cancel() : backend.closeScreen());
     } else if (starting || ids.length === 0) {
       // Only Back does something here.
     } else if (direction === "up" || direction === "down") {
-      const next = direction === "up" ? 0 : 1;
-      if (rows[next]!.length > 0) itemRow = next;
+      const full = rows.flatMap((ids, i) => (ids.length > 0 ? [i] : []));
+      focus.row = full[full.indexOf(row) + (direction === "up" ? -1 : 1)] ?? row;
     } else {
       const index = direction ? moveInRow(itemIndexes[row]!, ids.length, direction) : itemIndexes[row]!;
-      itemRow = row;
-      items[row] = { id: ids[index]!, index };
-      if (!direction && !event.repeat) void backend.playItem(ids[index]!);
+      focus.row = row;
+      focus.items[row] = { id: ids[index]!, index };
+      if (direction || event.repeat) return;
+      const chosen = snapshot.youtube.items.channels?.[index];
+      if (shelf === "youtube" && row === 1 && chosen) openChannel(chosen);
+      else void (shelf === "youtube" ? backend.playVideo(ids[index]!) : backend.playItem(ids[index]!));
     }
   }
 
@@ -473,6 +548,18 @@
       const { id, hidden } = apps[appSetting]!;
       // The home screen cannot be empty.
       if (hidden || apps.filter((app) => !app.hidden).length > 1) void backend.setAppHidden(id, !hidden);
+    }
+  }
+
+  function onphonekey(event: Press): void {
+    if (event.repeat) return;
+    const confirmed = forgetting;
+    forgetting = false;
+    if (event.key === "Escape") {
+      if (!confirmed) void backend.show("settings");
+    } else if (event.key === "Enter" && snapshot.phone.status === "ready") {
+      if (confirmed) void backend.forgetPhones();
+      else forgetting = true;
     }
   }
 
@@ -563,10 +650,11 @@
     else if (tileMenu) tileFocused = index;
     else if (entry) entry.place = { row: line, column: index };
     else if (snapshot.screen === "twitch") pages.point(index, line);
-    else if (snapshot.screen === "jellyfin") {
-      // Rows are shown sorted: the empty one goes last.
-      itemRow = rows[0]!.length > 0 ? line : 1 - line;
-      items[itemRow] = { id: rows[itemRow]![index] ?? "", index };
+    else if (channelOpen) channelIndex = index;
+    else if (snapshot.screen === "jellyfin" || snapshot.screen === "youtube") {
+      const focus = shelves[shelf];
+      focus.row = line;
+      focus.items[line] = { id: rows[line]![index] ?? "", index };
     } else if (snapshot.screen === "settings") {
       if (index !== setting) signingOut = false;
       setting = index;
@@ -627,9 +715,11 @@
 
 <layout.component {view} />
 <TwitchScreens {pages} language={snapshot.ui.language} open={snapshot.screen === "twitch"} clock={view.clock} {...twitch} />
-<Jellyfin view={jellyfin} open={snapshot.screen === "jellyfin"} clock={view.clock} />
+<ShelfScreen view={shelfView} open={snapshot.screen === "jellyfin" || snapshot.screen === "youtube"} clock={view.clock} />
+<YouTubeChannel view={channelView} open={channelOpen} clock={view.clock} />
 <Settings view={settings} open={snapshot.screen === "settings"} clock={view.clock} />
 <Settings view={appSettings} open={snapshot.screen === "apps"} clock={view.clock} />
+<Screen view={phone} open={snapshot.screen === "phone"} clock={view.clock} />
 <Keyboard view={server} open={snapshot.screen === "server"} clock={view.clock} />
 <Weather view={weather} open={snapshot.screen === "weather"} clock={view.clock} />
 <Settings view={places} open={snapshot.screen === "city" && !entry} clock={view.clock} />

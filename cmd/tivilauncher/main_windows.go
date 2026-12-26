@@ -161,6 +161,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	}
 
 	launcher.askVoice = func() { app.Event.Emit("voice") }
+	launcher.tell = func(event string, data any) { app.Event.Emit(event, data) }
 	launcher.quit = func(code int) {
 		exitCode = code
 		// A launcher stuck while closing is a black screen.
@@ -179,7 +180,9 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 		var sources sync.WaitGroup
 		sources.Go(func() { launcher.twitch.Run(ctx) })
 		sources.Go(func() { launcher.jellyfin.Run(ctx) })
+		sources.Go(func() { launcher.youtube.Run(ctx) })
 		sources.Go(func() { launcher.runWeather(ctx) })
+		sources.Go(func() { launcher.phone.Run(ctx) })
 		sources.Wait()
 		close(sourcesDone)
 	}()

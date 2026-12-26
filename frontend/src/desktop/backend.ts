@@ -82,6 +82,10 @@ export interface ConfigState {
   boots: boolean;
   /** A key of Claude is kept. The page never gets it. */
   claudeKey: boolean;
+  /** The same for the identifier of YouTube. */
+  youtube: boolean;
+  /** One is not needed. */
+  builtInYouTube: boolean;
 }
 
 export type Refused = "" | keyof DesktopMessages["config"]["refused"];
@@ -99,6 +103,8 @@ export interface ConfigBackend {
   saveClaudeKey(key: string): Promise<"" | keyof DesktopMessages["config"]["keyErrors"]>;
   /** Whether the key is gone. */
   forgetClaudeKey(): Promise<boolean>;
+  saveYouTube(clientId: string, clientSecret: string): Promise<"" | keyof DesktopMessages["config"]["youtubeErrors"]>;
+  forgetYouTube(): Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -122,6 +128,8 @@ const config: ConfigBackend = {
   uninstall: () => Call.ByName("main.Config.Uninstall"),
   saveClaudeKey: (key) => Call.ByName("main.Config.SaveClaudeKey", key),
   forgetClaudeKey: () => Call.ByName("main.Config.ForgetClaudeKey"),
+  saveYouTube: (clientId, clientSecret) => Call.ByName("main.Config.SaveYouTube", clientId, clientSecret),
+  forgetYouTube: () => Call.ByName("main.Config.ForgetYouTube"),
   close: () => Call.ByName("main.Config.Close"),
 };
 

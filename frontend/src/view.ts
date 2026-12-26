@@ -1,7 +1,7 @@
 import type { Messages } from "./i18n";
 import { skyOf } from "./screens/weather";
-import { itemTile, streamTile } from "./screens/build";
-import type { AppSnapshot, Card, Hint, HomeView, MenuAction, MenuView, Snapshot, TileAction, TwitchSnapshot } from "./types";
+import { itemTile, streamTile, videoTile } from "./screens/build";
+import type { AppSnapshot, Card, Hint, HomeView, MenuAction, MenuView, Snapshot, Tile, TileAction, TwitchSnapshot } from "./types";
 
 /** Turns the backend's state into what a layout draws. */
 export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Messages, moving = false): HomeView {
@@ -14,9 +14,11 @@ export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Mes
       ? buildTwitchCard(app, snapshot.twitch, t)
       : app.source === "jellyfin"
         ? buildJellyfinCard(app, snapshot.jellyfin, t)
-        : app.view === "weather"
-          ? buildWeatherCard(app, snapshot, t)
-          : buildCard(app, t),
+        : app.source === "youtube"
+          ? buildYouTubeCard(app, snapshot.youtube, t)
+          : app.view === "weather"
+            ? buildWeatherCard(app, snapshot, t)
+            : buildCard(app, t),
   );
   return {
     cards: moving ? cards.map((card, i) => (i === focused ? { ...card, ...movingWords(t) } : card)) : cards,
@@ -147,21 +149,33 @@ function buildTwitchCard(app: AppSnapshot, twitch: TwitchSnapshot, t: Messages):
   }
 }
 
-/** What to resume, or else what is new, unless the application has something to say. */
+/** What to resume, or else what is new. */
 function buildJellyfinCard(app: AppSnapshot, { status, items }: Snapshot["jellyfin"], t: Messages): Card {
+  const [title, row] = items.resume?.length ? [t.jellyfin.resume, items.resume] : [t.jellyfin.latest, items.latest ?? []];
+  return buildShelfCard(app, status, t.jellyfin, title, row.map((item) => itemTile(item, t)), t);
+}
+
+function buildYouTubeCard(app: AppSnapshot, { status, items }: Snapshot["youtube"], t: Messages): Card {
+  const tiles = [...(items.recent ?? []), ...(items.earlier ?? [])].slice(0, 4).map((video) => videoTile(video, t));
+  return buildShelfCard(app, status, t.youtube, t.youtube.latest, tiles, t);
+}
+
+/** Shows some content, unless the application has something to say. */
+function buildShelfCard(
+  app: AppSnapshot,
+  status: Snapshot["jellyfin"]["status"],
+  text: Record<"all" | "connect" | "offline", string>,
+  title: string,
+  tiles: Tile[],
+  t: Messages,
+): Card {
   const card = buildCard(app, t);
   if (app.status === "starting" || app.status === "error" || status === "unconfigured") return card;
   const down = (label: string) => ({ button: t.down, label });
-  const { resume, latest } = items;
-  for (const [title, row] of [[t.jellyfin.resume, resume], [t.jellyfin.latest, latest]] as const) {
-    if (row?.length) {
-      const tiles = row.map((item) => itemTile(item, t));
-      return { ...card, more: down(t.jellyfin.all), preview: { title, tiles } };
-    }
-  }
-  if (status === "offline") return { ...card, message: card.message || t.jellyfin.offline };
+  if (tiles.length > 0) return { ...card, more: down(text.all), preview: { title, tiles } };
+  if (status === "offline") return { ...card, message: card.message || text.offline };
   if (status === "ready" || status === "loading") return card;
-  return { ...card, more: down(t.jellyfin.connect) };
+  return { ...card, more: down(text.connect) };
 }
 
 function buildCard({ id, name, icon, hue, status, reason }: AppSnapshot, t: Messages): Card {

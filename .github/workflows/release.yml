@@ -31,6 +31,8 @@ jobs:
       version: ${{ needs.version.outputs.version }}
     secrets: # by name, for the signing key to stay out of it
       TIVILAUNCHER_TWITCH_CLIENT_ID: ${{ secrets.TIVILAUNCHER_TWITCH_CLIENT_ID }}
+      TIVILAUNCHER_GOOGLE_CLIENT_ID: ${{ secrets.TIVILAUNCHER_GOOGLE_CLIENT_ID }}
+      TIVILAUNCHER_GOOGLE_CLIENT_SECRET: ${{ secrets.TIVILAUNCHER_GOOGLE_CLIENT_SECRET }}
 
   # On its own, because it holds the key: no dependency of the interface runs here.
   publish:

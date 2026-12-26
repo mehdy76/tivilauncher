@@ -1,6 +1,6 @@
 import { Call, Events } from "@wailsio/runtime";
 import type { TwitchApi } from "./screens/twitch/api";
-import type { Facts, Intent, Place, PowerAction, Screen, Snapshot } from "./types";
+import type { Facts, Intent, Place, PowerAction, Screen, Shelf, Snapshot, Video } from "./types";
 
 export interface Backend {
   snapshot(): Promise<Snapshot>;
@@ -10,9 +10,13 @@ export interface Backend {
   twitch: TwitchApi;
   /** Plays something from the Jellyfin rows. */
   playItem(id: string): Promise<void>;
+  /** The same for YouTube. */
+  playVideo(id: string): Promise<void>;
+  /** The latest videos of a channel. */
+  youtubeChannel(id: string): Promise<Video[] | null>;
   show(screen: Screen): Promise<void>;
   setOption(name: string, value: string): Promise<void>;
-  signOut(service: "twitch" | "jellyfin"): Promise<void>;
+  signOut(service: "twitch" | Shelf): Promise<void>;
   setAppHidden(id: string, hidden: boolean): Promise<void>;
   /** Sorts the home screen; ids are all the applications that show. */
   setAppOrder(ids: string[]): Promise<void>;
@@ -33,6 +37,14 @@ export interface Backend {
   /** resume brings back the application left to listen. */
   closeVoice(resume: boolean): Promise<void>;
   volume(change: "up" | "down" | "mute"): Promise<void>;
+  /** Tells phones whether there is a line to fill, and what it holds. */
+  typing(active: boolean, value: string, address: boolean): Promise<void>;
+  /** What a phone writes in that line. */
+  onText(listener: (typed: { text: string; done: boolean }) => void): void;
+  /** What a phone writes without a line. */
+  onOrder(listener: (intent: Intent) => void): void;
+  /** Disconnects them all. */
+  forgetPhones(): Promise<void>;
   /** The button of the microphone. */
   onVoice(listener: () => void): void;
   /** The buttons of a controller, named like keys. */
@@ -68,6 +80,8 @@ const wails: Backend = {
     play: (kind, id) => Call.ByName("main.Launcher.Play", kind, id),
   },
   playItem: (id) => Call.ByName("main.Launcher.PlayItem", id),
+  youtubeChannel: (id) => Call.ByName("main.Launcher.YouTubeChannel", id),
+  playVideo: (id) => Call.ByName("main.Launcher.PlayVideo", id),
   show: (screen) => Call.ByName("main.Launcher.Show", screen),
   setOption: (name, value) => Call.ByName("main.Launcher.SetOption", name, value),
   signOut: (service) => Call.ByName("main.Launcher.SignOut", service),
@@ -89,6 +103,10 @@ const wails: Backend = {
   toggleMenu: () => Call.ByName("main.Launcher.ToggleMenu"),
   closeMenu: () => Call.ByName("main.Launcher.CloseMenu"),
   power: (action) => Call.ByName("main.Launcher.Power", action),
+  typing: (active, value, address) => Call.ByName("main.Launcher.Typing", active, value, address),
+  onText: (listener) => void Events.On("text", (event) => listener(event.data)),
+  onOrder: (listener) => void Events.On("order", (event) => listener(event.data)),
+  forgetPhones: () => Call.ByName("main.Launcher.ForgetPhones"),
   onVoice: (listener) => void Events.On("voice", listener),
   onPad: (listener) => void Events.On("pad", (event) => listener(event.data)),
   onPing: (listener) => void Events.On("ping", listener),

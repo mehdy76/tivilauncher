@@ -20,6 +20,13 @@ Add a second secret, `TIVILAUNCHER_TWITCH_CLIENT_ID`, with the Client ID of the
 Twitch application, see the README. Without it a release still works, but each
 user has to enter their own identifier.
 
+## Once: the Google identifier
+
+For YouTube, add `TIVILAUNCHER_GOOGLE_CLIENT_ID` and
+`TIVILAUNCHER_GOOGLE_CLIENT_SECRET`, both or neither, see the README. Anyone can
+read them in the published programs, and all the users then share the 10,000
+requests that Google gives each day. Without them, each user enters their own.
+
 ## Each version
 
 ```powershell

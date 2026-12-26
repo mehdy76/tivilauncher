@@ -1,20 +1,22 @@
 import { arrange } from "./arrange";
 import type { Backend } from "./backend";
 import { simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
-import type { AppSnapshot, Condition, Intent, Item, Place, Snapshot, TwitchSnapshot } from "./types";
+import type { AppSnapshot, Condition, Intent, Item, Place, Snapshot, TwitchSnapshot, Video } from "./types";
 
 // Development only. The query string selects a state to look at, for example
 // ?theme=graphite&layout=shelf&language=en&youtube=error:timeout&alerts&apps=4&menu=failed
 // ?screen=twitch&twitch=code (or any status, "empty", or a number of channels)
 // ?screen=jellyfin&jellyfin=code (or any status, or "resume,latest" as two numbers)
+// ?screen=youtube&subscriptions=code (or any status, or "recent,earlier" as two numbers)
 // ?screen=apps, ?screen=server
+// ?screen=phone&phone=starting (or ready, failed)&paired
 // ?screen=settings&unsaved&update=ready (or current, checking, downloading, offline, failed, off, installing)
 // ?voice=listening (or transcribing, or a code), ?say=ask (or any kind of intent) answers the microphone button, F8
 // F10 stands for the Power button.
 const query = new URLSearchParams(location.search);
 
 const all: AppSnapshot[] = [
-  { id: "youtube", name: "YouTube", icon: "youtube", hue: 25, status: "idle", view: "", source: "", reason: "" },
+  { id: "youtube", name: "YouTube", icon: "youtube", hue: 25, status: "idle", view: "", source: "youtube", reason: "" },
   { id: "jellyfin", name: "Jellyfin", icon: "jellyfin", hue: 295, status: "idle", view: "", source: "jellyfin", reason: "" },
   { id: "twitch", name: "Twitch", icon: "twitch", hue: 325, status: "idle", view: "twitch", source: "", reason: "" },
   { id: "weather", name: "Météo", icon: "weather", hue: 235, status: "idle", view: "weather", source: "", reason: "" },
@@ -51,6 +53,22 @@ const row = (name: string, length: number): Item[] =>
       minutes: started ? minutes || 20 : 0, progress: started ? progress || 0.1 : 0,
     };
   });
+
+const uploads = [
+  ["Pourquoi les ponts ne tombent pas", "Science étonnante", 1284],
+  ["On a traversé l’Islande à vélo en plein hiver, et ce n’était pas prévu", "Carnets de route", 3723],
+  ["Le meilleur pain sans pétrissage", "La cuisine de Paul", 605],
+  ["Direct : lancement de la mission", "Espace & Cie", 0],
+] as const;
+const subscriptions = query.get("subscriptions") ?? "6,12";
+const videos = (from: number, count: number, step: number): Video[] =>
+  Array.from({ length: count || 0 }, (_, i) => {
+    const [title, channel, seconds] = uploads[i % uploads.length]!;
+    const published = new Date(Date.now() - (from + i * step) * 3_600_000).toISOString();
+    return { id: `${from}-${i}`, title, channel, seconds: seconds || 900, live: from === 1 && !seconds, published, image: "" };
+  });
+
+const channels = Array.from({ length: 23 }, (_, i) => ({ id: `c${i}`, name: `${uploads[i % 4]![1]}${i > 3 ? ` ${i}` : ""}`, image: "" }));
 
 const lyon: Place = { name: "Lyon", region: "Auvergne-Rhône-Alpes", district: "Rhône", country: "France", latitude: 45.75, longitude: 4.85, timezone: "Europe/Paris" };
 const skies: Condition[] = ["partly-cloudy", "rain", "clear", "snow", "fog", "thunderstorm", "showers", "cloudy"];
@@ -111,6 +129,12 @@ const state: Snapshot = {
     url: "https://tv.example.com/web/#/quickconnect",
     items: { resume: row("resume", lengths[0]!), latest: row("latest", lengths[1] ?? 0) },
   },
+  youtube: {
+    status: (/\d/.test(subscriptions) ? "ready" : subscriptions) as Snapshot["youtube"]["status"],
+    code: "ABC-DEF-GHJ",
+    url: "https://www.google.com/device",
+    items: { recent: videos(1, Number(subscriptions.split(",")[0]), 3), earlier: videos(26, Number(subscriptions.split(",")[1]), 9), channels: /\d/.test(subscriptions) ? channels : null },
+  },
   settings: {
     chat: false,
     streams: "fr",
@@ -127,6 +151,10 @@ const state: Snapshot = {
     level: 0.4,
     status: heard === "listening" || heard === "transcribing" ? heard : "",
     code: (heard === "listening" || heard === "transcribing" ? "" : heard) as Snapshot["voice"]["code"],
+  },
+  phone: {
+    status: (query.get("phone") ?? "ready") as Snapshot["phone"]["status"],
+    enabled: true, url: "https://192.168.1.20:8443/#482913", site: "https://192.168.1.20:8443", code: "482913", paired: query.has("paired"),
   },
   menu: { open: query.has("menu"), failed: query.get("menu") === "failed" },
 };
@@ -186,6 +214,13 @@ export const simulated: Backend = {
     },
   },
   playItem: async () => simulated.open("jellyfin"),
+  // ?channel=failed, or empty
+  youtubeChannel: async () => {
+    await wait(600);
+    if (query.get("channel") === "failed") throw new Error("simulated");
+    return query.get("channel") === "empty" ? [] : videos(2, 31, 40);
+  },
+  playVideo: async () => simulated.open("youtube"),
   show: async (screen) => {
     state.screen = screen;
     setMenu(false);
@@ -199,6 +234,7 @@ export const simulated: Backend = {
   signOut: async (service) => {
     state[service].status = "signed-out";
     if (service === "twitch") twitch.items = null;
+    else if (service === "youtube") state.youtube.items = { recent: null, earlier: null, channels: null };
     else state.jellyfin.items = { resume: null, latest: null };
     notify(structuredClone(state));
   },
@@ -254,6 +290,13 @@ export const simulated: Backend = {
   },
   volume: async (change) => console.info("volume", change),
   onVoice: (listener) => (askVoice = listener),
+  typing: async (...line) => console.info("typing", ...line),
+  onText: (listener) => addEventListener("phone-text", (event) => listener((event as CustomEvent).detail)),
+  onOrder: (listener) => addEventListener("phone-order", (event) => listener((event as CustomEvent).detail)),
+  forgetPhones: async () => {
+    state.phone.enabled = false;
+    await simulated.show("settings");
+  },
   onPad: () => {},
   continueUpdate: async () => {
     const go = (status: Snapshot["update"]["status"]) => {

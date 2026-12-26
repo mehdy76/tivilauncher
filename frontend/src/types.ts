@@ -15,9 +15,21 @@ export interface Snapshot {
   screen: "" | Screen;
   twitch: TwitchSnapshot;
   jellyfin: SourceSnapshot<{ resume: Item[] | null; latest: Item[] | null }>;
+  youtube: SourceSnapshot<{ recent: Video[] | null; earlier: Video[] | null; channels: Channel[] | null }>;
   weather: WeatherSnapshot;
   assistant: AssistantSnapshot;
   voice: VoiceSnapshot;
+  /** Mirrors phone.State. */
+  phone: {
+    status: "" | "starting" | "ready" | "failed";
+    enabled: boolean;
+    /** Holds the code. */
+    url: string;
+    site: string;
+    code: string;
+    /** A phone was added since the screen opened. */
+    paired: boolean;
+  };
   settings: {
     chat: boolean;
     /** Language of the Twitch channels to discover, or "all". */
@@ -37,7 +49,10 @@ export interface Snapshot {
   };
 }
 
-export type Screen = "twitch" | "jellyfin" | "settings" | "apps" | "server" | "weather" | "city" | "assistant";
+export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "weather" | "city" | "assistant" | "phone";
+
+/** Services shown as rows of videos, that another application plays. */
+export type Shelf = "jellyfin" | "youtube";
 
 /** Mirrors source.State. */
 export interface SourceSnapshot<T> {
@@ -59,6 +74,25 @@ export interface Item {
   image: string;
 }
 
+/** Mirrors youtube.Video. */
+export interface Video {
+  id: string;
+  title: string;
+  channel: string;
+  image: string;
+  published: string;
+  /** 0 for a live stream. */
+  seconds: number;
+  live: boolean;
+}
+
+/** Mirrors youtube.Channel. */
+export interface Channel {
+  id: string;
+  name: string;
+  image: string;
+}
+
 export interface TwitchSnapshot extends SourceSnapshot<LiveStream[] | null> {
   player: { channel: string; status: Status; reason: Reason };
 }
@@ -69,7 +103,7 @@ export interface VoiceSnapshot {
   available: boolean;
   /** "opening" until a microphone gives sound. */
   status: "" | "opening" | "listening" | "transcribing";
-  source: "remote" | "pc" | "";
+  source: "remote" | "pc" | "phone" | "";
   /** 0 to 1. */
   level: number;
   /** Why nothing was understood, until it is closed. */
@@ -220,8 +254,19 @@ export interface Hint {
   label: string;
 }
 
-export interface JellyfinView extends ScreenView {
-  rows: { title: string; empty: string; tiles: Tile[]; focused: number }[];
+export interface ShelfRow {
+  /** Its place before the empty rows went last. */
+  id: number;
+  title: string;
+  empty: string;
+  tiles: Tile[];
+  focused: number;
+  /** Avatars rather than pictures. */
+  round?: boolean;
+}
+
+export interface ShelfView extends ScreenView {
+  rows: ShelfRow[];
   row: number;
 }
 

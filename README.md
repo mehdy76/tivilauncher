@@ -60,6 +60,7 @@ the TV in Power menu > Settings. Both write
       "name": "YouTube",
       "exe": "%LOCALAPPDATA%\\Programs\\VacuumTube\\VacuumTube.exe",
       "args": ["--fullscreen"],
+      "source": "youtube",
       "icon": "youtube",
       "hue": 25
     },
@@ -82,7 +83,8 @@ are in `%LOCALAPPDATA%\TiviLauncher\logs`.
 
 An application has either an `exe` or a `view`, a screen of the launcher itself.
 They are `twitch`, `weather` and `assistant`. `"source": "jellyfin"` marks the application that plays
-what the Jellyfin rows offer.
+what the Jellyfin rows offer, and `"source": "youtube"` the same for YouTube: it has
+to be VacuumTube, for its `--deeplink` option.
 
 Neither touches an invalid file; `tivilauncher-config` offers to put it aside.
 When the file changes, the launcher starts again as soon as the home screen is in
@@ -126,6 +128,35 @@ The rows start a title in Jellyfin Media Player, which has its own sign-in, by
 asking the server to play it on this PC. The server knows the PC by its name; if
 Jellyfin's dashboard shows another one, set it in `jellyfin.device`.
 
+### YouTube
+
+The home screen shows the latest videos of the subscriptions, once Google knows the
+program. On <https://console.cloud.google.com>:
+
+1. Create a project, and enable **YouTube Data API v3** in it.
+2. Fill in the OAuth consent screen, for external users, then **publish** the
+   application. While it is only "Testing", Google ends the session every 7 days.
+3. Create an OAuth client of type **TVs and Limited Input devices**, and paste its
+   client ID and secret in `tivilauncher-config`. They are encrypted in
+   `%LOCALAPPDATA%\TiviLauncher\youtube.client`.
+4. Press Down on YouTube and scan the code. Google may warn that the application is
+   not verified: it is yours.
+
+A build with `TIVILAUNCHER_GOOGLE_CLIENT_ID` and `TIVILAUNCHER_GOOGLE_CLIENT_SECRET`,
+as environment variables or GitHub secrets, has them built in: only step 4 is left.
+Anyone can read them in the program, and its users share the daily requests.
+
+The screen also lists the channels: OK on one shows its latest videos.
+
+TiviLauncher only asks to read the account (`youtube.readonly`). The session is
+encrypted in `%LOCALAPPDATA%\TiviLauncher\youtube.token`. The API gives neither the
+recommendations nor the history. It does not tell Shorts apart either: videos of 3
+minutes or less are left out. Google allows 10,000 requests a day and each channel
+takes one, so the rows refresh every 15 minutes with few subscriptions, and less
+often with many. At most 500 channels are followed.
+
+VacuumTube has its own sign-in, and may ask which account to use before it plays.
+
 ### Arranging the home screen
 
 Holding OK on an application offers to move or hide it. While it moves, Left and
@@ -147,6 +178,11 @@ and otherwise takes orders: open an application, change the volume, look for
 something on Twitch. Anything else is a question for the assistant. It never turns
 the PC off. Speech is recognised on the PC, nothing is sent. It has to be
 installed, see [voice](docs/voice.md).
+
+### Phone
+
+A phone can be a remote, a keyboard and a microphone: scan the code of Menu >
+Settings > Phone as a remote. See [phone](docs/phone.md).
 
 ### Weather and assistant
 

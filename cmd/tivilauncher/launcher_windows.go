@@ -20,6 +20,7 @@ import (
 	"tivilauncher/internal/jellyfin"
 	"tivilauncher/internal/media"
 	"tivilauncher/internal/netstate"
+	"tivilauncher/internal/phone"
 	"tivilauncher/internal/power"
 	"tivilauncher/internal/programs"
 	"tivilauncher/internal/secret"
@@ -29,6 +30,7 @@ import (
 	"tivilauncher/internal/update"
 	"tivilauncher/internal/voice"
 	"tivilauncher/internal/weather"
+	"tivilauncher/internal/youtube"
 )
 
 const (
@@ -69,11 +71,13 @@ type Snapshot struct {
 	Screen    string                       `json:"screen"`
 	Twitch    TwitchView                   `json:"twitch"`
 	Jellyfin  source.State[jellyfin.Items] `json:"jellyfin"`
+	YouTube   source.State[youtube.Items]  `json:"youtube"`
 	Weather   weather.State                `json:"weather"`
 	Assistant assistant.State              `json:"assistant"`
 	Voice     VoiceView                    `json:"voice"`
 	Settings  Settings                     `json:"settings"`
 	Update    update.State                 `json:"update"`
+	Phone     phone.State                  `json:"phone"`
 }
 
 // Settings are those that the settings screen shows, besides UI.
@@ -98,13 +102,15 @@ type AppSetting struct {
 const (
 	screenHome      = ""
 	screenTwitch    = config.ViewTwitch
-	screenJellyfin  = "jellyfin"
+	screenJellyfin  = config.SourceJellyfin
+	screenYouTube   = config.SourceYouTube
 	screenSettings  = "settings"
 	screenApps      = "apps"
 	screenServer    = "server"
 	screenWeather   = config.ViewWeather
 	screenCity      = "city"
 	screenAssistant = config.ViewAssistant
+	screenPhone     = "phone"
 )
 
 // TwitchView is what the Twitch screen shows.
@@ -137,16 +143,20 @@ type Launcher struct {
 	apps        *apps.Manager
 	twitch      *twitch.Service
 	jellyfin    *jellyfin.Service
+	youtube     *youtube.Service
+	youtubeFile string // of its identifier
 	weather     *weather.Service
 	assistant   *assistant.Session
 	voice       *voice.Service
 	update      *update.Service
+	phone       *phone.Service
 	padAt       atomic.Int64 // when a controller was last used
 	alive       atomic.Bool  // the page gave a sign of life
 	usable      sync.Once
 	emit        func(Snapshot)
 	showHome    func()
-	askVoice    func() // lets the page say what to listen for
+	askVoice    func()                       // lets the page say what to listen for
+	tell        func(event string, data any) // to the page
 	quit        func(exitCode int)
 	installed   map[string]bool // when the launcher started
 	started     time.Time
@@ -161,11 +171,14 @@ type Launcher struct {
 	channel    string             // last one played
 	unsaved    map[string]bool    // settings that could not be saved
 	configTime time.Time          // of the file, as last read or written
+	clientTime time.Time          // of youtubeFile
 	playedAt   time.Time          // when an item was last started
 	stopPlay   context.CancelFunc // gives up on starting an item
 	heard      VoiceView
 	voiceFrom  string             // application left to listen to the user
 	stopVoice  context.CancelFunc // gives up on listening
+	spoken     *phone.Microphone  // the next one to listen to, instead of the usual ones
+	line       phone.Line         // that the page has to fill
 }
 
 // playerID is an application that the home screen does not list. The player is a
@@ -181,7 +194,7 @@ type paths struct {
 }
 
 func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logger) *Launcher {
-	l := &Launcher{cfg: cfg, configPath: at.config, configError: configError, log: log, started: time.Now(), stopPlay: func() {}, stopVoice: func() {}, unsaved: make(map[string]bool), configTime: modified(at.config)}
+	l := &Launcher{cfg: cfg, configPath: at.config, configError: configError, log: log, started: time.Now(), stopPlay: func() {}, stopVoice: func() {}, tell: func(string, any) {}, line: phone.Line{Mode: phone.ModeOrder}, unsaved: make(map[string]bool), configTime: modified(at.config)}
 	external := []config.App{{ID: playerID, Name: "Twitch", Exe: filepath.Join(at.programs, programs.TwitchPlayer), Disposable: true}}
 	l.installed = make(map[string]bool)
 	for _, app := range cfg.Apps {
@@ -217,12 +230,21 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	l.weather = weather.New(log.With("source", "weather"), l.publish)
 	l.newAssistant(at.data)
 	l.newVoice(at.data)
+	l.newPhone(at.data)
 	device := cfg.Jellyfin.Device
 	if device == "" {
 		device, _ = os.Hostname()
 	}
 	l.jellyfin = jellyfin.New(cfg.Jellyfin.URL, device, secret.File(filepath.Join(at.data, "jellyfin.token")),
 		log.With("source", "jellyfin"), l.publish)
+	l.youtubeFile = filepath.Join(at.data, youtube.ClientFile)
+	l.clientTime = modified(l.youtubeFile)
+	credentials, err := youtube.LoadCredentials(secret.File(l.youtubeFile))
+	if err != nil {
+		log.Error("no YouTube", "error", err)
+	}
+	l.youtube = youtube.New(credentials, secret.File(filepath.Join(at.data, "youtube.token")),
+		log.With("source", "youtube"), l.publish)
 	l.checkHealth()
 	return l
 }
@@ -267,8 +289,9 @@ func (l *Launcher) Snapshot() Snapshot {
 		}
 		s.Apps = append(s.Apps, AppView{app.ID, app.Name, app.Icon, app.Hue, app.View, app.Source, state.Status, state.Reason})
 	}
-	s.Twitch.State, s.Jellyfin = l.twitch.State(), l.jellyfin.State()
+	s.Twitch.State, s.Jellyfin, s.YouTube = l.twitch.State(), l.jellyfin.State(), l.youtube.State()
 	s.Update, s.Weather, s.Assistant = l.update.State(), l.weather.State(), l.assistant.State()
+	s.Phone = l.phone.State()
 	s.Twitch.Player = player(s.Twitch.Player.Channel, states[playerID])
 	return s
 }
@@ -325,10 +348,37 @@ func (l *Launcher) PlayItem(id string) error {
 	return nil
 }
 
+// YouTubeChannel returns the latest videos of a channel. The page words the errors.
+func (l *Launcher) YouTubeChannel(ctx context.Context, id string) ([]youtube.Video, error) {
+	videos, err := l.youtube.Channel(ctx, id)
+	if err != nil {
+		l.log.Warn("cannot open a YouTube channel", "error", err)
+	}
+	return videos, err
+}
+
+// PlayVideo starts a video of the YouTube rows or channels, in the application that plays it.
+func (l *Launcher) PlayVideo(id string) error {
+	video, known := l.youtube.Find(id)
+	list := l.appList()
+	i := slices.IndexFunc(list, func(app config.App) bool { return app.Source == config.SourceYouTube })
+	if !known || i < 0 {
+		return errors.New("nothing to play this video, or with")
+	}
+	l.mu.Lock()
+	l.stopPlay()
+	l.playedAt = time.Now()
+	l.mu.Unlock()
+	return l.apps.OpenWith(list[i].ID, "--deeplink", video.Address())
+}
+
 // Show opens a built-in screen, from the home screen or the Power menu.
 func (l *Launcher) Show(screen string) error {
-	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenSettings, screenApps, screenServer, screenWeather, screenCity, screenAssistant}, screen) {
+	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenApps, screenServer, screenWeather, screenCity, screenAssistant, screenPhone}, screen) {
 		return fmt.Errorf("unknown screen %q", screen)
+	}
+	if screen == screenPhone {
+		l.openPhones()
 	}
 	l.setMenu(Menu{}, "")
 	l.setScreen(screen)
@@ -526,7 +576,7 @@ func modified(path string) time.Time {
 // window, changed the settings, and whether starting again disturbs nobody.
 func (l *Launcher) configChanged() bool {
 	l.mu.Lock()
-	changed := !modified(l.configPath).Equal(l.configTime)
+	changed := !modified(l.configPath).Equal(l.configTime) || !modified(l.youtubeFile).Equal(l.clientTime)
 	l.mu.Unlock()
 	if !changed || !apps.InFront() || l.updating() {
 		return false
@@ -543,6 +593,8 @@ func (l *Launcher) SignOut(service string) error {
 		l.twitch.SignOut()
 	case screenJellyfin:
 		l.jellyfin.SignOut()
+	case screenYouTube:
+		l.youtube.SignOut()
 	default:
 		return fmt.Errorf("unknown service %q", service)
 	}
@@ -589,11 +641,15 @@ func (l *Launcher) setScreen(screen string) {
 	if changed { // under the lock, for the last screen to win
 		l.twitch.Leave()
 		l.jellyfin.Leave()
+		l.youtube.Leave()
+		l.phone.AllowPairing(screen == screenPhone)
 		switch screen {
 		case screenTwitch:
 			l.twitch.Enter()
 		case screenJellyfin:
 			l.jellyfin.Enter()
+		case screenYouTube:
+			l.youtube.Enter()
 		}
 	}
 	l.mu.Unlock()

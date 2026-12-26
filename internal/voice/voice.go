@@ -61,7 +61,7 @@ const (
 // State is what to show.
 type State struct {
 	Status string  `json:"status"` // "", "listening" or "transcribing"
-	Source string  `json:"source"` // "remote" or "pc"
+	Source string  `json:"source"` // "remote", "pc" or "phone"
 	Level  float64 `json:"level"`  // 0..1, while listening
 }
 
@@ -70,7 +70,7 @@ const Rate = 16000
 
 // Source is a microphone.
 type Source interface {
-	// Name is "remote" or "pc".
+	// Name is "remote", "pc" or "phone".
 	Name() string
 	// Record calls emit with mono samples at Rate, from one goroutine, until
 	// ctx ends or the microphone stops by itself: both give nil. The first
@@ -149,7 +149,19 @@ func (s *Service) Listen(ctx context.Context, language string) (string, error) {
 	return s.listen(ctx, language)
 }
 
-func (s *Service) listen(ctx context.Context, language string) (string, error) {
+// ListenTo is Listen with this microphone only: no other one takes over.
+func (s *Service) ListenTo(ctx context.Context, source Source, language string) (string, error) {
+	if !s.Available() {
+		return "", &Error{Code: NotInstalled}
+	}
+	return s.listen(ctx, language, source)
+}
+
+// listen uses the usual microphones unless it is given others.
+func (s *Service) listen(ctx context.Context, language string, sources ...Source) (string, error) {
+	if len(sources) == 0 {
+		sources = s.sources
+	}
 	stop := make(chan struct{})
 	s.mu.Lock()
 	if s.busy {
@@ -165,7 +177,7 @@ func (s *Service) listen(ctx context.Context, language string) (string, error) {
 		s.mu.Unlock()
 	}()
 
-	sound, source, err := s.record(ctx, stop)
+	sound, source, err := s.record(ctx, stop, sources)
 	if err != nil {
 		return "", err
 	}
@@ -196,10 +208,10 @@ func asError(err error) *Error {
 }
 
 // record tries the microphones in order and returns the part with speech.
-func (s *Service) record(ctx context.Context, stop <-chan struct{}) ([]int16, string, error) {
+func (s *Service) record(ctx context.Context, stop <-chan struct{}, sources []Source) ([]int16, string, error) {
 	var last *Error
 	opened := false
-	for _, source := range s.sources {
+	for _, source := range sources {
 		d, open, err := s.recordFrom(ctx, stop, source)
 		opened = opened || open
 		if ctx.Err() != nil {

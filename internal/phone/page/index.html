@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#08060b" />
+    <title>TiviLauncher</title>
+    <link rel="icon" href="icon.png" />
+    <link rel="apple-touch-icon" href="icon.png" />
+    <link rel="stylesheet" href="phone.css" />
+    <script type="module" src="phone.js"></script>
+  </head>
+  <body>
+    <svg class="library" aria-hidden="true">
+      <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8M7 6.3a8 8 0 1 0 10 0" /></symbol>
+      <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" /><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8.5 14h7" /></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3" /></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="m3.5 11.5 8.5-8 8.5 8M6 9.5V20h12V9.5" /></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12" /></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12" /></symbol>
+      <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.5 9.500ZM15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a7.8 7.8 0 0 1 0 11" /></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.500a6.5 6.5 0 0 0 13 0M12 18v3" /></symbol>
+      <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M9 9.500V11a3 3 0 0 0 4.8 2.400M15 10.500V6a3 3 0 0 0-5.7-1.300M5.5 11.500a6.5 6.5 0 0 0 10.4 5.200M18.5 11.500a6.5 6.5 0 0 1-.6 2.700M12 18v3M4 3.500l16 17" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.500L19 7.5" /></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></symbol>
+      <symbol id="i-erase" viewBox="0 0 24 24"><path d="M8.5 5.500H21v13H8.500L3 12ZM12 9.500l5 5M17 9.500l-5 5" /></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+      <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2" /><path d="M8.5 20h7" /></symbol>
+      <symbol id="i-tv-off" viewBox="0 0 24 24"><path d="M8 4.500h11a2 2 0 0 1 2 2v8M17 16.500H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 1-1.700M8.5 20h7M3.5 3l17 18" /></symbol>
+      <symbol id="i-blocked" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="m6 6 12 12" /></symbol>
+      <symbol id="i-unheard" viewBox="0 0 24 24"><path d="M4 12h.01M8 12h.01M12 12h.01M16 12h.01M20 12h.01" /></symbol>
+      <symbol id="i-hold" viewBox="0 0 24 24"><circle cx="12" cy="8" r="2.2" /><path d="M7.5 11.500a5.7 5.7 0 1 1 9 0M12 13v8M8.5 17.5 12 21l3.5-3.5" /></symbol>
+      <symbol id="i-install" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M12 7v7.500M9 11.500l3 3 3-3" /></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 6.5 12 3l4 3.500M8 10H5.500v11h13V10H16" /></symbol>
+      <symbol id="i-add" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8.5 12h7M12 8.500v7" /></symbol>
+    </svg>
+
+    <form id="pairing" hidden>
+      <svg><use href="#i-tv" /></svg>
+      <label for="code" data-text="code"></label>
+      <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" required />
+      <button class="cap" data-label="connect"><svg><use href="#i-check" /></svg></button>
+      <p id="refused" role="alert"></p>
+    </form>
+
+    <main id="remote" hidden>
+      <div class="top">
+        <button class="round" data-key="power" data-label="menu"><svg><use href="#i-power" /></svg></button>
+        <button id="sign" type="button" hidden><svg><use href="#i-tv" /></svg></button>
+        <button class="round" id="keyboard" type="button" aria-expanded="false" aria-controls="writing" data-label="keyboard"><svg><use href="#i-keyboard" /></svg></button>
+      </div>
+      <div class="pad">
+        <div class="ring">
+          <button data-key="up" data-repeat data-label="up"><svg><use href="#i-arrow" /></svg></button>
+          <button data-key="right" data-repeat data-label="right"><svg><use href="#i-arrow" /></svg></button>
+          <button data-key="left" data-repeat data-label="left"><svg><use href="#i-arrow" /></svg></button>
+          <button data-key="down" data-repeat data-label="down"><svg><use href="#i-arrow" /></svg></button>
+        </div>
+        <button data-key="ok" class="ok" data-label="ok"></button>
+      </div>
+      <div class="middle">
+        <button class="round" data-key="back" data-label="back"><svg><use href="#i-back" /></svg></button>
+        <button id="enable" class="voice" data-label="enable"><svg><use href="#i-mic-off" /></svg></button>
+        <button id="talk" class="voice" data-label="talk" hidden><svg><use href="#i-mic" /></svg></button>
+        <button class="round" data-key="home" data-label="home"><svg><use href="#i-home" /></svg></button>
+      </div>
+      <div class="volume">
+        <button data-key="volume-down" data-repeat data-label="quieter"><svg><use href="#i-minus" /></svg></button>
+        <svg aria-hidden="true"><use href="#i-speaker" /></svg>
+        <button data-key="volume-up" data-repeat data-label="louder"><svg><use href="#i-plus" /></svg></button>
+      </div>
+      <button id="install" type="button" data-label="install" hidden><svg><use href="#i-install" /></svg></button>
+    </main>
+
+    <form id="writing" hidden>
+      <button id="erase" type="button" data-key="erase" data-repeat data-label="erase" hidden><svg><use href="#i-erase" /></svg></button>
+      <input id="line" autocomplete="off" maxlength="300" />
+      <button id="send" class="cap"><svg><use href="#i-send" /></svg></button>
+      <button id="close" type="button" data-label="close"><svg><use href="#i-close" /></svg></button>
+    </form>
+
+    <dialog id="help">
+      <p id="why"></p>
+      <ol id="steps" hidden>
+        <li><svg><use href="#i-share" /></svg><span data-text="install1"></span></li>
+        <li><svg><use href="#i-add" /></svg><span data-text="install2"></span></li>
+        <li><svg><use href="#i-check" /></svg><span data-text="install3"></span></li>
+      </ol>
+      <button id="understood" class="cap" data-label="close"><svg><use href="#i-check" /></svg></button>
+    </dialog>
+    <p id="status" class="unseen" role="status"></p>
+  </body>
+</html>

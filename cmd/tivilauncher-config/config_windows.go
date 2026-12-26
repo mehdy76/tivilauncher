@@ -26,12 +26,14 @@ import (
 	"tivilauncher/internal/shell"
 	"tivilauncher/internal/twitch"
 	"tivilauncher/internal/update"
+	"tivilauncher/internal/youtube"
 )
 
 // Config is what the page can do.
 type Config struct {
 	path   string
 	key    secret.File // of Claude, never given to the page
+	google secret.File // the identifier for YouTube, the same
 	window *application.WebviewWindow
 
 	mu   sync.Mutex // held while the file is read or written
@@ -80,6 +82,9 @@ type State struct {
 	Installed     bool `json:"installed"`
 	Boots         bool `json:"boots"`     // this account starts on the launcher
 	ClaudeKey     bool `json:"claudeKey"` // one is kept
+	YouTube       bool `json:"youtube"`   // an identifier is kept
+	// BuiltInYouTube tells that one is not needed.
+	BuiltInYouTube bool `json:"builtInYouTube"`
 }
 
 // State reads it.
@@ -95,10 +100,11 @@ func (c *Config) State() State {
 	c.last = settings
 	boots, _ := shell.Enabled()
 	key, err := c.key.Load() // one that cannot be read has to be entered again
+	google, _ := youtube.LoadCredentials(c.google)
 	return State{
 		Settings: settings, Broken: broken, Missing: missing(settings), Version: update.Version,
 		BuiltInTwitch: twitch.BuiltInClientID != "", Installed: installed(), Boots: boots,
-		ClaudeKey: err == nil && len(key) > 0,
+		ClaudeKey: err == nil && len(key) > 0, YouTube: google.Valid(), BuiltInYouTube: youtube.BuiltIn().Valid(),
 	}
 }
 
@@ -259,7 +265,7 @@ var (
 	claudeKey = regexp.MustCompile(`^[!-~]{8,512}$`)
 )
 
-// Reasons why SaveClaudeKey refuses.
+// Reasons why SaveClaudeKey and SaveYouTube refuse.
 const (
 	keyInvalid = "invalid"
 	keyFailed  = "failed"
@@ -285,6 +291,28 @@ func (c *Config) ForgetClaudeKey() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.key.Delete() == nil
+}
+
+// SaveYouTube keeps the identifier that the user made on Google Cloud, encrypted
+// for this account. It returns why it cannot, or "".
+func (c *Config) SaveYouTube(clientID, clientSecret string) string {
+	credentials := youtube.Credentials{ClientID: strings.TrimSpace(clientID), ClientSecret: strings.TrimSpace(clientSecret)}
+	if !credentials.Valid() {
+		return keyInvalid
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if credentials.Save(c.google) != nil {
+		return keyFailed
+	}
+	return ""
+}
+
+// ForgetYouTube deletes it, and tells whether it is gone.
+func (c *Config) ForgetYouTube() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.google.Delete() == nil
 }
 
 // CheckServer tells whether a Jellyfin server answers there.

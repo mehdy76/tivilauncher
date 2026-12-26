@@ -50,8 +50,24 @@ export class Entry {
     } else if (key.action === "voice") {
       this.options.dictate?.();
     } else {
-      this.options.submit(this.options.use === "text" ? this.value.trim() : this.value);
+      this.submit();
     }
+  }
+
+  submit(): void {
+    this.options.submit(this.options.use === "text" ? this.value.trim() : this.value);
+  }
+
+  get address(): boolean {
+    return this.options.use === "address";
+  }
+
+  /** The whole line, from a phone. */
+  replace(text: string): void {
+    const value = this.clean(text);
+    if (value === this.value || this.options.changing?.() === false) return;
+    this.value = value;
+    this.place = actionPlace(this.board, "done");
   }
 
   /** What is said goes here rather than being an order. */
@@ -74,13 +90,22 @@ export class Entry {
 
   /** Text pasted or dictated. */
   write(text: string): void {
-    this.insert([...text.replace(/\s+/g, " ")].filter((character) => this.accepts(character)).join(""));
+    this.insert(this.clean(text));
     this.place = actionPlace(this.board, "done");
+  }
+
+  private clean(text: string): string {
+    const allowed = [...text.replace(/\s+/g, " ")].filter((character) => this.accepts(character));
+    return this.cut(allowed.join(""));
+  }
+
+  private cut(text: string): string {
+    return [...text].slice(0, this.options.maxLength ?? 200).join("");
   }
 
   private insert(text: string): void {
     if (this.options.changing?.() === false) return;
-    this.value = [...(this.value + text)].slice(0, this.options.maxLength ?? 200).join("");
+    this.value = this.cut(this.value + text);
   }
 
   erase(): void {

@@ -1,15 +1,17 @@
 import { describe, expect, test, vi } from "vitest";
 import { arrange, Hold, holdTime, moveTo } from "./arrange";
 import { languages, messagesFor } from "./i18n";
+import en from "./i18n/en";
 import fr from "./i18n/fr";
-import { buildJellyfin, buildSettings, buildTwitch, settingsOf, step, streamTile } from "./screens/build";
+import { buildJellyfin, buildPhone, buildSettings, buildTwitch, buildYouTube, settingsOf, step, streamTile } from "./screens/build";
+import { buildYouTubeChannel } from "./screens/youtube";
 import { moveInGrid } from "./layouts/grid";
 import { Entry } from "./screens/entry.svelte";
 import { actionPlace, boardFor, keyAt, keyboardNames, moveKey, type Board } from "./screens/keyboard";
 import { edges, nameSizes } from "./layouts/columns/geometry";
 import { pick } from "./registry";
 import type { LiveStream } from "./screens/twitch/api";
-import type { Item, Snapshot, TwitchSnapshot } from "./types";
+import type { Item, Snapshot, TwitchSnapshot, Video } from "./types";
 import { buildConfirmation, buildMenu, buildTileMenu, buildView, buildVoice } from "./view";
 
 const snapshot = (status = "idle", reason = ""): Snapshot => ({
@@ -23,8 +25,10 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   weather: { place: null, forecast: null, failed: false },
   screen: "",
   jellyfin: { status: "unconfigured", code: "", url: "", items: { resume: null, latest: null } },
+  youtube: { status: "unconfigured", code: "", url: "", items: { recent: null, earlier: null, channels: null } },
   assistant: { turns: [], busy: false, code: "", engine: "ollama" },
   voice: { available: true, status: "", source: "", level: 0, code: "" },
+  phone: { status: "ready", enabled: false, url: "https://192.168.1.2:8443/#123456", site: "https://192.168.1.2:8443", code: "123456", paired: false },
   settings: { chat: false, streams: "fr", engine: "ollama", unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
   update: { status: "current", current: "1.2.0", available: "" },
   twitch: { status: "signed-out", code: "", url: "", items: null, player: { channel: "", status: "idle", reason: "" } },
@@ -240,6 +244,87 @@ describe("Jellyfin", () => {
   });
 });
 
+describe("YouTube", () => {
+  const video: Video = { id: "v", title: "Bridges", channel: "Science", image: "", published: "2026-01-02T09:30:00Z", seconds: 3723, live: false };
+  const withVideos = (status: Snapshot["youtube"]["status"], recent: Video[], earlier: Video[], app = "idle") => {
+    const home = snapshot(app);
+    home.apps[0]!.source = "youtube";
+    home.youtube = { status, code: "ABC", url: "https://www.google.com/device", items: { recent, earlier, channels: [] } };
+    return home;
+  };
+
+  test.each(Object.entries(languages))("%s words every state", (_, t) => {
+    for (const status of ["unconfigured", "signed-out", "loading", "code", "offline", "refused"] as const) {
+      expect(buildYouTube(withVideos(status, [], []), 0, [0, 0], t).panel?.title).toBeTruthy();
+    }
+    expect(buildYouTube(withVideos("code", [], []), 0, [0, 0], t).panel?.code?.site).toBe("google.com/device");
+    expect(buildYouTube(withVideos("ready", [], []), 0, [0, 0], t).panel?.title).toBe(t.youtube.nothing);
+    expect(buildYouTube(withVideos("offline", [video], []), 0, [0, 0], t).note).toBe(t.youtube.stale);
+    expect(buildYouTube(withVideos("refused", [video], []), 0, [0, 0], t).note).toBe(t.youtube.refusedTitle);
+  });
+
+  test("lists the channels, and the videos of one", () => {
+    const home = withVideos("ready", [], [video]);
+    const channel = { id: "c", name: "Science", image: "" };
+    home.youtube.items.channels = [channel];
+    const shelf = buildYouTube(home, 1, [0, 0, 0], fr);
+    // The empty row goes last, and the others keep their number.
+    expect(shelf.rows.map(({ id }) => id)).toEqual([1, 2, 0]);
+    expect([shelf.row, shelf.rows[0]!.round, shelf.rows[0]!.tiles[0]!.name]).toEqual([0, true, "Science"]);
+    const page = (status: "loading" | "done" | "failed", videos: Video[]) => buildYouTubeChannel({ channel, status, videos }, 0, home, fr);
+    expect(page("done", [video])).toMatchObject({ title: "Science", grid: { focused: 0, tiles: [{ index: 0 }] } });
+    expect(page("done", []).panel?.title).toBe(fr.youtube.noVideos);
+    expect(page("failed", []).panel?.action?.label).toBe(fr.retry);
+    expect(page("loading", []).panel?.busy).toBe(true);
+  });
+
+  test("tells how long a video is, and from whom", () => {
+    const details = (change: Partial<Video>) =>
+      buildYouTube(withVideos("ready", [{ ...video, ...change }], []), 0, [0, 0], en).rows[0]!.tiles[0]!.details;
+    expect(details({})).toBe("1:02:03 · Science");
+    expect(details({ seconds: 245 })).toBe("4:05 · Science");
+    expect(details({ seconds: 0, live: true })).toBe(`${en.twitch.live} · Science`);
+  });
+
+  test("home shows the latest videos first", () => {
+    const card = (home: Snapshot) => buildView(home, 0, new Date(), fr).cards[0]!;
+    const both = card(withVideos("ready", [video], [{ ...video, id: "old" }]));
+    expect(both.preview?.tiles.map(({ id }) => id)).toEqual(["v", "old"]);
+    expect(both.preview?.tiles[0]).toMatchObject({ name: "Bridges", details: "1:02:03 · Science" });
+    expect(both.more?.label).toBe(fr.youtube.all);
+    expect(card(withVideos("ready", [video], [], "error")).preview).toBeUndefined();
+    expect(card(withVideos("signed-out", [], [])).more?.label).toBe(fr.youtube.connect);
+    expect(card(withVideos("unconfigured", [], [])).more).toBeUndefined();
+  });
+});
+
+describe("phone", () => {
+  test.each(Object.entries(languages))("%s tells how to add one", (_, t) => {
+    const at = (phone: Partial<Snapshot["phone"]>) => ({ ...snapshot(), phone: { ...snapshot().phone, ...phone } });
+    expect(buildPhone(at({}), false, t).panel).toMatchObject({ title: t.phone.scan, code: { value: "123456" }, action: { button: t.ok, label: t.phone.forget } });
+    expect(buildPhone(at({}), true, t).panel!.action!.label).toBe(t.phone.confirm);
+    expect(buildPhone(at({ paired: true }), false, t).panel!.title).toBe(t.phone.paired);
+    for (const status of ["", "starting", "failed"] as const) {
+      const { panel } = buildPhone(at({ status }), false, t);
+      expect(panel!.code).toBeUndefined();
+      expect(panel!.action!.button).toBe(t.back);
+    }
+  });
+
+  test("replaces the whole line, as its keyboard corrects words", () => {
+    const submit = vi.fn();
+    const entry = new Entry({ use: "text", keyboard: "azerty", maxLength: 8, submit, cancel: vi.fn() });
+    entry.replace("bonjoru");
+    entry.replace("bonjour à tous");
+    expect(entry.value).toBe("bonjour ");
+    entry.submit();
+    expect(submit).toHaveBeenCalledWith("bonjour");
+    const address = new Entry({ use: "address", keyboard: "azerty", submit, cancel: vi.fn(), changing: () => false });
+    address.replace("tv.example.com");
+    expect(address.value).toBe("");
+  });
+});
+
 describe("voice", () => {
   const hearing = (voice: Partial<Snapshot["voice"]>) => ({ ...snapshot(), voice: { ...snapshot().voice, ...voice } });
 
@@ -262,7 +347,7 @@ describe("settings", () => {
 
   test.each(Object.entries(languages))("%s words them all", (_, t) => {
     const { items } = buildSettings(snapshot(), choices, 0, false, t);
-    expect(items).toHaveLength(13);
+    expect(items).toHaveLength(15);
     expect(items.every(({ label, value }) => label && value)).toBe(true);
   });
 
@@ -270,17 +355,18 @@ describe("settings", () => {
     const signedIn = snapshot();
     signedIn.twitch = { ...signedIn.twitch, status: "offline" };
     expect(settingsOf(signedIn, choices).filter((setting) => "account" in setting)).toEqual([
+      { id: "youtube", account: "unconfigured" },
       { id: "twitch", account: "in" },
       { id: "jellyfin", account: "unconfigured" },
     ]);
-    expect(buildSettings(signedIn, choices, 5, true, fr).items[5]!.action?.label).toBe(fr.settings.confirm);
+    expect(buildSettings(signedIn, choices, 6, true, fr).items[6]!.action?.label).toBe(fr.settings.confirm);
   });
 
   test.each(Object.entries(languages))("%s words every step of an update", (_, t) => {
     const actions = { current: t.settings.check, offline: t.settings.check, ready: t.settings.install("1.3.0"), failed: t.settings.install("1.3.0") };
     for (const status of ["off", "current", "checking", "downloading", "ready", "installing", "offline", "failed"] as const) {
       const home = { ...snapshot(), update: { status, current: "1.2.0", available: "1.3.0" } };
-      const row = buildSettings(home, choices, 12, false, t).items[12]!;
+      const row = buildSettings(home, choices, 14, false, t).items[14]!;
       expect(row.value).toBeTruthy();
       expect(row.action?.label).toBe((actions as Record<string, string>)[status]);
     }

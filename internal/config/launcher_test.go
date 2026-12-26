@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -44,6 +46,22 @@ func TestLauncherRejected(t *testing.T) {
 	} {
 		if _, err := ParseLauncher([]byte(c.json)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want it to mention %q", name, err, c.want)
+		}
+	}
+}
+
+func TestOldListsGetTheSourceOfYouTube(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "launcher.json")
+	for exe, want := range map[string]string{
+		`%LOCALAPPDATA%\\Programs\\VacuumTube\\VacuumTube.exe`: SourceYouTube,
+		`C:\\browser.exe`: "", // cannot be told what to play
+	} {
+		data := `{"version":1,"apps":[{"id":"youtube","name":"YouTube","exe":"` + exe + `"}]}`
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if l, err := LoadLauncher(path); err != nil || l.Apps[0].Source != want {
+			t.Errorf("%s: %+v, %v", exe, l.Apps, err)
 		}
 	}
 }

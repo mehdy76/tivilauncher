@@ -68,10 +68,19 @@ func (l *Launcher) listen(ctx context.Context) string {
 	l.stopVoice = cancel
 	l.heard.Code, l.heard.Available = "", l.voice.Available()
 	l.heard.Status = opening
+	spoken := l.spoken
+	l.spoken = nil
 	language := l.cfg.UI.Language
 	l.mu.Unlock()
 	l.publish()
-	text, err := l.voice.Listen(ctx, language)
+	var text string
+	var err error
+	if spoken == nil {
+		text, err = l.voice.Listen(ctx, language)
+	} else {
+		text, err = l.voice.ListenTo(ctx, spoken, language)
+		spoken.Finish(text, string(voice.CodeOf(err)))
+	}
 	l.mu.Lock()
 	l.heard.State = voice.State{}
 	l.mu.Unlock()
@@ -98,6 +107,10 @@ func (l *Launcher) Command(ctx context.Context) voice.Intent {
 	if text == "" {
 		return voice.Intent{}
 	}
+	return l.understand(text)
+}
+
+func (l *Launcher) understand(text string) voice.Intent {
 	var names []voice.App
 	for _, app := range l.appList() {
 		if !app.Hidden {

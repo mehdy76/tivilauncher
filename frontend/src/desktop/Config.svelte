@@ -29,6 +29,8 @@
   // Typed, then forgotten: the key is not one of the settings.
   let key = $state("");
   let keyError = $state<Awaited<ReturnType<ConfigBackend["saveClaudeKey"]>>>("");
+  let google = $state({ id: "", secret: "" });
+  let googleError = $state<Awaited<ReturnType<ConfigBackend["saveYouTube"]>>>("");
   // svelte-ignore state_referenced_locally
   let removal = $state<"" | "confirm" | "busy" | Awaited<ReturnType<ConfigBackend["uninstall"]>>>(uninstalling ? "confirm" : "");
 
@@ -103,6 +105,19 @@
     const gone = await backend.forgetClaudeKey().catch(() => false);
     keyError = gone ? "" : "failed";
     if (gone) pc.claudeKey = false;
+  }
+
+  async function saveGoogle(): Promise<void> {
+    googleError = await backend.saveYouTube(google.id, google.secret).catch(() => "failed" as const);
+    if (googleError !== "") return;
+    google = { id: "", secret: "" };
+    pc.youtube = true;
+  }
+
+  async function forgetGoogle(): Promise<void> {
+    const gone = await backend.forgetYouTube().catch(() => false);
+    googleError = gone ? "" : "failed";
+    if (gone) pc.youtube = false;
   }
 
   async function setBoots(on: boolean): Promise<void> {
@@ -233,6 +248,31 @@
       </ul>
       {@render alert("apps")}
       <div><button onclick={addApp}>{t.addApp}</button></div>
+    </section>
+
+    <section>
+      <div>
+        <h2>YouTube</h2>
+        <p class="soft">{t.youtubeHelp}</p>
+      </div>
+      <!-- Not one of the settings that are saved together. -->
+      <form
+        class="stack"
+        oninput={(event) => event.stopPropagation()}
+        onsubmit={(event) => (event.preventDefault(), void saveGoogle())}
+      >
+        <label>{t.clientId}<input bind:value={google.id} autocomplete="off" spellcheck="false" /></label>
+        <label>
+          {t.youtubeSecret}
+          <input type="password" bind:value={google.secret} autocomplete="off" spellcheck="false" />
+        </label>
+        <div class="row">
+          <button disabled={!google.id.trim() || !google.secret.trim()}>{t.youtubeSave}</button>
+          {#if pc.youtube}<button type="button" onclick={forgetGoogle}>{t.youtubeForget}</button>{/if}
+        </div>
+        {#if googleError}<p class="alert" role="alert">{t.youtubeErrors[googleError]}</p>{/if}
+        <p class="soft" role="status">{pc.youtube ? t.youtubeKept : pc.builtInYouTube ? t.youtubeBuiltIn : t.youtubeMissing} {t.youtubeKeptSafe}</p>
+      </form>
     </section>
 
     <section>

@@ -127,3 +127,25 @@ func TestClaudeKeyStaysOnThisSide(t *testing.T) {
 		t.Error("the key was not forgotten")
 	}
 }
+
+func TestYouTubeSecretStaysOnThisSide(t *testing.T) {
+	dir := t.TempDir()
+	c := &Config{path: filepath.Join(dir, "launcher.json"), key: secret.File(filepath.Join(dir, "k")), google: secret.File(filepath.Join(dir, "g"))}
+	const id, code = "123-abc.apps.googleusercontent.com", "GOCSPX-fake"
+	for _, wrong := range [][2]string{{"", ""}, {id, ""}, {"123-abc", code}, {id, "two words"}} {
+		if got := c.SaveYouTube(wrong[0], wrong[1]); got != keyInvalid {
+			t.Errorf("%q gave %q", wrong, got)
+		}
+	}
+	if got := c.SaveYouTube(" "+id+" ", code+"\n"); got != "" {
+		t.Fatalf("refused %q", got)
+	}
+	state := c.State()
+	page, err := json.Marshal(state)
+	if err != nil || !state.YouTube || bytes.Contains(page, []byte(code)) {
+		t.Errorf("state %s, %v", page, err)
+	}
+	if !c.ForgetYouTube() || c.State().YouTube {
+		t.Error("not forgotten")
+	}
+}

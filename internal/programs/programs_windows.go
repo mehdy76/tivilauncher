@@ -21,6 +21,10 @@ const (
 	Config           = "tivilauncher-config.exe"
 )
 
+// PhonePort is where the launcher listens to phones. It never changes: an
+// installed page keeps its address.
+const PhonePort = 8443
+
 // All lists every installed program.
 var All = []string{Bridge, BridgeWindowless, Launcher, TwitchPlayer, Shell, ShellWindowless, Updater, Config}
 

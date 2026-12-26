@@ -50,6 +50,7 @@ func Update(o Options, dir, version string, files map[string][]byte, works func(
 		return err
 	}
 	_ = updateVersion(version) // only shown by Windows
+	_ = allowPhone(dir)        // missing from older installations; without it, Windows asks
 	return nil
 }
 

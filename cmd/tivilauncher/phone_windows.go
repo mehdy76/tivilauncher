@@ -1,0 +1,175 @@
+package main
+
+import (
+	"errors"
+	"strings"
+	"time"
+
+	"tivilauncher/internal/apps"
+	"tivilauncher/internal/config"
+	"tivilauncher/internal/keyboard"
+	"tivilauncher/internal/phone"
+	"tivilauncher/internal/remote"
+	"tivilauncher/internal/voice"
+	"tivilauncher/internal/volume"
+)
+
+const (
+	pressTime = 30 * time.Millisecond
+	// pickUp is how long the page may take to listen. It does not while the Power
+	// menu is open.
+	pickUp = 2 * time.Second
+)
+
+// phoneKeys are the buttons that are keys. The others are carried out here.
+var phoneKeys = map[string]remote.Key{
+	"up": remote.KeyUp, "down": remote.KeyDown, "left": remote.KeyLeft, "right": remote.KeyRight,
+	"ok": remote.KeyEnter, "back": remote.KeyEscape, "erase": remote.KeyBackspace,
+}
+
+// PhoneText is what a phone writes in the line of the page.
+type PhoneText struct {
+	Text string `json:"text"`
+	Done bool   `json:"done"`
+}
+
+var errBusy = errors.New("not now")
+
+func (l *Launcher) newPhone(data string) {
+	host := phone.Host{Press: l.phonePress, Speak: l.phoneSpeak, Line: l.phoneLine, Write: l.phoneWrite, Changed: l.publish}
+	l.phone = phone.New(data, l.cfg.Phone.Enabled, host, l.log.With("source", "phone"))
+}
+
+// phonePress is a button of a phone.
+func (l *Launcher) phonePress(name string) error {
+	if l.updating() {
+		return errBusy
+	}
+	switch name {
+	case "home":
+		l.goHome()
+		return nil
+	case "power":
+		l.togglePower()
+		return nil
+	case "volume-up", "volume-down":
+		return volume.Step(name == "volume-up")
+	}
+	key, ok := phoneKeys[name]
+	if !ok {
+		return errors.New("unknown button")
+	}
+	if err := keyboard.Send(key, true); err != nil {
+		return err
+	}
+	time.Sleep(pressTime)
+	return keyboard.Send(key, false)
+}
+
+// phoneSpeak is the microphone button, with the sound of the phone.
+func (l *Launcher) phoneSpeak(m *phone.Microphone) {
+	l.mu.Lock()
+	busy := l.heard.Status != "" || l.spoken != nil
+	if !busy {
+		l.spoken = m
+	}
+	l.mu.Unlock()
+	if busy || l.updating() {
+		l.dropSpoken(m)
+		m.Finish("", string(voice.Busy))
+		return
+	}
+	l.VoiceButton()
+	time.AfterFunc(pickUp, func() {
+		if l.dropSpoken(m) {
+			m.Finish("", string(voice.Busy))
+		}
+	})
+}
+
+// dropSpoken reports whether nobody had listened to m.
+func (l *Launcher) dropSpoken(m *phone.Microphone) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.spoken != m {
+		return false
+	}
+	l.spoken = nil
+	return true
+}
+
+// Typing is called by the page: whether it has a line to fill, and with what.
+func (l *Launcher) Typing(active bool, value string, address bool) {
+	line := phone.Line{Mode: phone.ModeOrder}
+	if active {
+		line = phone.Line{Mode: phone.ModeLine, Value: value, Address: address}
+	}
+	l.mu.Lock()
+	l.line = line
+	l.mu.Unlock()
+}
+
+func (l *Launcher) phoneLine() phone.Line {
+	if !apps.InFront() {
+		return phone.Line{Mode: phone.ModeApp}
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.line
+}
+
+// phoneWrite fills the line of the page, types into the application in front, or
+// else obeys, as if it had been said.
+func (l *Launcher) phoneWrite(text string, done bool) error {
+	if l.updating() {
+		return errBusy
+	}
+	switch l.phoneLine().Mode {
+	case phone.ModeApp:
+		return keyboard.Type(text)
+	case phone.ModeLine:
+		l.tell("text", PhoneText{text, done})
+	default:
+		l.mu.Lock()
+		menu := l.menu.Open
+		l.mu.Unlock()
+		if menu {
+			return errBusy
+		}
+		if text = strings.TrimSpace(text); done && text != "" {
+			l.tell("order", l.understand(text))
+		}
+	}
+	return nil
+}
+
+// openPhones shows how to add a phone, which needs the server.
+func (l *Launcher) openPhones() {
+	l.mu.Lock()
+	enabled := l.cfg.Phone.Enabled
+	l.mu.Unlock()
+	if !enabled {
+		l.setPhones(true)
+	}
+}
+
+func (l *Launcher) setPhones(enabled bool) {
+	set := func(c *config.Launcher) error {
+		c.Phone.Enabled = enabled
+		return nil
+	}
+	l.mu.Lock()
+	_ = set(&l.cfg)
+	_ = l.save("phone", set) // shown as not saved
+	l.mu.Unlock()
+	l.phone.SetEnabled(enabled)
+}
+
+// ForgetPhones stops the server, and makes every phone pair again.
+func (l *Launcher) ForgetPhones() error {
+	l.setPhones(false)
+	if err := l.phone.Forget(); err != nil {
+		return err
+	}
+	return l.Show(screenSettings)
+}

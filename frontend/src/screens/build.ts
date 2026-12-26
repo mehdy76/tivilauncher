@@ -4,7 +4,7 @@ import { pick } from "../registry";
 import { assistantLanguages } from "./assistant";
 import { boardFor, firstKey } from "./keyboard";
 import { skyOf } from "./weather";
-import type { Facts, Hint, Item, JellyfinView, KeyboardView, Panel, ScreenView, SettingsView, Snapshot, Tile } from "../types";
+import type { Facts, Hint, Channel, Item, KeyboardView, Panel, ScreenView, SettingsView, Shelf, ShelfRow, ShelfView, Snapshot, Tile, Video } from "../types";
 import type { LiveStream } from "./twitch/api";
 
 export function streamTile({ login, name, title, game, viewers, thumbnail }: LiveStream, t: Messages): Tile {
@@ -25,6 +25,20 @@ export function itemTile({ id, title, subtitle, season, episode, year, minutes, 
     image,
     progress,
   };
+}
+
+export function videoTile({ id, title, channel, image, seconds, live }: Video, t: Messages): Tile {
+  // Two lines: a third one would touch the next row, whose title tells the age.
+  return { id, name: title, title: "", details: join(live ? t.twitch.live : clock(seconds), channel), image, progress: 0 };
+}
+
+const channelTile = ({ id, name, image }: Channel): Tile => ({ id, name, title: "", details: "", image, progress: 0 });
+
+/** The way every player writes it: 4:05 or 1:02:03. */
+function clock(seconds: number): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  const [hours, minutes] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60];
+  return `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
 }
 
 const join = (...parts: string[]): string => parts.filter(Boolean).join(" · ");
@@ -58,7 +72,7 @@ function statusPanel(source: { status: string; code: string; url: string }, site
 
 const toHome = (t: Messages): Hint => ({ button: t.back, label: t.home });
 
-function startingPanel(name: string, t: Messages): Panel {
+export function startingPanel(name: string, t: Messages): Panel {
   return { title: name, text: t.starting(name), busy: true, action: { button: t.back, label: t.cancel } };
 }
 
@@ -79,30 +93,55 @@ export function buildTwitch({ twitch, apps, settings }: Snapshot, t: Messages): 
   return { hue, note: failed || stale || unsaved, panel };
 }
 
-export function buildJellyfin({ jellyfin, apps }: Snapshot, row: number, focused: number[], t: Messages): JellyfinView {
+export function buildJellyfin(snapshot: Snapshot, row: number, focused: number[], t: Messages): ShelfView {
   const text = t.jellyfin;
-  const app = apps.find(({ source }) => source === "jellyfin");
-  const name = app?.name ?? "Jellyfin";
-  const all = [
-    { title: text.resume, empty: text.noResume, items: jellyfin.items.resume ?? [] },
-    { title: text.latest, empty: text.noLatest, items: jellyfin.items.latest ?? [] },
-  ].map(({ title, empty, items }, i) => ({
-    title,
-    empty,
-    tiles: items.map((item) => itemTile(item, t)),
-    focused: focused[i] ?? 0,
-  }));
-  // An empty row must not push the other one down.
+  const { url, items } = snapshot.jellyfin;
+  const site = url.replace(/^https?:\/\//, "").replace(/\/web\/.*$/, "");
+  const tiles = (list: Item[] | null) => (list ?? []).map((item) => itemTile(item, t));
+  return buildShelf(snapshot, "jellyfin", "Jellyfin", site, text, row, focused, t, [
+    { title: text.resume, empty: text.noResume, tiles: tiles(items.resume) },
+    { title: text.latest, empty: text.noLatest, tiles: tiles(items.latest) },
+  ]);
+}
+
+export function buildYouTube(snapshot: Snapshot, row: number, focused: number[], t: Messages): ShelfView {
+  const text = t.youtube;
+  const { url, items } = snapshot.youtube;
+  const site = url.replace(/^https?:\/\/(www\.)?/, "");
+  const tiles = (list: Video[] | null) => (list ?? []).map((video) => videoTile(video, t));
+  return buildShelf(snapshot, "youtube", "YouTube", site, text, row, focused, t, [
+    { title: text.recent, empty: text.noRecent, tiles: tiles(items.recent) },
+    { title: text.channels, empty: text.noChannels, tiles: (items.channels ?? []).map(channelTile), round: true },
+    { title: text.earlier, empty: text.noEarlier, tiles: tiles(items.earlier) },
+  ]);
+}
+
+function buildShelf(
+  snapshot: Snapshot,
+  id: Shelf,
+  fallback: string,
+  site: string,
+  text: ServiceText & Record<"nothing" | "nothingText" | "stale", string>,
+  row: number,
+  focused: number[],
+  t: Messages,
+  content: Omit<ShelfRow, "id" | "focused">[],
+): ShelfView {
+  const source = snapshot[id];
+  const app = snapshot.apps.find((app) => app.source === id);
+  const name = app?.name ?? fallback;
+  const all = content.map((line, i) => ({ ...line, id: i, focused: focused[i] ?? 0 }));
+  // An empty row must not push the others down.
   const rows = [...all].sort((a, b) => Number(b.tiles.length > 0) - Number(a.tiles.length > 0));
   const view = { title: name, hue: app?.hue ?? 0, note: "", rows, row: Math.max(0, rows.indexOf(all[row]!)) };
   if (app?.status === "starting") return { ...view, panel: startingPanel(name, t) };
   if (rows.every(({ tiles }) => tiles.length === 0)) {
-    const site = jellyfin.url.replace(/^https?:\/\//, "").replace(/\/web\/.*$/, "");
     const nothing = { title: text.nothing, text: text.nothingText, action: toHome(t) };
-    return { ...view, panel: statusPanel(jellyfin, site, text, toHome(t)) ?? nothing };
+    return { ...view, panel: statusPanel(source, site, text, toHome(t)) ?? nothing };
   }
   const failed = app?.status === "error" ? t.errors[app.reason || "launch-failed"](name) : "";
-  return { ...view, note: failed || (jellyfin.status === "offline" ? text.stale : "") };
+  const old = { offline: text.stale, refused: text.refusedTitle }[source.status as string] ?? "";
+  return { ...view, note: failed || old };
 }
 
 /** Which applications the home screen shows. */
@@ -165,6 +204,24 @@ export function factsOf(snapshot: Snapshot, now: Date, t: Messages): Facts {
   };
 }
 
+/** How to add a phone. OK disconnects them all, once confirmed. */
+export function buildPhone({ phone, settings }: Snapshot, confirming: boolean, t: Messages): ScreenView {
+  const text = t.phone;
+  const view = { title: t.settings.phone, hue: 250, note: settings.unsaved ? t.settings.unsaved : "" };
+  const back = { button: t.back, label: text.close };
+  if (phone.status === "failed") return { ...view, panel: { title: text.failedTitle, text: text.failedText, action: back } };
+  if (phone.status !== "ready") return { ...view, panel: { title: text.starting, text: text.startingText, busy: true, action: back } };
+  return {
+    ...view,
+    panel: {
+      title: phone.paired ? text.paired : text.scan,
+      text: phone.paired ? text.pairedText : text.scanText,
+      code: { value: phone.code, url: phone.url, site: phone.site },
+      action: { button: t.ok, label: confirming ? text.confirm : text.forget },
+    },
+  };
+}
+
 /** Shown over everything while the programs are replaced. */
 export function buildUpdating({ update }: Snapshot, t: Messages): ScreenView {
   const panel = { title: t.updating.title(update.available), text: t.updating.text, busy: true };
@@ -185,11 +242,11 @@ const streamLanguages = ["fr", "en", "es", "de", "it", "pt", "all"];
 /** An "account" setting signs in or out; the others go through a list of values. */
 export type Setting =
   | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine"; values: string[]; value: string }
-  | { id: "twitch" | "jellyfin"; account: "unconfigured" | "in" | "out" }
+  | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
-  | { id: "apps" | "server" | "city"; screen: "apps" | "server" | "city" };
+  | { id: "apps" | "server" | "city" | "phone"; screen: "apps" | "server" | "city" | "phone" };
 
-export function settingsOf({ ui, settings, twitch, jellyfin, update }: Snapshot, choices: Choices): Setting[] {
+export function settingsOf({ ui, settings, twitch, jellyfin, youtube, update }: Snapshot, choices: Choices): Setting[] {
   const account = (status: string) =>
     status === "unconfigured" ? status : ["ready", "offline", "loading"].includes(status) ? "in" : "out";
   const installable = update.status === "ready" || update.status === "failed";
@@ -200,6 +257,7 @@ export function settingsOf({ ui, settings, twitch, jellyfin, update }: Snapshot,
     { id: "layout", values: choices.layout, value: ui.layout },
     { id: "keyboard", values: choices.keyboard, value: ui.keyboard },
     { id: "apps", screen: "apps" },
+    { id: "youtube", account: account(youtube.status) },
     { id: "twitch", account: account(twitch.status) },
     { id: "chat", values: ["false", "true"], value: String(settings.chat) },
     { id: "streams", values: streamLanguages, value: settings.streams },
@@ -207,6 +265,7 @@ export function settingsOf({ ui, settings, twitch, jellyfin, update }: Snapshot,
     { id: "jellyfin", account: account(jellyfin.status) },
     { id: "city", screen: "city" },
     { id: "engine", values: ["ollama", "claude"], value: settings.engine },
+    { id: "phone", screen: "phone" },
     { id: "update", next: installable ? "install" : checkable ? "check" : "" },
   ];
 }
@@ -224,6 +283,7 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, focused: num
   const word = (setting: Setting): string => {
     if (setting.id === "apps") return text.appCount(apps.filter(({ hidden }) => !hidden).length, apps.length);
     if (setting.id === "city") return snapshot.weather.place?.name ?? text.noCity;
+    if (setting.id === "phone") return snapshot.phone.enabled ? text.on : text.off;
     if (setting.id === "server") return server.replace(/^https:\/\//, "") || text.noServer;
     if ("next" in setting) return text.updateState[update.status](update.current, update.available);
     if ("screen" in setting) return "";

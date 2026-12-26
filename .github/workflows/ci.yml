@@ -12,6 +12,10 @@ on:
     secrets:
       TIVILAUNCHER_TWITCH_CLIENT_ID:
         required: false
+      TIVILAUNCHER_GOOGLE_CLIENT_ID:
+        required: false
+      TIVILAUNCHER_GOOGLE_CLIENT_SECRET:
+        required: false
 
 permissions:
   contents: read
@@ -59,9 +63,14 @@ jobs:
           VERSION: ${{ inputs.version }}
           # Not available, hence empty, for a pull request from a fork.
           TIVILAUNCHER_TWITCH_CLIENT_ID: ${{ secrets.TIVILAUNCHER_TWITCH_CLIENT_ID }}
+          TIVILAUNCHER_GOOGLE_CLIENT_ID: ${{ secrets.TIVILAUNCHER_GOOGLE_CLIENT_ID }}
+          TIVILAUNCHER_GOOGLE_CLIENT_SECRET: ${{ secrets.TIVILAUNCHER_GOOGLE_CLIENT_SECRET }}
         run: |
           if ($env:VERSION -and -not $env:TIVILAUNCHER_TWITCH_CLIENT_ID) {
             Write-Output "::warning::No TIVILAUNCHER_TWITCH_CLIENT_ID secret: users will have to enter their own Twitch identifier"
+          }
+          if ($env:VERSION -and -not $env:TIVILAUNCHER_GOOGLE_CLIENT_ID) {
+            Write-Output "::warning::No TIVILAUNCHER_GOOGLE_CLIENT_ID secret: users will have to enter their own Google identifier"
           }
           .\build.ps1 -Version $env:VERSION
       - uses: actions/upload-artifact@v7

@@ -1,0 +1,322 @@
+package youtube
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+const (
+	pageSize    = 50  // the most YouTube returns, or takes, at once
+	maxChannels = 500 // each one costs a request
+	perChannel  = 10
+	maxVideos   = 150 // looked at, before leaving the Shorts out
+	rowLength   = 20
+	parallel    = 8
+	recent      = 24 * time.Hour
+	// The API does not tell a Short from a video, but none is longer.
+	shortest = 3 * time.Minute
+)
+
+// Video is something to watch.
+type Video struct {
+	ID        string    `json:"id"`
+	Title     string    `json:"title"`
+	Channel   string    `json:"channel"`
+	Image     string    `json:"image"` // empty when there is none
+	Published time.Time `json:"published"`
+	Seconds   int       `json:"seconds"` // 0 for a live stream
+	Live      bool      `json:"live"`
+}
+
+// Channel is one that the user is subscribed to.
+type Channel struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Image string `json:"image"` // empty when there is none
+}
+
+// Items are the rows shown, the latest video first.
+type Items struct {
+	Recent   []Video   `json:"recent"` // of the last 24 hours
+	Earlier  []Video   `json:"earlier"`
+	Channels []Channel `json:"channels"` // by name
+}
+
+type found struct {
+	id        string
+	published time.Time
+}
+
+// latest returns the rows, and how many units of quota they cost: YouTube counts
+// one for each request.
+func (c *client) latest(ctx context.Context, s session, now time.Time) (Items, int, error) {
+	var cost atomic.Int64
+	get := func(ctx context.Context, path string, query url.Values, out any) error {
+		cost.Add(1)
+		return c.get(ctx, s, path, query, out)
+	}
+	items, err := collect(ctx, get, now)
+	return items, int(cost.Load()), err
+}
+
+// channel returns the latest videos of a single one.
+func (c *client) channel(ctx context.Context, s session, id string) ([]Video, error) {
+	get := func(ctx context.Context, path string, query url.Values, out any) error {
+		return c.get(ctx, s, path, query, out)
+	}
+	playlists, err := uploads(ctx, get, []Channel{{ID: id}})
+	if err != nil || len(playlists) == 0 {
+		return nil, err
+	}
+	list, err := playlist(ctx, get, playlists[0], pageSize)
+	if err != nil {
+		return nil, err
+	}
+	return details(ctx, get, list)
+}
+
+type getter func(ctx context.Context, path string, query url.Values, out any) error
+
+func collect(ctx context.Context, get getter, now time.Time) (Items, error) {
+	channels, err := subscriptions(ctx, get)
+	if err != nil {
+		return Items{}, err
+	}
+	playlists, err := uploads(ctx, get, channels)
+	if err != nil {
+		return Items{}, err
+	}
+	list, err := newest(ctx, get, playlists)
+	if err != nil {
+		return Items{}, err
+	}
+	videos, err := details(ctx, get, list)
+	if err != nil {
+		return Items{}, err
+	}
+	items := Items{Recent: []Video{}, Earlier: []Video{}, Channels: channels}
+	for _, v := range videos {
+		row := &items.Earlier
+		if v.Live || now.Sub(v.Published) < recent {
+			row = &items.Recent
+		}
+		if len(*row) < rowLength {
+			*row = append(*row, v)
+		}
+	}
+	return items, nil
+}
+
+func subscriptions(ctx context.Context, get getter) (channels []Channel, err error) {
+	query := url.Values{"part": {"snippet"}, "mine": {"true"}, "order": {"alphabetical"}, "maxResults": {strconv.Itoa(pageSize)}}
+	for len(channels) < maxChannels {
+		var page struct {
+			Next  string `json:"nextPageToken"`
+			Items []struct {
+				Snippet struct {
+					Title      string               `json:"title"`
+					Thumbnails map[string]thumbnail `json:"thumbnails"`
+					ResourceID struct {
+						ChannelID string `json:"channelId"`
+					} `json:"resourceId"`
+				} `json:"snippet"`
+			} `json:"items"`
+		}
+		if err := get(ctx, "/subscriptions", query, &page); err != nil {
+			return nil, err
+		}
+		for _, item := range page.Items {
+			if id := item.Snippet.ResourceID.ChannelID; id != "" {
+				channels = append(channels, Channel{ID: id, Name: item.Snippet.Title, Image: image(item.Snippet.Thumbnails, avatarSizes)})
+			}
+		}
+		if page.Next == "" {
+			break
+		}
+		query.Set("pageToken", page.Next)
+	}
+	return channels[:min(len(channels), maxChannels)], nil
+}
+
+// uploads returns the playlist of everything that each channel published.
+func uploads(ctx context.Context, get getter, channels []Channel) (playlists []string, err error) {
+	for chunk := range slices.Chunk(channels, pageSize) {
+		ids := make([]string, len(chunk))
+		for i, channel := range chunk {
+			ids[i] = channel.ID
+		}
+		var page struct {
+			Items []struct {
+				Details struct {
+					Related struct {
+						Uploads string `json:"uploads"`
+					} `json:"relatedPlaylists"`
+				} `json:"contentDetails"`
+			} `json:"items"`
+		}
+		query := url.Values{"part": {"contentDetails"}, "id": {strings.Join(ids, ",")}, "maxResults": {strconv.Itoa(pageSize)}}
+		if err := get(ctx, "/channels", query, &page); err != nil {
+			return nil, err
+		}
+		for _, item := range page.Items {
+			if id := item.Details.Related.Uploads; id != "" {
+				playlists = append(playlists, id)
+			}
+		}
+	}
+	return playlists, nil
+}
+
+// newest looks into several playlists at the same time.
+func newest(ctx context.Context, get getter, playlists []string) ([]found, error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	var mu sync.Mutex
+	var all []found
+	var workers sync.WaitGroup
+	queue := make(chan string)
+	for range min(parallel, len(playlists)) {
+		workers.Go(func() {
+			for id := range queue {
+				list, err := playlist(ctx, get, id, perChannel)
+				if err != nil {
+					cancel(err) // only the first one counts
+					continue
+				}
+				mu.Lock()
+				all = append(all, list...)
+				mu.Unlock()
+			}
+		})
+	}
+	for _, id := range playlists {
+		if ctx.Err() != nil {
+			break
+		}
+		queue <- id
+	}
+	close(queue)
+	workers.Wait()
+	if ctx.Err() != nil {
+		return nil, context.Cause(ctx)
+	}
+	slices.SortFunc(all, func(a, b found) int {
+		if order := b.published.Compare(a.published); order != 0 {
+			return order
+		}
+		return strings.Compare(a.id, b.id)
+	})
+	return all[:min(len(all), maxVideos)], nil
+}
+
+func playlist(ctx context.Context, get getter, id string, size int) (list []found, err error) {
+	var page struct {
+		Items []struct {
+			Details struct {
+				VideoID   string    `json:"videoId"`
+				Published time.Time `json:"videoPublishedAt"` // missing when it is private
+			} `json:"contentDetails"`
+		} `json:"items"`
+	}
+	query := url.Values{"part": {"contentDetails"}, "playlistId": {id}, "maxResults": {strconv.Itoa(size)}}
+	err = get(ctx, "/playlistItems", query, &page)
+	if errors.Is(err, errNotFound) {
+		return nil, nil // the channel never published anything
+	}
+	for _, item := range page.Items {
+		if d := item.Details; videoID.MatchString(d.VideoID) && !d.Published.IsZero() {
+			list = append(list, found{d.VideoID, d.Published})
+		}
+	}
+	return list, err
+}
+
+// videoID keeps identifiers safe to put in an address, and on a command line.
+var videoID = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
+
+type thumbnail struct {
+	URL string `json:"url"`
+}
+
+// details drops what is not worth showing: Shorts, and streams to come.
+func details(ctx context.Context, get getter, list []found) (videos []Video, err error) {
+	for chunk := range slices.Chunk(list, pageSize) {
+		ids := make([]string, len(chunk))
+		for i, f := range chunk {
+			ids[i] = f.id
+		}
+		var page struct {
+			Items []struct {
+				ID      string `json:"id"`
+				Snippet struct {
+					Title      string               `json:"title"`
+					Channel    string               `json:"channelTitle"`
+					Published  time.Time            `json:"publishedAt"`
+					Live       string               `json:"liveBroadcastContent"`
+					Thumbnails map[string]thumbnail `json:"thumbnails"`
+				} `json:"snippet"`
+				Details struct {
+					Duration string `json:"duration"`
+				} `json:"contentDetails"`
+			} `json:"items"`
+		}
+		query := url.Values{"part": {"snippet,contentDetails"}, "id": {strings.Join(ids, ",")}, "maxResults": {strconv.Itoa(pageSize)}}
+		if err := get(ctx, "/videos", query, &page); err != nil {
+			return nil, err
+		}
+		for _, item := range page.Items {
+			live, length := item.Snippet.Live == "live", duration(item.Details.Duration)
+			if item.Snippet.Live == "upcoming" || (!live && length <= shortest) || !slices.Contains(ids, item.ID) {
+				continue
+			}
+			v := Video{
+				ID: item.ID, Title: item.Snippet.Title, Channel: item.Snippet.Channel, Published: item.Snippet.Published,
+				Image: image(item.Snippet.Thumbnails, pictureSizes), Live: live,
+			}
+			if !live {
+				v.Seconds = int(length / time.Second)
+			}
+			videos = append(videos, v)
+		}
+	}
+	slices.SortStableFunc(videos, func(a, b Video) int { return b.Published.Compare(a.Published) })
+	return videos, nil
+}
+
+// Sharp enough on a TV first, and no larger than needed.
+var (
+	pictureSizes = []string{"standard", "high", "medium", "default"}
+	avatarSizes  = []string{"medium", "high", "default"}
+)
+
+func image(all map[string]thumbnail, sizes []string) string {
+	for _, name := range sizes {
+		if address := all[name].URL; strings.HasPrefix(address, "https://") {
+			return address
+		}
+	}
+	return ""
+}
+
+var iso8601 = regexp.MustCompile(`^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$`)
+
+// duration reads the likes of PT1H2M3S, and gives 0 for anything else.
+func duration(text string) (total time.Duration) {
+	parts := iso8601.FindStringSubmatch(text)
+	if parts == nil {
+		return 0
+	}
+	for i, unit := range []time.Duration{7 * 24 * time.Hour, 24 * time.Hour, time.Hour, time.Minute, time.Second} {
+		n, _ := strconv.Atoi(parts[i+1]) // nothing is 0
+		total += time.Duration(n) * unit
+	}
+	return total
+}
