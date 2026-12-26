@@ -29,6 +29,9 @@ func TestCertificateIsKept(t *testing.T) {
 	if bytes.Equal(first, other) {
 		t.Error("kept for another address")
 	}
+	if !bytes.Equal(first, get("192.168.1.2", now)) {
+		t.Error("lost by going to another address and back")
+	}
 	if bytes.Equal(other, get("192.168.1.3", now.Add(certificateLife))) {
 		t.Error("kept after its end")
 	}

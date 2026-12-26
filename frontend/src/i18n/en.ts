@@ -209,6 +209,8 @@ const en: Messages = {
     failedTitle: "No phone can connect",
     failedText: "Another program may be using port 8443 of this PC.",
     forget: "Disconnect every phone",
+    addresses: "Address of this PC: up or down to change",
+    use: "Use this address",
     confirm: "Confirm disconnecting",
     close: "Back",
   },

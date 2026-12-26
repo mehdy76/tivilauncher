@@ -37,7 +37,7 @@ var errBusy = errors.New("not now")
 
 func (l *Launcher) newPhone(data string) {
 	host := phone.Host{Press: l.phonePress, Speak: l.phoneSpeak, Line: l.phoneLine, Write: l.phoneWrite, Changed: l.publish}
-	l.phone = phone.New(data, l.cfg.Phone.Enabled, host, l.log.With("source", "phone"))
+	l.phone = phone.New(data, l.cfg.Phone.Enabled, l.cfg.Phone.Card, host, l.log.With("source", "phone"))
 }
 
 // phonePress is a button of a phone.
@@ -143,31 +143,60 @@ func (l *Launcher) phoneWrite(text string, done bool) error {
 	return nil
 }
 
-// openPhones shows how to add a phone, which needs the server.
+// openPhones shows how to add a phone, which needs the server and the firewall.
 func (l *Launcher) openPhones() {
 	l.mu.Lock()
 	enabled := l.cfg.Phone.Enabled
 	l.mu.Unlock()
 	if !enabled {
-		l.setPhones(true)
+		l.editPhones(func(p *config.Phone) { p.Enabled = true })
 	}
+	go l.letPhonesIn()
 }
 
-func (l *Launcher) setPhones(enabled bool) {
+// letPhonesIn opens the firewall, then starts the server: the other way round,
+// Windows would ask too. It waits for the answer of the user.
+func (l *Launcher) letPhonesIn() {
+	if !l.phoneMu.TryLock() {
+		return // asking already
+	}
+	defer l.phoneMu.Unlock()
+	if err := l.openFirewall(); err != nil {
+		l.log.Warn("the firewall may stop phones", "error", err)
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.phone.SetEnabled(l.cfg.Phone.Enabled) // the user may have changed their mind
+}
+
+func (l *Launcher) editPhones(edit func(*config.Phone)) {
 	set := func(c *config.Launcher) error {
-		c.Phone.Enabled = enabled
+		edit(&c.Phone)
 		return nil
 	}
 	l.mu.Lock()
 	_ = set(&l.cfg)
 	_ = l.save("phone", set) // shown as not saved
 	l.mu.Unlock()
-	l.phone.SetEnabled(enabled)
+}
+
+// UsePhoneCard makes phones connect through another network card of the PC.
+func (l *Launcher) UsePhoneCard(card string) error {
+	card, err := l.phone.Choose(card)
+	if err != nil {
+		return err
+	}
+	l.editPhones(func(p *config.Phone) { p.Card = card })
+	go l.letPhonesIn()
+	return nil
 }
 
 // ForgetPhones stops the server, and makes every phone pair again.
 func (l *Launcher) ForgetPhones() error {
-	l.setPhones(false)
+	l.editPhones(func(p *config.Phone) { p.Enabled = false })
+	l.mu.Lock()
+	l.phone.SetEnabled(l.cfg.Phone.Enabled)
+	l.mu.Unlock()
 	if err := l.phone.Forget(); err != nil {
 		return err
 	}

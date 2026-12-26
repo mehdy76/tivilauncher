@@ -204,20 +204,50 @@ export function factsOf(snapshot: Snapshot, now: Date, t: Messages): Facts {
   };
 }
 
-/** How to add a phone. OK disconnects them all, once confirmed. */
-export function buildPhone({ phone, settings }: Snapshot, confirming: boolean, t: Messages): ScreenView {
+/** Those to choose from, empty when the only one is used already. */
+export function phoneAddresses({ phone }: Snapshot) {
+  const all = phone.addresses ?? [];
+  return phone.enabled && all.some((address) => !address.used) ? all : [];
+}
+
+/** The address that OK would change to, if any. */
+export function otherAddress(snapshot: Snapshot, card: string) {
+  return phoneAddresses(snapshot).find((address) => address.card === card && !address.used);
+}
+
+const shownAddresses = 5;
+
+/**
+ * How to add a phone. OK disconnects them all, once confirmed, or changes to the
+ * address of the focused network card.
+ */
+export function buildPhone(snapshot: Snapshot, confirming: boolean, t: Messages, card = ""): ScreenView {
+  const { phone, settings } = snapshot;
   const text = t.phone;
+  const all = phoneAddresses(snapshot);
+  const other = otherAddress(snapshot, card);
+  const focused = all.findIndex((address) => (other ? address === other : address.used));
+  const first = Math.max(0, Math.min(focused - 2, all.length - shownAddresses));
+  const items = all.slice(first, first + shownAddresses).map((address, i) => ({
+    label: address.card,
+    value: address.ip,
+    used: address.used,
+    focused: first + i === focused,
+  }));
+  const list = items.length > 0 ? { title: text.addresses, items } : undefined;
   const view = { title: t.settings.phone, hue: 250, note: settings.unsaved ? t.settings.unsaved : "" };
-  const back = { button: t.back, label: text.close };
-  if (phone.status === "failed") return { ...view, panel: { title: text.failedTitle, text: text.failedText, action: back } };
-  if (phone.status !== "ready") return { ...view, panel: { title: text.starting, text: text.startingText, busy: true, action: back } };
+  const change = other && { button: t.ok, label: text.use };
+  const back = change ?? { button: t.back, label: text.close };
+  if (phone.status === "failed") return { ...view, panel: { title: text.failedTitle, text: text.failedText, action: back, list } };
+  if (phone.status !== "ready") return { ...view, panel: { title: text.starting, text: text.startingText, busy: true, action: back, list } };
   return {
     ...view,
     panel: {
       title: phone.paired ? text.paired : text.scan,
       text: phone.paired ? text.pairedText : text.scanText,
       code: { value: phone.code, url: phone.url, site: phone.site },
-      action: { button: t.ok, label: confirming ? text.confirm : text.forget },
+      action: change ?? { button: t.ok, label: confirming ? text.confirm : text.forget },
+      list,
     },
   };
 }

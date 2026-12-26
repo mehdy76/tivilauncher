@@ -19,13 +19,17 @@ The page has the shape of a remote and no text. A picture above the ring tells w
 went wrong; tapping it gives the words, which a screen reader reads by itself. Text
 is left to pairing and to the steps of the installation.
 
-The server is on port 8443, only on the address of the local network. The setup
-opens it in Windows Firewall to the local subnet, on private networks only, and
-uninstalling closes it. For a launcher that was not installed, or on a network
-that Windows calls public, Windows asks instead, maybe behind the launcher.
+The server is on port 8443, on one address of the PC: the one of the
+default route of Windows, passing over a VPN, unless another one is chosen under the
+QR code. The choice is the network card, so it outlives a new address; if the card
+is gone, the default comes back. The setup opens it in Windows Firewall to the local subnet, on private networks only, and
+uninstalling closes it. The launcher checks this when the screen of the QR code
+opens and when another address is chosen: if no rule lets it in, it asks for an
+administrator and adds the rule. That question needs a mouse or a keyboard. On a
+network that Windows calls public, Windows asks instead, maybe behind the launcher.
 
-The certificate and the pairing are
-encrypted in `phone.cert` and `phone.token`, in `%LOCALAPPDATA%\TiviLauncher`.
+There is one certificate for each address. They and the pairing are
+encrypted in `phone-ADDRESS.cert` and `phone.token`, in `%LOCALAPPDATA%\TiviLauncher`.
 
 Checked on an iPhone (Safari 27.3, 2026-12-26): the certificate, the
 keys, the microphone, and WebSocket. **Not checked**: the page installed on the

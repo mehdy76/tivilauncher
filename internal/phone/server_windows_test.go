@@ -28,7 +28,7 @@ type fakeHost struct {
 
 func testService(t *testing.T, f *fakeHost) *Service {
 	t.Helper()
-	s := New(t.TempDir(), true, Host{
+	s := New(t.TempDir(), true, "", Host{
 		Press: func(name string) error { f.pressed = append(f.pressed, name); return f.refuse },
 		Write: func(text string, _ bool) error { f.written = append(f.written, text); return f.refuse },
 		Line:  func() Line { return Line{Mode: ModeLine, Value: "bon"} },

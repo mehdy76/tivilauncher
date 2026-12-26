@@ -11,6 +11,7 @@ import (
 	"encoding/pem"
 	"math/big"
 	"net"
+	"strings"
 	"time"
 
 	"tivilauncher/internal/secret"
@@ -22,11 +23,16 @@ const (
 )
 
 // certificate gives the same one each time, for the phone to accept it only
-// once. Another address, or an old one, needs a new one.
+// once. There is one for each address, to go back to a network without a new
+// warning. An old one is replaced.
 func certificate(path string, ip net.IP, now time.Time) (tls.Certificate, error) {
-	file := secret.File(path)
-	// One that cannot be read is replaced.
-	if saved, err := file.Load(); err == nil && saved != nil {
+	file := secret.File(strings.TrimSuffix(path, ".cert") + "-" + ip.String() + ".cert")
+	for _, file := range []secret.File{file, secret.File(path)} { // path is the one of version 1.3.0
+		// One that cannot be read is replaced.
+		saved, err := file.Load()
+		if err != nil || saved == nil {
+			continue
+		}
 		cert, err := tls.X509KeyPair(saved, saved)
 		if err == nil && cert.Leaf.VerifyHostname(ip.String()) == nil && now.Add(certificateLeft).Before(cert.Leaf.NotAfter) {
 			return cert, nil

@@ -37,6 +37,9 @@ func TestPhones(t *testing.T) {
 			t.Errorf("%s does nothing", name)
 		}
 	}
+	if l.UsePhoneCard("x") == nil {
+		t.Error("accepted an unknown network card")
+	}
 	if l.phonePress("x") == nil {
 		t.Error("accepted an unknown button")
 	}

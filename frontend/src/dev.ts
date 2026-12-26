@@ -155,6 +155,11 @@ const state: Snapshot = {
   phone: {
     status: (query.get("phone") ?? "ready") as Snapshot["phone"]["status"],
     enabled: true, url: "https://192.168.1.20:8443/#482913", site: "https://192.168.1.20:8443", code: "482913", paired: query.has("paired"),
+    addresses: [
+      { card: "Wi-Fi 2", ip: "192.168.1.20", used: true },
+      { card: "vEthernet (Default Switch)", ip: "172.27.48.1", used: false },
+      { card: "NordLynx", ip: "10.5.0.2", used: false },
+    ],
   },
   menu: { open: query.has("menu"), failed: query.get("menu") === "failed" },
 };
@@ -293,6 +298,14 @@ export const simulated: Backend = {
   typing: async (...line) => console.info("typing", ...line),
   onText: (listener) => addEventListener("phone-text", (event) => listener((event as CustomEvent).detail)),
   onOrder: (listener) => addEventListener("phone-order", (event) => listener((event as CustomEvent).detail)),
+  usePhoneCard: async (card) => {
+    for (const address of state.phone.addresses ?? []) {
+      address.used = address.card === card;
+      if (address.used) state.phone.site = `https://${address.ip}:8443`;
+    }
+    state.phone.url = `${state.phone.site}/#${state.phone.code}`;
+    notify(structuredClone(state));
+  },
   forgetPhones: async () => {
     state.phone.enabled = false;
     await simulated.show("settings");

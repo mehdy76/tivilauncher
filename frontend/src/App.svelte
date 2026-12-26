@@ -5,7 +5,7 @@
   import PowerMenu from "./PowerMenu.svelte";
   import { layoutFor, layoutNames, type Direction } from "./layouts";
   import { moveInGrid, moveInRow } from "./layouts/grid";
-  import { buildJellyfin, buildSettings, buildApps, buildCity, buildPhone, buildQuestion, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, settingsOf, step, type Choices, type CityState, type ServerState } from "./screens/build";
+  import { buildJellyfin, buildSettings, buildApps, buildCity, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, settingsOf, step, type Choices, type CityState, type ServerState } from "./screens/build";
   import { buildAssistant, moveAssistant } from "./screens/assistant";
   import Assistant from "./screens/Assistant.svelte";
   import Keyboard from "./screens/Keyboard.svelte";
@@ -82,6 +82,8 @@
   let signingOut = $state(false);
   let appSetting = $state(0);
   let forgetting = $state(false);
+  /** Network card that has the focus on the screen of the phones. */
+  let phoneCard = $state("");
   let serverState = $state<ServerState>("");
   let cityState = $state<CityState>("");
   let towns = $state.raw<Town[]>([]);
@@ -130,7 +132,7 @@
   const channelView = $derived(buildYouTubeChannel(channel, channelIndex, snapshot, t));
   const settings = $derived(buildSettings(snapshot, choices, setting, signingOut, t));
   const appSettings = $derived(buildApps(snapshot, appSetting, t));
-  const phone = $derived(buildPhone(snapshot, forgetting, t));
+  const phone = $derived(buildPhone(snapshot, forgetting, t, phoneCard));
   const server = $derived(buildServer(entry, serverState, t));
   const weather = $derived(buildWeather(snapshot, now, t));
   const city = $derived(buildCity(entry, cityState, t));
@@ -200,6 +202,7 @@
       if (next.screen === "city") cityFrom = snapshot.screen === "settings" ? "settings" : "weather";
       entry = entryFor(next);
       forgetting = false;
+      phoneCard = "";
     }
     if (next.screen === "jellyfin" || next.screen === "youtube") shelf = next.screen;
     if (next.screen !== "youtube" || !next.youtube.items.channels?.length) channelOpen = false;
@@ -328,7 +331,7 @@
     } else if (snapshot.screen === "apps") {
       onappskey(event, direction);
     } else if (snapshot.screen === "phone") {
-      onphonekey(event);
+      onphonekey(event, direction);
     } else if (entry) {
       entry.press(event, direction);
     } else if (snapshot.screen === "assistant") {
@@ -551,11 +554,19 @@
     }
   }
 
-  function onphonekey(event: Press): void {
+  function onphonekey(event: Press, direction: Direction | undefined): void {
     if (event.repeat) return;
     const confirmed = forgetting;
     forgetting = false;
-    if (event.key === "Escape") {
+    const other = otherAddress(snapshot, phoneCard);
+    if (direction === "up" || direction === "down") {
+      const all = phoneAddresses(snapshot);
+      const from = all.findIndex((address) => (other ? address === other : address.used));
+      phoneCard = all[Math.max(0, Math.min(all.length - 1, from + (direction === "down" ? 1 : -1)))]?.card ?? "";
+    } else if (event.key === "Enter" && other) {
+      // Only now: a phone used as the remote would lose the TV by moving.
+      void backend.usePhoneCard(other.card);
+    } else if (event.key === "Escape") {
       if (!confirmed) void backend.show("settings");
     } else if (event.key === "Enter" && snapshot.phone.status === "ready") {
       if (confirmed) void backend.forgetPhones();

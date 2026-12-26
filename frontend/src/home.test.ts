@@ -28,7 +28,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   youtube: { status: "unconfigured", code: "", url: "", items: { recent: null, earlier: null, channels: null } },
   assistant: { turns: [], busy: false, code: "", engine: "ollama" },
   voice: { available: true, status: "", source: "", level: 0, code: "" },
-  phone: { status: "ready", enabled: false, url: "https://192.168.1.2:8443/#123456", site: "https://192.168.1.2:8443", code: "123456", paired: false },
+  phone: { status: "ready", enabled: false, url: "https://192.168.1.2:8443/#123456", site: "https://192.168.1.2:8443", code: "123456", paired: false, addresses: null },
   settings: { chat: false, streams: "fr", engine: "ollama", unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
   update: { status: "current", current: "1.2.0", available: "" },
   twitch: { status: "signed-out", code: "", url: "", items: null, player: { channel: "", status: "idle", reason: "" } },
@@ -309,6 +309,20 @@ describe("phone", () => {
       expect(panel!.code).toBeUndefined();
       expect(panel!.action!.button).toBe(t.back);
     }
+  });
+
+  test("offers the other addresses of the PC", () => {
+    const t = messagesFor("fr");
+    const addresses = Array.from({ length: 7 }, (_, i) => ({ card: `card ${i}`, ip: `10.0.0.${i}`, used: i === 1 }));
+    const at = (phone: Partial<Snapshot["phone"]>) => ({ ...snapshot(), phone: { ...snapshot().phone, enabled: true, addresses, ...phone } });
+    const resting = buildPhone(at({}), false, t).panel!;
+    expect(resting.list!.items.map((item) => item.focused)).toEqual([false, true, false, false, false]);
+    expect(resting.action!.label).toBe(t.phone.forget);
+    const last = buildPhone(at({}), false, t, "card 6").panel!;
+    expect(last.list!.items.at(-1)).toEqual({ label: "card 6", value: "10.0.0.6", used: false, focused: true });
+    expect(last.action).toEqual({ button: t.ok, label: t.phone.use });
+    expect(buildPhone(at({ status: "failed" }), false, t, "card 6").panel!.action!.label).toBe(t.phone.use);
+    expect(buildPhone(at({ addresses: [addresses[1]!] }), false, t).panel!.list).toBeUndefined();
   });
 
   test("replaces the whole line, as its keyboard corrects words", () => {

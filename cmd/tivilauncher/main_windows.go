@@ -61,7 +61,11 @@ func run() (exitCode int, err error) {
 	configPath := flag.String("config", "", `configuration file (default: %APPDATA%\TiviLauncher\launcher.json, if any)`)
 	windowed := flag.Bool("windowed", false, "show a normal window, for development")
 	wait := flag.Bool("wait", false, "wait for the previous launcher to end")
+	firewallOnly := flag.Bool("open-firewall", false, "let phones through the firewall, as an administrator, and stop")
 	flag.Parse()
+	if *firewallOnly {
+		return 0, allowThisProgram()
+	}
 
 	release, err := bridgestate.Hold(instanceMutex)
 	for deadline := time.Now().Add(2 * quitTimeout); *wait && errors.Is(err, bridgestate.ErrHeld) && time.Now().Before(deadline); {
@@ -160,6 +164,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 		}
 	}
 
+	launcher.openFirewall = func() error { return openFirewall(uintptr(home.NativeWindow())) }
 	launcher.askVoice = func() { app.Event.Emit("voice") }
 	launcher.tell = func(event string, data any) { app.Event.Emit(event, data) }
 	launcher.quit = func(code int) {

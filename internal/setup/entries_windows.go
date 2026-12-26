@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/go-ole/go-ole"
@@ -13,6 +12,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
+	"tivilauncher/internal/automation"
 	"tivilauncher/internal/programs"
 )
 
@@ -109,32 +109,8 @@ func addShortcuts(dir string) error {
 	return nil
 }
 
-// withObject creates an object of Windows by name, for the time of the action.
-func withObject(name string, action func(*ole.IDispatch) error) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	if err := ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED); err != nil {
-		var code *ole.OleError
-		if !errors.As(err, &code) || code.Code() != uintptr(windows.S_FALSE) {
-			return err
-		}
-	}
-	defer ole.CoUninitialize()
-	object, err := oleutil.CreateObject(name)
-	if err != nil {
-		return err
-	}
-	defer object.Release()
-	host, err := object.QueryInterface(ole.IID_IDispatch)
-	if err != nil {
-		return err
-	}
-	defer host.Release()
-	return action(host)
-}
-
 func createShortcut(path, target string) error {
-	return withObject("WScript.Shell", func(host *ole.IDispatch) error {
+	return automation.With("WScript.Shell", func(host *ole.IDispatch) error {
 		made, err := oleutil.CallMethod(host, "CreateShortcut", path)
 		if err != nil {
 			return err

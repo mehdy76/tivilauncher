@@ -18,6 +18,7 @@ import (
 
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/etw"
+	"tivilauncher/internal/firewall"
 	"tivilauncher/internal/programs"
 	"tivilauncher/internal/remotefilter"
 	"tivilauncher/internal/shell"
@@ -179,7 +180,7 @@ func Install(o Options) (err error) {
 	if err := errors.Join(register(o.Out, dir, sid), addToWindows(dir, o.Version)); err != nil {
 		return err
 	}
-	if err := allowPhone(dir); err != nil {
+	if err := firewall.Allow(filepath.Join(dir, programs.Launcher)); err != nil {
 		// Windows will ask instead.
 		fmt.Fprintf(o.Out, "The firewall was not opened for phones: %v\n", err)
 	}
@@ -408,9 +409,9 @@ func Uninstall(o Options) error {
 		}
 		onRestart = onRestart || later
 	}
-	if err := removePhoneRule(); err != nil {
+	if err := firewall.Remove(); err != nil {
 		// Harmless: it only opens the port to a program that is gone.
-		fmt.Fprintf(o.Out, "The firewall rule %q was not removed: %v\n", phoneRule, err)
+		fmt.Fprintf(o.Out, "The firewall rule %q was not removed: %v\n", firewall.RuleName, err)
 	}
 	// Late, for a failure to leave a way to try again.
 	if err := removeFromWindows(); err != nil {

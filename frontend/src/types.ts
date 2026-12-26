@@ -29,6 +29,8 @@ export interface Snapshot {
     code: string;
     /** A phone was added since the screen opened. */
     paired: boolean;
+    /** One for each network card of the PC. Null until the server starts. */
+    addresses: { card: string; ip: string; used: boolean }[] | null;
   };
   settings: {
     chat: boolean;
@@ -247,6 +249,8 @@ export interface Panel {
   busy?: boolean;
   /** Absent when there is nothing to do but wait. */
   action?: Hint;
+  /** What to choose from, with up and down. */
+  list?: { title: string; items: { label: string; value: string; used: boolean; focused: boolean }[] };
 }
 
 export interface Hint {

@@ -209,6 +209,8 @@ const fr = {
     failedTitle: "Aucun téléphone ne peut se connecter",
     failedText: "Un autre programme occupe peut-être le port 8443 de ce PC.",
     forget: "Déconnecter tous les téléphones",
+    addresses: "Adresse de ce PC : haut ou bas pour changer",
+    use: "Utiliser cette adresse",
     confirm: "Confirmer la déconnexion",
     close: "Retour",
   },

@@ -1,7 +1,8 @@
-package setup
+package firewall
 
 import (
 	"fmt"
+	"path/filepath"
 	"testing"
 
 	"github.com/go-ole/go-ole"
@@ -11,7 +12,7 @@ import (
 
 // Windows checks each value as it is set. The rule is not added.
 func TestPhoneRule(t *testing.T) {
-	err := withRule(`C:\Program Files\TiviLauncher`, func(rule *ole.IDispatch) error {
+	err := withRule(`C:\Program Files\TiviLauncher\tivilauncher.exe`, func(rule *ole.IDispatch) error {
 		for name, want := range map[string]string{
 			"ApplicationName": `C:\Program Files\TiviLauncher\tivilauncher.exe`,
 			"LocalPorts":      "8443",
@@ -37,11 +38,18 @@ func TestPhoneRule(t *testing.T) {
 	}
 }
 
-func TestFirewallNeedsElevation(t *testing.T) {
+func TestAllowNeedsElevation(t *testing.T) {
 	if windows.GetCurrentProcessToken().IsElevated() {
 		t.Skip("elevated: would really change the firewall")
 	}
-	if err := allowPhone(t.TempDir()); err == nil {
+	if err := Allow(filepath.Join(t.TempDir(), "a.exe")); err == nil {
 		t.Error("no error")
+	}
+}
+
+// Reads the real rules, which needs no administrator.
+func TestAllowed(t *testing.T) {
+	if allowed, err := Allowed(filepath.Join(t.TempDir(), "a.exe")); err != nil || allowed {
+		t.Errorf("unknown program: %v, %v", allowed, err)
 	}
 }

@@ -7,12 +7,14 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/big"
 	"net"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -44,6 +46,8 @@ type State struct {
 	Site    string `json:"site"`   // to type by hand
 	Code    string `json:"code"`   // empty when no phone may be added
 	Paired  bool   `json:"paired"` // one was since the screen opened
+	// Addresses are those to choose from.
+	Addresses []Address `json:"addresses"`
 }
 
 // Modes of a Line.
@@ -80,21 +84,25 @@ type Service struct {
 	tokenFile   secret.File
 	kick        chan struct{}
 
-	mu       sync.Mutex
-	enabled  bool
-	status   Status
-	address  string // host and port
-	code     string
-	failures int
-	paired   bool
-	token    string // of all the phones
-	speaking *Microphone
+	mu        sync.Mutex
+	enabled   bool
+	card      string // chosen by the user, empty for the usual one
+	usual     string // address used without a choice
+	addresses []Address
+	status    Status
+	address   string // host and port
+	code      string
+	failures  int
+	paired    bool
+	token     string // of all the phones
+	speaking  *Microphone
 }
 
-// New prepares a service. Nothing listens before Run.
-func New(dir string, enabled bool, host Host, log *slog.Logger) *Service {
+// New prepares a service. Nothing listens before Run. The card is the network
+// card to use, empty for the one of the default route.
+func New(dir string, enabled bool, card string, host Host, log *slog.Logger) *Service {
 	return &Service{
-		host: host, log: log, enabled: enabled, kick: make(chan struct{}, 1),
+		host: host, log: log, enabled: enabled, card: card, kick: make(chan struct{}, 1),
 		certificate: filepath.Join(dir, "phone.cert"), tokenFile: secret.File(filepath.Join(dir, "phone.token")),
 	}
 }
@@ -103,7 +111,7 @@ func New(dir string, enabled bool, host Host, log *slog.Logger) *Service {
 func (s *Service) State() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	state := State{Status: s.status, Enabled: s.enabled, Code: s.code, Paired: s.paired}
+	state := State{Status: s.status, Enabled: s.enabled, Code: s.code, Paired: s.paired, Addresses: slices.Clone(s.addresses)}
 	if s.enabled && state.Status == Off {
 		state.Status = Starting
 	}
@@ -119,6 +127,26 @@ func (s *Service) SetEnabled(enabled bool) {
 	s.mu.Lock()
 	s.enabled = enabled
 	s.mu.Unlock()
+	s.wake()
+}
+
+// Choose moves the server to another network card, soon. It returns what to give
+// to New next time: nothing for the usual card, for the choice to follow it.
+func (s *Service) Choose(card string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.addresses, func(a Address) bool { return a.Card == card })
+	if i < 0 {
+		return "", errors.New("unknown network card")
+	}
+	if s.card = card; s.addresses[i].IP == s.usual {
+		s.card = ""
+	}
+	s.wake()
+	return s.card, nil
+}
+
+func (s *Service) wake() {
 	select {
 	case s.kick <- struct{}{}:
 	default:
@@ -193,7 +221,7 @@ func (s *Service) Run(ctx context.Context) {
 		s.mu.Unlock()
 		ip := ""
 		if enabled {
-			ip = lanAddress()
+			ip = s.lookUp()
 		}
 		switch {
 		case !enabled:
@@ -220,6 +248,20 @@ func (s *Service) Run(ctx context.Context) {
 		case <-s.kick:
 		}
 	}
+}
+
+// lookUp returns the address to serve, and tells when there are others.
+func (s *Service) lookUp() string {
+	found, usual := addresses(), usualAddress()
+	s.mu.Lock()
+	ip := use(found, s.card, usual)
+	changed := !slices.Equal(found, s.addresses)
+	s.addresses, s.usual = found, usual
+	s.mu.Unlock()
+	if changed {
+		s.host.Changed()
+	}
+	return ip
 }
 
 func (s *Service) setStatus(status Status, address string) {
@@ -253,19 +295,4 @@ func (s *Service) serve(ip string) (*http.Server, error) {
 	}
 	go func() { _ = server.ServeTLS(listener, "", "") }()
 	return server, nil
-}
-
-// lanAddress is the address that this PC uses to go out, empty without a
-// network. Nothing is sent.
-func lanAddress() string {
-	conn, err := net.Dial("udp4", "192.0.2.1:9") // reserved for documentation
-	if err != nil {
-		return ""
-	}
-	defer conn.Close()
-	// Never on the Internet itself.
-	if address, ok := conn.LocalAddr().(*net.UDPAddr); ok && address.IP.IsPrivate() {
-		return address.IP.String()
-	}
-	return ""
 }

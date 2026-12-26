@@ -31,7 +31,20 @@
         {#if view.panel.action}<ActionHint action={view.panel.action} />{/if}
       </div>
       <!-- Generated here from the address, not received from anywhere. -->
-      {#if qr}<div class="qr">{@html qr}</div>{/if}
+      <div class="side">
+        {#if qr}<div class="qr">{@html qr}</div>{/if}
+        {#if view.panel.list}
+          <p>{view.panel.list.title}</p>
+          <ul>
+            {#each view.panel.list.items as item (item.label)}
+              <li class={{ focused: item.focused }} aria-current={item.used}>
+                <span>{item.label}</span>{item.value}
+                <svg viewBox="0 0 24 24" aria-hidden="true">{#if item.used}<path d="m5 12.5 4.5 4.5L19 7.5" />{/if}</svg>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
     </section>
   {:else}
     {@render children?.()}
@@ -162,6 +175,58 @@
     width: 100%;
     height: 100%;
     mix-blend-mode: multiply;
+  }
+
+  .side {
+    flex: none;
+    display: grid;
+    justify-items: end;
+  }
+
+  .panel .side p {
+    margin: calc(28 * var(--u)) 0 calc(10 * var(--u));
+    max-width: none;
+    color: var(--ink-soft);
+    font-size: calc(28 * var(--u));
+  }
+
+  ul {
+    width: calc(640 * var(--u));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: calc(20 * var(--u));
+    padding: calc(6 * var(--u)) calc(20 * var(--u));
+    border-radius: calc(14 * var(--u));
+    font-size: calc(30 * var(--u));
+    font-weight: 600;
+  }
+
+  li span {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  li.focused {
+    background: var(--ink);
+    color: var(--ground);
+  }
+
+  li svg {
+    width: calc(32 * var(--u));
+    height: calc(32 * var(--u));
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .progress {

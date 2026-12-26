@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"tivilauncher/internal/firewall"
 	"tivilauncher/internal/programs"
 	"tivilauncher/internal/update"
 )
@@ -49,8 +50,8 @@ func Update(o Options, dir, version string, files map[string][]byte, works func(
 	if err := swap(dir, version, files, pause, resume, works); err != nil {
 		return err
 	}
-	_ = updateVersion(version) // only shown by Windows
-	_ = allowPhone(dir)        // missing from older installations; without it, Windows asks
+	_ = updateVersion(version)                                // only shown by Windows
+	_ = firewall.Allow(filepath.Join(dir, programs.Launcher)) // missing from older installations; without it, Windows asks
 	return nil
 }
 

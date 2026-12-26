@@ -45,6 +45,8 @@ export interface Backend {
   onOrder(listener: (intent: Intent) => void): void;
   /** Disconnects them all. */
   forgetPhones(): Promise<void>;
+  /** Makes phones connect through this network card. */
+  usePhoneCard(card: string): Promise<void>;
   /** The button of the microphone. */
   onVoice(listener: () => void): void;
   /** The buttons of a controller, named like keys. */
@@ -107,6 +109,7 @@ const wails: Backend = {
   onText: (listener) => void Events.On("text", (event) => listener(event.data)),
   onOrder: (listener) => void Events.On("order", (event) => listener(event.data)),
   forgetPhones: () => Call.ByName("main.Launcher.ForgetPhones"),
+  usePhoneCard: (card) => Call.ByName("main.Launcher.UsePhoneCard", card),
   onVoice: (listener) => void Events.On("voice", listener),
   onPad: (listener) => void Events.On("pad", (event) => listener(event.data)),
   onPing: (listener) => void Events.On("ping", listener),

@@ -31,6 +31,9 @@ type Launcher struct {
 // Phone lets phones of the local network be a remote.
 type Phone struct {
 	Enabled bool `json:"enabled"`
+	// Card is the network card to use, empty for the one of the default route.
+	// Left out when empty: version 1.3.0 does not know it.
+	Card string `json:"card,omitempty"`
 }
 
 // Engines of the assistant.

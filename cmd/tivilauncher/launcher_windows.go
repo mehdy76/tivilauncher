@@ -136,30 +136,32 @@ type Menu struct {
 // are callable from the page, so it must never be bound to a window that shows
 // third-party content.
 type Launcher struct {
-	cfg         config.Launcher // UI, Apps and Twitch.Chat change, under mu
-	configPath  string
-	configError bool
-	log         *slog.Logger
-	apps        *apps.Manager
-	twitch      *twitch.Service
-	jellyfin    *jellyfin.Service
-	youtube     *youtube.Service
-	youtubeFile string // of its identifier
-	weather     *weather.Service
-	assistant   *assistant.Session
-	voice       *voice.Service
-	update      *update.Service
-	phone       *phone.Service
-	padAt       atomic.Int64 // when a controller was last used
-	alive       atomic.Bool  // the page gave a sign of life
-	usable      sync.Once
-	emit        func(Snapshot)
-	showHome    func()
-	askVoice    func()                       // lets the page say what to listen for
-	tell        func(event string, data any) // to the page
-	quit        func(exitCode int)
-	installed   map[string]bool // when the launcher started
-	started     time.Time
+	cfg          config.Launcher // UI, Apps and Twitch.Chat change, under mu
+	configPath   string
+	configError  bool
+	log          *slog.Logger
+	apps         *apps.Manager
+	twitch       *twitch.Service
+	jellyfin     *jellyfin.Service
+	youtube      *youtube.Service
+	youtubeFile  string // of its identifier
+	weather      *weather.Service
+	assistant    *assistant.Session
+	voice        *voice.Service
+	update       *update.Service
+	phone        *phone.Service
+	phoneMu      sync.Mutex // held while the firewall opens
+	openFirewall func() error
+	padAt        atomic.Int64 // when a controller was last used
+	alive        atomic.Bool  // the page gave a sign of life
+	usable       sync.Once
+	emit         func(Snapshot)
+	showHome     func()
+	askVoice     func()                       // lets the page say what to listen for
+	tell         func(event string, data any) // to the page
+	quit         func(exitCode int)
+	installed    map[string]bool // when the launcher started
+	started      time.Time
 
 	mu         sync.Mutex
 	online     health
@@ -194,7 +196,7 @@ type paths struct {
 }
 
 func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logger) *Launcher {
-	l := &Launcher{cfg: cfg, configPath: at.config, configError: configError, log: log, started: time.Now(), stopPlay: func() {}, stopVoice: func() {}, tell: func(string, any) {}, line: phone.Line{Mode: phone.ModeOrder}, unsaved: make(map[string]bool), configTime: modified(at.config)}
+	l := &Launcher{cfg: cfg, configPath: at.config, configError: configError, log: log, started: time.Now(), stopPlay: func() {}, stopVoice: func() {}, tell: func(string, any) {}, openFirewall: func() error { return nil }, line: phone.Line{Mode: phone.ModeOrder}, unsaved: make(map[string]bool), configTime: modified(at.config)}
 	external := []config.App{{ID: playerID, Name: "Twitch", Exe: filepath.Join(at.programs, programs.TwitchPlayer), Disposable: true}}
 	l.installed = make(map[string]bool)
 	for _, app := range cfg.Apps {
