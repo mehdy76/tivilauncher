@@ -21,5 +21,6 @@ mount(Player, {
     chat: query.get("chat") === "true",
     t,
     close: () => void fetch("/close", { method: "POST", headers: { "X-Token": token } }),
+    click: (x: number, y: number) => void fetch(`/click?x=${x}&y=${y}`, { method: "POST", headers: { "X-Token": token } }),
   },
 });

@@ -4,6 +4,7 @@
   import AppIcon from "../../AppIcon.svelte";
   import Preview from "../../Preview.svelte";
   import StatusBar from "../../StatusBar.svelte";
+  import StateIcon from "../../StateIcon.svelte";
   import type { HomeView } from "../../types";
   import { edges, nameSizes, padding } from "./geometry";
 
@@ -13,7 +14,11 @@
   // The door of the source being opened slides over the whole screen.
   const opening = $derived(view.cards[view.focused]?.status === "starting");
   const names = $derived(nameSizes(view.cards.map((card) => nameWidth(card.name)), view.focused));
-  const lefts = $derived(edges(count, view.focused, opening));
+  // To a pixel, or a line would show between two doors that let the video through.
+  const lefts = $derived(edges(count, view.focused, opening).map((left) => Math.round(left * 1920) / 1920));
+
+  /** What the next doors cover, for those that let the video show. */
+  const covered = $derived(lefts.map((left, i) => 1 - ((lefts[i + 1] ?? 1) - left)));
 
   // Never in another order in the page: a column that moves would jump.
   const placed = $derived(view.cards.map((card, i) => ({ card, i })).sort((a, b) => (a.card.id < b.card.id ? -1 : 1)));
@@ -30,7 +35,7 @@
   }
 </script>
 
-<main class={{ rich }}>
+<main class={[view.place || { rich }, { over: view.over, alerted: view.cards.some((card) => card.status === "error") }]}>
   {#each placed as { card, i } (card.id)}
     <section
       class={{ focused: i === view.focused }}
@@ -39,6 +44,7 @@
       style:--hue={card.hue}
       style:z-index={i}
       style:--x={lefts[i]}
+      style:--covered={covered[i]}
       style:--pad={padding(count, i)}
       style:--dx={opening && i === view.focused ? padding(count, 0) - padding(count, i) : 0}
       style:--name-scale={names[i]?.scale}
@@ -47,6 +53,7 @@
       <div class="light"></div>
       <div class="content">
         <div class="mark"><AppIcon icon={card.icon} name={card.name} /></div>
+        {#if card.open}<div class="state"><StateIcon sign={card.open.state} label={card.open.label} /></div>{/if}
         <h2>{card.name}</h2>
         <div class="details">
           {#if card.message}<p class={{ error: card.status === "error" }}>{card.message}</p>{/if}
@@ -122,6 +129,60 @@
     --lift: calc(-120 * var(--u));
   }
 
+  /* Away from the application in a corner, or low to let the video show. */
+  .low {
+    --lift: calc(205 * var(--u));
+  }
+
+  /* Its message may take three lines. */
+  .low.alerted {
+    --lift: calc(110 * var(--u));
+  }
+
+  .raised {
+    --lift: calc(-165 * var(--u));
+  }
+
+  :is(.low, .raised) .preview {
+    display: none;
+  }
+
+  /* Dark behind the clock and the names, clear elsewhere. The doors cannot
+     cover each other: each one ends where the next begins. */
+  .over section {
+    --l: var(--rest-l);
+    --c: var(--rest-c);
+    background: none;
+    box-shadow: none;
+    clip-path: inset(0 calc(var(--covered) * 100%) 0 0);
+    transition:
+      transform var(--move),
+      clip-path var(--move);
+  }
+
+  .over section::before,
+  .over .light {
+    --dense: oklch(calc(var(--l) * 0.72) var(--c) var(--hue) / 0.96);
+    --thin: oklch(var(--l) var(--c) var(--hue) / 0.5);
+    background: linear-gradient(oklch(calc(var(--l) * 0.6) var(--c) var(--hue) / 0.86) 9%, var(--thin) 24%, var(--thin) 38%, var(--dense) 60%);
+  }
+
+  .over section::before {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+
+  .over .light {
+    --l: var(--lit-l);
+    --c: var(--lit-c);
+  }
+
+  .raised.over section::before,
+  .raised.over .light {
+    background: linear-gradient(var(--dense) 58%, var(--thin) 80%);
+  }
+
   .hints {
     display: flex;
     gap: calc(48 * var(--u));
@@ -147,6 +208,23 @@
     transform: scale(0.6);
     transform-origin: left bottom;
     transition: transform var(--move);
+  }
+
+  /* To the right of the icon. */
+  .state {
+    position: absolute;
+    left: 0;
+    top: calc(108 * var(--u));
+    width: calc(42 * var(--u));
+    height: calc(42 * var(--u));
+    color: var(--ink-soft);
+    transform: translateX(calc(106 * var(--u)));
+    transition: transform var(--move);
+  }
+
+  .focused .state {
+    color: var(--ink);
+    transform: translateX(calc(174 * var(--u)));
   }
 
   h2 {

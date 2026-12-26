@@ -148,6 +148,11 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	if !windowed {
 		options.Frameless = true
 		options.StartState = application.WindowStateFullscreen
+		// The page draws its own background, except over an application.
+		options.BackgroundType = application.BackgroundTypeTransparent
+		options.BackgroundColour = application.NewRGBA(0, 0, 0, 0)
+		options.AlwaysOnTop = true
+		options.Windows.HiddenOnTaskbar = true
 	}
 	home := app.Window.NewWithOptions(options)
 
@@ -161,15 +166,16 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 			log.Warn("home screen does not fill the screen", "error", err)
 		}
 	}
-	home.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) { cover() })
+	windows := newWindowHands(launcher, home, windowed)
+	home.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
+		cover()
+		windows.prepare()
+		launcher.comeForward() // the remote only works in front
+	})
+	launcher.multi.preview = windows.previewing()
 	launcher.showHome = func() {
 		app.Event.Emit("home") // wakes a dimmed page, which already has the focus
-		home.Show()
-		cover()      // the resolution may have changed meanwhile
-		home.Focus() // gives the keyboard to the page
-		if err := apps.Focus(uintptr(home.NativeWindow())); err != nil {
-			log.Warn("home screen not in front", "error", err)
-		}
+		launcher.comeForward()
 	}
 
 	launcher.openFirewall = func() error { return openFirewall(uintptr(home.NativeWindow())) }
@@ -186,6 +192,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go launcher.watchHealth(ctx)
+	go launcher.direct(ctx, windows)
 	go launcher.update.Run(ctx)
 	launcher.watchPads(ctx, func(p PadPress) { app.Event.Emit("pad", p) })
 	go launcher.watchPage(ctx, home, func() { app.Event.Emit("ping") })
@@ -202,10 +209,10 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	}()
 
 	// Sent by the bridge. Without them the launcher still works.
-	const homeKey, powerKey, micKey = uint32(remote.KeyF24), uint32(remote.KeyF23), uint32(remote.KeyF21)
+	const homeKey, powerKey, micKey, okKey = uint32(remote.KeyF24), uint32(remote.KeyF23), uint32(remote.KeyF21), uint32(remote.KeyF20)
 	// Never stopped: a key pressed while closing waits for a window that is gone,
 	// and stopping would wait for that key. Windows frees them on exit.
-	_, err = hotkey.Listen([]uint32{homeKey, powerKey, micKey}, hotkey.Once, func(key uint32) {
+	_, err = hotkey.Listen([]uint32{homeKey, powerKey, micKey, okKey}, hotkey.Once, func(key uint32) {
 		if launcher.updating() {
 			return
 		}
@@ -216,6 +223,8 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 			launcher.togglePower()
 		case micKey:
 			launcher.VoiceButton()
+		case okKey:
+			launcher.holdOK()
 		}
 	})
 	if err != nil {

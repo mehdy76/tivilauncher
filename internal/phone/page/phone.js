@@ -91,9 +91,9 @@ function start() {
 
 for (const button of document.querySelectorAll("[data-key]")) {
   let held = 0; // changes with each press, which ends the previous one
-  const press = async () => {
+  const press = async (key = button.dataset.key) => {
     try {
-      await order(`key/${button.dataset.key}`);
+      await order(`key/${key}`);
       if ($("sign").classList.contains("wrong")) sign();
       return true;
     } catch (error) {
@@ -101,10 +101,20 @@ for (const button of document.querySelectorAll("[data-key]")) {
       return false;
     }
   };
+  const long = button.dataset.hold;
+  let pending; // of a button that can be held: neither press is sent yet
   button.addEventListener("pointerdown", async (event) => {
     button.setPointerCapture(event.pointerId);
     button.classList.add("held");
     const mine = ++held;
+    if (long) {
+      clearTimeout(pending);
+      pending = setTimeout(() => {
+        pending = undefined;
+        press(long);
+      }, 500);
+      return;
+    }
     let ok = await press();
     if (!("repeat" in button.dataset)) return;
     await wait(400);
@@ -115,6 +125,10 @@ for (const button of document.querySelectorAll("[data-key]")) {
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
     button.addEventListener(type, () => {
+      // Still pending on release: a short press. A cancelled one sends nothing.
+      if (type === "pointerup" && pending) press();
+      clearTimeout(pending);
+      pending = undefined;
       held++;
       button.classList.remove("held");
     });

@@ -12,6 +12,7 @@ export interface Snapshot {
   menu: { open: boolean; failed: boolean };
   /** Grows with every snapshot. */
   revision: number;
+  stage: Stage;
   screen: "" | Screen;
   twitch: TwitchSnapshot;
   jellyfin: SourceSnapshot<{ resume: Item[] | null; latest: Item[] | null }>;
@@ -55,6 +56,42 @@ export interface Snapshot {
     current: string;
     available: string;
   };
+}
+
+/** What is on the screen: this page, applications, or both. */
+export interface Stage {
+  /** "" is the page alone, "app" an application alone. The others are the page over an application. */
+  layer: "" | "app" | "home" | "switcher" | "card" | "menu";
+  /** The main one first, then the most recent. */
+  open: OpenApp[];
+  /** Of the application in a corner, or where one would go. */
+  place: Corner;
+  /** Done after ms unless cancelled. A new id is a new countdown. */
+  pending: { action: "open" | "close" | "play"; name: string; ms: number; id: number } | null;
+  /** Just put in a corner. */
+  undo: { name: string; id: number } | null;
+}
+
+export interface OpenApp {
+  id: string;
+  /** Its place on the home screen, that the player of Twitch shares with Twitch. */
+  app: string;
+  name: string;
+  icon: string;
+  hue: number;
+  mode: "main" | "corner" | "paused";
+  heard: boolean;
+}
+
+export type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
+
+/** Live picture that Windows draws above the page, in shares of the window. */
+export interface LivePicture {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "weather" | "city" | "assistant" | "phone";
@@ -122,7 +159,7 @@ export type VoiceCode = "" | "not_installed" | "no_microphone" | "microphone_blo
 
 /** What a spoken command asks for; mirrors voice.Intent. */
 export interface Intent {
-  kind: "" | "open" | "volume_up" | "volume_down" | "mute" | "home" | "back" | "weather" | "twitch_search" | "ask";
+  kind: "" | "open" | "volume_up" | "volume_down" | "mute" | "home" | "back" | "weather" | "twitch_search" | "corner" | "close" | "ask";
   app: string;
   text: string;
 }
@@ -209,6 +246,12 @@ export interface HomeView {
   clock: string;
   alerts: string[];
   weather?: Sky;
+  /** Something plays behind: the page lets it show. */
+  over: boolean;
+  /** Where the names go, away from the application in a corner. */
+  place: "" | "low" | "raised";
+  /** The corner of the clock is taken. */
+  aside: boolean;
 }
 
 /** The weather in a glance. */
@@ -309,11 +352,11 @@ export interface MenuView<Action = MenuAction> {
   message: string;
 }
 
-/** "settings" and "cancel" are handled by the page. */
-export type MenuAction = PowerAction | "settings" | "cancel";
+/** "settings", "phone" and "cancel" are handled by the page. */
+export type MenuAction = PowerAction | "settings" | "phone" | "cancel";
 
 /** What holding OK on an application offers. */
-export type TileAction = "move" | "hide";
+export type TileAction = "corner" | "close" | "move" | "hide";
 
 /** Mirrors the actions of Launcher.Power in cmd/tivilauncher. */
 export type PowerAction = "sleep" | "restart" | "shutdown" | "desktop";
@@ -334,4 +377,6 @@ export interface Card {
   more?: Hint;
   /** A glimpse of the content, if there is some and nothing more urgent. */
   preview?: { title: string; tiles: Tile[] };
+  /** Absent when the application is closed. */
+  open?: { state: "playing" | "paused" | "corner"; label: string };
 }

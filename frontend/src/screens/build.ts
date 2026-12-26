@@ -219,7 +219,7 @@ const shownAddresses = 5;
 
 /**
  * How to add a phone. OK disconnects them all, once confirmed, or changes to the
- * address of the focused network card.
+ * address of the focused network card. Back needs no reminder.
  */
 export function buildPhone(snapshot: Snapshot, confirming: boolean, t: Messages, card = ""): ScreenView {
   const { phone, settings } = snapshot;
@@ -237,9 +237,8 @@ export function buildPhone(snapshot: Snapshot, confirming: boolean, t: Messages,
   const list = items.length > 0 ? { title: text.addresses, items } : undefined;
   const view = { title: t.settings.phone, hue: 250, note: settings.unsaved ? t.settings.unsaved : "" };
   const change = other && { button: t.ok, label: text.use };
-  const back = change ?? { button: t.back, label: text.close };
-  if (phone.status === "failed") return { ...view, panel: { title: text.failedTitle, text: text.failedText, action: back, list } };
-  if (phone.status !== "ready") return { ...view, panel: { title: text.starting, text: text.startingText, busy: true, action: back, list } };
+  if (phone.status === "failed") return { ...view, panel: { title: text.failedTitle, text: text.failedText, action: change, list } };
+  if (phone.status !== "ready") return { ...view, panel: { title: text.starting, text: text.startingText, busy: true, action: change, list } };
   return {
     ...view,
     panel: {

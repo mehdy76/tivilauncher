@@ -15,6 +15,18 @@ body {
   user-select: none;
 }
 
+/* Something plays behind the page. At once: the window comes in front right after. */
+html.clear,
+html.clear body {
+  background: transparent;
+}
+
+/* The page cannot blur what is behind its window. */
+html.clear[data-theme="glass"] {
+  --panel: oklch(0.2 0.008 265 / 0.95);
+  --panel-filter: none;
+}
+
 /* The mouse was just used. */
 html.pointing,
 html.pointing body {

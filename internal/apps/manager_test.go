@@ -24,6 +24,11 @@ type fakeSystem struct {
 	killed    bool
 	released  bool
 	onFound   func()
+	obeys     bool // closes when asked to
+	lingers   bool // its process outlives its window
+	asked     int
+	adopted   int
+	placed    Place
 }
 
 func (f *fakeSystem) installed(config.App) bool { return !f.missing }
@@ -58,13 +63,30 @@ func (f *fakeSystem) find(config.App) window {
 }
 
 func (f *fakeSystem) focus(window) bool { f.focused++; return true }
-func (f *fakeSystem) exited() bool      { return f.exits }
-func (f *fakeSystem) kill()             { f.killed = true }
+func (f *fakeSystem) kill()             { f.killed = true; f.set(0) }
 func (f *fakeSystem) release()          { f.released = true }
 
+func (f *fakeSystem) exited() bool { return f.exits || (f.asked > 0 && f.obeys && !f.lingers) }
+
+func (f *fakeSystem) place(_ window, p Place) error { f.placed = p; return nil }
+
+func (f *fakeSystem) ask(config.App) {
+	f.asked++
+	if f.obeys {
+		time.AfterFunc(500*time.Millisecond, func() { f.set(0) })
+	}
+}
+
+func (f *fakeSystem) owner(config.App) process { f.adopted++; return f }
+
+// setup counts the calls to closed for the active application.
 func setup(sys *fakeSystem) (m *Manager, closed *int) {
 	closed = new(int)
-	m = newManager([]config.App{{ID: "a"}}, sys, slog.New(slog.DiscardHandler), func() {}, func() { *closed++ })
+	m = newManager([]config.App{{ID: "a"}}, sys, slog.New(slog.DiscardHandler), func() {}, func(id string, wasActive bool) {
+		if id == "a" && wasActive {
+			*closed++
+		}
+	})
 	return m, closed
 }
 
@@ -237,10 +259,9 @@ func TestClose(t *testing.T) {
 		both.Go(func() { m.Close("a") })
 		both.Go(func() { m.Close("a") })
 		both.Wait()
-		if !sys.killed || *closed != 0 {
-			t.Errorf("killed = %v, closed = %d", sys.killed, *closed)
+		if sys.asked != 1 || !sys.killed || *closed != 0 {
+			t.Errorf("asked = %d, killed = %v, closed = %d", sys.asked, sys.killed, *closed)
 		}
-		sys.set(0)
 		_ = m.Open("a") // at once
 		time.Sleep(2 * time.Second)
 		expect(t, m, StatusRunning, "")
@@ -280,4 +301,114 @@ func TestDisposable(t *testing.T) {
 			t.Errorf("killed = %v, closed = %d", sys.killed, *closed)
 		}
 	})
+}
+
+func TestCloseHowItGoes(t *testing.T) {
+	for name, c := range map[string]struct {
+		obeys, lingers, disposable bool
+		killed                     bool
+		takes                      time.Duration
+	}{
+		"obeys":      {true, false, false, false, 500 * time.Millisecond},
+		"refuses":    {false, false, false, true, closeTimeout},
+		"lingers":    {true, true, false, true, closeTimeout},
+		"disposable": {true, true, true, true, 500 * time.Millisecond},
+	} {
+		for _, adopted := range []bool{false, true} {
+			t.Run(name, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					sys := &fakeSystem{appearsIn: time.Second, obeys: c.obeys, lingers: c.lingers}
+					if adopted {
+						sys.win = 7
+					}
+					m, closed := setup(sys)
+					m.apps[0].Disposable = c.disposable
+					_ = m.Open("a")
+					time.Sleep(2 * time.Second)
+					if m.Active() != "a" {
+						t.Errorf("active = %q", m.Active())
+					}
+					start := time.Now()
+					m.Close("a")
+					if took := time.Since(start); took < c.takes || took > c.takes+closePoll {
+						t.Errorf("took %v", took)
+					}
+					expect(t, m, StatusIdle, "")
+					if sys.killed != c.killed || sys.released == c.killed || *closed != 1 || m.Active() != "" || (sys.adopted == 1) != adopted {
+						t.Errorf("closed = %d, active = %q, %+v", *closed, m.Active(), sys)
+					}
+				})
+			})
+		}
+	}
+}
+
+// An application that nobody opened from here.
+func TestCloseStranger(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sys := &fakeSystem{win: 7, obeys: true}
+		m, closed := setup(sys)
+		m.Close("a")
+		m.Close("unknown")
+		if sys.asked != 1 || sys.adopted != 1 || sys.killed || *closed != 0 {
+			t.Errorf("closed = %d, %+v", *closed, sys)
+		}
+	})
+}
+
+func TestCloseWhileStarting(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sys := &fakeSystem{}
+		m, closed := setup(sys)
+		_ = m.Open("a")
+		time.Sleep(time.Second)
+		m.Close("a")
+		expect(t, m, StatusIdle, "")
+		if !sys.killed || *closed != 0 {
+			t.Errorf("killed = %v, closed = %d", sys.killed, *closed)
+		}
+	})
+}
+
+// What closed calls must not wait for the application that has just closed.
+func TestCloseFromClosed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sys := &fakeSystem{appearsIn: time.Second, obeys: true}
+		var m *Manager
+		var ids []string
+		m = newManager([]config.App{{ID: "a"}}, sys, slog.New(slog.DiscardHandler), func() { m.States() }, func(id string, wasActive bool) {
+			ids = append(ids, id)
+			m.Close(id)
+			m.LeaveApp()
+			_ = m.Place(id, Full)
+			if wasActive {
+				t.Error("active although the user had left")
+			}
+		})
+		_ = m.Open("a")
+		time.Sleep(2 * time.Second)
+		if m.LeaveApp() != "a" || m.Active() != "" {
+			t.Error("still active")
+		}
+		m.Close("a")
+		synctest.Wait()
+		if len(ids) != 1 || ids[0] != "a" {
+			t.Errorf("closed: %v", ids)
+		}
+	})
+}
+
+func TestPlaceAndWindow(t *testing.T) {
+	sys := &fakeSystem{}
+	m, _ := setup(sys)
+	if err := m.Place("a", TopLeft); !errors.Is(err, ErrNoWindow) || m.Window("a") != 0 {
+		t.Errorf("without a window: %v", err)
+	}
+	sys.win = 7
+	if err := m.Place("a", TopLeft); err != nil || sys.placed != TopLeft || m.Window("a") != 7 || sys.focused != 0 {
+		t.Errorf("%v, %+v", err, sys)
+	}
+	if err := m.Place("x", Full); !errors.Is(err, ErrUnknown) || m.Window("x") != 0 || m.Exe("x") != "" {
+		t.Errorf("unknown application: %v", err)
+	}
 }

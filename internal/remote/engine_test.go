@@ -89,6 +89,9 @@ func TestEngineFixture(t *testing.T) {
 			}
 			wantDown := []Action{down(fb.button, key)}
 			wantUp := []Action{up(fb.button, key)}
+			if DefaultConfig().HoldKeys[fb.button] != 0 { // sent on release
+				wantDown, wantUp = nil, append(wantDown, wantUp...)
+			}
 			if got := send(fb.Press, 1000); !slices.Equal(got, wantDown) {
 				t.Fatalf("press: %+v", got)
 			}
@@ -112,6 +115,7 @@ func TestEngineFixture(t *testing.T) {
 
 func TestEngine(t *testing.T) {
 	okDown, okUp := down(ButtonOK, KeyEnter), up(ButtonOK, KeyEnter)
+	holdDown, holdUp := down(ButtonOK, KeyF20), up(ButtonOK, KeyF20)
 	upDown, upUp := down(ButtonUp, KeyUp), up(ButtonUp, KeyUp)
 	upRepeat := repeat(ButtonUp, KeyUp)
 
@@ -134,9 +138,110 @@ func TestEngine(t *testing.T) {
 			tick(400, repeat(ButtonVolumeDown, KeyVolumeDown)),
 		}},
 		{name: "no repeat for ok", steps: []step{
-			rep(0, 0, ButtonOK, okDown),
+			rep(0, 0, ButtonOK),
+			tick(500, holdDown),
 			tick(5000),
-			rep(5000, 5000, ButtonNone, okUp),
+			rep(5000, 5000, ButtonNone, holdUp),
+		}},
+		{name: "tap of ok", steps: []step{
+			rep(1000, 1000, ButtonOK),
+			tick(1499),
+			rep(1499, 1499, ButtonNone, okDown, okUp),
+			tick(3000),
+		}},
+		{name: "hold of ok", steps: []step{
+			rep(1000, 1000, ButtonOK),
+			tick(1499),
+			tick(1500, holdDown),
+			tick(1600),
+			rep(2000, 2000, ButtonNone, holdUp),
+			rep(2100, 2100, ButtonOK),
+			rep(2200, 2200, ButtonNone, okDown, okUp),
+		}},
+		{name: "release at the delay, before the tick", steps: []step{
+			rep(0, 0, ButtonOK),
+			rep(500, 500, ButtonNone, holdDown, holdUp),
+		}},
+		{name: "tap reported late", steps: []step{
+			rep(1000, 1000, ButtonOK),
+			rep(1800, 1499, ButtonNone, okDown, okUp),
+		}},
+		{name: "hold reported late", steps: []step{
+			rep(1000, 1000, ButtonOK),
+			rep(1800, 1600, ButtonNone, holdDown, holdUp),
+		}},
+		{name: "late release after the hold key", steps: []step{
+			rep(1000, 1000, ButtonOK),
+			tick(1500, holdDown),
+			rep(1800, 1100, ButtonNone, holdUp),
+		}},
+		{name: "both reports late", steps: []step{
+			rep(2000, 1000, ButtonOK),
+			tick(2029),
+			rep(2001, 1100, ButtonNone, okDown, okUp),
+		}},
+		{name: "press reported late, still held", steps: []step{
+			rep(2000, 1000, ButtonOK),
+			tick(2030, holdDown),
+			rep(2500, 2500, ButtonNone, holdUp),
+		}},
+		{name: "another button while ok is undecided", steps: []step{
+			rep(0, 0, ButtonOK),
+			rep(100, 100, ButtonUp, okDown, okUp, upDown),
+			rep(200, 200, ButtonNone, upUp),
+			tick(3000),
+		}},
+		{name: "another button reported late", steps: []step{
+			rep(0, 0, ButtonOK),
+			rep(900, 100, ButtonUp, okDown, okUp, upDown),
+		}},
+		{name: "another button after the hold key", steps: []step{
+			rep(0, 0, ButtonOK),
+			tick(500, holdDown),
+			rep(600, 600, ButtonUp, holdUp, upDown),
+		}},
+		{name: "duplicate press keeps the delay", steps: []step{
+			rep(0, 0, ButtonOK),
+			rep(300, 300, ButtonOK),
+			tick(500, holdDown),
+		}},
+		{name: "other handle does not end ok", steps: []step{
+			rep(0, 0, ButtonOK),
+			{op: opReport, now: 100, at: 100, handle: 0x0031, button: ButtonNone},
+			tick(500, holdDown),
+		}},
+		{name: "forced release after the hold key", stats: Stats{ForcedReleases: 1}, steps: []step{
+			rep(0, 0, ButtonOK),
+			tick(500, holdDown),
+			tick(15000, holdUp),
+			rep(16000, 16000, ButtonNone),
+		}},
+		{name: "forced release never taps", stats: Stats{ForcedReleases: 1}, steps: []step{
+			rep(0, 0, ButtonOK),
+			tick(15000),
+			rep(16000, 16000, ButtonNone),
+		}},
+		{name: "release all never taps", steps: []step{
+			rep(0, 0, ButtonOK),
+			releaseAll(),
+			tick(3000),
+			rep(3000, 3000, ButtonNone),
+		}},
+		{name: "release all after the hold key", steps: []step{
+			rep(0, 0, ButtonOK),
+			tick(500, holdDown),
+			releaseAll(holdUp),
+			releaseAll(),
+		}},
+		{name: "ghost during a hold", stats: Stats{GhostsSuppressed: 3}, steps: []step{
+			rep(1000, 1000, ButtonOK),
+			gd(1005, 1005, KeyRight),
+			gd(1300, 1300, KeyRight),
+			tick(1500, holdDown),
+			gd(1600, 1600, KeyRight),
+			gu(1700, 1700, KeyRight),
+			rep(1705, 1705, ButtonNone, holdUp),
+			tick(3000),
 		}},
 		{name: "late tick gives one repeat", steps: []step{
 			rep(0, 0, ButtonUp, upDown),
@@ -155,16 +260,17 @@ func TestEngine(t *testing.T) {
 		}},
 		{name: "press releases previous, duplicates and strays ignored", steps: []step{
 			rep(0, 0, ButtonNone),
-			rep(10, 10, ButtonOK, okDown),
+			rep(10, 10, ButtonOK),
 			rep(20, 20, ButtonOK),
-			rep(30, 30, ButtonUp, okUp, upDown),
+			rep(30, 30, ButtonUp, okDown, okUp, upDown),
 			rep(40, 40, ButtonNone, upUp),
 			rep(50, 50, ButtonNone),
 		}},
 		{name: "wrong handle ignored", steps: []step{
 			{op: opReport, now: 0, at: 0, handle: 0x0031, button: ButtonOK},
-			rep(1, 1, ButtonOK, okDown),
+			rep(1, 1, ButtonOK),
 			{op: opReport, now: 2, at: 2, handle: 0x0031, button: ButtonNone},
+			rep(3, 3, ButtonNone, okDown, okUp),
 		}},
 		{name: "lost release, late release", stats: Stats{ForcedReleases: 1}, steps: []step{
 			rep(0, 0, ButtonUp, upDown),
@@ -181,17 +287,17 @@ func TestEngine(t *testing.T) {
 		}},
 
 		{name: "ghost after trace", stats: Stats{GhostsSuppressed: 1}, steps: []step{
-			rep(1000, 1000, ButtonOK, okDown),
+			rep(1000, 1000, ButtonOK),
 			gd(1005, 1005, KeyRight),
 			gu(1090, 1090, KeyRight),
-			rep(1095, 1095, ButtonNone, okUp),
+			rep(1095, 1095, ButtonNone, okDown, okUp),
 			tick(3000),
 		}},
 		{name: "ghost before trace", stats: Stats{GhostsSuppressed: 1}, steps: []step{
 			gd(1000, 1000, KeyRight),
 			gu(1090, 1090, KeyRight),
-			rep(1200, 995, ButtonOK, okDown),
-			rep(1200, 1095, ButtonNone, okUp),
+			rep(1200, 995, ButtonOK),
+			rep(1200, 1095, ButtonNone, okDown, okUp),
 			tick(3000),
 		}},
 		{name: "ghost still down when trace arrives", stats: Stats{GhostsSuppressed: 2}, steps: []step{
@@ -202,47 +308,47 @@ func TestEngine(t *testing.T) {
 			tick(3000),
 		}},
 		{name: "short press reported before ghost", stats: Stats{GhostsSuppressed: 1}, steps: []step{
-			rep(1200, 1000, ButtonOK, okDown),
-			rep(1200, 1002, ButtonNone, okUp),
+			rep(1200, 1000, ButtonOK),
+			rep(1200, 1002, ButtonNone, okDown, okUp),
 			gd(1201, 1001, KeyRight),
 			gu(1202, 1080, KeyRight),
 			tick(3000),
 		}},
 		{name: "older press still in history", stats: Stats{GhostsSuppressed: 1}, steps: []step{
-			rep(1000, 1000, ButtonOK, okDown),
-			rep(1000, 1010, ButtonNone, okUp),
-			rep(1200, 1200, ButtonOK, okDown),
-			rep(1200, 1210, ButtonNone, okUp),
+			rep(1000, 1000, ButtonOK),
+			rep(1000, 1010, ButtonNone, okDown, okUp),
+			rep(1200, 1200, ButtonOK),
+			rep(1200, 1210, ButtonNone, okDown, okUp),
 			gd(1220, 1005, KeyRight),
 		}},
 		{name: "just inside before press", stats: Stats{GhostsSuppressed: 1}, steps: []step{
 			gd(920, 920, KeyRight),
-			rep(930, 1000, ButtonOK, okDown),
+			rep(930, 1000, ButtonOK),
 			gu(940, 940, KeyRight),
-			tick(3000),
+			tick(3000, holdDown),
 		}},
 		{name: "just outside before press", stats: Stats{KeysReplayed: 1}, steps: []step{
 			gd(919, 919, KeyRight),
-			rep(930, 1000, ButtonOK, okDown),
+			rep(930, 1000, ButtonOK),
 			gu(940, 940, KeyRight),
 			tick(1219, kdown(KeyRight), kup(KeyRight)),
 		}},
 		{name: "just inside after release", stats: Stats{GhostsSuppressed: 1}, steps: []step{
-			rep(1000, 1000, ButtonOK, okDown),
-			rep(1100, 1100, ButtonNone, okUp),
+			rep(1000, 1000, ButtonOK),
+			rep(1100, 1100, ButtonNone, okDown, okUp),
 			gd(1180, 1180, KeyRight),
 			gu(1190, 1190, KeyRight),
 			tick(3000),
 		}},
 		{name: "just outside after release", stats: Stats{KeysReplayed: 1}, steps: []step{
-			rep(1000, 1000, ButtonOK, okDown),
-			rep(1100, 1100, ButtonNone, okUp),
+			rep(1000, 1000, ButtonOK),
+			rep(1100, 1100, ButtonNone, okDown, okUp),
 			gd(1181, 1181, KeyRight),
 			gu(1190, 1190, KeyRight),
 			tick(1481, kdown(KeyRight), kup(KeyRight)),
 		}},
 		{name: "other button does not explain a ghost", stats: Stats{KeysReplayed: 1}, steps: []step{
-			rep(1000, 1000, ButtonOK, okDown),
+			rep(1000, 1000, ButtonOK),
 			gd(1000, 1000, KeyApps),
 			tick(1300, kdown(KeyApps)),
 		}},
@@ -254,7 +360,7 @@ func TestEngine(t *testing.T) {
 		}},
 		{name: "report too late", stats: Stats{KeysReplayed: 1}, steps: []step{
 			gd(1000, 1000, KeyRight),
-			rep(1300, 1000, ButtonOK, kdown(KeyRight), okDown),
+			rep(1300, 1000, ButtonOK, kdown(KeyRight)),
 			gu(1310, 1310, KeyRight, kup(KeyRight)),
 		}},
 		{name: "ghost handled after its deadline", stats: Stats{KeysReplayed: 1}, steps: []step{
@@ -289,7 +395,7 @@ func TestEngine(t *testing.T) {
 			gd(1000, 1000, KeyRight),
 			gu(1010, 1010, KeyRight),
 			gd(1200, 1200, KeyRight),
-			rep(1210, 1200, ButtonOK, okDown),
+			rep(1210, 1200, ButtonOK),
 			gu(1220, 1220, KeyRight),
 			tick(1300, kdown(KeyRight), kup(KeyRight)),
 		}},
@@ -333,9 +439,9 @@ func TestEngine(t *testing.T) {
 			releaseAll(),
 		}},
 		{name: "release all suppressed key", stats: Stats{GhostsSuppressed: 1}, steps: []step{
-			rep(0, 0, ButtonOK, okDown),
+			rep(0, 0, ButtonOK),
 			gd(1, 1, KeyRight),
-			releaseAll(okUp),
+			releaseAll(),
 			gu(2, 2, KeyRight, kup(KeyRight)),
 		}},
 	}
@@ -377,9 +483,44 @@ func TestNextDeadline(t *testing.T) {
 	e.HandleReport(Report{0x30, ButtonNone}, ms(600), ms(600))
 	check(-1)
 	e.HandleReport(Report{0x30, ButtonOK}, ms(1000), ms(1000))
+	check(1500)
+	e.Tick(ms(1500))
 	check(16000)
 	e.ReleaseAll()
 	check(-1)
+}
+
+// Without a delay, or without a hold key, a button is sent as it is pressed.
+func TestWithoutHold(t *testing.T) {
+	for name, change := range map[string]func(*Config){
+		"no delay": func(c *Config) { c.HoldDelay = 0 },
+		"no key":   func(c *Config) { c.HoldKeys = nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := DefaultConfig()
+			change(&cfg)
+			run(t, NewEngine(cfg), []step{
+				rep(0, 0, ButtonOK, down(ButtonOK, KeyEnter)),
+				tick(5000),
+				rep(5000, 5000, ButtonNone, up(ButtonOK, KeyEnter)),
+			})
+		})
+	}
+}
+
+// An unmapped button can still have a hold key.
+func TestHoldWithoutTapKey(t *testing.T) {
+	cfg := DefaultConfig()
+	delete(cfg.Mapping, ButtonOK)
+	e := NewEngine(cfg)
+	delete(cfg.HoldKeys, ButtonOK) // the engine must keep its own copy
+	run(t, e, []step{
+		rep(0, 0, ButtonOK),
+		rep(100, 100, ButtonNone),
+		rep(200, 200, ButtonOK),
+		tick(700, down(ButtonOK, KeyF20)),
+		rep(800, 800, ButtonNone, up(ButtonOK, KeyF20)),
+	})
 }
 
 func TestConfig(t *testing.T) {

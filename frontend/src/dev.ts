@@ -1,5 +1,6 @@
 import { arrange } from "./arrange";
 import type { Backend } from "./backend";
+import { simulatedStage, simulateStage } from "./multitask.dev";
 import type { Choice } from "./screens/assistant";
 import { simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
 import type { AppSnapshot, Condition, Intent, Item, Place, Snapshot, TwitchSnapshot, Video } from "./types";
@@ -13,6 +14,7 @@ import type { AppSnapshot, Condition, Intent, Item, Place, Snapshot, TwitchSnaps
 // ?screen=phone&phone=starting (or ready, failed)&paired
 // ?screen=settings&unsaved&update=ready (or current, checking, downloading, offline, failed, off, installing)
 // ?voice=listening (or transcribing, or a code), ?say=ask (or any kind of intent) answers the microphone button, F8
+// ?layer=home, switcher, card or app: see multitask.dev.ts
 // F10 stands for the Power button.
 const query = new URLSearchParams(location.search);
 
@@ -97,9 +99,10 @@ const weather: Snapshot["weather"] = {
 // ?assistant=ready, choices, or any code of a failure
 const assistantCode = query.get("assistant") ?? "";
 const choosing = assistantCode === "choices";
+const long = " Le reste se lit page par page, avec OK. Le Parlement y siège depuis 1927, dans une ville dessinée pour cela par un couple d’architectes de Chicago. Elle compte environ 450 000 habitants, un lac artificiel au centre et beaucoup de parcs. On y trouve aussi les musées nationaux, les ambassades et plusieurs universités.";
 const answer = choosing
   ? "J’ai trouvé plusieurs vidéos qui peuvent correspondre. Laquelle voulez-vous regarder ?"
-  : "Canberra. On pense souvent à Sydney ou à Melbourne, qui sont plus grandes.";
+  : "Canberra. On pense souvent à Sydney ou à Melbourne, qui sont plus grandes." + (query.get("answer") === "long" ? long : "");
 const exchange = {
   question: choosing ? "Mets quelque chose sur l’Islande" : "Quelle est la capitale de l’Australie ?",
   answer: choosing || assistantCode === "ready" ? answer : "",
@@ -142,6 +145,7 @@ const state: Snapshot = {
   bridge: !query.has("alerts"),
   configError: query.has("alerts"),
   revision: 0,
+  stage: simulatedStage(query),
   screen: (query.get("screen") ?? "") as Snapshot["screen"],
   jellyfin: {
     status: (/\d/.test(library) ? "ready" : library) as Snapshot["jellyfin"]["status"],
@@ -191,6 +195,11 @@ let notify: (snapshot: Snapshot) => void = () => {};
 let askVoice = (): void => {};
 let finish = (): void => {};
 
+const stage = simulateStage(state, () => notify(structuredClone(state)), (id) => {
+  state.stage.layer = "";
+  void simulated.open(id);
+});
+
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 function setVoice(voice: Partial<Snapshot["voice"]>): void {
@@ -220,6 +229,8 @@ addEventListener("keydown", ({ key }) => key === "F8" && void simulated.voiceBut
 
 function setMenu(open: boolean, failed = false): void {
   state.menu = { open, failed };
+  if (open && state.stage.layer !== "") state.stage.layer = "menu";
+  if (!open && state.stage.layer === "menu") state.stage.layer = "app";
   notify(structuredClone(state));
 }
 
@@ -229,6 +240,7 @@ function set(id: string, status: AppSnapshot["status"]): void {
 }
 
 export const simulated: Backend = {
+  ...stage,
   snapshot: async () => structuredClone(state),
   twitch: {
     ...simulatedTwitch,
@@ -251,6 +263,9 @@ export const simulated: Backend = {
   playVideo: async () => simulated.open("youtube"),
   show: async (screen) => {
     state.screen = screen;
+    const floats = ["settings", "apps", "phone"].includes(screen) && state.stage.layer !== "";
+    state.stage.layer = floats ? "menu" : "";
+    if (floats) return void ((state.menu = { open: false, failed: false }), notify(structuredClone(state)));
     setMenu(false);
   },
   setOption: async (name, value) => {
@@ -316,9 +331,14 @@ export const simulated: Backend = {
   command: () => {
     const kind = (query.get("say") ?? "ask") as Intent["kind"];
     const text = kind === "twitch_search" ? "ZeratoR" : "Quelle est la capitale de l’Australie ?";
-    return hear<Intent>({ kind, app: "youtube", text }, { kind: "", app: "", text: "" });
+    return hear<Intent>({ kind, app: query.get("app") ?? "youtube", text }, { kind: "", app: "", text: "" });
   },
-  voiceButton: async () => (state.voice.status === "listening" ? finish() : askVoice()),
+  voiceButton: async () => {
+    if (state.voice.status === "listening") return finish();
+    if (state.stage.layer === "app") state.stage.layer = "card";
+    notify(structuredClone(state));
+    askVoice();
+  },
   closeVoice: async () => {
     giveUp();
     setVoice({ code: "" });
@@ -358,6 +378,7 @@ export const simulated: Backend = {
   onPing: () => {},
   closeScreen: async () => {
     state.screen = "";
+    if (state.stage.layer === "menu") state.stage.layer = "app";
     notify(structuredClone(state));
   },
   open: async (id) => {
@@ -366,7 +387,7 @@ export const simulated: Backend = {
       return notify(structuredClone(state));
     }
     set(id, "starting");
-    setTimeout(() => state.apps.some((a) => a.id === id && a.status === "starting") && set(id, "running"), 2500);
+    setTimeout(() => state.apps.some((a) => a.id === id && a.status === "starting") && (set(id, "running"), void stage.switchTo(id)), 2500);
   },
   cancel: async () => state.apps.filter((a) => a.status === "starting").forEach((a) => set(a.id, "idle")),
   toggleMenu: async () => setMenu(!state.menu.open),

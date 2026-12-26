@@ -5,17 +5,25 @@
   import AlertIcon from "../AlertIcon.svelte";
   import type { ScreenView } from "../types";
 
-  let { view, open, clock, children }: { view: ScreenView; open: boolean; clock: string; children?: Snippet } = $props();
+  /** With floating, a panel in the middle, over what was there. */
+  let {
+    view,
+    open,
+    clock,
+    floating = false,
+    children,
+  }: { view: ScreenView; open: boolean; clock: string; floating?: boolean; children?: Snippet } = $props();
 
   const qr = $derived(view.panel?.code ? renderSVG(view.panel.code.url, { border: 2 }) : "");
 </script>
 
 
-<main class={{ open }} style:--hue={view.hue} aria-hidden={!open}>
+{#if floating}<div class={["scrim", { open }]} data-key="Escape"></div>{/if}
+<main class={{ open, floating }} style:--hue={view.hue} aria-hidden={!open}>
   <header>
     <h1>{view.title}</h1>
     {#if view.note}<p class="note" role="status"><AlertIcon />{view.note}</p>{/if}
-    <time>{clock}</time>
+    {#if !floating}<time>{clock}</time>{/if}
   </header>
 
   {#if view.panel}
@@ -28,7 +36,9 @@
           <p class="code">{view.panel.code.value}</p>
         {/if}
         {#if view.panel.busy}<div class="progress"><span></span></div>{/if}
-        {#if view.panel.action}<ActionHint action={view.panel.action} />{/if}
+        {#if view.panel.action}
+          {#if floating}<span class="button" data-key="Enter">{view.panel.action.label}</span>{:else}<ActionHint action={view.panel.action} />{/if}
+        {/if}
       </div>
       <!-- Generated here from the address, not received from anywhere. -->
       <div class="side">
@@ -75,6 +85,75 @@
     transform: none;
     visibility: visible;
     transition: transform var(--move);
+  }
+
+  .scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 120;
+    background: black;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .scrim.open {
+    opacity: 0.5;
+    pointer-events: auto;
+  }
+
+  main.floating {
+    inset: calc(90 * var(--u)) calc(210 * var(--u));
+    border-radius: calc(48 * var(--u));
+    background: var(--panel);
+    backdrop-filter: var(--panel-filter);
+    box-shadow: 0 0 0 calc(3 * var(--u)) oklch(1 0 0 / 0.16), 0 calc(20 * var(--u)) calc(80 * var(--u)) oklch(0 0 0 / 0.7);
+    overflow: hidden;
+    opacity: 0;
+    transform: scale(0.94);
+    transition:
+      transform var(--move),
+      opacity var(--move),
+      visibility 0s 240ms;
+  }
+
+  main.floating.open {
+    opacity: 1;
+    transform: none;
+    transition:
+      transform var(--move),
+      opacity var(--move);
+  }
+
+  .floating header {
+    inset: calc(48 * var(--u)) calc(72 * var(--u)) auto;
+  }
+
+  .floating .panel {
+    inset: calc(140 * var(--u)) calc(72 * var(--u)) calc(48 * var(--u));
+    gap: calc(56 * var(--u));
+  }
+
+  .floating .panel h2 {
+    font-size: calc(60 * var(--u));
+  }
+
+  .floating .panel p {
+    font-size: calc(32 * var(--u));
+  }
+
+  .floating .panel .code {
+    font-size: calc(88 * var(--u));
+  }
+
+  .button {
+    padding: calc(20 * var(--u)) calc(40 * var(--u));
+    border-radius: calc(999 * var(--u));
+    background: var(--key);
+    color: var(--key-ink);
+    font-size: calc(34 * var(--u));
+    font-weight: 700;
+    line-height: 1.2;
   }
 
   header {

@@ -36,6 +36,25 @@ func PausePlaying(ctx context.Context) (int, error) {
 	return run(ctx, pausePlaying)
 }
 
+// Pause does the same for the program exe only. It returns 0 without an error
+// when the program plays nothing.
+func Pause(ctx context.Context, exe string) (int, error) {
+	return run(ctx, func(caller, settle context.Context) (int, error) {
+		return request(caller, settle, pause, belongsTo(exe))
+	})
+}
+
+// Resume starts again what the program exe has paused.
+func Resume(ctx context.Context, exe string) (int, error) {
+	return run(ctx, func(caller, settle context.Context) (int, error) {
+		return request(caller, settle, resume, belongsTo(exe))
+	})
+}
+
+func belongsTo(exe string) func(appID string) bool {
+	return func(appID string) bool { return matches(appID, exe) }
+}
+
 // run executes work on a COM thread and returns as soon as ctx ends, even if a
 // COM call is stuck: the worker owns every reference and releases them itself.
 func run(ctx context.Context, work func(caller, settle context.Context) (int, error)) (int, error) {
@@ -91,7 +110,25 @@ func inApartment(f func() error) error {
 	return f()
 }
 
+// order is something to ask to the sessions that have a given status.
+type order struct {
+	verb   string // for messages
+	method string
+	slot   int
+	status int32
+}
+
+var (
+	pause  = order{"pause", "TryPauseAsync", slotSessionTryPause, statusPlaying}
+	resume = order{"resume", "TryPlayAsync", slotSessionTryPlay, statusPaused}
+)
+
 func pausePlaying(caller, settle context.Context) (int, error) {
+	return request(caller, settle, pause, func(string) bool { return true })
+}
+
+// request gives an order to the sessions of the wanted applications.
+func request(caller, settle context.Context, what order, wanted func(appID string) bool) (int, error) {
 	type request struct {
 		appID     string
 		operation *object
@@ -104,40 +141,47 @@ func pausePlaying(caller, settle context.Context) (int, error) {
 	}()
 
 	// Ask every session before waiting for any, so a slow one delays nobody.
-	err := eachPlaying(settle, func(session *object) error {
+	err := eachSession(settle, what.status, func(session *object) error {
 		if err := caller.Err(); err != nil {
 			return err
 		}
 		appID, err := session.getString("get_SourceAppUserModelId", slotSessionAppID)
 		if err != nil {
-			appID = "unknown application" // only used in messages
+			appID = "unknown application"
 		}
-		operation, err := session.getObject("TryPauseAsync", slotSessionTryPause)
+		if !wanted(appID) {
+			return nil
+		}
+		operation, err := session.getObject(what.method, what.slot)
 		if err != nil {
-			return fmt.Errorf("pause %s: %w", appID, err)
+			return fmt.Errorf("%s %s: %w", what.verb, appID, err)
 		}
 		requests = append(requests, request{appID, operation})
 		return nil
 	})
 
 	errs := []error{err}
-	paused := 0
+	done := 0
 	for _, r := range requests {
 		var accepted bool
-		if err := await(settle, "TryPauseAsync", r.operation, unsafe.Pointer(&accepted)); err != nil {
-			errs = append(errs, fmt.Errorf("pause %s: %w", r.appID, err))
+		if err := await(settle, what.method, r.operation, unsafe.Pointer(&accepted)); err != nil {
+			errs = append(errs, fmt.Errorf("%s %s: %w", what.verb, r.appID, err))
 		} else if !accepted {
-			errs = append(errs, fmt.Errorf("pause %s: the application refused", r.appID))
+			errs = append(errs, fmt.Errorf("%s %s: the application refused", what.verb, r.appID))
 		} else {
-			paused++
+			done++
 		}
 	}
-	return paused, errors.Join(errs...)
+	return done, errors.Join(errs...)
 }
 
-// eachPlaying calls f for each session that is playing. The session is only
-// valid during the call. Errors are collected and do not stop the walk.
 func eachPlaying(ctx context.Context, f func(session *object) error) error {
+	return eachSession(ctx, statusPlaying, f)
+}
+
+// eachSession calls f for each session that has the given status. The session is
+// only valid during the call. Errors are collected and do not stop the walk.
+func eachSession(ctx context.Context, status int32, f func(session *object) error) error {
 	statics, err := activationFactory(managerClass, &iidManagerStatics)
 	if err != nil {
 		return err
@@ -167,12 +211,12 @@ func eachPlaying(ctx context.Context, f func(session *object) error) error {
 	}
 	var errs []error
 	for i := range size {
-		errs = append(errs, visitPlaying(sessions, i, f))
+		errs = append(errs, visit(sessions, i, status, f))
 	}
 	return errors.Join(errs...)
 }
 
-func visitPlaying(sessions *object, index uint32, f func(session *object) error) error {
+func visit(sessions *object, index uint32, wanted int32, f func(session *object) error) error {
 	session, err := sessions.at(index)
 	if err != nil {
 		return err
@@ -187,7 +231,7 @@ func visitPlaying(sessions *object, index uint32, f func(session *object) error)
 	if err := info.get("get_PlaybackStatus", slotPlaybackInfoStatus, unsafe.Pointer(&status)); err != nil {
 		return err
 	}
-	if status != statusPlaying {
+	if status != wanted {
 		return nil
 	}
 	return f(session)

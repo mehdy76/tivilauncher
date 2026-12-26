@@ -1,6 +1,6 @@
 import { Call, Events } from "@wailsio/runtime";
 import type { TwitchApi } from "./screens/twitch/api";
-import type { Facts, Intent, Place, PowerAction, Screen, Shelf, Snapshot, Video } from "./types";
+import type { Corner, Facts, Intent, LivePicture, Place, PowerAction, Screen, Shelf, Snapshot, Video } from "./types";
 
 export interface Backend {
   snapshot(): Promise<Snapshot>;
@@ -61,6 +61,30 @@ export interface Backend {
   /** What the Power button does, for those who have none. */
   toggleMenu(): Promise<void>;
   power(action: PowerAction): Promise<void>;
+  /** Like the Home button. */
+  goHome(): Promise<void>;
+  /** From the home screen, the list or the card, back to the application. */
+  returnToApp(): Promise<void>;
+  /** Fills the screen. The one in a corner takes the place of the main one, and gives its own. */
+  switchTo(id: string): Promise<void>;
+  /** The one in a corner fills the screen, and leaves the corner empty. */
+  fillScreen(id: string): Promise<void>;
+  putInCorner(id: string): Promise<void>;
+  moveCorner(place: Corner): Promise<void>;
+  closeApp(id: string): Promise<void>;
+  /** Shows live pictures of applications, or none. */
+  preview(pictures: LivePicture[]): Promise<void>;
+  /** The page needs this side: the application in a corner, drawn above it, leaves it meanwhile. */
+  makeRoom(side: "" | "right" | "bottom"): Promise<void>;
+  /** Does it in 3 seconds, for the user to change their mind. */
+  soon(action: "open" | "close", id: string): Promise<void>;
+  cancelPending(): Promise<void>;
+  /** Takes back the last corner. */
+  undo(): Promise<void>;
+  /** This layer is painted: the window can come in front. */
+  layerReady(layer: string): Promise<void>;
+  /** OK was held on the remote. */
+  onHold(listener: () => void): void;
   /** Calls listener whenever the home screen is shown again. */
   onHome(listener: () => unknown): void;
   onChange(listener: (snapshot: Snapshot) => void): void;
@@ -113,6 +137,20 @@ const wails: Backend = {
   onVoice: (listener) => void Events.On("voice", listener),
   onPad: (listener) => void Events.On("pad", (event) => listener(event.data)),
   onPing: (listener) => void Events.On("ping", listener),
+  goHome: () => Call.ByName("main.Launcher.GoHome"),
+  returnToApp: () => Call.ByName("main.Launcher.ReturnToApp"),
+  switchTo: (id) => Call.ByName("main.Launcher.SwitchTo", id),
+  fillScreen: (id) => Call.ByName("main.Launcher.FillScreen", id),
+  putInCorner: (id) => Call.ByName("main.Launcher.PutInCorner", id),
+  moveCorner: (place) => Call.ByName("main.Launcher.MoveCorner", place),
+  closeApp: (id) => Call.ByName("main.Launcher.CloseApp", id),
+  preview: (pictures) => Call.ByName("main.Launcher.Preview", pictures),
+  makeRoom: (side) => Call.ByName("main.Launcher.MakeRoom", side),
+  soon: (action, id) => Call.ByName("main.Launcher.Soon", action, id),
+  cancelPending: () => Call.ByName("main.Launcher.CancelPending"),
+  undo: () => Call.ByName("main.Launcher.Undo"),
+  layerReady: (layer) => Call.ByName("main.Launcher.LayerReady", layer),
+  onHold: (listener) => void Events.On("hold", listener),
   onHome: (listener) => void Events.On("home", listener),
   onChange: (listener) => void Events.On("snapshot", (event) => listener(event.data as Snapshot)),
 };

@@ -200,8 +200,9 @@ func DefaultLauncher() Launcher {
 		Apps: []App{
 			{
 				ID: "youtube", Name: "YouTube", Icon: "youtube", Hue: 25,
-				Exe:  `%LOCALAPPDATA%\Programs\VacuumTube\VacuumTube.exe`,
-				Args: []string{"--fullscreen"}, Source: SourceYouTube,
+				Exe: `%LOCALAPPDATA%\Programs\VacuumTube\VacuumTube.exe`,
+				// The second one keeps the video drawn while something covers it.
+				Args: []string{"--fullscreen", "--disable-features=CalculateNativeWinOcclusion"}, Source: SourceYouTube,
 			},
 			{
 				ID: "jellyfin", Name: "Jellyfin", Icon: "jellyfin", Hue: 295,

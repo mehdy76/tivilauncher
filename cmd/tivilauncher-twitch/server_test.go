@@ -8,9 +8,9 @@ import (
 )
 
 func TestServer(t *testing.T) {
-	closed := 0
+	closed, clicks := 0, 0
 	dist := fstest.MapFS{"player.html": {Data: []byte("page")}}
-	s := &server{host: "localhost:1", token: "secret", close: func() { closed++ }, files: http.FileServerFS(dist)}
+	s := &server{host: "localhost:1", token: "secret", close: func() { closed++ }, click: func(x, y float64) { clicks++ }, files: http.FileServerFS(dist)}
 	for _, test := range []struct {
 		method, host, path, token string
 		status, closed            int
@@ -21,6 +21,10 @@ func TestServer(t *testing.T) {
 		{"POST", "localhost:1", "/close", "wrong", 403, 0},
 		{"GET", "localhost:1", "/close", "secret", 403, 0},
 		{"POST", "evil.example", "/close", "secret", 403, 0},
+		{"POST", "localhost:1", "/click?x=0.5&y=0.5", "wrong", 403, 0},
+		{"POST", "localhost:1", "/click?x=0.5&y=NaN", "secret", 400, 0},
+		{"POST", "localhost:1", "/click?x=2&y=0.5", "secret", 400, 0},
+		{"POST", "localhost:1", "/click?x=0.5&y=0.5", "secret", 204, 0},
 		{"POST", "localhost:1", "/close", "secret", 204, 1},
 	} {
 		r := httptest.NewRequest(test.method, "http://"+test.host+test.path, nil)
@@ -33,6 +37,9 @@ func TestServer(t *testing.T) {
 		if test.status == 200 && w.Header().Get("Content-Security-Policy") != policy {
 			t.Error("no content policy")
 		}
+	}
+	if clicks != 1 {
+		t.Errorf("%d clicks", clicks)
 	}
 }
 

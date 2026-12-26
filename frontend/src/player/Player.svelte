@@ -14,9 +14,23 @@
     chat,
     t,
     close,
-  }: { channel: string; video: string; clip: string; chat: boolean; t: Messages; close: () => void } = $props();
+    click,
+  }: {
+    channel: string;
+    video: string;
+    clip: string;
+    chat: boolean;
+    t: Messages;
+    close: () => void;
+    /** Clicks at a place of the window, from 0 to 1. */
+    click: (x: number, y: number) => void;
+  } = $props();
 
   const startTimeout = 20_000;
+  // With an advertisement to show first, Twitch often waits for a click on its play
+  // button. It ignores play(), and says that it is not paused.
+  const waitCheck = 1_000;
+  const maxClicks = 3;
   const seekStep = 30; // seconds
   const seekRest = 700; // longer than a keyboard waits before repeating a key
   const words = $derived(wordsFor(t.locale));
@@ -24,7 +38,10 @@
   let status = $state<"opening" | "loading" | "playing" | "paused" | "ended" | "blocked">("opening");
   // Only the first value matters: the remote changes it afterwards.
   // svelte-ignore state_referenced_locally
-  let withChat = $state(chat && !video && !clip);
+  let wantsChat = $state(chat && !video && !clip);
+  let width = $state(innerWidth);
+  // The launcher may make the window a small picture.
+  const withChat = $derived(wantsChat && width > screen.width / 2);
   let player: TwitchPlayer | undefined;
   // Of a video, in seconds.
   let position = $state(0);
@@ -54,6 +71,7 @@
       : setTimeout(() => {
           if (status === "opening" || status === "loading") status = "blocked";
         }, startTimeout);
+    const waitTimer = setInterval(checkWaiting, waitCheck);
     if (!clip) void start();
     // Were a frame from Twitch to take the focus, the remote would stop working.
     const refocus = () => setTimeout(() => window.focus());
@@ -61,14 +79,29 @@
     return () => {
       stopPads();
       clearTimeout(timer);
+      clearInterval(waitTimer);
       clearTimeout(seekTimer);
       window.removeEventListener("blur", refocus);
     };
   });
 
+  /** The window may show seconds after its page has loaded. */
+  function visible(): Promise<void> {
+    return new Promise((resolve) => {
+      const check = () => {
+        if (document.visibilityState !== "visible") return;
+        document.removeEventListener("visibilitychange", check);
+        resolve();
+      };
+      document.addEventListener("visibilitychange", check);
+      check();
+    });
+  }
+
   async function start(): Promise<void> {
     try {
       const sdk = await loadSdk();
+      await visible(); // Twitch never starts a video in a hidden page
       status = "loading";
       player = new sdk.Player("player", {
         ...(video ? { video: `v${video}` } : { channel }),
@@ -91,6 +124,21 @@
     } catch {
       status = "blocked";
     }
+  }
+
+  let waited = 0;
+  let clicks = 0;
+
+  function checkWaiting(): void {
+    const waiting = status === "loading" && player?.getPlayerState().playback === "Ready";
+    waited = waiting ? waited + 1 : 0;
+    // Not at the first sight: it may be about to start.
+    if (waited < 2 || clicks >= maxClicks) return;
+    const place = document.getElementById("player")?.getBoundingClientRect();
+    if (!place) return;
+    waited = 0;
+    clicks++;
+    click((place.left + place.width / 2) / innerWidth, (place.top + place.height / 2) / innerHeight);
   }
 
   function readTimes(): void {
@@ -136,7 +184,7 @@
     if (key === "Escape" || key === "Backspace") close();
     else if (clip) return false;
     else if (seekKey) step(key === "ArrowLeft" ? -seekStep : seekStep);
-    else if (key === "ArrowRight") withChat = !withChat;
+    else if (key === "ArrowRight") wantsChat = !wantsChat;
     else if (key === "Enter" || key === " ") toggle();
     else return false;
     return true;
@@ -158,7 +206,7 @@
   };
 </script>
 
-<svelte:window {onkeydown} {oncontextmenu} onclick={() => !clip && toggle()} />
+<svelte:window bind:innerWidth={width} {onkeydown} {oncontextmenu} onclick={() => !clip && toggle()} />
 
 <!-- Once it plays, the mouse goes through the player to the window: nothing has to
      cover it. Before that, Twitch may ask for a click of its own. -->

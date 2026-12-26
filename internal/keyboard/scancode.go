@@ -20,6 +20,7 @@ var physicalKeys = map[remote.Key]physicalKey{
 	remote.KeyRight:          {0x4D, true},
 	remote.KeyDown:           {0x50, true},
 	remote.KeyApps:           {0x5D, true},
+	remote.KeyF20:            {0x6B, false},
 	remote.KeyF21:            {0x6C, false},
 	remote.KeyF22:            {0x6D, false},
 	remote.KeyF23:            {0x6E, false},

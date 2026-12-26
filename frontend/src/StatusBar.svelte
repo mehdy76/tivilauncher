@@ -6,7 +6,7 @@
   let { view }: { view: HomeView } = $props();
 </script>
 
-<div class="bar">
+<div class={["bar", { aside: view.aside }]}>
   <ul role="status">
     {#each view.alerts as alert (alert)}
       <li>
@@ -30,6 +30,11 @@
     display: flex;
     align-items: flex-start;
     gap: calc(56 * var(--u));
+  }
+
+  /* Next to the application in the corner. */
+  .aside {
+    right: calc(776 * var(--u));
   }
 
   ul {

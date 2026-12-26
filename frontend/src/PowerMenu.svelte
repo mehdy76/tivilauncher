@@ -1,32 +1,34 @@
 <script lang="ts">
   import AlertIcon from "./AlertIcon.svelte";
-  import type { MenuAction, MenuView, TileAction } from "./types";
+  import type { MenuAction, MenuView } from "./types";
 
-  let { menu, open }: { menu: MenuView<MenuAction | TileAction>; open: boolean } = $props();
+  /** With asks, the menu is a question and its answers. */
+  let { menu, asks, open }: { menu: MenuView; asks: boolean; open: boolean } = $props();
 
   // Stroked on a 24 x 24 grid.
-  const icons: Record<MenuAction | TileAction, string> = {
+  const icons: Record<Exclude<MenuAction, "cancel">, string> = {
     sleep: "M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5Z",
     restart: "M20 12a8 8 0 1 1-2.6-5.9 M20.5 3v4.5H16",
     shutdown: "M12 3v8.5 M7 6a8 8 0 1 0 10 0",
     settings: "M4 7h9 M19 7h1 M4 17h1 M11 17h9 M16 4.5v5 M8 14.5v5",
-    move: "M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4",
-    hide: "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z M4 20 20 4",
-    cancel: "M6 6l12 12 M18 6L6 18",
+    phone: "M7 2.5h10v19H7Z M11 18.5h2",
     desktop: "M3 4.5h18v12H3Z M8.5 20.5h7 M12 16.5v4",
   };
 </script>
 
 <div class={["scrim", { open }]} data-key="Escape"></div>
-<div class={["door", { open }]} role="menu" aria-label={menu.title} aria-hidden={!open} data-hover>
-  <h2>{menu.title}</h2>
-  {#if menu.text}<p class="text">{menu.text}</p>{/if}
-  <ul>
+<div class={["panel", { open }]} role="menu" aria-label={menu.title} aria-hidden={!open} data-hover>
+  {#if asks}
+    <h2>{menu.title}</h2>
+    <p class="text">{menu.text}</p>
+  {/if}
+  <ul class={{ asks }}>
     {#each menu.items as item, i (item.action)}
       <li role="menuitem" class={{ focused: i === menu.focused }} aria-current={i === menu.focused} data-i={i}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[item.action]} /></svg>
+        {#if !asks && item.action !== "cancel"}
+          <span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[item.action]} /></svg></span>
+        {/if}
         <span>{item.label}</span>
-        <kbd>{menu.button}</kbd>
       </li>
     {/each}
   </ul>
@@ -35,14 +37,14 @@
 
 <style>
   .scrim,
-  .door {
+  .panel {
     position: absolute;
-    inset: 0;
     z-index: 150;
     --move: 220ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .scrim {
+    inset: 0;
     background: black;
     opacity: 0;
     pointer-events: none;
@@ -50,72 +52,86 @@
   }
 
   .scrim.open {
-    opacity: 0.6;
+    opacity: 0.5;
     pointer-events: auto;
   }
 
-  /* Slides in like the doors of the home screen. */
-  .door {
-    left: auto;
-    width: calc(884 * var(--u));
-    padding: calc(150 * var(--u)) calc(96 * var(--u)) 0 calc(64 * var(--u));
+  .panel {
+    top: 50%;
+    left: 50%;
+    width: calc(1060 * var(--u));
+    padding: calc(56 * var(--u));
     box-sizing: border-box;
+    border-radius: calc(48 * var(--u));
     background: var(--panel);
     backdrop-filter: var(--panel-filter);
-    transform: translateX(105%);
+    box-shadow: 0 0 0 calc(3 * var(--u)) oklch(1 0 0 / 0.16), 0 calc(20 * var(--u)) calc(80 * var(--u)) oklch(0 0 0 / 0.7);
+    color: var(--ink);
+    text-align: center;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.94);
     visibility: hidden;
     transition:
       transform var(--move),
+      opacity var(--move),
       visibility 0s 220ms;
   }
 
-  .door.open {
-    transform: none;
+  .panel.open {
+    opacity: 1;
+    transform: translate(-50%, -50%);
     visibility: visible;
-    transition: transform var(--move);
-  }
-
-  h2 {
-    margin: 0 0 calc(48 * var(--u)) calc(36 * var(--u));
-    font-size: calc(64 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    line-height: 1;
+    transition:
+      transform var(--move),
+      opacity var(--move);
   }
 
   ul {
     display: grid;
-    gap: calc(12 * var(--u));
+    grid-template-columns: repeat(3, 1fr);
+    gap: calc(40 * var(--u)) calc(16 * var(--u));
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   li {
-    display: flex;
-    align-items: center;
-    gap: calc(28 * var(--u));
-    height: calc(112 * var(--u));
-    padding: 0 calc(36 * var(--u));
-    border-radius: calc(20 * var(--u));
+    display: grid;
+    justify-items: center;
+    gap: calc(18 * var(--u));
     color: var(--ink-soft);
-    font-size: calc(40 * var(--u));
+    font-size: calc(36 * var(--u));
     font-weight: 550;
+    line-height: 1.2;
     white-space: nowrap;
   }
 
+  .disc {
+    display: grid;
+    place-items: center;
+    width: calc(160 * var(--u));
+    height: calc(160 * var(--u));
+    border-radius: 50%;
+    background: oklch(1 0 0 / 0.1);
+    color: var(--ink);
+    transition: transform var(--move);
+  }
+
   li.focused {
-    background: var(--key);
-    color: var(--key-ink);
-    box-shadow: var(--focus-shadow);
-    transform: scale(var(--row-scale));
+    color: var(--ink);
     font-weight: 700;
   }
 
+  .focused .disc {
+    background: var(--key);
+    color: var(--key-ink);
+    box-shadow: var(--focus-shadow);
+    transform: scale(1.1);
+  }
+
   svg {
-    flex: none;
-    width: calc(48 * var(--u));
-    height: calc(48 * var(--u));
+    width: calc(68 * var(--u));
+    height: calc(68 * var(--u));
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -123,37 +139,49 @@
     stroke-linejoin: round;
   }
 
-  kbd {
-    margin-left: auto;
-    padding: calc(9 * var(--u)) calc(22 * var(--u));
-    border-radius: calc(999 * var(--u));
-    background: var(--key-ink);
-    color: var(--key);
-    font: inherit;
-    font-size: calc(30 * var(--u));
-    line-height: 1.2;
-    visibility: hidden;
-  }
-
-  .open .focused kbd {
-    visibility: visible;
+  h2 {
+    margin: 0;
+    font-size: calc(56 * var(--u));
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
 
   .text {
-    margin: calc(-20 * var(--u)) calc(36 * var(--u)) calc(48 * var(--u));
+    margin: calc(16 * var(--u)) 0 calc(44 * var(--u));
     color: var(--ink-soft);
-    font-size: calc(32 * var(--u));
+    font-size: calc(34 * var(--u));
     line-height: 1.35;
+  }
+
+  .asks {
+    grid-template-columns: 1fr 1fr;
+    gap: calc(24 * var(--u));
+  }
+
+  .asks li {
+    padding: calc(30 * var(--u)) 0;
+    border-radius: calc(999 * var(--u));
+    background: oklch(1 0 0 / 0.1);
+    font-size: calc(40 * var(--u));
+  }
+
+  .asks .focused {
+    background: var(--key);
+    color: var(--key-ink);
+    box-shadow: var(--focus-shadow);
   }
 
   .alert {
     display: flex;
     align-items: flex-start;
+    justify-content: center;
     gap: calc(16 * var(--u));
-    margin: calc(40 * var(--u)) calc(36 * var(--u)) 0;
+    margin: calc(36 * var(--u)) 0 0;
     color: var(--alert);
     font-size: calc(32 * var(--u));
     line-height: 1.35;
+    text-align: left;
   }
 
   .alert :global(svg) {

@@ -1,0 +1,44 @@
+package media
+
+import (
+	"path/filepath"
+	"strings"
+	"unicode"
+)
+
+const (
+	twitchPlayer = "tivilauncher-twitch"
+	webView      = "msedgewebview2"
+)
+
+// matches reports whether a media session belongs to the program exe. Windows
+// identifies the application by the name of its program, or by a name that it
+// chose, such as rocks.shy.VacuumTube.
+func matches(appID, exe string) bool {
+	name := filepath.Base(exe)
+	name = strings.ToLower(strings.TrimSuffix(name, filepath.Ext(name)))
+	appID = strings.ToLower(appID)
+	// Edge plays for our own player, and does not tell for whom.
+	return hasWord(appID, name) || (name == twitchPlayer && hasWord(appID, webView))
+}
+
+// hasWord looks for a name that is not a part of a longer one: "msedge" is not
+// in "msedgewebview2.exe".
+func hasWord(text, name string) bool {
+	if name == "" {
+		return false
+	}
+	inWord := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	for from := 0; ; {
+		i := strings.Index(text[from:], name)
+		if i < 0 {
+			return false
+		}
+		start, end := from+i, from+i+len(name)
+		before, after := []rune(text[:start]), []rune(text[end:])
+		if (len(before) == 0 || !inWord(before[len(before)-1])) && (len(after) == 0 || !inWord(after[0])) {
+			return true
+		}
+		from = end
+	}
+}

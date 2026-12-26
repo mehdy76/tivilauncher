@@ -33,7 +33,7 @@ func TestPhones(t *testing.T) {
 	}
 	for _, name := range phone.Keys {
 		_, key := phoneKeys[name]
-		if !key && name != "home" && name != "power" && name != "volume-up" && name != "volume-down" {
+		if !key && name != "home" && name != "power" && name != "volume-up" && name != "volume-down" && name != "ok-long" {
 			t.Errorf("%s does nothing", name)
 		}
 	}

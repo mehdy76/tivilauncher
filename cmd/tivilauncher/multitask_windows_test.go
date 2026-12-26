@@ -1,0 +1,197 @@
+package main
+
+import (
+	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
+	"testing"
+
+	"tivilauncher/internal/apps"
+	"tivilauncher/internal/config"
+	"tivilauncher/internal/stage"
+)
+
+// fakeHands write down what they are asked for.
+type fakeHands struct {
+	done    []string
+	playing map[string]bool
+}
+
+func (h *fakeHands) note(format string, args ...any) {
+	h.done = append(h.done, fmt.Sprintf(format, args...))
+}
+func (h *fakeHands) place(id string, p apps.Place) { h.note("%s %s", id, p) }
+func (h *fakeHands) focus(id string)               { h.note("focus %s", id) }
+func (h *fakeHands) mute(id string, muted bool)    { h.note("%s muted=%v", id, muted) }
+func (h *fakeHands) resume(id string)              { h.note("resume %s", id); h.playing[id] = true }
+func (h *fakeHands) raise()                        { h.note("raise") }
+func (h *fakeHands) lower()                        { h.note("lower") }
+func (h *fakeHands) onTop(id string)               { h.note("top %s", id) }
+func (h *fakeHands) under(id string)               { h.note("under %s", id) }
+func (h *fakeHands) pause(id string) int {
+	h.note("pause %s", id)
+	if !h.playing[id] {
+		return 0
+	}
+	h.playing[id] = false
+	return 1
+}
+
+func (h *fakeHands) take() string {
+	done := strings.Join(h.done, ", ")
+	h.done = nil
+	return done
+}
+
+func testLauncher(t *testing.T) *Launcher {
+	l := newLauncher(config.DefaultLauncher(), false, testPaths(t), slog.New(slog.DiscardHandler))
+	l.emit, l.showHome = func(Snapshot) {}, func() {}
+	return l
+}
+
+func TestDirector(t *testing.T) {
+	l := testLauncher(t)
+	h := &fakeHands{playing: map[string]bool{"a": true, "b": true}}
+	d := &director{l: l, hands: h, apps: make(map[string]*shown)}
+	full := func(id string) func() { return func() { l.arrange(func(s *stage.Stage) { s.Full(id) }) } }
+	for i, step := range []struct {
+		do   func()
+		want string
+	}{
+		{full("a"), "a muted=false, a full, focus a, lower"},
+		{full("b"), "b muted=false, a muted=true, b full, focus b, lower, pause a"},
+		{func() { _ = l.PutInCorner("b") }, "a muted=false, b muted=true, b bottom-right, a full, focus a, lower, resume a"},
+		{func() { l.MakeRoom("bottom") }, "b top-right, a full"},
+		{func() { l.MakeRoom("") }, "b bottom-right, a full"},
+		{func() { l.LayerReady(stage.Home); l.goHome(); l.comeForward() }, "raise, top b"},
+		{func() { l.LayerReady(stage.Page); l.goHome(); l.comeForward() }, "a muted=true, b muted=false, raise, top b, pause a"},
+		{func() { l.togglePower() }, "under b"},
+		{func() { l.MakeRoom("bottom") }, "b top-right, a full, under b"},
+		{func() { l.MakeRoom("") }, "b bottom-right, a full, under b"},
+		{func() { l.togglePower() }, "top b"},
+		{func() { _ = l.SwitchTo("b") }, "b full, focus b, lower"},
+		{func() { l.LayerReady(stage.Menu); l.togglePower() }, "raise"},
+		{func() { l.togglePower() }, "focus b, lower"},
+		{func() { l.LayerReady(stage.Switcher); l.holdOK() }, "raise"},
+		{l.ReturnToApp, "focus b, lower"},
+		{func() { l.listening(true) }, "b muted=true"},
+		{func() { l.listening(false) }, "b muted=false"},
+		{func() { l.appClosed("b", true) }, "a muted=false, a full, focus a, lower, resume a"},
+	} {
+		step.do()
+		d.follow(false)
+		if got := h.take(); got != step.want {
+			t.Errorf("step %d:\n got %s\nwant %s", i, got, step.want)
+		}
+	}
+}
+
+func TestLateVideo(t *testing.T) {
+	l := testLauncher(t)
+	h := &fakeHands{playing: map[string]bool{}}
+	d := &director{l: l, hands: h, apps: make(map[string]*shown)}
+	l.arrange(func(s *stage.Stage) { s.Full("a") })
+	d.follow(false)
+	l.arrange((*stage.Stage).Leave)
+	l.LayerReady(stage.Page)
+	d.follow(false)
+	h.playing["a"] = true // the video that was chosen starts only now
+	d.follow(true)
+	if h.playing["a"] {
+		t.Error("plays behind the page")
+	}
+	h.take()
+	l.ReturnToApp() // not from the page
+	if l.layer() != stage.Page {
+		t.Error("left the page")
+	}
+	_ = l.SwitchTo("a")
+	d.follow(false)
+	if !h.playing["a"] {
+		t.Error("did not go on")
+	}
+}
+
+func TestSpeaking(t *testing.T) {
+	l := testLauncher(t)
+	h := &fakeHands{playing: map[string]bool{"a": true}}
+	d := &director{l: l, hands: h, apps: make(map[string]*shown)}
+	l.arrange(func(s *stage.Stage) { s.Full("a") })
+	d.follow(false)
+	h.take()
+	done := make(chan struct{})
+	l.speaking(done)
+	d.follow(false)
+	if got := h.take(); got != "a muted=true" {
+		t.Errorf("speaking: %s", got)
+	}
+	for len(l.multi.wake) > 0 {
+		<-l.multi.wake
+	}
+	close(done)
+	<-l.multi.wake
+	d.follow(false)
+	if got := h.take(); got != "a muted=false" {
+		t.Errorf("silent again: %s", got)
+	}
+}
+
+func TestUndoAndPending(t *testing.T) {
+	l := testLauncher(t)
+	for _, id := range []string{"a", playerID} {
+		l.arrange(func(s *stage.Stage) { s.Full(id) })
+	}
+	if err := l.PutInCorner(playerID); err != nil || l.Snapshot().Stage.Undo == nil {
+		t.Fatalf("%+v, %v", l.Snapshot().Stage, err)
+	}
+	view := l.Snapshot().Stage
+	twitch := slices.IndexFunc(view.Open, func(o OpenApp) bool { return o.ID == playerID && o.Name == "Twitch" && o.App != playerID })
+	if view.Layer != stage.App || view.Open[0].ID != "a" || twitch != 1 || view.Open[1].Mode != stage.Corner {
+		t.Errorf("%+v", view)
+	}
+	l.Undo()
+	if view := l.Snapshot().Stage; view.Undo != nil || view.Open[0].ID != playerID || view.Open[1].Mode != stage.Paused {
+		t.Errorf("not taken back: %+v", view)
+	}
+	if err := l.Soon("close", "a"); err != nil || l.Snapshot().Stage.Pending == nil {
+		t.Fatalf("%+v, %v", l.Snapshot().Stage, err)
+	}
+	l.CancelPending()
+	if l.Snapshot().Stage.Pending != nil {
+		t.Error("still pending")
+	}
+	if l.Soon("close", "x") == nil || l.Soon("open", "x") == nil || l.Soon("x", "a") == nil || l.SwitchTo("x") == nil ||
+		l.PutInCorner("x") == nil || l.CloseApp("x") == nil || l.MoveCorner("full") == nil {
+		t.Error("accepted something unknown")
+	}
+}
+
+func TestPowerMenuOverApp(t *testing.T) {
+	l := testLauncher(t)
+	l.arrange(func(s *stage.Stage) { s.Full("a") })
+	l.togglePower()
+	if s := l.Snapshot(); !s.Menu.Open || s.Stage.Layer != stage.Menu || !s.Stage.Open[0].Heard {
+		t.Errorf("%+v", s.Stage)
+	}
+	l.togglePower()
+	if s := l.Snapshot(); s.Menu.Open || s.Stage.Layer != stage.App {
+		t.Errorf("%+v", s.Stage)
+	}
+	l.togglePower()
+	if err := l.Show(screenSettings); err != nil || l.Snapshot().Menu.Open || l.layer() != stage.Menu {
+		t.Errorf("settings: %+v, %v", l.Snapshot().Stage, err)
+	}
+	l.CloseScreen()
+	if l.layer() != stage.App || l.Snapshot().Screen != screenHome {
+		t.Errorf("settings closed: %+v", l.Snapshot().Stage)
+	}
+	_ = l.Show(screenPhone)
+	l.togglePower()
+	if s := l.Snapshot(); !s.Menu.Open || s.Screen != screenHome || s.Stage.Layer != stage.Menu {
+		t.Errorf("menu over the phone screen: %+v", s.Stage)
+	}
+	if err := l.Show(screenServer); err != nil || l.layer() != stage.Page {
+		t.Errorf("a whole screen: %+v, %v", l.Snapshot().Stage, err)
+	}
+}

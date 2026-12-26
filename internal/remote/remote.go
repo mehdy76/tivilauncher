@@ -97,6 +97,7 @@ const (
 	KeyRight          Key = 0x27
 	KeyDown           Key = 0x28
 	KeyApps           Key = 0x5D
+	KeyF20            Key = 0x83
 	KeyF21            Key = 0x84
 	KeyF22            Key = 0x85
 	KeyF23            Key = 0x86
@@ -110,7 +111,7 @@ const (
 var keyNames = map[Key]string{
 	KeyNone: "none", KeyBackspace: "backspace", KeyEnter: "enter", KeyEscape: "escape",
 	KeySpace: "space", KeyLeft: "left", KeyUp: "up", KeyRight: "right", KeyDown: "down",
-	KeyApps: "apps", KeyF21: "f21", KeyF22: "f22", KeyF23: "f23", KeyF24: "f24",
+	KeyApps: "apps", KeyF20: "f20", KeyF21: "f21", KeyF22: "f22", KeyF23: "f23", KeyF24: "f24",
 	KeyBrowserBack: "browser-back", KeyVolumeDown: "volume-down", KeyVolumeUp: "volume-up",
 	KeyMediaPlayPause: "media-play-pause",
 }

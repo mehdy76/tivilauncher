@@ -29,6 +29,7 @@ const (
 
 	slotSessionAppID        = 6 // IGlobalSystemMediaTransportControlsSession
 	slotSessionPlaybackInfo = 9
+	slotSessionTryPlay      = 10
 	slotSessionTryPause     = 11
 
 	slotPlaybackInfoStatus = 7 // IGlobalSystemMediaTransportControlsSessionPlaybackInfo
@@ -43,7 +44,10 @@ const (
 )
 
 // GlobalSystemMediaTransportControlsSessionPlaybackStatus.
-const statusPlaying int32 = 4
+const (
+	statusPlaying int32 = 4
+	statusPaused  int32 = 5
+)
 
 // AsyncStatus.
 const (

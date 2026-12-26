@@ -19,12 +19,22 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   change nothing.
 - **Motion.** 240 ms, strong ease-out, `transform` and `opacity` only. It shows
   where the focus went. With reduced motion, changes are immediate.
-- **Power menu.** One more door, sliding in from the right over any layout. The
-  focused row is a filled bar, the only bright area, and dims like the rest.
+- **Power menu.** A panel in the middle of the screen, over any layout and over the
+  application, which goes on: 2 rows of 3 round buttons with their name below. The
+  focused one is filled, the only bright area. It covers the small picture too.
+  No reminder of the buttons: the grid is enough. Settings and Phone are larger
+  panels of the same kind.
   Restart and shut down ask again, with "Annuler" focused.
-- **Options of an application.** Holding OK for half a second opens the same door as
-  the power menu. OK alone thus acts when released. An application being moved
+- **Options of an application.** Holding OK for half a second opens a door that
+  slides in from the right. OK alone thus acts when released. An application being moved
   stands higher than the focus, with arrows towards where it can go.
+- **Open applications.** What is in front receives the remote, and one application is
+  heard. The list is a band at the bottom, over the video, dimmed but moving; it
+  starts on the previous application. A small icon next to a logo tells what runs:
+  playing, paused or in a corner. The home screen over a video keeps the names low, on
+  a dark gradient, or high when a small picture is at the bottom. No blur.
+- **Saying before doing.** What replaces a picture on a spoken order waits 3 seconds,
+  with a bar; what disturbs nothing is done at once and can be taken back for 6.
 - **Twitch.** A full screen that slides over any layout: 3 columns, 2 rows, moved
   by the focus and never scrolled freely. The focused channel has a frame and
   brighter text. Nothing covers a stream while it loads.

@@ -8,8 +8,10 @@ import (
 // Kind is what a sentence asks for.
 type Kind string
 
-// There is deliberately none to stop, restart or sign out: a sentence heard
+// There is deliberately none to turn off, restart or sign out: a sentence heard
 // from the film must not do that. Those are Ask, which only shows an answer.
+// Close only ends an application that is named, and it is announced first: it
+// can be cancelled for 3 s.
 const (
 	Open         Kind = "open"
 	VolumeUp     Kind = "volume_up" // also turns the sound back on
@@ -20,6 +22,8 @@ const (
 	Weather      Kind = "weather"
 	TwitchSearch Kind = "twitch_search"
 	Ask          Kind = "ask"
+	Corner       Kind = "corner" // shrink an application into a corner
+	Close        Kind = "close"
 )
 
 // App is an application that can be named.
@@ -31,7 +35,7 @@ type App struct {
 // Intent is what to do.
 type Intent struct {
 	Kind Kind   `json:"kind"`
-	App  string `json:"app"`  // the ID to open
+	App  string `json:"app"`  // the ID of the application named
 	Text string `json:"text"` // what to search, or the whole question
 }
 
@@ -99,6 +103,11 @@ var (
 		"search find regarder regarde watch")
 	searchPhrases = phrases("look for", "look up")
 	searchFiller  = set("moi for la le chaine chaines du de streamer streameur stream live channel the me")
+
+	cornerVerbs   = set("mets met mettre mettez place placer placez put move")
+	cornerEndings = phrases("dans un coin", "dans le coin", "en petit", "in a corner", "in the corner", "into a corner",
+		"into the corner")
+	closeVerbs = set("ferme fermes fermez fermer quitte quittes quittez quitter close quit exit")
 )
 
 func phrases(list ...string) [][]string {
@@ -122,6 +131,15 @@ func Parse(text string, apps []App) Intent {
 	}
 	if query, ok := twitchQuery(text, said); ok {
 		return Intent{Kind: TwitchSearch, Text: query}
+	}
+	// Before opening: "mets YouTube dans un coin" does not open it.
+	if id, ok := appToCorner(said, apps); ok {
+		return Intent{Kind: Corner, App: id}
+	}
+	if slices.Contains(closeVerbs, said[0].plain) {
+		if id, ok := named(said[1:], apps); ok {
+			return Intent{Kind: Close, App: id}
+		}
 	}
 	if id, ok := appToOpen(said, apps); ok {
 		return Intent{Kind: Open, App: id}
@@ -229,15 +247,34 @@ func isTwitch(w string) bool {
 func appToOpen(said []word, apps []App) (string, bool) {
 	rest, ordered := cutVerb(said, openVerbs, openPhrases)
 	if ordered {
-		if id, ok := closest(rest, apps, true); ok { // for a name with an article
-			return id, true
-		}
-		rest = skip(rest, openFiller)
-		if n := len(rest); n > 1 && slices.Contains([]string{"app", "application"}, rest[n-1].plain) {
-			rest = rest[:n-1]
+		return named(rest, apps)
+	}
+	return closest(rest, apps, false)
+}
+
+// appToCorner finds "mets … dans un coin".
+func appToCorner(said []word, apps []App) (string, bool) {
+	if !slices.Contains(cornerVerbs, said[0].plain) {
+		return "", false
+	}
+	for _, p := range cornerEndings {
+		if n := len(said) - len(p); n > 1 && same(said[n:], p) {
+			return named(said[1:n], apps)
 		}
 	}
-	return closest(rest, apps, ordered)
+	return "", false
+}
+
+// named finds the application that an order names.
+func named(said []word, apps []App) (string, bool) {
+	if id, ok := closest(said, apps, true); ok { // for a name with an article
+		return id, true
+	}
+	said = skip(said, openFiller)
+	if n := len(said); n > 1 && slices.Contains([]string{"app", "application"}, said[n-1].plain) {
+		said = said[:n-1]
+	}
+	return closest(said, apps, true)
 }
 
 // closest is the application whose name, or its first words, sounds like all of

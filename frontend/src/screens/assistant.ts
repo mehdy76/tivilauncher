@@ -127,9 +127,9 @@ export function playChoice(backend: Pick<Backend, "playItem" | "playVideo" | "tw
   return backend.twitch.play("channel", id);
 }
 
-const sources: Record<Choice["source"], string> = { jellyfin: "Jellyfin", youtube: "YouTube", twitch: "Twitch" };
+export const sources: Record<Choice["source"], string> = { jellyfin: "Jellyfin", youtube: "YouTube", twitch: "Twitch" };
 
-function choiceTile({ source, id, title, by, year, seconds, live, image }: Choice, t: Messages): Tile {
+export function choiceTile({ source, id, title, by, year, seconds, live, image }: Choice, t: Messages): Tile {
   const video = videoTile({ id, title, channel: by, image, seconds, live, published: "" }, t);
   // Results of every service are mixed: the source comes first, to survive a cut.
   const details = join(sources[source], year ? String(year) : "", video.details);
@@ -137,14 +137,14 @@ function choiceTile({ source, id, title, by, year, seconds, live, image }: Choic
   return { ...video, id: `${source}:${id}`, details };
 }
 
-function startingOf(snapshot: Snapshot, t: Messages): Panel | undefined {
+export function startingOf(snapshot: Snapshot, t: Messages): Panel | undefined {
   if (snapshot.twitch.player.status === "starting") return buildTwitch(snapshot, t).panel;
   const app = snapshot.apps.find(({ status }) => status === "starting");
   return app && startingPanel(app.name, t);
 }
 
 /** Why what was started for this exchange did not open, if it did not. */
-function launchFailure({ apps, twitch }: Snapshot, started: string, t: Messages): string {
+export function launchFailure({ apps, twitch }: Snapshot, started: string, t: Messages): string {
   if (started === "twitch") {
     const { status, reason } = twitch.player;
     return status === "error" ? t.errors[reason || "launch-failed"]("Twitch") : "";

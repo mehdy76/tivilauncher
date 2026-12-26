@@ -12,7 +12,7 @@ import { edges, nameSizes } from "./layouts/columns/geometry";
 import { pick } from "./registry";
 import type { LiveStream } from "./screens/twitch/api";
 import type { Item, Snapshot, TwitchSnapshot, Video } from "./types";
-import { buildConfirmation, buildMenu, buildTileMenu, buildView, buildVoice } from "./view";
+import { buildConfirmation, buildMenu, buildTileMenu, buildView, buildVoice, moveInRows } from "./view";
 
 const snapshot = (status = "idle", reason = ""): Snapshot => ({
   ui: { language: "fr", theme: "velvet", layout: "columns", keyboard: "azerty" },
@@ -22,6 +22,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   configError: false,
   menu: { open: false, failed: false },
   revision: 0,
+  stage: { layer: "", open: [], place: "bottom-right", pending: null, undo: null },
   weather: { place: null, forecast: null, failed: false },
   screen: "",
   jellyfin: { status: "unconfigured", code: "", url: "", items: { resume: null, latest: null } },
@@ -60,7 +61,7 @@ describe("view", () => {
 
   test.each(Object.entries(languages))("%s words the Power menu", (_, t) => {
     const menu = buildMenu(false, 0, t);
-    expect(menu.items.map((item) => item.action)).toEqual(["sleep", "restart", "shutdown", "settings", "desktop"]);
+    expect(menu.items.map((item) => item.action)).toEqual(["sleep", "restart", "shutdown", "settings", "phone", "desktop"]);
     expect(menu.items.every((item) => item.label)).toBe(true);
     expect(menu.message).toBe("");
     expect(buildMenu(true, 0, t).message).toBe(t.power.failed);
@@ -69,6 +70,17 @@ describe("view", () => {
       expect(question.title).toMatch(/\?$/);
       expect(question.items.map((item) => item.action)).toEqual(["cancel", action]);
     }
+  });
+
+  test("moves in the rows of the Power menu", () => {
+    expect(moveInRows(0, 6, 3, "right")).toBe(1);
+    expect(moveInRows(2, 6, 3, "right")).toBe(2);
+    expect(moveInRows(3, 6, 3, "left")).toBe(3);
+    expect(moveInRows(1, 6, 3, "down")).toBe(4);
+    expect(moveInRows(4, 6, 3, "up")).toBe(1);
+    expect(moveInRows(4, 6, 3, "down")).toBe(4);
+    expect(moveInRows(0, 2, 2, "down")).toBe(0);
+    expect(moveInRows(0, 2, 2, "right")).toBe(1);
   });
 
   test("lists every alert", () => {
@@ -307,7 +319,7 @@ describe("phone", () => {
     for (const status of ["", "starting", "failed"] as const) {
       const { panel } = buildPhone(at({ status }), false, t);
       expect(panel!.code).toBeUndefined();
-      expect(panel!.action!.button).toBe(t.back);
+      expect(panel!.action).toBeUndefined();
     }
   });
 

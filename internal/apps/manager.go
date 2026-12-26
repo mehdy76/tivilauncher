@@ -40,10 +40,30 @@ const (
 	// goneAfter is how many polls in a row must miss the window: some players
 	// recreate it when they switch to full screen.
 	goneAfter = 4
+	// closeTimeout is how long an application asked to close may take, and
+	// killTimeout how long its window may outlive it.
+	closeTimeout = 3 * time.Second
+	killTimeout  = time.Second
+	closePoll    = 50 * time.Millisecond
 )
 
-// ErrUnknown means no application has the given identifier.
-var ErrUnknown = errors.New("unknown application")
+var (
+	// ErrUnknown means no application has the given identifier.
+	ErrUnknown = errors.New("unknown application")
+	// ErrNoWindow means that the application has no window to move.
+	ErrNoWindow = errors.New("the application has no window")
+)
+
+// Place is where the window of an application goes.
+type Place string
+
+const (
+	Full        Place = "full"
+	TopLeft     Place = "top-left"
+	TopRight    Place = "top-right"
+	BottomLeft  Place = "bottom-left"
+	BottomRight Place = "bottom-right"
+)
 
 // State is the current state of one application.
 type State struct {
@@ -61,12 +81,16 @@ type system interface {
 	start(app config.App) (process, error)
 	find(app config.App) window
 	focus(w window) bool
+	place(w window, p Place) error // without focus
+	ask(app config.App)            // to close, all its windows
+	owner(app config.App) process  // of its window, never nil
 }
 
-// process is a started application, children included.
+// process is a started application, children included, or the only process that
+// owns the window of an application started by somebody else.
 type process interface {
 	exited() bool
-	kill()    // ends the whole tree
+	kill()    // ends all of it
 	release() // stops tracking it, without ending it
 }
 
@@ -77,26 +101,34 @@ type Manager struct {
 	log  *slog.Logger
 	// changed and closed are called without any lock held.
 	changed func()
-	closed  func()
+	closed  func(id string, wasActive bool)
 
 	mu     sync.Mutex
 	states map[string]State
-	cancel map[string]context.CancelFunc // applications being started
-	stop   map[string]*stopper           // running applications started here
-	active string                        // application last brought to the front
+	runs   map[string]*run // applications starting or running
+	active string          // application last brought to the front
+}
+
+// run is one life of an application, from Open until its window is gone.
+type run struct {
+	cancel context.CancelFunc // gives up on starting it
+	once   sync.Once
+	stop   chan struct{} // closed to ask for its end
+	done   chan struct{} // closed when it can be opened again
 }
 
 // NewManager returns a manager for apps. changed is called after every state
-// change, and closed when the application on screen goes away by itself.
-func NewManager(list []config.App, log *slog.Logger, changed, closed func()) *Manager {
+// change, and closed when the window of any application has gone, whoever closed
+// it. wasActive tells whether it was the last one brought to the front. The
+// application may have been opened again by the time closed is called.
+func NewManager(list []config.App, log *slog.Logger, changed func(), closed func(id string, wasActive bool)) *Manager {
 	return newManager(list, newSystem(), log, changed, closed)
 }
 
-func newManager(list []config.App, sys system, log *slog.Logger, changed, closed func()) *Manager {
+func newManager(list []config.App, sys system, log *slog.Logger, changed func(), closed func(id string, wasActive bool)) *Manager {
 	m := &Manager{
 		apps: list, sys: sys, log: log, changed: changed, closed: closed,
-		states: make(map[string]State), cancel: make(map[string]context.CancelFunc),
-		stop: make(map[string]*stopper),
+		states: make(map[string]State), runs: make(map[string]*run),
 	}
 	for _, app := range list {
 		m.states[app.ID] = State{ID: app.ID, Status: StatusIdle}
@@ -142,12 +174,13 @@ func (m *Manager) Open(id string, extraArgs ...string) error {
 		return nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	m.cancel[id] = cancel
+	r := &run{cancel: cancel, stop: make(chan struct{}), done: make(chan struct{})}
+	m.runs[id] = r
 	m.states[id] = State{ID: id, Status: StatusStarting}
 	m.mu.Unlock()
 
 	m.changed()
-	go m.run(ctx, app)
+	go m.run(ctx, app, r)
 	return nil
 }
 
@@ -171,23 +204,68 @@ func (m *Manager) OpenWith(id string, args ...string) error {
 	return m.Open(id)
 }
 
-// Close ends a running application and waits until it can be opened again. It
-// does nothing to an application that the manager did not start itself.
+// Close ends an application, whoever started it, and waits until it can be
+// opened again. It is asked to close first, and ended when it does not. One that
+// is starting is cancelled. The caller must not hold a lock that changed takes.
 func (m *Manager) Close(id string) {
-	m.mu.Lock()
-	stop := m.stop[id]
-	m.mu.Unlock()
-	if stop == nil {
+	app, ok := m.lookup(id)
+	if !ok {
 		return
 	}
-	stop.once.Do(func() { close(stop.request) })
-	<-stop.done
+	m.mu.Lock()
+	r := m.runs[id]
+	m.mu.Unlock()
+	if r == nil {
+		if m.sys.find(app) != 0 { // opened by hand
+			m.end(app, nil)
+		}
+		return
+	}
+	r.once.Do(func() {
+		r.cancel()
+		close(r.stop)
+	})
+	<-r.done
 }
 
-type stopper struct {
-	once    sync.Once
-	request chan struct{}
-	done    chan struct{}
+// Active returns the application last brought to the front, or "" once it has
+// closed or the user has left it.
+func (m *Manager) Active() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.active
+}
+
+// Place moves the window of an application, without giving it the focus. In a
+// corner it stays above the others.
+func (m *Manager) Place(id string, p Place) error {
+	app, ok := m.lookup(id)
+	if !ok {
+		return ErrUnknown
+	}
+	w := m.sys.find(app)
+	if w == 0 {
+		return ErrNoWindow
+	}
+	return m.sys.place(w, p)
+}
+
+// Window returns the handle of the window of an application, 0 when it has none.
+func (m *Manager) Window(id string) uintptr {
+	app, ok := m.lookup(id)
+	if !ok {
+		return 0
+	}
+	return uintptr(m.sys.find(app))
+}
+
+// Exe returns the path of the program of an application.
+func (m *Manager) Exe(id string) string {
+	app, ok := m.lookup(id)
+	if !ok {
+		return ""
+	}
+	return exePath(app)
 }
 
 // LeaveApp is called when the user goes back to the home screen. An application
@@ -197,8 +275,8 @@ func (m *Manager) LeaveApp() (id string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	id, m.active = m.active, ""
-	for _, cancel := range m.cancel {
-		cancel()
+	for _, r := range m.runs {
+		r.cancel() // does nothing once it has started
 	}
 	return id
 }
@@ -212,9 +290,9 @@ func (m *Manager) lookup(id string) (config.App, bool) {
 	return config.App{}, false
 }
 
-func (m *Manager) run(ctx context.Context, app config.App) {
+func (m *Manager) run(ctx context.Context, app config.App, r *run) {
+	defer r.cancel()
 	w, proc, reason := m.launch(ctx, app)
-	stop := &stopper{request: make(chan struct{}), done: make(chan struct{})}
 
 	m.mu.Lock()
 	// The window may have shown up just as the user was leaving.
@@ -223,8 +301,6 @@ func (m *Manager) run(ctx context.Context, app config.App) {
 		proc.kill()
 		w = 0
 	}
-	m.cancel[app.ID]()
-	delete(m.cancel, app.ID)
 	switch {
 	case reason != "":
 		m.states[app.ID] = State{ID: app.ID, Status: StatusError, Reason: reason}
@@ -235,9 +311,10 @@ func (m *Manager) run(ctx context.Context, app config.App) {
 		if !left {
 			m.active = app.ID
 		}
-		if proc != nil {
-			m.stop[app.ID] = stop
-		}
+	}
+	if w == 0 {
+		delete(m.runs, app.ID)
+		close(r.done)
 	}
 	m.mu.Unlock()
 	if w != 0 && !left {
@@ -248,9 +325,11 @@ func (m *Manager) run(ctx context.Context, app config.App) {
 		return
 	}
 
-	stopped := m.watch(app, stop.request)
+	stopped := m.watch(app, r.stop)
 	switch {
-	case stopped || (app.Disposable && proc != nil):
+	case stopped:
+		m.end(app, proc)
+	case app.Disposable && proc != nil:
 		proc.kill()
 	case proc != nil:
 		// It may still be saving, or installing its own update.
@@ -262,14 +341,44 @@ func (m *Manager) run(ctx context.Context, app config.App) {
 		m.active = ""
 	}
 	m.states[app.ID] = State{ID: app.ID, Status: StatusIdle}
-	delete(m.stop, app.ID)
+	delete(m.runs, app.ID)
+	close(r.done)
 	m.mu.Unlock()
-	close(stop.done)
 	m.log.Info("application closed", "app", app.ID)
 	m.changed()
-	if wasActive {
-		m.closed()
+	m.closed(app.ID, wasActive)
+}
+
+// end closes the windows of an application and waits for its process, which may
+// refuse a second instance until then. proc is nil when it was not started here.
+func (m *Manager) end(app config.App, proc process) {
+	if proc == nil {
+		proc = m.sys.owner(app)
 	}
+	m.sys.ask(app)
+	gone := func() bool { return m.sys.find(app) == 0 && (app.Disposable || proc.exited()) }
+	closed := wait(gone, closeTimeout)
+	if closed && !app.Disposable {
+		proc.release() // it may be installing its own update
+		return
+	}
+	if !closed {
+		m.log.Warn("application ended by force", "app", app.ID)
+	}
+	proc.kill()
+	if !wait(func() bool { return m.sys.find(app) == 0 }, killTimeout) {
+		m.log.Error("application still there", "app", app.ID)
+	}
+}
+
+// wait returns whether condition came true in time.
+func wait(condition func() bool, limit time.Duration) bool {
+	for start := time.Now(); !condition(); time.Sleep(closePoll) {
+		if time.Since(start) >= limit {
+			return false
+		}
+	}
+	return true
 }
 
 // launch returns the application's window, or a reason for failing, or neither

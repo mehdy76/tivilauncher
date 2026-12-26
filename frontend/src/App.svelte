@@ -3,12 +3,16 @@
   import type { Backend } from "./backend";
   import { languages, messagesFor } from "./i18n";
   import PowerMenu from "./PowerMenu.svelte";
+  import TileMenu from "./TileMenu.svelte";
   import { layoutFor, layoutNames, type Direction } from "./layouts";
   import { moveInGrid, moveInRow } from "./layouts/grid";
   import { buildJellyfin, buildSettings, buildApps, buildCity, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, settingsOf, step, type Choices, type CityState, type ServerState } from "./screens/build";
   import { buildAssistant, freshPage, isNewExchange, moveAssistant, playChoice } from "./screens/assistant";
   import Assistant from "./screens/Assistant.svelte";
   import Keyboard from "./screens/Keyboard.svelte";
+  import { CardPage, SwitcherPage } from "./multitask.svelte";
+  import { openAs } from "./multitask";
+  import Switcher from "./Switcher.svelte";
   import { Entry, type Press } from "./screens/entry.svelte";
   import { keyboardNames } from "./screens/keyboard";
   import Pointer from "./Pointer.svelte";
@@ -22,9 +26,9 @@
   import { buildYouTubeChannel, type OpenChannel } from "./screens/youtube";
   import YouTubeChannel from "./screens/YouTubeChannel.svelte";
   import { applyTheme, themeNames } from "./themes";
-  import type { Intent, Place as Town, Shelf, Snapshot } from "./types";
+  import type { AppSnapshot, Intent, Place as Town, Shelf, Snapshot } from "./types";
   import VoicePanel from "./VoicePanel.svelte";
-  import { buildConfirmation, buildMenu, buildTileMenu, buildView, buildVoice, menuActions, needsConfirmation } from "./view";
+  import { buildConfirmation, buildMenu, buildTileMenu, buildView, buildVoice, menuActions, menuColumns, moveInRows, needsConfirmation } from "./view";
 
   const dimAfter = 5 * 60 * 1000;
   const directions: Record<string, Direction> = {
@@ -89,6 +93,7 @@
   let towns = $state.raw<Town[]>([]);
   let town = $state(0);
   let cityFrom: "weather" | "settings" = "weather";
+  let phoneFrom: "settings" | "" = "";
   /** The line being typed, whatever it is for. A page that reloads finds it again. */
   // svelte-ignore state_referenced_locally
   let entry = $state.raw(entryFor(initial));
@@ -109,6 +114,10 @@
   let exchange = $state(0);
   /** Focus and fate of the choices of the latest one. */
   let answered = $state(freshPage());
+  // svelte-ignore state_referenced_locally
+  const context = { backend, snapshot: () => snapshot, t: () => t };
+  const switcher = new SwitcherPage(context);
+  const card = new CardPage({ ...context, ask, searchTwitch });
   let menuFocused = $state(0);
   let confirming = $state<"restart" | "shutdown">();
   let now = $state(new Date());
@@ -118,7 +127,7 @@
   const t = $derived(messagesFor(snapshot.ui.language));
   const layout = $derived(layoutFor(snapshot.ui.layout));
   const view = $derived(buildView({ ...snapshot, apps }, focused, now, t, moving));
-  const tileOptions = $derived(buildTileMenu(apps[focused]?.name ?? "", apps.length, tileFocused, t));
+  const tileOptions = $derived(buildTileMenu(apps[focused]?.name ?? "", apps.length, tileFocused, t, openAs(snapshot.stage, apps[focused]?.id ?? "")));
   const rows = $derived.by(() => {
     const { jellyfin, youtube } = snapshot;
     const lists = shelf === "youtube" ? [youtube.items.recent, youtube.items.channels, youtube.items.earlier] : [jellyfin.items.resume, jellyfin.items.latest];
@@ -156,6 +165,37 @@
   const updating = $derived(snapshot.update.status === "installing");
   const starting = $derived(snapshot.apps.some((app) => app.status === "starting"));
 
+  const layer = $derived(snapshot.stage.layer);
+  /** The home screen or one of its screens shows. */
+  const atHome = $derived(layer === "" || layer === "home");
+  const panels = $derived(layer === "" || layer === "menu");
+  // An application in a corner is a window above this page.
+  const side = $derived(
+    tileMenu ? "right" : voice || card.view || (switcher.open && !switcher.view.moving) ? "bottom" : "",
+  );
+  let sideAsked = "";
+  $effect(() => {
+    if (side !== sideAsked) void backend.makeRoom((sideAsked = side));
+  });
+  $effect.pre(() => void document.documentElement.classList.toggle("clear", layer !== ""));
+  $effect(() => {
+    const painted = layer;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let frame = 0;
+    const tell = () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      void backend.layerReady(painted);
+    };
+    // The second frame comes after the paint. A covered window may have none.
+    timer = setTimeout(tell, 100);
+    frame = requestAnimationFrame(() => (frame = requestAnimationFrame(tell)));
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
+  });
+
   // Before the first paint, which would otherwise have no colours.
   $effect.pre(() => applyTheme(snapshot.ui.theme));
   $effect(() => {
@@ -180,13 +220,16 @@
       leaveTile();
       wake();
     });
+    backend.onHold(() => {
+      if (!wake()) openTileMenu();
+    });
     backend.onChange(update);
     backend.onVoice(() => void listen());
     backend.onPad(({ up, ...event }) => (up ? onrelease(event.key) : onpad(event)));
     void backend.snapshot().then(update); // something may have changed meanwhile
     const timer = setInterval(() => {
       now = new Date();
-      dimmed = Date.now() - lastInput >= dimAfter;
+      dimmed = layer === "" && Date.now() - lastInput >= dimAfter;
     }, 1000);
     void backend.alive();
     backend.onPing(() => void backend.alive());
@@ -202,6 +245,7 @@
     if (next.revision < snapshot.revision) return; // arrived late
     if (next.screen !== snapshot.screen) {
       if (next.screen === "city") cityFrom = snapshot.screen === "settings" ? "settings" : "weather";
+      if (next.screen === "phone") phoneFrom = snapshot.screen === "settings" ? "settings" : "";
       entry = entryFor(next);
       forgetting = false;
       phoneCard = "";
@@ -212,10 +256,26 @@
       menuFocused = 0;
       confirming = undefined;
     }
-    if (isNewExchange(snapshot.assistant, next.assistant)) newExchange();
+    if (isNewExchange(snapshot.assistant, next.assistant)) {
+      newExchange();
+      card.answering();
+    }
+    const before = snapshot;
     const opened = next.screen === "twitch" && snapshot.screen !== "twitch";
     const signedIn = snapshot.twitch.status === "code" && next.twitch.status !== "code";
+    // The home screen over an application starts on that one.
+    if (next.stage.layer === "home" && snapshot.stage.layer !== "home") {
+      const under = next.stage.open.find(({ mode }) => mode === "main")?.app;
+      homeFocused = Math.max(0, next.apps.findIndex(({ id }) => id === under));
+    }
     snapshot = next;
+    if (next.stage.layer !== before.stage.layer) {
+      wake(); // it may have slept for hours under an application
+      leaveTile();
+      if (next.stage.layer === "switcher") switcher.reset();
+    } else {
+      switcher.follow(before);
+    }
     // Something else needs the screen.
     if (next.menu.open || next.screen || updating || starting) leaveTile();
     if (opened || signedIn) pages.reset();
@@ -226,6 +286,12 @@
   function searchSpoken(): void {
     if (spokenSearch) pages.search(spokenSearch);
     spokenSearch = "";
+  }
+
+  async function searchTwitch(text: string): Promise<void> {
+    spokenSearch = text;
+    if (snapshot.screen === "twitch") searchSpoken();
+    if (snapshot.screen !== "twitch" || !atHome) await backend.show("twitch");
   }
 
   function wake(): boolean {
@@ -265,6 +331,7 @@
 
   /** The line that receives what is typed or said. */
   function typing(): Entry | undefined {
+    if (!atHome) return undefined;
     if (entry) return entry;
     return snapshot.screen === "twitch" && !twitch.panel ? pages.entry : undefined;
   }
@@ -286,13 +353,15 @@
     wake();
     if (updating || snapshot.menu.open) return;
     const line = typing();
-    if (!line?.dictates) return obey(await backend.command());
+    card.reset();
+    if (!line?.dictates) return card.during(async () => obey(await backend.command()));
     const text = await backend.dictate();
     if (text && typing() === line) line.write(text); // the screen may have been left
   }
 
   async function obey({ kind, app, text }: Intent): Promise<void> {
     if (!kind) return; // the panel says why
+    if (!atHome) return card.obey({ kind, app, text });
     if (kind === "volume_up" || kind === "volume_down" || kind === "mute") {
       await backend.volume(kind === "mute" ? "mute" : kind === "volume_up" ? "up" : "down");
       return backend.closeVoice(true);
@@ -302,11 +371,9 @@
     else if (kind === "home") await backend.closeScreen();
     else if (kind === "back") press({ key: "Escape", repeat: false }, true);
     else if (kind === "weather") await backend.show("weather");
-    else if (kind === "twitch_search") {
-      spokenSearch = text;
-      if (snapshot.screen === "twitch") searchSpoken();
-      else await backend.show("twitch");
-    } else if (kind === "ask") {
+    else if (kind === "corner" || kind === "close") await card.arrange(kind, app);
+    else if (kind === "twitch_search") await searchTwitch(text);
+    else if (kind === "ask") {
       await backend.show("assistant");
       await ask(text);
     }
@@ -324,6 +391,12 @@
       onvoicekey(event);
     } else if (snapshot.menu.open) {
       onmenukey(event, direction);
+    } else if (layer === "app") {
+      // The application has the remote.
+    } else if (layer === "switcher") {
+      switcher.press(event, direction);
+    } else if (card.press(event, direction)) {
+      // It was for the card.
     } else if (snapshot.screen === "twitch") {
       ontwitchkey(event, direction);
     } else if (snapshot.screen === "jellyfin" || snapshot.screen === "youtube") {
@@ -349,6 +422,7 @@
       onmovekey(event, direction);
     } else if (event.key === "Escape") {
       if (starting) void backend.cancel();
+      else if (layer === "home" && !event.repeat) void backend.returnToApp();
     } else if (starting) {
       // One thing at a time: Back cancels, the rest waits.
     } else if (direction === "down" && !event.repeat && focusedSource) {
@@ -357,12 +431,20 @@
       homeFocused = layout.move(focused, apps.length, direction);
     } else if (!event.repeat) {
       const app = apps[focused];
-      if (app) hold.start(() => void backend.open(app.id), openTileMenu);
+      if (app) hold.start(() => openTile(app), openTileMenu);
     }
   }
 
+  function openTile({ id, view }: AppSnapshot): void {
+    const open = view ? undefined : openAs(snapshot.stage, id);
+    if (!open) void backend.open(id);
+    else if (open.mode === "main" && layer === "home") void backend.returnToApp();
+    else void backend.switchTo(open.id);
+  }
+
   function openTileMenu(): void {
-    if (starting || moving || voice || apps.length < 2) return;
+    if (!atHome || snapshot.screen || snapshot.menu.open || updating || tileMenu) return;
+    if (starting || moving || voice || tileOptions.items.length === 0) return;
     tileFocused = 0;
     tileMenu = true;
   }
@@ -374,7 +456,13 @@
     } else if (!event.repeat) {
       tileMenu = false;
       if (event.key === "Escape") return;
-      if (tileOptions.items[tileFocused]?.action === "hide") return void backend.setAppHidden(apps[focused]!.id, true);
+      const { id } = apps[focused]!;
+      const open = openAs(snapshot.stage, id);
+      const action = tileOptions.items[tileFocused]?.action;
+      if (action === "hide") return void backend.setAppHidden(id, true);
+      if (action === "corner") return void (open && backend.putInCorner(open.id));
+      if (action === "close") return void (open && backend.closeApp(open.id));
+      if (action !== "move") return;
       movedFrom = focused;
       order = apps.map(({ id }) => id);
       moving = true;
@@ -482,7 +570,7 @@
   function onvoicekey(event: Press): void {
     if (event.repeat) return;
     if (event.key === "Enter" && snapshot.voice.status === "listening") void backend.voiceButton();
-    else if (event.key === "Escape" || snapshot.voice.code) void backend.closeVoice(true);
+    else if (event.key === "Escape" || snapshot.voice.code) void backend.closeVoice(atHome);
   }
 
   function ontwitchkey(event: Press, direction?: Direction): void {
@@ -595,7 +683,7 @@
       // Only now: a phone used as the remote would lose the TV by moving.
       void backend.usePhoneCard(other.card);
     } else if (event.key === "Escape") {
-      if (!confirmed) void backend.show("settings");
+      if (!confirmed) void (phoneFrom ? backend.show(phoneFrom) : backend.closeScreen());
     } else if (event.key === "Enter" && snapshot.phone.status === "ready") {
       if (confirmed) void backend.forgetPhones();
       else forgetting = true;
@@ -687,6 +775,8 @@
   function point(index: number, line: number): void {
     if (snapshot.menu.open) menuFocused = index;
     else if (tileMenu) tileFocused = index;
+    else if (layer === "switcher") switcher.point(index, line);
+    else if (layer === "card") card.point(index);
     else if (entry) entry.place = { row: line, column: index };
     else if (snapshot.screen === "twitch") pages.point(index, line);
     else if (channelOpen) channelIndex = index;
@@ -714,8 +804,7 @@
       if (confirming) leaveConfirmation(confirming);
       else void backend.closeMenu();
     } else if (direction) {
-      const step = direction === "up" ? -1 : direction === "down" ? 1 : 0;
-      menuFocused = Math.max(0, Math.min(menu.items.length - 1, menuFocused + step));
+      menuFocused = moveInRows(menuFocused, menu.items.length, confirming ? menu.items.length : menuColumns, direction);
     } else if (!event.repeat) {
       const { action } = menu.items[menuFocused]!;
       if (!confirming && needsConfirmation(action)) {
@@ -728,6 +817,8 @@
         setting = 0;
         signingOut = false;
         void backend.show("settings");
+      } else if (action === "phone") {
+        void backend.show("phone");
       } else if (action !== "cancel") {
         void backend.power(action);
       }
@@ -749,30 +840,43 @@
   {pressHint}
   options={() => (moving ? leaveTile() : openTileMenu())}
   menu={() => void backend.toggleMenu()}
-  home={!snapshot.screen && !snapshot.menu.open && !tileMenu}
+  home={atHome && !snapshot.screen && !snapshot.menu.open && !tileMenu}
   labels={{ back: t.back, menu: t.power.title }}
 />
 
-<layout.component {view} />
-<TwitchScreens {pages} language={snapshot.ui.language} open={snapshot.screen === "twitch"} clock={view.clock} {...twitch} />
-<ShelfScreen view={shelfView} open={snapshot.screen === "jellyfin" || snapshot.screen === "youtube"} clock={view.clock} />
-<YouTubeChannel view={channelView} open={channelOpen} clock={view.clock} />
-<Settings view={settings} open={snapshot.screen === "settings"} clock={view.clock} />
-<Settings view={appSettings} open={snapshot.screen === "apps"} clock={view.clock} />
-<Screen view={phone} open={snapshot.screen === "phone"} clock={view.clock} />
-<Keyboard view={server} open={snapshot.screen === "server"} clock={view.clock} />
-<Weather view={weather} open={snapshot.screen === "weather"} clock={view.clock} />
-<Settings view={places} open={snapshot.screen === "city" && !entry} clock={view.clock} />
-<Keyboard view={city} open={snapshot.screen === "city" && Boolean(entry)} clock={view.clock} />
-<Assistant view={assistant} open={snapshot.screen === "assistant" && !entry} clock={view.clock} />
-<Keyboard view={question} open={snapshot.screen === "assistant" && Boolean(entry)} clock={view.clock} />
-<Screen view={buildUpdating(snapshot, t)} open={updating} clock={view.clock} />
-<VoicePanel view={voice} />
-<PowerMenu menu={tileOptions} open={tileMenu} />
-<PowerMenu {menu} open={snapshot.menu.open} />
-<div class={["dim", { dimmed }]}></div>
+<div class="pages" hidden={!atHome}>
+  <layout.component {view} />
+  <TwitchScreens {pages} language={snapshot.ui.language} open={snapshot.screen === "twitch"} clock={view.clock} {...twitch} />
+  <ShelfScreen view={shelfView} open={snapshot.screen === "jellyfin" || snapshot.screen === "youtube"} clock={view.clock} />
+  <YouTubeChannel view={channelView} open={channelOpen} clock={view.clock} />
+  <Keyboard view={server} open={snapshot.screen === "server"} clock={view.clock} />
+  <Weather view={weather} open={snapshot.screen === "weather"} clock={view.clock} />
+  <Settings view={places} open={snapshot.screen === "city" && !entry} clock={view.clock} />
+  <Keyboard view={city} open={snapshot.screen === "city" && Boolean(entry)} clock={view.clock} />
+  <Assistant view={assistant} open={snapshot.screen === "assistant" && !entry} clock={view.clock} />
+  <Keyboard view={question} open={snapshot.screen === "assistant" && Boolean(entry)} clock={view.clock} />
+  <Screen view={buildUpdating(snapshot, t)} open={updating} clock={view.clock} />
+</div>
+<!-- Over the home screen or an application. -->
+<Settings view={settings} open={panels && snapshot.screen === "settings"} clock={view.clock} floating />
+<Settings view={appSettings} open={panels && snapshot.screen === "apps"} clock={view.clock} floating />
+<Screen view={phone} open={panels && snapshot.screen === "phone"} clock={view.clock} floating />
+<Switcher view={switcher.view} open={switcher.open} preview={(pictures) => void backend.preview(pictures)} />
+<VoicePanel view={voice ?? card.view} />
+<TileMenu menu={tileOptions} open={tileMenu} />
+<PowerMenu {menu} asks={Boolean(confirming)} open={snapshot.menu.open} />
+{#if layer === ""}<div class={["dim", { dimmed }]}></div>{/if}
 
 <style>
+  .pages {
+    display: contents;
+  }
+
+  /* Without a trace of what moved meanwhile. */
+  .pages[hidden] {
+    display: none;
+  }
+
   .dim {
     position: absolute;
     inset: 0;

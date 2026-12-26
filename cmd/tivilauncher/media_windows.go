@@ -12,6 +12,7 @@ import (
 	"tivilauncher/internal/jellyfin"
 	"tivilauncher/internal/plain"
 	"tivilauncher/internal/source"
+	"tivilauncher/internal/stage"
 	"tivilauncher/internal/twitch"
 	"tivilauncher/internal/youtube"
 )
@@ -21,7 +22,7 @@ import (
 // hears may come from a film, and what it reads from a stranger.
 func (l *Launcher) assistantTools(question, language string) assistant.Toolbox {
 	m := assistant.Media{
-		Search: l.searchMedia, Mine: l.mediaList, Named: l.youtube.Named, Play: l.playChoice, Open: l.Open, Memory: &l.media,
+		Search: l.searchMedia, Mine: l.mediaList, Named: l.youtube.Named, Play: l.playSoon, Open: l.openSoon, Memory: &l.media,
 	}
 	for _, app := range l.appList() {
 		switch {
@@ -129,6 +130,18 @@ func liveChannels(found []twitch.FoundChannel, text string) (choices []assistant
 		}
 	}
 	return choices
+}
+
+// playSoon and openSoon leave the user the time to refuse, over an application.
+func (l *Launcher) playSoon(c assistant.Choice) error {
+	return l.disturbs(soonPlay, c.Title, func() error { return l.playChoice(c) })
+}
+
+func (l *Launcher) openSoon(id string) error {
+	if l.layer() == stage.Card {
+		return l.Soon(soonOpen, id)
+	}
+	return l.Open(id)
 }
 
 func (l *Launcher) playChoice(c assistant.Choice) (err error) {

@@ -27,6 +27,7 @@ import (
 	"tivilauncher/internal/shell"
 	"tivilauncher/internal/source"
 	"tivilauncher/internal/speech"
+	"tivilauncher/internal/stage"
 	"tivilauncher/internal/twitch"
 	"tivilauncher/internal/update"
 	"tivilauncher/internal/voice"
@@ -38,8 +39,6 @@ const (
 	healthInterval = 2 * time.Second
 	pauseTimeout   = 3 * time.Second
 	itemsDelay     = 4 * time.Second
-	playDelay      = 40 * time.Second // finding the application included
-	latePauses     = 8
 	// startGrace hides alerts while Windows is still starting the bridge and
 	// connecting to the network.
 	startGrace = 30 * time.Second
@@ -79,6 +78,7 @@ type Snapshot struct {
 	Settings  Settings                     `json:"settings"`
 	Update    update.State                 `json:"update"`
 	Phone     phone.State                  `json:"phone"`
+	Stage     StageView                    `json:"stage"`
 }
 
 // Settings are those that the settings screen shows, besides UI.
@@ -179,20 +179,18 @@ type Launcher struct {
 	bridge     health
 	menu       Menu
 	revision   uint64
-	returnTo   string // application under the menu
 	screen     string
 	channel    string             // last one played
 	unsaved    map[string]bool    // settings that could not be saved
 	configTime time.Time          // of the file, as last read or written
 	clientTime time.Time          // of youtubeFile
-	playedAt   time.Time          // when an item was last started
 	stopPlay   context.CancelFunc // gives up on starting an item
 	heard      VoiceView
-	voiceFrom  string             // application left to listen to the user
 	stopVoice  context.CancelFunc // gives up on listening
 	trial      *speech.Reader     // of the voice just chosen, or nil
 	spoken     *phone.Microphone  // the next one to listen to, instead of the usual ones
 	line       phone.Line         // that the page has to fill
+	multi      multitask
 }
 
 // playerID is an application that the home screen does not list. The player is a
@@ -208,7 +206,7 @@ type paths struct {
 }
 
 func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logger) *Launcher {
-	l := &Launcher{cfg: cfg, configPath: at.config, configError: configError, log: log, started: time.Now(), stopPlay: func() {}, stopVoice: func() {}, tell: func(string, any) {}, openFirewall: func() error { return nil }, line: phone.Line{Mode: phone.ModeOrder}, unsaved: make(map[string]bool), configTime: modified(at.config)}
+	l := &Launcher{cfg: cfg, configPath: at.config, configError: configError, log: log, started: time.Now(), stopPlay: func() {}, stopVoice: func() {}, tell: func(string, any) {}, openFirewall: func() error { return nil }, line: phone.Line{Mode: phone.ModeOrder}, unsaved: make(map[string]bool), configTime: modified(at.config), multi: newMultitask()}
 	external := []config.App{{ID: playerID, Name: "Twitch", Exe: filepath.Join(at.programs, programs.TwitchPlayer), Disposable: true}}
 	l.installed = make(map[string]bool)
 	for _, app := range cfg.Apps {
@@ -217,10 +215,7 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 			external = append(external, app)
 		}
 	}
-	l.apps = apps.NewManager(external, log, l.publish, func() {
-		l.showHome()
-		l.refreshItems()
-	})
+	l.apps = apps.NewManager(external, log, l.appsChanged, l.appClosed)
 	host := update.Host{
 		Changed:   l.publish,
 		Quiet:     l.quiet,
@@ -306,6 +301,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.State, s.Jellyfin, s.YouTube = l.twitch.State(), l.jellyfin.State(), l.youtube.State()
 	s.Update, s.Weather, s.Assistant = l.update.State(), l.weather.State(), l.assistant.State()
 	s.Phone = l.phone.State()
+	s.Stage = l.stageView()
 	s.Twitch.Player = player(s.Twitch.Player.Channel, states[playerID])
 	return s
 }
@@ -321,6 +317,9 @@ func (l *Launcher) appList() []config.App {
 func (l *Launcher) Open(id string) error {
 	for _, app := range l.appList() {
 		if app.ID == id && app.View != "" {
+			if app.View == config.ViewTwitch && l.isOpen(playerID) {
+				return l.SwitchTo(playerID)
+			}
 			return l.Show(app.View)
 		}
 	}
@@ -328,7 +327,7 @@ func (l *Launcher) Open(id string) error {
 		return apps.ErrUnknown // it needs a channel
 	}
 	l.hush()
-	return l.apps.Open(id)
+	return l.bring(id)
 }
 
 // PlayItem starts something that the Jellyfin server offers, in the application
@@ -343,10 +342,10 @@ func (l *Launcher) PlayItem(id string) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	l.mu.Lock()
 	l.stopPlay()
-	l.stopPlay, l.playedAt = cancel, time.Now()
+	l.stopPlay = cancel
 	l.mu.Unlock()
 	l.hush()
-	if err := l.apps.Open(list[i].ID); err != nil {
+	if err := l.bring(list[i].ID); err != nil {
 		return err
 	}
 	l.media.Played(itemChoice(item))
@@ -414,10 +413,9 @@ func (l *Launcher) PlayVideo(id string) error {
 	}
 	l.mu.Lock()
 	l.stopPlay()
-	l.playedAt = time.Now()
 	l.mu.Unlock()
 	l.hush()
-	if err := l.apps.OpenWith(list[i].ID, "--deeplink", video.Address()); err != nil {
+	if err := l.bring(list[i].ID, "--deeplink", video.Address()); err != nil {
 		return err
 	}
 	l.media.Played(videoChoice(video))
@@ -435,8 +433,15 @@ func (l *Launcher) Show(screen string) error {
 	if screen == screenSettings {
 		l.findModels()
 	}
-	l.setMenu(Menu{}, "")
 	l.setScreen(screen)
+	if l.layer() != stage.Page {
+		l.arrange(func(s *stage.Stage) {
+			if !floats(screen) || !s.Over(stage.Menu) {
+				s.Leave()
+			}
+		})
+	}
+	l.setMenu(Menu{})
 	return nil
 }
 
@@ -733,8 +738,29 @@ func (l *Launcher) quiet() bool {
 	return err == nil && playing == 0
 }
 
-// CloseScreen goes back to the home screen.
-func (l *Launcher) CloseScreen() { l.setScreen(screenHome) }
+// floats reports whether a screen is a panel in the middle, which leaves the
+// application under it.
+func floats(screen string) bool {
+	return screen == screenSettings || screen == screenApps || screen == screenPhone
+}
+
+// CloseScreen goes back to the home screen, or to the application under a panel.
+func (l *Launcher) CloseScreen() {
+	l.setScreen(screenHome)
+	if l.layer() == stage.Menu {
+		l.ReturnToApp()
+	}
+}
+
+// closePanel closes the one over an application, if any.
+func (l *Launcher) closePanel() {
+	l.mu.Lock()
+	open := floats(l.screen) && l.multi.stage.Layer() != stage.Page
+	l.mu.Unlock()
+	if open {
+		l.setScreen(screenHome)
+	}
+}
 
 func (l *Launcher) setScreen(screen string) {
 	l.mu.Lock()
@@ -760,34 +786,33 @@ func (l *Launcher) setScreen(screen string) {
 	}
 	l.hush()
 	l.publish()
-}
-
-// leaveApp returns the application that can be brought back. The Twitch player
-// cannot: a live stream has nothing to resume, and would go on downloading.
-func (l *Launcher) leaveApp() (id string) {
-	l.mu.Lock()
-	l.stopPlay()
-	l.mu.Unlock()
-	id = l.apps.LeaveApp()
-	go l.apps.Close(playerID)
-	if id == playerID {
-		return ""
-	}
-	return id
+	poke(l.multi.wake)
 }
 
 // Cancel gives up on an application that is still starting.
-func (l *Launcher) Cancel() { l.leaveApp() }
+func (l *Launcher) Cancel() {
+	l.mu.Lock()
+	l.stopPlay()
+	l.mu.Unlock()
+	l.apps.LeaveApp()
+}
 
-// goHome is what the Home button does.
+// goHome is what the Home button does. Over an application, the first press shows
+// the home screen without hiding it, and the second one pauses it.
 func (l *Launcher) goHome() {
 	l.hush()
-	l.setMenu(Menu{}, "")
+	l.setMenu(Menu{})
 	l.CloseVoice(false)
-	l.leaveApp()
+	l.CancelPending()
+	l.Cancel()
+	over := l.layer()
 	l.setScreen(screenHome)
+	l.arrange(func(s *stage.Stage) {
+		if over == stage.Home || !s.Over(stage.Home) {
+			s.Leave()
+		}
+	})
 	l.showHome()
-	l.pause()
 	l.refreshItems()
 }
 
@@ -803,9 +828,13 @@ func (l *Launcher) togglePower() {
 		l.CloseMenu()
 		return
 	}
-	l.setMenu(Menu{Open: true}, l.leaveApp())
+	l.CloseVoice(false)
+	l.CancelPending()
+	l.Cancel()
+	l.setMenu(Menu{Open: true})
+	l.closePanel()
+	l.arrange(func(s *stage.Stage) { s.Over(stage.Menu) })
 	l.showHome()
-	l.pause()
 }
 
 // ToggleMenu is the Power button of those who use a keyboard, a mouse or a
@@ -818,13 +847,8 @@ func (l *Launcher) ToggleMenu() {
 
 // CloseMenu goes back to where the menu was opened.
 func (l *Launcher) CloseMenu() {
-	returnTo := l.setMenu(Menu{}, "")
-	for _, state := range l.apps.States() {
-		// Not Open alone: it would start an application closed meanwhile.
-		if state.ID == returnTo && state.Status == apps.StatusRunning {
-			_ = l.apps.Open(returnTo)
-		}
-	}
+	l.setMenu(Menu{})
+	l.ReturnToApp()
 }
 
 // Power carries out a choice of the menu.
@@ -833,7 +857,9 @@ func (l *Launcher) Power(action string) error {
 	var err error
 	switch action {
 	case "sleep":
-		l.setMenu(Menu{}, "") // so that the PC wakes up on the home screen
+		l.setMenu(Menu{})
+		l.arrange((*stage.Stage).Leave) // so that the PC wakes up on the home screen
+		l.pauseNow()                    // the small picture as well
 		if err = power.Sleep(); err == nil {
 			l.log.Info("awake")
 			l.showHome()
@@ -849,44 +875,20 @@ func (l *Launcher) Power(action string) error {
 	}
 	if err != nil {
 		l.log.Error("power menu", "action", action, "error", err)
-		l.setMenu(Menu{Open: true, Failed: true}, "")
+		l.setMenu(Menu{Open: true, Failed: true})
 	}
 	return nil
 }
 
-func (l *Launcher) setMenu(menu Menu, returnTo string) (previous string) {
+func (l *Launcher) setMenu(menu Menu) {
 	l.mu.Lock()
-	previous, l.returnTo = l.returnTo, returnTo
 	changed := l.menu != menu
 	l.menu = menu
 	l.mu.Unlock()
 	if changed {
 		l.publish()
+		poke(l.multi.wake)
 	}
-	return previous
-}
-
-// pause does not wait, since an application can take a moment to answer.
-func (l *Launcher) pause() {
-	l.mu.Lock()
-	// An item just chosen may start playing only after the user has left.
-	starting := time.Since(l.playedAt) < playDelay
-	l.mu.Unlock()
-	go func() {
-		l.log.Info("left application", "paused", l.pauseNow())
-		if !starting {
-			return
-		}
-		for range latePauses {
-			time.Sleep(time.Second)
-			if !apps.InFront() {
-				return // back in an application
-			}
-			if paused := l.pauseNow(); paused > 0 {
-				l.log.Info("paused an item that started late", "paused", paused)
-			}
-		}
-	}()
 }
 
 func (l *Launcher) pauseNow() int {

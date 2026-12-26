@@ -3,10 +3,16 @@ package remote
 import "time"
 
 // Config tunes an Engine. A zero duration disables repeat (RepeatDelay or
-// RepeatInterval) and forced release (MaxHold).
+// RepeatInterval), forced release (MaxHold) and holds (HoldDelay).
+//
+// A button of HoldKeys sends nothing when pressed: released before HoldDelay it
+// sends its Mapping key, down and up at once; held longer it sends its hold key,
+// until released.
 type Config struct {
 	Handle         uint16 // attribute handle to listen to, 0 accepts any
 	Mapping        map[Button]Key
+	HoldKeys       map[Button]Key
+	HoldDelay      time.Duration
 	RepeatDelay    time.Duration
 	RepeatInterval time.Duration
 	MaxHold        time.Duration // forced release, in case the release report is lost
@@ -32,6 +38,8 @@ func DefaultConfig() Config {
 			ButtonVolumeUp:   KeyVolumeUp,
 			ButtonVolumeDown: KeyVolumeDown,
 		},
+		HoldKeys:       map[Button]Key{ButtonOK: KeyF20},
+		HoldDelay:      500 * time.Millisecond,
 		RepeatDelay:    400 * time.Millisecond,
 		RepeatInterval: 90 * time.Millisecond,
 		MaxHold:        15 * time.Second,
@@ -79,6 +87,9 @@ const (
 	historySize = 4
 	// Bounds the queue; far more than can be typed within GhostTimeout.
 	maxPending = 8
+	// A press delivered after its HoldDelay leaves this long for its release,
+	// likely queued behind it, to show that it was a tap.
+	lateGrace = 30 * time.Millisecond
 )
 
 // interval is the time a button was held.
@@ -105,22 +116,27 @@ type ghostState struct {
 // Engine turns reports and swallowed keys into keystrokes to inject. It is not
 // safe for concurrent use: a single goroutine must own it.
 //
-// Ghost matching and MaxHold use the time events happened; key repeat is timed
-// from the moment the key-down was returned, so a late report cannot cause an
+// Ghost matching, MaxHold and holds use the time events happened; key repeat is
+// timed from the moment the key-down was returned, so a late report cannot cause an
 // early repeat.
 type Engine struct {
-	cfg  Config
-	keys [buttonCount]Key
+	cfg      Config
+	keys     [buttonCount]Key
+	holdKeys [buttonCount]Key
 
-	held     Button
-	repeatAt time.Duration
-	expireAt time.Duration
+	held      Button
+	sent      Key           // injected and still down for held, KeyNone if none
+	undecided bool          // held may still be a tap or a hold
+	holdAt    time.Duration // a release from then on is a hold, by event time
+	decideAt  time.Duration // when to send the hold key, by the clock
+	repeatAt  time.Duration
+	expireAt  time.Duration
 
 	ghosts [len(ghostSources)]ghostState
 	stats  Stats
 }
 
-// NewEngine returns an idle engine. The mapping is copied.
+// NewEngine returns an idle engine. The maps are copied.
 func NewEngine(cfg Config) *Engine {
 	e := &Engine{cfg: cfg}
 	for b, k := range cfg.Mapping {
@@ -128,7 +144,12 @@ func NewEngine(cfg Config) *Engine {
 			e.keys[b] = k
 		}
 	}
-	e.cfg.Mapping = nil
+	for b, k := range cfg.HoldKeys {
+		if b > ButtonNone && b < buttonCount && cfg.HoldDelay > 0 {
+			e.holdKeys[b] = k
+		}
+	}
+	e.cfg.Mapping, e.cfg.HoldKeys = nil, nil
 	return e
 }
 
@@ -137,8 +158,14 @@ func (e *Engine) Stats() Stats { return e.stats }
 
 // HandleReport processes a remote report that happened at "at".
 func (e *Engine) HandleReport(r Report, at, now time.Duration) []Action {
-	actions := e.runDue(now, nil)
-	if e.cfg.Handle != 0 && r.Handle != e.cfg.Handle {
+	listened := e.cfg.Handle == 0 || r.Handle == e.cfg.Handle
+	var actions []Action
+	// A tap reported late must not be taken for a hold by the work due now.
+	if listened && e.undecided && r.Button < buttonCount && r.Button != e.held && at < e.holdAt {
+		actions = e.release(at, actions)
+	}
+	actions = e.runDue(now, actions)
+	if !listened {
 		return actions
 	}
 	switch {
@@ -189,6 +216,9 @@ func (e *Engine) NextDeadline() (time.Duration, bool) {
 		}
 	}
 	if e.held != ButtonNone {
+		if e.undecided {
+			earliest(e.decideAt)
+		}
 		if e.repeating() {
 			earliest(e.repeatAt)
 		}
@@ -203,9 +233,11 @@ func (e *Engine) NextDeadline() (time.Duration, bool) {
 }
 
 // ReleaseAll releases the held button, replays the pending keys and leaves no
-// injected key down. It is meant for shutdown and also forgets past presses.
+// injected key down. It is meant for shutdown and also forgets past presses. A
+// button still undecided sends nothing.
 func (e *Engine) ReleaseAll() []Action {
 	// The release time is irrelevant: the history is discarded below.
+	e.undecided = false
 	actions := e.release(0, nil)
 	for slot := e.oldestPending(); slot >= 0; slot = e.oldestPending() {
 		actions = e.replayOldest(slot, actions)
@@ -220,7 +252,7 @@ func (e *Engine) ReleaseAll() []Action {
 }
 
 func (e *Engine) repeating() bool {
-	return e.held.repeats() && e.keys[e.held] != 0 &&
+	return e.held.repeats() && e.sent != 0 && e.holdKeys[e.held] == 0 &&
 		e.cfg.RepeatDelay > 0 && e.cfg.RepeatInterval > 0
 }
 
@@ -228,10 +260,14 @@ func (e *Engine) runDue(now time.Duration, actions []Action) []Action {
 	if e.held != ButtonNone {
 		switch {
 		case e.cfg.MaxHold > 0 && now >= e.expireAt:
+			e.undecided = false // no tap for a release that never came
 			actions = e.release(e.expireAt, actions)
 			e.stats.ForcedReleases++
+		case e.undecided && now >= e.decideAt:
+			e.undecided, e.sent = false, e.holdKeys[e.held]
+			actions = append(actions, Action{Button: e.held, Key: e.sent, Down: true})
 		case e.repeating() && now >= e.repeatAt:
-			actions = append(actions, Action{Button: e.held, Key: e.keys[e.held], Down: true, Repeat: true})
+			actions = append(actions, Action{Button: e.held, Key: e.sent, Down: true, Repeat: true})
 			// Scheduled from now so that a late tick does not cause a burst.
 			e.repeatAt = now + e.cfg.RepeatInterval
 		}
@@ -250,7 +286,12 @@ func (e *Engine) press(b Button, at, now time.Duration, actions []Action) []Acti
 	e.held = b
 	e.repeatAt = now + e.cfg.RepeatDelay
 	e.expireAt = at + e.cfg.MaxHold
-	if key := e.keys[b]; key != 0 {
+	if e.holdKeys[b] != 0 {
+		e.undecided = true
+		e.holdAt = at + e.cfg.HoldDelay
+		e.decideAt = max(e.holdAt, now+lateGrace)
+	} else if key := e.keys[b]; key != 0 {
+		e.sent = key
 		actions = append(actions, Action{Button: b, Key: key, Down: true})
 	}
 	for i, source := range ghostSources {
@@ -267,8 +308,19 @@ func (e *Engine) release(at time.Duration, actions []Action) []Action {
 	if e.held == ButtonNone {
 		return actions
 	}
-	if key := e.keys[e.held]; key != 0 {
-		actions = append(actions, Action{Button: e.held, Key: key})
+	if e.undecided {
+		// Both transitions at once: the event times tell which key it was.
+		key := e.keys[e.held]
+		if at >= e.holdAt {
+			key = e.holdKeys[e.held]
+		}
+		if key != 0 {
+			actions = append(actions, Action{Button: e.held, Key: key, Down: true}, Action{Button: e.held, Key: key})
+		}
+		e.undecided = false
+	} else if e.sent != 0 {
+		actions = append(actions, Action{Button: e.held, Key: e.sent})
+		e.sent = KeyNone
 	}
 	for i, source := range ghostSources {
 		if g := &e.ghosts[i]; source.button == e.held && g.presses > 0 {

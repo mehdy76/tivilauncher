@@ -4,10 +4,9 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"slices"
 
-	"tivilauncher/internal/apps"
 	"tivilauncher/internal/remotemic"
+	"tivilauncher/internal/stage"
 	"tivilauncher/internal/voice"
 	"tivilauncher/internal/volume"
 )
@@ -52,13 +51,11 @@ func (l *Launcher) VoiceButton() {
 	}
 	l.hush()          // the microphone would hear it
 	l.voice.Prepare() // before the home screen shows: the user already speaks
-	if !apps.InFront() {
-		from := l.leaveApp()
-		l.mu.Lock()
-		l.voiceFrom = from
-		l.mu.Unlock()
-		l.showHome()
-		l.pause()
+	l.CancelPending()
+	l.setMenu(Menu{})
+	l.closePanel()
+	if layer := l.layer(); layer != stage.Page && layer != stage.Home {
+		l.arrange(func(s *stage.Stage) { s.Over(stage.Card) })
 	}
 	l.askVoice()
 }
@@ -76,6 +73,8 @@ func (l *Launcher) listen(ctx context.Context) string {
 	language := l.cfg.UI.Language
 	l.mu.Unlock()
 	l.publish()
+	l.listening(true)
+	defer l.listening(false)
 	var text string
 	var err error
 	if spoken == nil {
@@ -124,18 +123,15 @@ func (l *Launcher) understand(text string) voice.Intent {
 }
 
 // CloseVoice gives up on listening, or forgets why nothing was understood. With
-// resume, the application left to listen comes back.
+// resume, the application under the microphone gets the remote back.
 func (l *Launcher) CloseVoice(resume bool) {
 	l.mu.Lock()
 	l.stopVoice()
-	from := l.voiceFrom
-	l.voiceFrom, l.heard.Code = "", ""
+	l.heard.Code = ""
 	l.mu.Unlock()
 	l.publish()
-	if resume && slices.ContainsFunc(l.apps.States(), func(s apps.State) bool {
-		return s.ID == from && s.Status == apps.StatusRunning
-	}) {
-		_ = l.apps.Open(from)
+	if resume && l.layer() == stage.Card {
+		l.ReturnToApp()
 	}
 }
 

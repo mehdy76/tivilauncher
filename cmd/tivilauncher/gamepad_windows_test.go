@@ -22,8 +22,8 @@ func TestPadActions(t *testing.T) {
 		{gamepad.Press, gamepad.Menu, padMenu},
 		{gamepad.Release, gamepad.Menu, padNothing},
 		{gamepad.Press, gamepad.View, padNothing},
-		{gamepad.Press, gamepad.Menu, padHome},
-		{gamepad.Release, gamepad.View, padNothing},
+		{gamepad.Press, gamepad.Menu, padBoth},
+		{gamepad.Release, gamepad.View, padHome},
 		{gamepad.Release, gamepad.Menu, padNothing},
 		{gamepad.Press, gamepad.Menu, padMenu},
 	} {
@@ -31,4 +31,30 @@ func TestPadActions(t *testing.T) {
 			t.Errorf("step %d: %v %v means %d, want %d", i, step.kind, step.button, got, step.want)
 		}
 	}
+}
+
+func TestPadLongPress(t *testing.T) {
+	var p pad
+	press := func(kind gamepad.Kind, button gamepad.Button, want padAction) {
+		t.Helper()
+		if got := p.action(gamepad.Event{Kind: kind, Button: button}); got != want {
+			t.Fatalf("%v %v means %d, want %d", kind, button, got, want)
+		}
+	}
+	press(gamepad.Press, gamepad.View, padNothing)
+	press(gamepad.Press, gamepad.Menu, padBoth)
+	first := p.times
+	press(gamepad.Release, gamepad.Menu, padHome)
+	if p.long(first) {
+		t.Error("long after Home")
+	}
+	press(gamepad.Press, gamepad.Menu, padBoth)
+	if p.long(first) {
+		t.Error("a late timer took the next press")
+	}
+	if !p.long(p.times) || p.long(p.times) {
+		t.Error("long must be told once")
+	}
+	press(gamepad.Release, gamepad.View, padNothing)
+	press(gamepad.Release, gamepad.Menu, padNothing)
 }

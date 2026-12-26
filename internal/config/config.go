@@ -128,6 +128,8 @@ func (f file) validate() (Bridge, error) {
 		Remote: remote.Config{
 			Handle:         uint16(handle),
 			Mapping:        mapping,
+			HoldKeys:       remote.DefaultConfig().HoldKeys,
+			HoldDelay:      remote.DefaultConfig().HoldDelay,
 			RepeatDelay:    duration("repeat_delay_ms", f.RepeatDelayMS, 100, 5000),
 			RepeatInterval: duration("repeat_interval_ms", f.RepeatIntervalMS, 20, 2000),
 			MaxHold:        duration("max_hold_ms", f.MaxHoldMS, 1000, 120000),

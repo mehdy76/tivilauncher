@@ -3,6 +3,7 @@ package apps
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -21,11 +22,9 @@ const (
 	procThreadAttributeJobList = 0x0002000D // PROC_THREAD_ATTRIBUTE_JOB_LIST
 	jobBasicAccounting         = 1          // JobObjectBasicAccountingInformation
 	dwmwaCloaked               = 14
+	wmClose                    = 0x0010
 	gwOwner                    = 4
 	swRestore                  = 9
-	monitorNearest             = 2
-	swpNoActivate              = 0x0010
-	swpNoZOrder                = 0x0004
 	// minWindowSide leaves out helper windows and splash remnants.
 	minWindowSide = 200
 )
@@ -38,9 +37,7 @@ var (
 	procShowWindow        = user32.NewProc("ShowWindow")
 	procSetForeground     = user32.NewProc("SetForegroundWindow")
 	procAttachThreadInput = user32.NewProc("AttachThreadInput")
-	procSetWindowPos      = user32.NewProc("SetWindowPos")
-	procMonitorFromWindow = user32.NewProc("MonitorFromWindow")
-	procGetMonitorInfo    = user32.NewProc("GetMonitorInfoW")
+	procPostMessage       = user32.NewProc("PostMessageW")
 	procBringToTop        = user32.NewProc("BringWindowToTop")
 )
 
@@ -186,6 +183,14 @@ func topLevelWindows() []windows.HWND {
 // find looks for the program's file rather than for the process it started: it
 // also covers an instance opened by hand and programs that hand over.
 func (windowsSystem) find(app config.App) window {
+	if found := windowsOf(app, 1); len(found) > 0 {
+		return window(found[0])
+	}
+	return 0
+}
+
+// windowsOf returns the main windows of an application, limit at most.
+func windowsOf(app config.App, limit int) (found []windows.HWND) {
 	path := exePath(app)
 	owners := make(map[uint32]bool)
 	for _, w := range topLevelWindows() {
@@ -203,10 +208,59 @@ func (windowsSystem) find(app config.App) window {
 			owners[pid] = match
 		}
 		if match {
-			return window(w)
+			if found = append(found, w); len(found) == limit {
+				break
+			}
 		}
 	}
-	return 0
+	return found
+}
+
+func (windowsSystem) ask(app config.App) {
+	for _, w := range windowsOf(app, math.MaxInt) {
+		_, _, _ = procPostMessage.Call(uintptr(w), wmClose, 0, 0)
+	}
+}
+
+// ownerProcess is a process that the manager did not start.
+type ownerProcess struct{ handle windows.Handle } // 0 when it cannot be opened
+
+func (s windowsSystem) owner(app config.App) process {
+	var pid uint32
+	if _, err := windows.GetWindowThreadProcessId(windows.HWND(s.find(app)), &pid); err != nil {
+		return &ownerProcess{}
+	}
+	handle, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.SYNCHRONIZE|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return &ownerProcess{}
+	}
+	// The identifier may belong to another program by now.
+	if image, err := imageOf(handle); err != nil || !strings.EqualFold(image, exePath(app)) {
+		_ = windows.CloseHandle(handle)
+		return &ownerProcess{}
+	}
+	return &ownerProcess{handle}
+}
+
+func (p *ownerProcess) exited() bool {
+	if p.handle == 0 {
+		return true
+	}
+	event, err := windows.WaitForSingleObject(p.handle, 0)
+	return err == nil && event == windows.WAIT_OBJECT_0
+}
+
+func (p *ownerProcess) kill() {
+	if p.handle != 0 {
+		_ = windows.TerminateProcess(p.handle, 1)
+	}
+	p.release()
+}
+
+func (p *ownerProcess) release() {
+	if p.handle != 0 {
+		_ = windows.CloseHandle(p.handle)
+	}
 }
 
 func isMainWindow(w windows.HWND) bool {
@@ -234,6 +288,10 @@ func imagePath(pid uint32) (string, error) {
 		return "", err
 	}
 	defer windows.CloseHandle(process)
+	return imageOf(process)
+}
+
+func imageOf(process windows.Handle) (string, error) {
 	buffer := make([]uint16, windows.MAX_LONG_PATH)
 	size := uint32(len(buffer))
 	if err := windows.QueryFullProcessImageName(process, 0, &buffer[0], &size); err != nil {
@@ -243,28 +301,6 @@ func imagePath(pid uint32) (string, error) {
 }
 
 func (windowsSystem) focus(w window) bool { return Focus(uintptr(w)) == nil }
-
-// Cover makes a borderless window fill its screen exactly. Windows only hides
-// the taskbar behind such a window, and Wails centres it on the area left free
-// by the taskbar, which shifts it.
-func Cover(handle uintptr) error {
-	monitor, _, _ := procMonitorFromWindow.Call(handle, monitorNearest)
-	info := struct {
-		size          uint32
-		monitor, work windows.Rect
-		flags         uint32
-	}{}
-	info.size = uint32(unsafe.Sizeof(info))
-	if ok, _, err := procGetMonitorInfo.Call(monitor, uintptr(unsafe.Pointer(&info))); ok == 0 {
-		return fmt.Errorf("GetMonitorInfo: %w", err)
-	}
-	r := info.monitor
-	if ok, _, err := procSetWindowPos.Call(handle, 0, uintptr(r.Left), uintptr(r.Top),
-		uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), swpNoActivate|swpNoZOrder); ok == 0 {
-		return fmt.Errorf("SetWindowPos: %w", err)
-	}
-	return nil
-}
 
 // Focus brings a window to the front.
 func Focus(handle uintptr) error {

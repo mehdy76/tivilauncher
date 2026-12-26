@@ -2,21 +2,22 @@
   import type { SettingsView } from "../types";
   import Screen from "./Screen.svelte";
 
-  let { view, open, clock }: { view: SettingsView; open: boolean; clock: string } = $props();
+  let { view, open, clock, floating = false }: { view: SettingsView; open: boolean; clock: string; floating?: boolean } = $props();
 
-  // Seven rows fit, and the edge of the next one tells that there is more.
-  const fit = 7;
+  // Seven rows fit, or six in a panel, and the edge of the next one tells that there
+  // is more.
+  const fit = $derived(floating ? 6 : 7);
   const row = $derived(Math.max(0, Math.min(view.focused - fit + 2, view.items.length - fit)));
 </script>
 
-<Screen {view} {open} {clock}>
-  <div class="window">
+<Screen {view} {open} {clock} {floating}>
+  <div class={["window", { floating }]}>
   <ul style:--row={row}>
     {#each view.items as item, i (item.id)}
       <li class={{ focused: i === view.focused, choice: item.choice }} aria-current={i === view.focused} data-i={i}>
         <span>{item.label}</span>
         <strong>
-          {#if item.action}<kbd>{item.action.button}</kbd>{item.action.label}{:else}{item.value}{/if}
+          {#if item.action}{#if !floating}<kbd>{item.action.button}</kbd>{/if}{item.action.label}{:else}{item.value}{/if}
         </strong>
       </li>
     {/each}
@@ -29,6 +30,14 @@
     position: absolute;
     inset: calc(170 * var(--u)) 0 0;
     overflow: hidden;
+  }
+
+  .window.floating {
+    inset: calc(140 * var(--u)) 0 0;
+  }
+
+  .floating ul {
+    padding-inline: calc(36 * var(--u));
   }
 
   ul {

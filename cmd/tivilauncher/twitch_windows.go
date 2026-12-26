@@ -11,6 +11,7 @@ import (
 	"tivilauncher/internal/assistant"
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/source"
+	"tivilauncher/internal/stage"
 	"tivilauncher/internal/twitch"
 )
 
@@ -132,6 +133,15 @@ func (l *Launcher) Play(kind, id string) error {
 	}
 	ui, chat := l.cfg.UI, l.cfg.Twitch.Chat
 	l.mu.Unlock()
+	if l.isOpen(playerID) {
+		l.arrange(func(s *stage.Stage) {
+			if s.Main() == playerID {
+				s.Leave() // for no other application to take its place
+			}
+		})
+		l.end(playerID)
+		l.arrange(func(s *stage.Stage) { s.Closed(playerID) }) // appClosed may come too late
+	}
 	l.apps.Close(playerID) // it may be closing
 	l.hush()
 	err := l.apps.Open(playerID, "--"+kind+"="+id, "--language", ui.Language, "--theme", ui.Theme,

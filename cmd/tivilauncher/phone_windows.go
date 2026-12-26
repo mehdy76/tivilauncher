@@ -46,6 +46,9 @@ func (l *Launcher) phonePress(name string) error {
 		return errBusy
 	}
 	switch name {
+	case "ok-long":
+		l.holdOK()
+		return nil
 	case "home":
 		l.goHome()
 		return nil

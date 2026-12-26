@@ -4,6 +4,7 @@
   import AppIcon from "../../AppIcon.svelte";
   import Preview from "../../Preview.svelte";
   import StatusBar from "../../StatusBar.svelte";
+  import StateIcon from "../../StateIcon.svelte";
   import type { HomeView } from "../../types";
 
   let { view }: { view: HomeView } = $props();
@@ -14,7 +15,7 @@
   const current = $derived(view.cards[view.focused]);
 </script>
 
-<main>
+<main class={[view.place, { over: view.over, signs: view.cards.some((card) => card.open) }]}>
   {#each view.cards as card, i (card.id)}
     <div class={["light", { lit: i === view.focused }]} style:--hue={card.hue}></div>
   {/each}
@@ -27,7 +28,7 @@
         {#if current.more}<ActionHint action={current.more} />{/if}
       </div>
     </section>
-    {#if current.preview}
+    {#if current.preview && !view.place}
       <div class="preview" style:--hue={current.hue}><Preview preview={current.preview} /></div>
     {/if}
   {/if}
@@ -35,13 +36,14 @@
     {#each view.cards as card, i (card.id)}
       <li
         animate:flip={{ duration }}
-        class={{ focused: i === view.focused, moving: view.moving && i === view.focused, first: i === 0, last: i === view.cards.length - 1 }}
+        class={{ open: card.open, focused: i === view.focused, moving: view.moving && i === view.focused, first: i === 0, last: i === view.cards.length - 1 }}
         aria-current={i === view.focused}
         data-i={i}
         style:--hue={card.hue}
       >
         <span><AppIcon icon={card.icon} name={card.name} /></span>
         {card.name}
+        {#if card.open}<b><StateIcon sign={card.open.state} label={card.open.label} /></b>{/if}
       </li>
     {/each}
   </ul>
@@ -53,6 +55,21 @@
     position: absolute;
     inset: 0;
     --move: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Something plays behind: dark under the words and the clock, clear elsewhere. */
+  .over {
+    --dense: color-mix(in oklch, var(--ground) 95%, transparent);
+    --thin: color-mix(in oklch, var(--ground) 20%, transparent);
+    background: linear-gradient(color-mix(in oklch, var(--ground) 80%, transparent) 9%, var(--thin) 24%, var(--thin) 30%, var(--dense) 54%);
+  }
+
+  .over.raised {
+    background: linear-gradient(var(--dense) 60%, var(--thin) 84%);
+  }
+
+  .over .light {
+    display: none;
   }
 
   .light {
@@ -78,6 +95,20 @@
     display: grid;
     justify-items: start;
     gap: calc(34 * var(--u));
+  }
+
+  /* Away from the application in a corner, or low to let the video show. */
+  .low .stage {
+    top: auto;
+    bottom: calc(310 * var(--u));
+  }
+
+  .raised .stage {
+    top: calc(110 * var(--u));
+  }
+
+  .raised ul {
+    bottom: calc(456 * var(--u));
   }
 
   .hints {
@@ -180,6 +211,21 @@
   .moving.first::before,
   .moving.last::after {
     visibility: hidden;
+  }
+
+  li b {
+    width: calc(36 * var(--u));
+    height: calc(36 * var(--u));
+    margin-left: calc(-12 * var(--u));
+  }
+
+  .signs ul {
+    gap: calc(22 * var(--u));
+  }
+
+  /* Hardly wider with the icon: the row must still fit. */
+  li.open:not(.moving) {
+    padding: 0 calc(24 * var(--u));
   }
 
   li span {

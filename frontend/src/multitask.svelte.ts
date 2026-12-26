@@ -1,0 +1,286 @@
+import type { Backend } from "./backend";
+import type { Messages } from "./i18n";
+import type { Direction } from "./layouts";
+import { moveInRow } from "./layouts/grid";
+import {
+  actionsOf, buildAnswerCard, buildSwitcher, cardStep, corners, firstFocus, freshCard, mostChoices, openAs, paginate, towards,
+  type SwitcherFocus,
+} from "./multitask";
+import { assistantLanguages, playChoice } from "./screens/assistant";
+import type { Press } from "./screens/entry.svelte";
+import type { Corner, Intent, Snapshot } from "./types";
+import type { VoiceView } from "./view";
+
+interface Context {
+  backend: Backend;
+  snapshot(): Snapshot;
+  t(): Messages;
+}
+
+/** The list of the open applications. */
+export class SwitcherPage {
+  private focus = $state<SwitcherFocus>({ card: 0, action: undefined, moving: undefined });
+  /** Something else was chosen: the backend is about to change the layer. */
+  private leaving = $state(false);
+  readonly open = $derived.by(() => this.context.snapshot().stage.layer === "switcher" && !this.leaving);
+  readonly view = $derived.by(() => buildSwitcher(this.context.snapshot().stage, this.focus, this.context.t()));
+
+  constructor(private readonly context: Context) {
+    if (context.snapshot().stage.layer === "switcher") this.reset();
+  }
+
+  /** The list opens. */
+  reset(): void {
+    this.leaving = false;
+    this.focus = { card: firstFocus(this.context.snapshot().stage), action: undefined, moving: undefined };
+  }
+
+  /** The list of applications changed: the focus stays on the same one, or near. */
+  follow(before: Snapshot): void {
+    const { open } = this.context.snapshot().stage;
+    const card = Math.min(this.focus.card, before.stage.open.length);
+    const id = before.stage.open[card]?.id;
+    const index = open.findIndex((app) => app.id === id);
+    if (id === undefined) this.focus.card = open.length;
+    else if (index >= 0) this.focus.card = index;
+    else {
+      this.focus.card = Math.min(card, Math.max(0, open.length - 1));
+      this.focus.action = this.focus.moving = undefined;
+    }
+  }
+
+  /** With the mouse. */
+  point(index: number, row: number): void {
+    if (this.focus.moving) return this.move(corners[index]!);
+    if (row === 0) this.focus.card = index;
+    this.focus.action = row === 0 ? undefined : index;
+  }
+
+  press(event: Press, direction?: Direction): void {
+    if (this.leaving) return;
+    const { backend } = this.context;
+    const { stage } = this.context.snapshot();
+    const { moving, action } = this.focus;
+    const card = Math.min(this.focus.card, stage.open.length);
+    const app = stage.open[card];
+    const actions = actionsOf(app, stage);
+    if (moving) {
+      if (direction) return this.move(towards(moving, direction));
+      if (event.repeat) return;
+      if (event.key === "Escape") this.move(this.movedFrom);
+      this.focus.moving = undefined;
+      this.leave(() => backend.returnToApp());
+    } else if (direction === "up") {
+      this.focus.action = undefined;
+    } else if (direction === "down") {
+      if (actions.length > 0) this.focus.action ??= 0;
+    } else if (direction) {
+      if (action === undefined) this.focus.card = moveInRow(card, stage.open.length + 1, direction);
+      else this.focus.action = moveInRow(action, actions.length, direction);
+    } else if (event.repeat) {
+      // The end of the long press that opened the list.
+    } else if (event.key === "Escape") {
+      this.leave(() => backend.returnToApp());
+    } else if (!app) {
+      this.leave(() => backend.goHome());
+    } else if (action === undefined) {
+      this.leave(() => (app.mode === "main" ? backend.returnToApp() : backend.switchTo(app.id)));
+    } else {
+      const chosen = actions[action];
+      if (chosen === "corner") this.leave(() => backend.putInCorner(app.id));
+      else if (chosen === "full") this.leave(() => backend.fillScreen(app.id));
+      else if (chosen === "close") void backend.closeApp(app.id);
+      else if (chosen === "move") this.focus.moving = this.movedFrom = stage.place;
+    }
+  }
+
+  private movedFrom: Corner = "bottom-right";
+
+  private move(place: Corner): void {
+    if (place === this.focus.moving) return;
+    this.focus.moving = place;
+    void this.context.backend.moveCorner(place);
+  }
+
+  /** The live pictures go first: they would stay above everything. */
+  private async leave(act: () => Promise<void>): Promise<void> {
+    this.leaving = true;
+    try {
+      await this.context.backend.preview([]);
+      await act();
+      await new Promise((done) => setTimeout(done, 600)); // for the layer to change
+    } finally {
+      this.leaving = false; // else nothing would answer
+    }
+  }
+}
+
+/** What follows the microphone: an answer, choices, a countdown. Over an application, it is all there is. */
+export class CardPage {
+  private memory = $state(freshCard());
+  /** Orders being heard or carried out. */
+  private working = $state(0);
+  private left = $state(false);
+  private readonly over = $derived.by(() => this.context.snapshot().stage.layer === "card");
+  private readonly shown = $derived.by(() => buildAnswerCard(this.context.snapshot(), this.memory, this.context.t()));
+  readonly view = $derived.by((): VoiceView | undefined => {
+    const { stage, voice } = this.context.snapshot();
+    if (stage.layer === "app" || stage.layer === "switcher" || voice.status || voice.code) return undefined;
+    if (this.shown || !this.over || !this.working || this.left) return this.shown;
+    // Between the microphone and what was understood, the panel must not blink.
+    const t = this.context.t();
+    return { title: t.voice.transcribing, text: "", busy: true, level: 0, actions: [{ button: t.back, label: t.cancel }] };
+  });
+
+  constructor(private readonly context: Context & {
+    ask(text: string): Promise<void>;
+    searchTwitch(text: string): Promise<void>;
+  }) {
+    // Not the view itself, that every snapshot makes again.
+    const key = $derived(this.view?.key);
+    const time = $derived(this.view?.leaves);
+    $effect(() => {
+      if (!key || !time) return;
+      const timer = setTimeout(() => this.leave(), time);
+      return () => clearTimeout(timer);
+    });
+    const failed = $derived(this.over && Boolean(context.snapshot().voice.code));
+    $effect(() => {
+      if (!failed) return;
+      const timer = setTimeout(() => void context.backend.closeVoice(false), 6000);
+      return () => clearTimeout(timer);
+    });
+    const idle = $derived(!this.view && !this.working && !context.snapshot().voice.status && !failed);
+    // After a countdown, the application it opens takes some time to show.
+    const opening = $derived(context.snapshot().stage.pending?.action === "open" || context.snapshot().stage.pending?.action === "play");
+    let patience = 2000;
+    $effect(() => {
+      if (!this.over) {
+        this.left = false;
+        patience = 2000;
+      } else if (!idle) {
+        patience = opening ? 3000 : 400;
+      } else {
+        const timer = setTimeout(() => this.leave(), patience);
+        return () => clearTimeout(timer);
+      }
+      return undefined;
+    });
+  }
+
+  /** The user speaks again: what was shown is over. */
+  reset(): void {
+    this.left = false;
+    this.memory = freshCard(this.context.snapshot().stage.undo?.id);
+  }
+
+  /** The assistant started to answer. */
+  answering(): void {
+    this.memory.fresh = true;
+  }
+
+  /** Keeps the card while something is being understood. */
+  async during(work: () => Promise<void>): Promise<void> {
+    this.working++;
+    try {
+      await work();
+    } finally {
+      this.working--;
+    }
+  }
+
+  /** Over an application, nothing leaves it at once. */
+  async obey({ kind, app, text }: Intent): Promise<void> {
+    const { backend } = this.context;
+    await backend.closeVoice(false);
+    switch (kind) {
+      case "volume_up":
+      case "volume_down":
+      case "mute":
+        await backend.volume(kind === "mute" ? "mute" : kind === "volume_up" ? "up" : "down");
+        return this.leave();
+      case "back":
+        return this.leave();
+      case "home":
+        return backend.goHome();
+      case "open":
+        return backend.soon("open", app);
+      case "corner":
+      case "close":
+        return this.arrange(kind, app);
+      case "weather":
+        return backend.show("weather");
+      case "twitch_search":
+        return this.context.searchTwitch(text);
+      case "ask":
+        return this.ask(text);
+    }
+  }
+
+  async arrange(kind: "corner" | "close", app: string): Promise<void> {
+    const { apps, stage } = this.context.snapshot();
+    const open = openAs(stage, app);
+    if (open) return kind === "corner" ? this.context.backend.putInCorner(open.id) : this.context.backend.soon("close", open.id);
+    this.memory.notice = this.context.t().multitask.notOpen(apps.find(({ id }) => id === app)?.name ?? app);
+  }
+
+  /** Whether the key was for the card. On the home screen, only Back can be. */
+  press(event: Press, direction?: Direction): boolean {
+    const { backend } = this.context;
+    const snapshot = this.context.snapshot();
+    const { memory } = this;
+    const [ok, back] = [event.key === "Enter", event.key === "Escape"];
+    const step = this.view ? cardStep(snapshot, memory, this.context.t()) : "";
+    if (!this.over && (!back || !step)) return false;
+    if (event.repeat && !direction) return true;
+    if (step === "pending") {
+      if (back) void backend.cancelPending().then(() => this.leave());
+    } else if (step === "undo") {
+      if (back) void backend.undo();
+    } else if (step === "starting") {
+      if (!back) return true;
+      void backend.cancel();
+      this.leave();
+    } else if (back) {
+      void backend.stopAnswer(); // or only its voice, when it is complete
+      this.leave();
+    } else if (step === "choices") {
+      const choices = snapshot.assistant.choices.slice(0, mostChoices);
+      if (direction) memory.picked = moveInRow(memory.picked, choices.length, direction);
+      const choice = choices[memory.picked];
+      if (!ok || !choice) return true;
+      memory.chosen = choice.source;
+      void this.during(() => playChoice(backend, choice));
+    } else if (step === "answer" && ok) {
+      const last = paginate(snapshot.assistant.turns.at(-1)!.answer).length - 1;
+      if (memory.page < last) memory.page++;
+      else if (memory.kept && !snapshot.assistant.busy) return this.leave(), true;
+      memory.kept = true;
+    } else if (ok && (step === "notice" || step === "problem")) {
+      this.leave();
+    }
+    return true;
+  }
+
+  point(index: number): void {
+    this.memory.picked = index;
+  }
+
+  private async ask(text: string): Promise<void> {
+    this.memory = { ...freshCard(this.memory.seen), question: text };
+    try {
+      await this.context.ask(text);
+    } catch {
+      const { ui } = this.context.snapshot();
+      this.memory.notice = (assistantLanguages[ui.language] ?? assistantLanguages["fr"]!).problems.failed().title;
+    }
+  }
+
+  /** Nothing is left to show: back to the application, once. */
+  private leave(): void {
+    this.memory = freshCard(this.context.snapshot().stage.undo?.id);
+    if (!this.over || this.left) return;
+    this.left = true;
+    void this.context.backend.returnToApp();
+  }
+}

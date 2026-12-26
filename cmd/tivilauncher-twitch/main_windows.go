@@ -69,16 +69,23 @@ func run() error {
 			WebviewUserDataPath: filepath.Join(dataDir, "webview-twitch"),
 			// There is no mouse to click "play" with.
 			AdditionalBrowserArgs: []string{"--autoplay-policy=no-user-gesture-required"},
+			// Keeps the video drawn while something covers it.
+			DisabledFeatures: []string{"CalculateNativeWinOcclusion"},
 		},
 	})
 	page.Set("language", *language)
 	page.Set("theme", *theme)
 	page.Set("chat", strconv.FormatBool(*chat))
-	address, err := serve(dist, page, app.Quit)
+	var window *application.WebviewWindow
+	address, err := serve(dist, page, app.Quit, func(x, y float64) {
+		if err := click(uintptr(window.NativeWindow()), x, y); err != nil {
+			log.Warn("cannot press play", "error", err)
+		}
+	})
 	if err != nil {
 		return err
 	}
-	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
+	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:                       "player",
 		Title:                      "Twitch",
 		URL:                        address,
@@ -90,6 +97,9 @@ func run() error {
 		DefaultContextMenuDisabled: true,
 	})
 	cover := func(*application.WindowEvent) {
+		if apps.Topmost(uintptr(window.NativeWindow())) {
+			return // the launcher has put it in a corner
+		}
 		if err := apps.Cover(uintptr(window.NativeWindow())); err != nil {
 			log.Warn("player does not fill the screen", "error", err)
 		}

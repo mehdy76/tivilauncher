@@ -7,6 +7,8 @@ export interface TwitchPlayer {
   seek(position: number): void;
   getCurrentTime(): number;
   getDuration(): number;
+  /** "Ready" before it starts. */
+  getPlayerState(): { playback: string };
   addEventListener(event: string, listener: () => void): void;
 }
 

@@ -95,10 +95,13 @@ func TestOnlyPairedPhonesGiveOrders(t *testing.T) {
 			t.Errorf("%s: %d, want %d", test.name, got, test.status)
 		}
 	}
+	if got := send(h, "POST", "/key/ok-long", "", with).Code; got != 204 {
+		t.Errorf("held OK: %d", got)
+	}
 	if got := send(h, "POST", "/text", `{"text":"é","done":true}`, with).Code; got != 204 {
 		t.Errorf("text: %d", got)
 	}
-	if !slices.Equal(f.pressed, []string{"up"}) || !slices.Equal(f.written, []string{"é"}) {
+	if !slices.Equal(f.pressed, []string{"up", "ok-long"}) || !slices.Equal(f.written, []string{"é"}) {
 		t.Errorf("pressed %v, written %q", f.pressed, f.written)
 	}
 	f.refuse = errors.New("not now")

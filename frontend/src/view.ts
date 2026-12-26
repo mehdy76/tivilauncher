@@ -1,7 +1,9 @@
 import type { Messages } from "./i18n";
+import { iconOf, openAs } from "./multitask";
 import { skyOf } from "./screens/weather";
 import { itemTile, streamTile, videoTile } from "./screens/build";
-import type { AppSnapshot, Card, Hint, HomeView, MenuAction, MenuView, Snapshot, Tile, TileAction, TwitchSnapshot } from "./types";
+import type { Direction } from "./layouts";
+import type { AppSnapshot, Card, Hint, HomeView, MenuAction, MenuView, OpenApp, Snapshot, Tile, TileAction, TwitchSnapshot } from "./types";
 
 /** Turns the backend's state into what a layout draws. */
 export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Messages, moving = false): HomeView {
@@ -9,7 +11,25 @@ export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Mes
   if (!snapshot.bridge) alerts.push(t.alerts.bridge);
   if (!snapshot.online) alerts.push(t.alerts.offline);
   if (snapshot.configError) alerts.push(t.alerts.config);
-  const cards = snapshot.apps.map((app) =>
+  const { layer, open, place } = snapshot.stage;
+  const over = layer !== "";
+  const corner = open.some(({ mode }) => mode === "corner") ? place : "";
+  const cards = snapshot.apps.map((app) => buildTile(app, snapshot, t));
+  return {
+    cards: moving ? cards.map((card, i) => (i === focused ? { ...card, ...movingWords(t) } : card)) : cards,
+    weather: skyOf(snapshot),
+    focused,
+    moving,
+    clock: now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }),
+    alerts,
+    over,
+    place: corner.startsWith("bottom") ? "raised" : over || corner ? "low" : "",
+    aside: corner === "top-right",
+  };
+}
+
+function buildTile(app: AppSnapshot, snapshot: Snapshot, t: Messages): Card {
+  const card =
     app.view === "twitch"
       ? buildTwitchCard(app, snapshot.twitch, t)
       : app.source === "jellyfin"
@@ -18,16 +38,14 @@ export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Mes
           ? buildYouTubeCard(app, snapshot.youtube, t)
           : app.view === "weather"
             ? buildWeatherCard(app, snapshot, t)
-            : buildCard(app, t),
-  );
-  return {
-    cards: moving ? cards.map((card, i) => (i === focused ? { ...card, ...movingWords(t) } : card)) : cards,
-    weather: skyOf(snapshot),
-    focused,
-    moving,
-    clock: now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }),
-    alerts,
-  };
+            : buildCard(app, t);
+  const open = openAs(snapshot.stage, app.id);
+  if (!open) return card;
+  const shown = { ...card, open: iconOf(open, snapshot.stage.layer, t) };
+  // The icon tells the state. A built-in screen has its own action.
+  if (app.view || app.status === "starting" || app.status === "error") return shown;
+  const action = { button: t.ok, label: open.mode === "main" && snapshot.stage.layer ? t.multitask.return : t.resume };
+  return { ...shown, action, message: card.message === t.paused ? "" : card.message, badge: card.badge === t.paused ? "" : card.badge };
 }
 
 const movingWords = (t: Messages): Partial<Card> => ({
@@ -37,20 +55,23 @@ const movingWords = (t: Messages): Partial<Card> => ({
 });
 
 /** What holding OK on an application offers. The last one cannot be hidden, nor moved. */
-export function buildTileMenu(name: string, count: number, focused: number, t: Messages): MenuView<TileAction> {
+export function buildTileMenu(name: string, count: number, focused: number, t: Messages, open?: OpenApp): MenuView<TileAction> {
   const actions: TileAction[] = count > 1 ? ["move", "hide"] : [];
+  if (open) actions.unshift("close");
+  if (open && open.mode !== "corner") actions.unshift("corner");
   return {
     title: name,
     items: actions.map((action) => ({ action, label: t.tile[action] })),
     focused,
     button: t.ok,
-    text: t.tile.hidden,
+    text: count > 1 ? t.tile.hidden : "",
     message: "",
   };
 }
 
 /** In the menu's order: the first one has the focus when it opens. */
-export const menuActions = ["sleep", "restart", "shutdown", "settings", "desktop"] as const satisfies MenuAction[];
+export const menuActions = ["sleep", "restart", "shutdown", "settings", "phone", "desktop"] as const satisfies MenuAction[];
+export const menuColumns = 3;
 
 /** These cut whatever the PC is doing: one press is not enough. */
 export const needsConfirmation = (action: MenuAction): action is "restart" | "shutdown" =>
@@ -69,6 +90,15 @@ export function buildConfirmation(action: "restart" | "shutdown", focused: numbe
     text: t.power.consequence,
     message: "",
   };
+}
+
+/** Moves the focus in rows of so many buttons. It stops at the sides. */
+export function moveInRows(focused: number, count: number, columns: number, direction: Direction): number {
+  const step = { left: -1, right: 1, up: -columns, down: columns }[direction];
+  const next = focused + step;
+  const sideways = direction === "left" || direction === "right";
+  if (next < 0 || next >= count) return focused;
+  return sideways && Math.floor(next / columns) !== Math.floor(focused / columns) ? focused : next;
 }
 
 export function buildMenu(failed: boolean, focused: number, t: Messages): MenuView {
@@ -100,6 +130,21 @@ export interface VoiceView {
   /** 0 to 1. */
   level: number;
   actions: Hint[];
+  /** Another one is something else to read. */
+  key?: string;
+  /** Nobody spoke: no microphone. */
+  quiet?: boolean;
+  /** What the user said, above the title. */
+  asked?: string;
+  /** Said by the assistant, instead of the title. */
+  answer?: string;
+  /** What to choose from. */
+  tiles?: Tile[];
+  picked?: number;
+  /** Milliseconds before what comes next. */
+  bar?: number;
+  /** Milliseconds before it leaves by itself. */
+  leaves?: number;
 }
 
 export function buildVoice({ voice }: Snapshot, dictating: boolean, t: Messages): VoiceView | undefined {

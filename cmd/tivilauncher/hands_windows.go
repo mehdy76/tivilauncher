@@ -1,0 +1,123 @@
+package main
+
+import (
+	"context"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"tivilauncher/internal/apps"
+	"tivilauncher/internal/keyboard"
+	"tivilauncher/internal/media"
+	"tivilauncher/internal/sound"
+)
+
+// releaseWait is how long a button may keep an application from getting the remote.
+const releaseWait = time.Second
+
+// windowHands are the hands of the real screen.
+type windowHands struct {
+	l        *Launcher
+	home     *application.WebviewWindow
+	windowed bool // a normal window, that nothing is laid under
+}
+
+func newWindowHands(l *Launcher, home *application.WebviewWindow, windowed bool) *windowHands {
+	return &windowHands{l: l, home: home, windowed: windowed}
+}
+
+func (h *windowHands) handle() uintptr { return uintptr(h.home.NativeWindow()) }
+
+func (h *windowHands) warn(what string, err error) {
+	if err != nil {
+		h.l.log.Warn("windows", "doing", what, "error", err)
+	}
+}
+
+// prepare makes the window of the page one that can be laid over a video.
+func (h *windowHands) prepare() {
+	if !h.windowed {
+		h.warn("prepare the page", apps.Overlay(h.handle()))
+	}
+}
+
+func (h *windowHands) place(id string, place apps.Place) {
+	h.warn("place "+id, h.l.apps.Place(id, place))
+}
+
+func (h *windowHands) focus(id string) {
+	keyboard.WaitReleased(releaseWait) // YouTube obeys a key that is released
+	if w := h.l.apps.Window(id); w != 0 {
+		h.warn("focus "+id, apps.Focus(w))
+	}
+}
+
+func (h *windowHands) mute(id string, muted bool) {
+	_, err := sound.Mute(h.l.apps.Exe(id), muted)
+	h.warn("sound of "+id, err)
+}
+
+func (h *windowHands) pause(id string) int { return h.l.pauseApp(id) }
+
+func (h *windowHands) resume(id string) {
+	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)
+	defer cancel()
+	_, err := media.Resume(ctx, h.l.apps.Exe(id))
+	h.warn("resume "+id, err)
+}
+
+func (h *windowHands) raise() {
+	h.home.Show()
+	if !h.windowed {
+		h.warn("raise the page", apps.Raise(h.handle()))
+	}
+	h.home.Focus() // gives the keyboard to the page
+	h.warn("focus the page", apps.Focus(h.handle()))
+}
+
+func (h *windowHands) lower() {
+	if !h.windowed {
+		h.warn("lower the page", apps.Lower(h.handle()))
+	}
+}
+
+func (h *windowHands) onTop(id string) {
+	if w := h.l.apps.Window(id); w != 0 {
+		h.warn("raise "+id, apps.OnTop(w))
+	}
+}
+
+func (h *windowHands) under(id string) {
+	if w := h.l.apps.Window(id); w != 0 {
+		h.warn("lay the page over "+id, apps.Under(w, h.handle()))
+	}
+}
+
+// pauseApp returns how many of its videos were playing.
+func (l *Launcher) pauseApp(id string) int {
+	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)
+	defer cancel()
+	paused, err := media.Pause(ctx, l.apps.Exe(id))
+	if err != nil {
+		l.log.Warn("cannot pause", "app", id, "error", err)
+	}
+	return paused
+}
+
+// previewing draws the live pictures of the list of the applications.
+func (h *windowHands) previewing() func([]PreviewArea) {
+	previews := apps.NewPreviews(h.handle)
+	return func(areas []PreviewArea) {
+		var list []apps.Preview
+		for _, a := range areas {
+			if w := h.l.apps.Window(a.ID); w != 0 {
+				list = append(list, apps.Preview{Source: w, X: a.X, Y: a.Y, Width: a.Width, Height: a.Height})
+			}
+		}
+		if len(list) == 0 {
+			previews.Clear()
+			return
+		}
+		previews.Show(list)
+	}
+}

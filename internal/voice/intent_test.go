@@ -69,6 +69,43 @@ func TestParse(t *testing.T) {
 	}
 }
 
+func TestParseMultitasking(t *testing.T) {
+	corner := func(id string) Intent { return Intent{Kind: Corner, App: id} }
+	closing := func(id string) Intent { return Intent{Kind: Close, App: id} }
+	for text, want := range map[string]Intent{
+		"Mets YouTube dans un coin.":                corner("youtube"),
+		"mets Twitch en petit":                      corner("twitch"),
+		"place Jellyfin dans le coin":               corner("jellyfin"),
+		"Peux-tu mettre Plex dans un coin ?":        corner("plex"),
+		"mets-moi l'application Plex en petit":      corner("plex"),
+		"mets L'Équipe dans un coin":                corner("equipe"),
+		"put YouTube in a corner":                   corner("youtube"),
+		"Could you put Twitch in the corner please": corner("twitch"),
+		"Ferme YouTube.":                            closing("youtube"),
+		"quitte Twitch":                             closing("twitch"),
+		"close Jellyfin":                            closing("jellyfin"),
+		"tu peux fermer l'application Plex ?":       closing("plex"),
+		"ferme Steam":                               closing("steam"),
+		"quit the YouTube app":                      closing("youtube"),
+	} {
+		if got := Parse(text, testApps); got != want {
+			t.Errorf("%q: got %+v, want %+v", text, got, want)
+		}
+	}
+	for _, text := range []string{
+		"ferme", "close", "ferme les volets", "ferme la porte", "ferme-la", "ferme les yeux", "ferme Twitter",
+		"close the door", "quitte la pièce", "comment fermer YouTube ?", "il ferme YouTube", "close to you",
+		"ferme YouTube et éteins la télé", "YouTube ferme ses portes",
+		"mets dans un coin", "mets la table dans un coin", "mets le son en petit", "dans un coin",
+		"YouTube dans un coin", "mets YouTube dans un coin de ta tête", "put it in a corner",
+		"qui a mis YouTube dans un coin ?",
+	} {
+		if got := Parse(text, testApps); got != (Intent{Kind: Ask, Text: text}) {
+			t.Errorf("%q: got %+v", text, got)
+		}
+	}
+}
+
 func TestParseAsks(t *testing.T) {
 	for _, text := range []string{
 		"qui a inventé YouTube ?",

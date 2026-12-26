@@ -56,7 +56,9 @@ func (l *Launcher) newReader(language string) *speech.Reader {
 		l.log.Error("cannot read the answer aloud", "error", err)
 		return nil
 	}
-	return speech.Start(l.log.With("source", "speech"), exe, "--speak", voice, "--voices", l.speechDir)
+	r := speech.Start(l.log.With("source", "speech"), exe, "--speak", voice, "--voices", l.speechDir)
+	l.speaking(r.Done())
+	return r
 }
 
 // tryVoice lets the user hear the voice just chosen.

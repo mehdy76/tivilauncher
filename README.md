@@ -157,6 +157,12 @@ often with many. At most 500 channels are followed.
 
 VacuumTube has its own sign-in, and may ask which account to use before it plays.
 
+### Several applications at once
+
+Holding OK over an application lists those that are open: go to one, put it in a corner
+or close it. Home shows the home screen over the video, and a second press pauses it.
+See [docs/multitask.md](docs/multitask.md).
+
 ### Arranging the home screen
 
 Holding OK on an application offers to move or hide it. While it moves, Left and
@@ -169,7 +175,7 @@ from Power menu > Settings. With a mouse, the right button does the same as hold
 `qwerty` or `abc`. A real keyboard types directly, and a mouse points at what the
 remote would focus on. With an Xbox controller, A is OK, B is Back, X erases, Y is
 the microphone and Menu opens the power menu. View and Menu together are Home, from
-any application.
+any application; held for half a second, they are the long OK.
 
 ### Microphone
 
@@ -182,7 +188,7 @@ installed, see [voice](docs/voice.md).
 ### Phone
 
 A phone can be a remote, a keyboard and a microphone: scan the code of Menu >
-Settings > Phone as a remote. See [phone](docs/phone.md).
+Phone. See [phone](docs/phone.md).
 
 ### Weather and assistant
 
@@ -239,12 +245,15 @@ where the arrows lead; it holds no state, text or launching code.
   Twitch only plays inside a named host.
 - Nothing may cover the Twitch player while it loads, not even a text: Twitch
   would not start.
+- With an advertisement first, Twitch often waits for a click on its play button and
+  ignores `play()`. The page then asks its program for a click in the middle of the
+  video, three times at most. The advertisement plays as usual.
 - `internal/source` holds what services with a sign-in have in common. A new one
   only needs a `Provider`.
 - The launcher asks the page for a sign of life every 5 s. Without it, the launcher reloads the page
   after 30 s in front, and exits after 60 s for the supervisor to start it again.
-- Home pauses what Windows knows to be playing. An application that does not
-  register with the Windows media controls keeps playing.
+- An application that nobody sees is paused, if Windows knows that it is playing.
+  One that does not register with the Windows media controls keeps playing, silent.
 
 ## Install
 
