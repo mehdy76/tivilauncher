@@ -170,9 +170,6 @@ func run(args []string) error {
 }
 
 func start(f runFlags, log *slog.Logger) (err error) {
-	if err := etw.CheckBluetoothTracing(); err != nil {
-		return fmt.Errorf("%w\nAs administrator, run \"%s tracing on\", then restart Windows", err, programs.Bridge)
-	}
 	cfg, err := loadConfig(f.config, log)
 	if err != nil {
 		return err

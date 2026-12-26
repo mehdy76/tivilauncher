@@ -30,6 +30,7 @@ import (
 	"tivilauncher/internal/logfile"
 	"tivilauncher/internal/power"
 	"tivilauncher/internal/programs"
+	"tivilauncher/internal/remotefilter"
 	"tivilauncher/internal/setup"
 	"tivilauncher/internal/shell"
 	"tivilauncher/internal/update"
@@ -42,7 +43,7 @@ const (
 	logBackups = 1
 )
 
-// payload holds programs.zip, which build.ps1 creates.
+// payload holds programs.zip and remote-filter.zip, which build.ps1 creates.
 //
 //go:embed all:payload
 var payload embed.FS
@@ -53,9 +54,14 @@ func main() {
 	desktopIcon := flag.Bool("desktop", false, "with --install, add a shortcut on the desktop")
 	jellyfin := flag.Bool("jellyfin", false, "with --install, install Jellyfin Media Player too")
 	voiceRuntime := flag.Bool("voice-runtime", false, "with --install, install what the speech recognition needs")
+	tracing := flag.Bool("tracing", false, "with --install, turn Bluetooth tracing on if the driver of the remote does not serve")
+	filter := flag.Bool("remote-filter", false, "with --install, install the driver of the remote and trust its certificate")
+	stopTracing := flag.Bool("stop-tracing", false, "with --install, turn Bluetooth tracing off once the driver has proved to work")
 	flag.Parse()
 	if *install {
-		err := installPrograms(*user, *desktopIcon, *jellyfin, *voiceRuntime)
+		err := installPrograms(setup.Options{
+			User: *user, Desktop: *desktopIcon, EnableTracing: *tracing, StopTracing: *stopTracing,
+		}, *filter, *jellyfin, *voiceRuntime)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "tivilauncher-setup:", err)
 		}
@@ -71,7 +77,8 @@ func main() {
 	}
 }
 
-func installPrograms(user string, desktopIcon, jellyfin, voiceRuntime bool) (err error) {
+// installPrograms completes the options with the content of this program.
+func installPrograms(options setup.Options, filter, jellyfin, voiceRuntime bool) (err error) {
 	archive, err := payload.ReadFile("payload/programs.zip")
 	if err != nil {
 		return errors.New("this program was built without its content: use build.ps1")
@@ -91,13 +98,20 @@ func installPrograms(user string, desktopIcon, jellyfin, voiceRuntime bool) (err
 	defer file.Close()
 	log := slog.New(slog.NewJSONHandler(file, nil))
 	log.Info("installing", "version", update.Version)
-	err = setup.Install(setup.Options{
-		Files: files, Version: update.Version, User: user, EnableTracing: true, Desktop: desktopIcon,
-		SessionName: bridgestate.TraceSession,
-		Started:     func() bool { return bridgestate.Held(bridgestate.Instance) },
-		Ready:       func() bool { return bridgestate.Held(bridgestate.Ready) },
-		Out:         file,
-	})
+	options.Files, options.Version, options.SessionName, options.Out = files, update.Version, bridgestate.TraceSession, file
+	options.Started = func() bool { return bridgestate.Held(bridgestate.Instance) }
+	options.Ready = func() bool { return bridgestate.Held(bridgestate.Ready) }
+	if filter {
+		driver, err := payload.ReadFile("payload/remote-filter.zip")
+		if err == nil {
+			err = extras.RemoteFilter.Check(driver)
+		}
+		if err != nil {
+			return errors.Join(errors.New("this program was built without the driver of the remote"), err)
+		}
+		options.RemoteFilter = driver
+	}
+	err = setup.Install(options)
 	if err != nil && !errors.Is(err, setup.ErrRestart) {
 		log.Error("not installed", "error", err)
 		return err
@@ -141,6 +155,8 @@ type State struct {
 	Installed     bool   `json:"installed"`
 	OldVersion    bool   `json:"oldVersion"`    // under the former name
 	Tracing       bool   `json:"tracing"`       // the Bluetooth trace is on already
+	Filter        bool   `json:"filter"`        // the driver serves the remote, or will once it is paired
+	FilterOld     bool   `json:"filterOld"`     // but this program holds a newer version
 	Administrator bool   `json:"administrator"` // the current account is one
 	Desktop       bool   `json:"desktop"`       // the shortcut is there
 	VacuumTube    bool   `json:"vacuumTube"`    // installed already
@@ -155,7 +171,9 @@ func (*Setup) State(ctx context.Context) State {
 	ollama, model := assistant.Installed(ctx)
 	voiceDir, voiceErr := voiceDir()
 	administrator, err := shell.IsAdministrator()
+	filter, serves := remotefilter.Serves()
 	return State{
+		Filter: serves, FilterOld: serves && remotefilter.Older(filter, extras.RemoteFilterVersion),
 		Version: update.Version, Installed: installed(), OldVersion: setup.OldVersion(),
 		Tracing: etw.CheckBluetoothTracing() == nil, Administrator: administrator || err != nil,
 		Desktop: setup.OnDesktop(), VacuumTube: appInstalled(extras.VacuumTube), Jellyfin: appInstalled(extras.Jellyfin),
@@ -202,14 +220,18 @@ const (
 	resultBridge  = "bridge"
 	resultByHand  = "by-hand"
 	resultAccount = "account"
+	resultFilter  = "filter"
 	resultFailed  = "failed"
 )
 
 // Choices is what Install adds to the programs.
 type Choices struct {
-	Desktop  bool `json:"desktop"`
-	Jellyfin bool `json:"jellyfin"`
-	Voice    bool `json:"voice"` // only what it needs from an administrator
+	Desktop     bool `json:"desktop"`
+	Jellyfin    bool `json:"jellyfin"`
+	Voice       bool `json:"voice"`       // only what it needs from an administrator
+	Tracing     bool `json:"tracing"`     // agreed to
+	Filter      bool `json:"filter"`      // the driver and its certificate, agreed to
+	StopTracing bool `json:"stopTracing"` // once the driver works
 }
 
 // Install asks for the administrator rights and installs the programs. State then
@@ -225,14 +247,16 @@ func (s *Setup) Install(c Choices) string {
 		return resultFailed
 	}
 	args := []string{"--install", "--user", user}
-	if c.Desktop {
-		args = append(args, "--desktop")
-	}
-	if c.Jellyfin {
-		args = append(args, "--jellyfin")
-	}
-	if c.Voice {
-		args = append(args, "--voice-runtime")
+	for _, option := range []struct {
+		chosen bool
+		name   string
+	}{
+		{c.Desktop, "--desktop"}, {c.Jellyfin, "--jellyfin"}, {c.Voice, "--voice-runtime"},
+		{c.Tracing, "--tracing"}, {c.Filter, "--remote-filter"}, {c.StopTracing, "--stop-tracing"},
+	} {
+		if option.chosen {
+			args = append(args, option.name)
+		}
 	}
 	code, err := elevate.Run(uintptr(s.window.NativeWindow()), exe, args...)
 	if errors.Is(err, elevate.ErrRefused) {
@@ -245,6 +269,7 @@ func (s *Setup) Install(c Choices) string {
 	for reason, result := range map[error]string{
 		nil: resultDone, setup.ErrRestart: resultRestart, setup.ErrOldVersion: resultOld,
 		setup.ErrBridge: resultBridge, setup.ErrByHand: resultByHand, setup.ErrOtherAccount: resultAccount,
+		setup.ErrRemoteFilter: resultFilter,
 	} {
 		if err == reason { //nolint:errorlint // Reason returns them as they are
 			return result

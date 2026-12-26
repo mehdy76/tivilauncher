@@ -10,7 +10,7 @@ import (
 )
 
 // Instance exists as long as a bridge is started, Ready as long as it is
-// actually connected to the trace and the keyboard.
+// actually connected to the driver or the trace, and to the keyboard.
 const (
 	Instance = `Local\TiviLauncherBridge`
 	Ready    = `Local\TiviLauncherBridgeReady`

@@ -44,10 +44,17 @@ try {
     Add-Icon (Get-ChildItem "$Out/tivilauncher*.exe" -Exclude 'tivilauncher-setup.exe').FullName
     # Last: it holds all the others.
     $payload = 'cmd/tivilauncher-setup/payload/programs.zip'
-    go run ./cmd/tivilauncher-release bundle $Out $payload
-    if ($LASTEXITCODE -ne 0) { throw 'the installer has no content' }
-    try { Build-Program 'tivilauncher-setup' "-H windowsgui $stamp" }
-    finally { Remove-Item $payload }
+    $filter = 'cmd/tivilauncher-setup/payload/remote-filter.zip'
+    try {
+        go run ./cmd/tivilauncher-release bundle $Out $payload
+        if ($LASTEXITCODE -ne 0) { throw 'the installer has no content' }
+        # The version and the SHA-256 are in internal/extras/filter.go.
+        if (Test-Path $filter) { Remove-Item $filter }
+        go run ./cmd/tivilauncher-release filter $filter
+        if ($LASTEXITCODE -ne 0) { throw 'the installer has no driver for the remote' }
+        Build-Program 'tivilauncher-setup' "-H windowsgui $stamp"
+    }
+    finally { Remove-Item $payload, $filter -ErrorAction SilentlyContinue }
     Add-Icon "$Out/tivilauncher-setup.exe"
 }
 finally { Pop-Location }

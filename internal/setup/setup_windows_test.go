@@ -188,3 +188,22 @@ func TestRemoveRunningProgram(t *testing.T) {
 		t.Errorf("idle file: %v, %v", later, err)
 	}
 }
+
+func TestReadingOf(t *testing.T) {
+	for name, c := range map[string]struct {
+		serves, tracing, mayTrace, packaged bool
+		want                                reading
+	}{
+		"driver":                       {true, false, false, true, readable},
+		"driver, trace accepted":       {true, false, true, true, readable}, // it stays off
+		"trace already on":             {false, true, false, false, readable},
+		"no driver, trace accepted":    {false, false, true, false, enableTrace},
+		"driver waits, trace accepted": {false, false, true, true, enableTrace},
+		"driver waits, trace refused":  {false, false, false, true, awaitRestart},
+		"driver failed, trace refused": {false, false, false, false, unreadable},
+	} {
+		if got := readingOf(c.serves, c.tracing, c.mayTrace, c.packaged); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}

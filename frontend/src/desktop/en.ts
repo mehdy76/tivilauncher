@@ -6,11 +6,22 @@ const en: DesktopMessages = {
     update: "Update TiviLauncher",
     version: (version) => (version ? `Version ${version}` : "Development version"),
     intro: "The home screen of your TV, driven by the remote: YouTube, Twitch and Jellyfin in one place.",
-    tracingTitle: "Before you install",
+    remoteTitle: "The remote",
+    remote: "Windows does not understand the buttons of this remote. It takes the driver, which is recommended, or else Bluetooth recording.",
+    filter:
+      "The driver is signed on this PC by a certificate made during the installation, which the whole PC will trust (root authorities). Its private key is destroyed at once. Uninstalling TiviLauncher removes the driver and the certificate.",
+    filterStops:
+      "Bluetooth recording, which is on, will then be turned off with the first button received through the driver, from the next restart of Windows. If the driver stopped serving, it would have to be installed again.",
+    acceptFilter: "I understand, install the driver and its certificate",
+    updateFilter: "I understand, update the driver, with a new certificate",
+    filterOn: "The driver of the remote is installed.",
+    stopTracing: "Turn Bluetooth recording off: the driver does not need it",
+    filterMissing:
+      "The driver of the remote is not in use. Restart Windows. If nothing changes, run this program again: the reason is in C:\\Program Files\\TiviLauncher\\logs\\setup.log.",
     tracing:
-      "To read the remote, Windows must record the content of Bluetooth traffic. Any administrator program on this PC can then read what is typed on a Bluetooth keyboard. Avoid using one for your passwords.",
-    tracingOn: "This setting is already on.",
-    accept: "I understand, turn this setting on",
+      "Without the driver, Windows must record the content of Bluetooth traffic. Any administrator program on this PC can then read what is typed on a Bluetooth keyboard. Avoid using one for your passwords.",
+    tracingOn: "Bluetooth recording is already on.",
+    accept: "I understand, turn Bluetooth recording on if the driver does not serve",
     notAdministrator: "This Windows account is not an administrator: the remote will not work there.",
     old: "The former version, TvShell, is still installed. Remove it first with \"tvshell-bridge uninstall\".",
     optionsTitle: "Also",
@@ -54,6 +65,8 @@ const en: DesktopMessages = {
         "The programs are installed, but the remote does not respond. Restart Windows. If nothing changes, look at C:\\Program Files\\TiviLauncher\\logs\\bridge.log.",
       "by-hand": "A bridge started by hand is still running. Close it, then try again.",
       account: "Another account of this PC starts on TiviLauncher. Install from that account.",
+      filter:
+        "The programs are installed, but not the driver of the remote, which will not work. Try again, or accept Bluetooth recording. The reason is in C:\\Program Files\\TiviLauncher\\logs\\setup.log.",
       failed: "The installation failed. The reason is in C:\\Program Files\\TiviLauncher\\logs\\setup.log.",
     },
   },

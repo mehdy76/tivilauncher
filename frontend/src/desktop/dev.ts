@@ -1,5 +1,5 @@
 // Simulated programs for "npm run dev":
-// /setup.html?tracing&installed&old&user&desktop&vacuumtube&jellyfin&voice&ollama&assistant&offline, ?result=restart|refused|bridge…
+// /setup.html?tracing&filter&filterold&nofilter&installed&old&user&desktop&vacuumtube&jellyfin&voice&ollama&assistant&offline, ?result=restart|refused|bridge|filter…
 // /config.html?broken&twitch&uninstall&claude&key, ?boots=no-rescue|not-installed…
 import type { ConfigBackend, ConfigState, Refused, SetupBackend, SetupResult } from "./backend";
 
@@ -7,6 +7,8 @@ const query = new URLSearchParams(location.search);
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const extras = { desktop: query.has("desktop"), vacuumTube: query.has("vacuumtube"), jellyfin: query.has("jellyfin") };
+let filter = query.has("filter") || query.has("filterold");
+let filterOld = query.has("filterold");
 let percent = 0;
 
 export const setup: SetupBackend = {
@@ -15,17 +17,20 @@ export const setup: SetupBackend = {
     installed: query.has("installed"),
     oldVersion: query.has("old"),
     tracing: query.has("tracing"),
+    filter,
+    filterOld,
     administrator: !query.has("user"),
     ...extras,
     voice: query.has("voice"),
     ollama: query.has("ollama") || query.has("assistant"),
     assistant: query.has("assistant"),
   }),
-  install: async ({ desktop, jellyfin }) => {
+  install: async ({ desktop, jellyfin, filter: driver }) => {
     await wait(1500);
     extras.desktop ||= desktop;
     extras.jellyfin ||= jellyfin && !query.has("offline");
-    return (query.get("result") ?? (query.has("tracing") ? "done" : "restart")) as SetupResult;
+    if (driver && !query.has("nofilter")) [filter, filterOld] = [true, false];
+    return (query.get("result") ?? (query.has("tracing") || filter ? "done" : "restart")) as SetupResult;
   },
   installExtra: async () => {
     for (percent = 0; percent < 100; percent += 10) await wait(300);

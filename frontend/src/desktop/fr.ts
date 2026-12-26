@@ -5,11 +5,22 @@ const fr = {
     update: "Mettre TiviLauncher à jour",
     version: (version: string) => (version ? `Version ${version}` : "Version de développement"),
     intro: "L’accueil de votre TV, piloté à la télécommande : YouTube, Twitch et Jellyfin sur un seul écran.",
-    tracingTitle: "À savoir avant d’installer",
+    remoteTitle: "La télécommande",
+    remote: "Windows ne comprend pas les boutons de cette télécommande. Il faut le pilote, conseillé, ou à défaut l’enregistrement Bluetooth.",
+    filter:
+      "Le pilote est signé sur ce PC par un certificat créé à l’installation, auquel tout le PC fera confiance (autorités racines). Sa clé privée est détruite aussitôt. Désinstaller TiviLauncher retire le pilote et le certificat.",
+    filterStops:
+      "L’enregistrement Bluetooth, actif sur ce PC, sera alors désactivé dès le premier bouton reçu grâce au pilote, avec effet au redémarrage suivant de Windows. Si le pilote cessait de servir, il faudrait réinstaller le pilote.",
+    acceptFilter: "J’ai compris, installer le pilote et son certificat",
+    updateFilter: "J’ai compris, mettre à jour le pilote, avec un nouveau certificat",
+    filterOn: "Le pilote de la télécommande est installé.",
+    stopTracing: "Désactiver l’enregistrement Bluetooth, dont le pilote n’a pas besoin",
+    filterMissing:
+      "Le pilote de la télécommande n’est pas en service. Redémarrez Windows. Si rien ne change, relancez ce programme : la raison est dans C:\\Program Files\\TiviLauncher\\logs\\setup.log.",
     tracing:
-      "Pour lire la télécommande, Windows doit enregistrer le contenu des échanges Bluetooth. Tout programme administrateur de ce PC peut alors lire ce qui est tapé sur un clavier Bluetooth. Évitez d’en utiliser un pour vos mots de passe.",
-    tracingOn: "Ce réglage est déjà actif sur ce PC.",
-    accept: "J’ai compris, activer ce réglage",
+      "Sans le pilote, Windows doit enregistrer le contenu des échanges Bluetooth. Tout programme administrateur de ce PC peut alors lire ce qui est tapé sur un clavier Bluetooth. Évitez d’en utiliser un pour vos mots de passe.",
+    tracingOn: "L’enregistrement Bluetooth est déjà actif sur ce PC.",
+    accept: "J’ai compris, activer l’enregistrement Bluetooth si le pilote ne sert pas",
     notAdministrator: "Ce compte Windows n’est pas administrateur : la télécommande n’y fonctionnera pas.",
     old: "L’ancienne version, TvShell, est encore installée. Retirez-la d’abord avec « tvshell-bridge uninstall ».",
     optionsTitle: "En plus",
@@ -53,6 +64,8 @@ const fr = {
         "Les programmes sont installés, mais la télécommande ne répond pas. Redémarrez Windows. Si rien ne change, regardez C:\\Program Files\\TiviLauncher\\logs\\bridge.log.",
       "by-hand": "Un pont lancé à la main tourne encore. Fermez-le, puis réessayez.",
       account: "Un autre compte de ce PC démarre sur TiviLauncher. Lancez l’installation depuis ce compte.",
+      filter:
+        "Les programmes sont installés, mais pas le pilote de la télécommande, qui ne fonctionnera donc pas. Réessayez, ou acceptez l’enregistrement Bluetooth. La raison est dans C:\\Program Files\\TiviLauncher\\logs\\setup.log.",
       failed: "L’installation a échoué. La raison est dans C:\\Program Files\\TiviLauncher\\logs\\setup.log.",
     },
   },

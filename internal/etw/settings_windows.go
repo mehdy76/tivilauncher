@@ -41,7 +41,8 @@ var tracingValues = []struct {
 }
 
 // SetBluetoothTracing applies the settings, or restores the Windows default by
-// removing them. Windows reads them when it starts.
+// removing them. Windows reads them when it starts. Either way, it withdraws
+// AllowStopTracing: the last explicit choice wins.
 func SetBluetoothTracing(enabled bool) error {
 	if enabled && CheckBluetoothTracing() != nil {
 		if err := markRestart(); err != nil {
@@ -63,7 +64,40 @@ func SetBluetoothTracing(enabled bool) error {
 			return fmt.Errorf("%s: %w", v.name, err)
 		}
 	}
+	return forbidStopTracing()
+}
+
+// stopKey exists when the trace may be turned off once the driver has proved to
+// work: TiviLauncher turned it on, or the user agreed.
+const stopKey = `SOFTWARE\TiviLauncherStopTracing`
+
+// AllowStopTracing lets StopTracingIfAllowed turn the trace off.
+func AllowStopTracing() error {
+	key, _, err := registry.CreateKey(registry.LOCAL_MACHINE, stopKey, registry.QUERY_VALUE)
+	if err != nil {
+		return fmt.Errorf("create HKLM\\%s: %w", stopKey, err)
+	}
+	return key.Close()
+}
+
+func forbidStopTracing() error {
+	if err := registry.DeleteKey(registry.LOCAL_MACHINE, stopKey); err != nil && !errors.Is(err, registry.ErrNotExist) {
+		return fmt.Errorf("delete HKLM\\%s: %w", stopKey, err)
+	}
 	return nil
+}
+
+// StopTracingIfAllowed turns the trace off, once, and reports whether it did.
+func StopTracingIfAllowed() (bool, error) {
+	key, err := registry.OpenKey(registry.LOCAL_MACHINE, stopKey, registry.QUERY_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	_ = key.Close()
+	return true, SetBluetoothTracing(false)
 }
 
 func checkSettings(read func(name string) (value uint64, found bool, err error)) error {

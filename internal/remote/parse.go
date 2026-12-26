@@ -35,6 +35,16 @@ func ParseNotification(payload []byte) (Report, bool) {
 	}
 }
 
+// ParseReport reads a report as Windows gives it to programs, when the filter
+// driver serves the remote: the identifier, then what a notification carries.
+func ParseReport(report []byte) (Button, bool) {
+	const identifier = 1
+	if len(report) != 1+frameLength-valueOffset || report[0] != identifier {
+		return ButtonNone, false
+	}
+	return decodeValue(report[1:])
+}
+
 // decodeValue accepts only the key byte being set: modifiers or a second key
 // mean the report does not come from the remote.
 func decodeValue(value []byte) (Button, bool) {

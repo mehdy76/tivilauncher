@@ -50,7 +50,7 @@ the key it was built with.
   not start, or if the power is cut meanwhile, the previous version comes back,
   and that release is not tried again by itself. The log is `C:\Program Files\TiviLauncher\logs\update.log`.
 - Only programs are updated. Run the installer again for a release that changes the
-  scheduled tasks; its notes must say so.
+  scheduled tasks or the driver of the remote; its notes must say so.
 
 - Outside the TV account, on the normal desktop, nothing starts the launcher again
   after a failed update: start it by hand.

@@ -34,26 +34,39 @@ type bridge struct {
 	diagnose *diagnosis // nil in normal operation
 	presses  int        // stop after this many when diagnosing, 0 = never
 	last     remote.Button
+	hooked   bool                // the source causes wrong keys, which the hook intercepts
 	stuck    map[remote.Key]bool // keys whose release Windows refused
 }
 
 // releaseRetry is how often to retry a refused key release.
 const releaseRetry = 250 * time.Millisecond
 
-// run bridges the remote until ctx ends or something breaks. It owns the engine: every decision and every injection happens on this
+// run bridges the remote until ctx ends or something breaks.
+func (b *bridge) run(ctx context.Context) error {
+	b.engine = remote.NewEngine(b.cfg) // for the diagnosis, even without a source
+	for {
+		from, err := currentSource()
+		if err != nil {
+			return err
+		}
+		if err := b.runFrom(ctx, from); !errors.Is(err, errSourceChanged) {
+			return err
+		}
+		b.log.Warn("choosing again how to read the remote", "reason", errSourceChanged)
+	}
+}
+
+// runFrom owns the engine: every decision and every injection happens on this
 // goroutine, so the hook never waits for anything but a channel.
-func (b *bridge) run(ctx context.Context) (err error) {
+func (b *bridge) runFrom(ctx context.Context, from source) (err error) {
 	b.engine = remote.NewEngine(b.cfg)
 	b.watch = hookWatch{}
+	b.hooked = from == sourceTrace
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
 	reports := make(chan timedReport, reportQueue)
-	session, err := etw.Start(bridgestate.TraceSession, etw.BthPort, b.flush, func(payload []byte, at time.Duration) {
-		report, ok := remote.ParseNotification(payload)
-		if !ok {
-			return
-		}
+	input, err := b.open(from, func(report remote.Report, at time.Duration) {
 		select {
 		case reports <- timedReport{report, at}:
 		case <-ctx.Done():
@@ -64,24 +77,29 @@ func (b *bridge) run(ctx context.Context) (err error) {
 	}
 	defer func() {
 		cancel() // unblocks the handler, which Stop waits for
-		err = errors.Join(err, session.Stop())
-		if n := session.Panics(); n > 0 {
-			b.log.Error("trace handler panicked", "count", n)
+		err = errors.Join(err, input.Stop())
+		if session, ok := input.(*etw.Session); ok && session.Panics() > 0 {
+			b.log.Error("trace handler panicked", "count", session.Panics())
 		}
 	}()
 
-	hook, err := keyboard.Install()
-	if err != nil {
-		return err
+	var hook *keyboard.Hook // nil with the driver: nothing to intercept
+	if b.hooked {
+		if hook, err = keyboard.Install(); err != nil {
+			return err
+		}
 	}
 	defer func() { b.shutdown(hook) }() // hook may be replaced below
+	changed := make(chan struct{})
+	go watchSource(ctx, from, changed)
+	proven := false // a button came through
 
 	releaseReady, err := bridgestate.Hold(bridgestate.Ready)
 	if err != nil {
 		return err
 	}
 	defer releaseReady()
-	b.log.Info("bridge running", "flush_interval", b.flush.String())
+	b.log.Info("bridge running", "source", from.String(), "flush_interval", b.flush.String())
 	timer := time.NewTimer(time.Hour)
 	defer timer.Stop()
 	for {
@@ -101,17 +119,23 @@ func (b *bridge) run(ctx context.Context) (err error) {
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-session.Done():
-			return errors.Join(errors.New("bluetooth trace stopped unexpectedly"), session.Err())
-		case <-hook.Done():
+		case <-changed:
+			return errSourceChanged
+		case <-input.Done():
+			return errors.Join(fmt.Errorf("%s stopped unexpectedly", from), input.Err())
+		case <-hookDone(hook):
 			return errors.New("keyboard hook stopped unexpectedly")
 		case r := <-reports:
 			b.handleReport(r)
+			if from == sourceFilter && !proven && b.diagnose == nil && r.Button != remote.ButtonNone {
+				proven = true
+				b.stopTracing()
+			}
 			if b.diagnose != nil && b.presses > 0 && b.diagnose.total() >= b.presses && r.Button == remote.ButtonNone {
 				b.settle(hook)
 				return nil
 			}
-		case g := <-hook.Events():
+		case g := <-ghosts(hook):
 			b.inject(b.engine.HandleGhost(g.GhostKey, g.At, qpc.Now()))
 		case <-timer.C:
 			b.inject(b.engine.Tick(qpc.Now()))
@@ -129,6 +153,21 @@ func (b *bridge) run(ctx context.Context) (err error) {
 	}
 }
 
+// ghosts and hookDone never deliver anything without a hook.
+func ghosts(hook *keyboard.Hook) <-chan keyboard.GhostEvent {
+	if hook == nil {
+		return nil
+	}
+	return hook.Events()
+}
+
+func hookDone(hook *keyboard.Hook) <-chan struct{} {
+	if hook == nil {
+		return nil
+	}
+	return hook.Done()
+}
+
 // replaceHook returns the closed hook on failure, so that it stays usable.
 func replaceHook(old *keyboard.Hook) (*keyboard.Hook, error) {
 	hook, err := keyboard.Install()
@@ -139,7 +178,7 @@ func replaceHook(old *keyboard.Hook) (*keyboard.Hook, error) {
 }
 
 func (b *bridge) handleReport(r timedReport) {
-	if r.Button.CausesGhost() && (b.cfg.Handle == 0 || r.Handle == b.cfg.Handle) {
+	if b.hooked && r.Button.CausesGhost() && (b.cfg.Handle == 0 || r.Handle == b.cfg.Handle) {
 		b.watch.expect(qpc.Now()+b.cfg.GhostTimeout+hookGrace, b.engine.Stats().GhostsSuppressed)
 	}
 	injected := b.inject(b.engine.HandleReport(r.Report, r.at, qpc.Now()))
@@ -195,7 +234,7 @@ func (b *bridge) settle(hook *keyboard.Hook) {
 	deadline := time.After(b.cfg.GhostTimeout + b.cfg.GhostTolerance)
 	for {
 		select {
-		case g := <-hook.Events():
+		case g := <-ghosts(hook):
 			b.inject(b.engine.HandleGhost(g.GhostKey, g.At, qpc.Now()))
 		case <-deadline:
 			b.inject(b.engine.Tick(qpc.Now()))
@@ -212,6 +251,9 @@ func (b *bridge) shutdown(hook *keyboard.Hook) {
 
 // drain removes the hook, then handles what it had already swallowed.
 func (b *bridge) drain(hook *keyboard.Hook) {
+	if hook == nil {
+		return
+	}
 	hook.Close()
 	for {
 		select {

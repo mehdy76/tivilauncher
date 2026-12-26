@@ -90,3 +90,15 @@ func TestExtrasAreDefaultApplications(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckRefusesAnotherFile(t *testing.T) {
+	content := []byte("a driver")
+	sum := sha256.Sum256(content)
+	e := Extra{hash: hex.EncodeToString(sum[:])}
+	if err := e.Check(content); err != nil {
+		t.Error(err)
+	}
+	if e.Check([]byte("another driver")) == nil || e.Check(nil) == nil {
+		t.Error("another file accepted")
+	}
+}

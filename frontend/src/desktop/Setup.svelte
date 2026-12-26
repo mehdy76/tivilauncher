@@ -11,7 +11,11 @@
   const optional = ["desktop", "vacuumTube", "jellyfin", "voice", "assistant"] as const;
   // svelte-ignore state_referenced_locally
   let pc = $state(initial);
-  let accepted = $state(false);
+  // Never checked for the user: a trusted certificate, and a recording.
+  let remote = $state({ filter: false, tracing: false, stopTracing: false });
+  let filterMissing = $state(false);
+  const offerFilter = $derived(!pc.filter || pc.filterOld);
+  const readable = $derived(pc.filter || pc.tracing || remote.filter || remote.tracing);
   // Only the shortcut is offered checked: the others are large, and not ours.
   // svelte-ignore state_referenced_locally
   let wanted = $state({ desktop: !initial.installed, vacuumTube: false, jellyfin: false, voice: false, assistant: false });
@@ -29,12 +33,22 @@
   async function install(): Promise<void> {
     step = "installing";
     const add = (option: (typeof optional)[number]) => wanted[option] && !pc[option];
+    const filter = remote.filter && offerFilter;
     const result = await backend
-      .install({ desktop: add("desktop"), jellyfin: add("jellyfin"), voice: add("voice") })
+      .install({
+        desktop: add("desktop"),
+        jellyfin: add("jellyfin"),
+        voice: add("voice"),
+        tracing: remote.tracing,
+        filter,
+        stopTracing: filter || remote.stopTracing,
+      })
       .catch(() => "failed" as const);
     if (result === "done" || result === "restart") {
       const failed: (keyof typeof t.names)[] = [];
-      if (add("jellyfin") && !(await backend.state().catch(() => pc)).jellyfin) failed.push("jellyfin");
+      const now = await backend.state().catch(() => pc);
+      filterMissing = filter && (!now.filter || now.filterOld);
+      if (add("jellyfin") && !now.jellyfin) failed.push("jellyfin");
       if (add("vacuumTube") && !(await installExtra("vacuumTube"))) failed.push("vacuumTube");
       if (add("voice") && !(await installExtra("voice"))) failed.push("voice");
       if (add("assistant")) {
@@ -72,17 +86,28 @@
   <div class="stack">
     {#if finished}
       <p>{step === "done" ? t.done : t.restart}</p>
+      {#if filterMissing}<p class="alert" role="alert">{t.filterMissing}</p>{/if}
       {#if missing.length > 0}<p class="alert" role="alert">{t.missing(missing.join(", "))}</p>{/if}
       {#if restartFailed}<p class="alert" role="alert">{t.restartFailed}</p>{/if}
     {:else}
       <p>{t.intro}</p>
       <section class="stack">
-        <h2>{t.tracingTitle}</h2>
-        <p class="soft">{t.tracing}</p>
-        {#if pc.tracing}
-          <p>{t.tracingOn}</p>
-        {:else}
-          <label class="row"><input type="checkbox" bind:checked={accepted} disabled={busy} />{t.accept}</label>
+        <h2>{t.remoteTitle}</h2>
+        {#if pc.filter}<p>{t.filterOn}</p>{:else}<p class="soft">{t.remote}</p>{/if}
+        {#if offerFilter}
+          <p class="soft">{t.filter}{#if pc.tracing}{" "}{t.filterStops}{/if}</p>
+          <label class="row"><input type="checkbox" bind:checked={remote.filter} disabled={busy} />{pc.filter ? t.updateFilter : t.acceptFilter}</label>
+        {:else if pc.tracing}
+          <p class="soft">{t.filterStops}</p>
+          <label class="row"><input type="checkbox" bind:checked={remote.stopTracing} disabled={busy} />{t.stopTracing}</label>
+        {/if}
+        {#if !pc.filter}
+          <p class="soft">{t.tracing}</p>
+          {#if pc.tracing}
+            <p>{t.tracingOn}</p>
+          {:else}
+            <label class="row"><input type="checkbox" bind:checked={remote.tracing} disabled={busy} />{t.accept}</label>
+          {/if}
         {/if}
       </section>
       <section class="stack">
@@ -103,7 +128,7 @@
   <footer class="stack">
     {#if !finished}
       {#if step === "installing"}
-        <p role="status">{wanted.jellyfin || wanted.voice ? t.installingMore : t.installing}</p>
+        <p role="status">{wanted.jellyfin || wanted.voice || remote.filter ? t.installingMore : t.installing}</p>
       {:else if step === "extra"}
         <p role="status">{t.installingExtra(t.names[extra], percent)}</p>
       {:else if step !== ""}
@@ -122,7 +147,7 @@
         <button
           class="main"
           onclick={install}
-          disabled={busy || pc.oldVersion || (!pc.tracing && !accepted)}
+          disabled={busy || pc.oldVersion || !readable}
         >
           {step !== "" && !busy ? t.retry : pc.installed ? t.installUpdate : t.install}
         </button>

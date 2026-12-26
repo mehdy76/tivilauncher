@@ -19,6 +19,7 @@ import (
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/etw"
 	"tivilauncher/internal/programs"
+	"tivilauncher/internal/remotefilter"
 	"tivilauncher/internal/shell"
 	"tivilauncher/internal/update"
 )
@@ -44,6 +45,8 @@ type Options struct {
 	Version   string            // of the programs, for Windows to show
 	// EnableTracing turns the Bluetooth trace on instead of refusing without it.
 	EnableTracing bool
+	RemoteFilter  []byte      // checked archive of the driver to install, if any
+	StopTracing   bool        // once the driver has proved to work, turn the trace off
 	Desktop       bool        // adds a shortcut on the desktop; without it, one that is there stays
 	User          string      // name or SID of the account the task runs for, empty for the current one
 	SessionName   string      // ETW session to clean up on removal
@@ -60,9 +63,10 @@ var (
 	ErrBridge       = errors.New("the bridge is not working")
 	ErrByHand       = errors.New("a bridge started by hand is running: close it first")
 	ErrOtherAccount = errors.New("another account starts on TiviLauncher")
+	ErrRemoteFilter = errors.New("the driver of the remote is not installed, and Bluetooth tracing is off")
 )
 
-var exitCodes = []error{ErrRestart, ErrOldVersion, ErrBridge, ErrByHand, ErrOtherAccount}
+var exitCodes = []error{ErrRestart, ErrOldVersion, ErrBridge, ErrByHand, ErrOtherAccount, ErrRemoteFilter}
 
 // firstExitCode leaves 1 for the other failures and 2 for a crash of Go.
 const firstExitCode = 10
@@ -110,8 +114,9 @@ func Install(o Options) (err error) {
 		return ErrOldVersion
 	}
 	tracing := etw.CheckBluetoothTracing()
-	if tracing != nil && !o.EnableTracing {
-		return fmt.Errorf("%w\nRun \"%s tracing on\", restart Windows, then install again", tracing, programs.Bridge)
+	if _, serves := remotefilter.Serves(); tracing != nil && !o.EnableTracing && o.RemoteFilter == nil && !serves {
+		return fmt.Errorf("%w\nInstall the driver xiaomi-remote-filter, or run \"%s tracing on\" and restart Windows, then install again",
+			tracing, programs.Bridge)
 	}
 	dir, err := programs.Dir()
 	if err != nil {
@@ -179,13 +184,31 @@ func Install(o Options) (err error) {
 			return fmt.Errorf("shortcut on the desktop: %w", err)
 		}
 	}
-	if tracing != nil {
+	if o.RemoteFilter != nil {
+		// The trace is there for a driver that does not install.
+		if err := remotefilter.Install(o.RemoteFilter, dir, o.Out); err != nil {
+			fmt.Fprintf(o.Out, "The driver of the remote was not installed: %v\n", err)
+		}
+	}
+	_, serves := remotefilter.Serves()
+	switch readingOf(serves, tracing == nil, o.EnableTracing, remotefilter.Installed() != "") {
+	case enableTrace:
 		// Last: from now on Windows records more, and only for an installed bridge.
-		if err := etw.SetBluetoothTracing(true); err != nil {
+		// Turned on here, it goes away with the first button read through the driver.
+		if err := errors.Join(etw.SetBluetoothTracing(true), etw.AllowStopTracing()); err != nil {
+			return err
+		}
+	case awaitRestart:
+		return ErrRestart
+	case unreadable:
+		return ErrRemoteFilter
+	}
+	if o.StopTracing && tracing == nil {
+		if err := etw.AllowStopTracing(); err != nil {
 			return err
 		}
 	}
-	if etw.RestartNeeded() {
+	if !serves && etw.RestartNeeded() {
 		return ErrRestart
 	}
 	if me, err := userSID(""); err != nil {
@@ -201,10 +224,35 @@ func Install(o Options) (err error) {
 		}
 		fmt.Fprintf(o.Out, "Installed in %s and running. The bridge starts at each logon.\n", dir)
 	}
+	if etw.CheckBluetoothTracing() != nil {
+		return nil
+	}
 	fmt.Fprintf(o.Out, "\nSECURITY: Bluetooth tracing is on. Any program allowed to trace can read all\n"+
 		"Bluetooth traffic, including what is typed on a Bluetooth keyboard and pairing\n"+
 		"keys. To undo: \"%s uninstall\", then \"%s tracing off\".\n", programs.Bridge, programs.Bridge)
 	return nil
+}
+
+// reading is what is left to do for the remote to be read.
+type reading int
+
+const (
+	readable     reading = iota
+	enableTrace          // the user accepted it, and the driver does not serve
+	awaitRestart         // the driver is there, but Windows still uses its own
+	unreadable
+)
+
+func readingOf(serves, tracing, mayTrace, packaged bool) reading {
+	switch {
+	case serves || tracing:
+		return readable
+	case mayTrace:
+		return enableTrace
+	case packaged:
+		return awaitRestart
+	}
+	return unreadable
 }
 
 func (o Options) programs(dir string) (map[string][]byte, error) {
@@ -325,6 +373,11 @@ func Uninstall(o Options) error {
 	if err := stopTask(o, exists); err != nil {
 		return err
 	}
+	// Early, for a failure to leave a way to try again: it also removes a
+	// certificate that the whole PC trusts.
+	if err := remotefilter.Uninstall(dir, o.Out); err != nil {
+		return err
+	}
 	if exists {
 		if err := schtasks(o.Out, "/Delete", "/TN", TaskName, "/F"); err != nil {
 			return err
@@ -377,7 +430,10 @@ func Uninstall(o Options) error {
 			fmt.Fprintf(o.Out, "Left in place: %v\n", err)
 		}
 	}
-	fmt.Fprintf(o.Out, "Uninstalled. Bluetooth tracing is a separate setting: \"%s tracing off\".\n", programs.Bridge)
+	fmt.Fprintln(o.Out, "Uninstalled.")
+	if etw.CheckBluetoothTracing() == nil {
+		fmt.Fprintf(o.Out, "Bluetooth tracing is a separate setting, still on: \"%s tracing off\".\n", programs.Bridge)
+	}
 	return nil
 }
 
@@ -396,8 +452,12 @@ func Status(o Options) error {
 	if err := etw.CheckBluetoothTracing(); err != nil {
 		tracing = "off (" + err.Error() + ")"
 	}
-	fmt.Fprintf(o.Out, "installed  %s\nscheduled  %s\nrunning    %s\ntracing    %s\n",
-		yesNo(statErr == nil), yesNo(exists), yesNo(o.Ready()), tracing)
+	driver := "not serving the remote"
+	if version, serves := remotefilter.Serves(); serves {
+		driver = version
+	}
+	fmt.Fprintf(o.Out, "installed  %s\nscheduled  %s\nrunning    %s\ndriver     %s\ntracing    %s\n",
+		yesNo(statErr == nil), yesNo(exists), yesNo(o.Ready()), driver, tracing)
 	return nil
 }
 

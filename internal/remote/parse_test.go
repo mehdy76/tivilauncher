@@ -126,3 +126,28 @@ func TestNames(t *testing.T) {
 		}
 	}
 }
+
+func TestParseReport(t *testing.T) {
+	report := func(code byte) []byte { return []byte{1, 0, 0, code, 0, 0, 0, 0, 0} }
+	codes := map[byte]Button{
+		0x00: ButtonNone, 0x28: ButtonOK, 0x3E: ButtonMic, 0x4A: ButtonHome, 0x4F: ButtonRight, 0x50: ButtonLeft, 0x51: ButtonDown,
+		0x52: ButtonUp, 0x66: ButtonPower, 0x80: ButtonVolumeUp, 0x81: ButtonVolumeDown, 0xF1: ButtonBack,
+	}
+	if len(codes) != len(AllButtons())+1 {
+		t.Errorf("%d codes", len(codes))
+	}
+	for code, want := range codes {
+		if got, ok := ParseReport(report(code)); !ok || got != want {
+			t.Errorf("%#x: %v, %v", code, got, ok)
+		}
+	}
+	other := report(0x28)
+	other[0] = 2
+	for name, bad := range map[string][]byte{
+		"identifier": other, "unknown code": report(0x04), "short": report(0x28)[:8], "long": append(report(0x28), 0), "empty": nil,
+	} {
+		if got, ok := ParseReport(bad); ok {
+			t.Errorf("%s: accepted as %v", name, got)
+		}
+	}
+}

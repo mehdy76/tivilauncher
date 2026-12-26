@@ -6,6 +6,10 @@ export interface SetupState {
   installed: boolean;
   oldVersion: boolean;
   tracing: boolean;
+  /** The driver serves the remote, or will once it is paired. */
+  filter: boolean;
+  /** The setup holds a newer version of it. */
+  filterOld: boolean;
   administrator: boolean;
   /** What is there already. */
   desktop: boolean;
@@ -22,10 +26,20 @@ export type Extra = "vacuumTube" | "voice" | "ollama" | "model";
 
 export type SetupResult = "done" | "restart" | keyof DesktopMessages["setup"]["errors"];
 
+export interface SetupChoices {
+  desktop: boolean;
+  jellyfin: boolean;
+  voice: boolean;
+  tracing: boolean;
+  filter: boolean;
+  /** Turn the trace off once the driver works. */
+  stopTracing: boolean;
+}
+
 export interface SetupBackend {
   state(): Promise<SetupState>;
-  /** Jellyfin may be missing afterwards: see state(). */
-  install(choices: { desktop: boolean; jellyfin: boolean; voice: boolean }): Promise<SetupResult>;
+  /** Jellyfin and the driver may be missing afterwards: see state(). */
+  install(choices: SetupChoices): Promise<SetupResult>;
   installExtra(name: Extra): Promise<void>;
   /** The percentage of the current download, 0 when unknown. */
   progress(): Promise<number>;

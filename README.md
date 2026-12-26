@@ -188,13 +188,21 @@ where the arrows lead; it holds no state, text or launching code.
 ## Install
 
 `tivilauncher-setup.exe`, which `build.ps1` also builds, does all of this from a
-window, for the current account, and turns the Bluetooth setting on. It also offers
+window, for the current account. If the user agrees, it installs the
+[driver of the remote](#reading-the-remote) or turns the Bluetooth setting on. It also offers
 a shortcut on the desktop and these programs, downloaded from their authors:
 [VacuumTube](https://github.com/shy1132/VacuumTube) for YouTube, Jellyfin Media
 Player, the [speech recognition](docs/voice.md), and Ollama with the model of the
 assistant. `internal/extras` holds the address and the SHA-256 of each installer, to
 change together; Ollama checks its models itself. Uninstalling TiviLauncher removes
 the shortcut and leaves these programs.
+
+The driver is the one of
+[xiaomi-remote-filter](https://github.com/mehdy76/xiaomi-remote-filter), which
+`build.ps1` downloads from its release and packs in the setup. The version, the size
+and the SHA-256 are in `internal/extras/filter.go`: change them together, after a test
+with the remote. Updates of TiviLauncher leave the driver alone: only the setup
+installs a new one. Uninstalling removes it only if the setup had installed it.
 
 The rest of this section is the same by hand. From an elevated PowerShell in this
 directory:
@@ -248,16 +256,38 @@ next logon. If the screen stays empty: Ctrl+Shift+Esc, Run new task,
 the `uninstall` command above, then log off and on. `explorer.exe` alone would only
 open a folder.
 
+## Reading the remote
+
+Windows garbles or drops the buttons of this remote. The bridge reads them in one of
+two ways, looks every 5 s for which one applies, and `status` shows it:
+
+| Driver serves the remote | Bluetooth trace set | The bridge reads |
+|---|---|---|
+| yes | either | the driver, through Raw Input |
+| no | yes | the Bluetooth trace, and intercepts the wrong keys of Windows |
+| no | no | nothing: `bridge.log` says to install the driver again, or to turn the trace on |
+
+Without a paired remote and without the trace, the bridge waits for one if the driver
+is installed. Pairing again or a major update of Windows may put the driver of Windows
+back.
+
+The trace goes off by itself, with effect at the next start of Windows, after the first
+button read through the driver, but only if the setup had turned it on or the user
+agreed there. From then on nothing replaces the driver at once: `tracing on` and a
+restart bring the trace back. The bridge never turns it on by itself.
+
 ## Security
 
-The bridge needs a Windows setting (`tracing on`, then a restart) that keeps
-the content of HID reports in the Bluetooth trace. While it is on, elevated
-programs and members of *Performance Log Users* can read all Bluetooth traffic,
-including what is typed on a Bluetooth keyboard and pairing keys. Undo it with
-`tracing off` and a restart.
+The driver has no paid certificate. Its script creates one on the PC, which the whole
+PC trusts as a root authority, signs the driver, and destroys the private key at once.
+The driver runs in user mode. Any program can then read the buttons of the remote.
 
-A real keyboard's right arrow is held back for up to 0.3 s, so a key typed right
-after it can overtake it. Shortcuts such as Ctrl+Right are not delayed.
+The trace (`tracing on`, then a restart) keeps the content of HID reports. While it is
+on, elevated programs and members of *Performance Log Users* can read all Bluetooth
+traffic, including what is typed on a Bluetooth keyboard and pairing keys. Undo it with
+`tracing off` and a restart. It also makes the bridge hold back the right arrow of a
+real keyboard for up to 0.3 s, so a key typed right after it can overtake it. Shortcuts
+such as Ctrl+Right are not delayed. None of this applies with the driver.
 
 The bridge never logs keystrokes or unrecognised payloads.
 
@@ -277,5 +307,5 @@ Keys: `none`, `enter`, `escape`, `backspace`, `space`, `left`, `up`, `right`,
 `down`, `apps`, `f22`, `f23`, `f24`, `browser-back`, `volume-up`,
 `volume-down`, `media-play-pause`.
 
-If nothing responds after pairing the remote again, run `stop`, then
+If nothing responds after pairing the remote again without the driver, run `stop`, then
 `tivilauncher-bridge --diagnose --any-handle` to read the new `handle`.

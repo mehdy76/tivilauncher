@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"tivilauncher/internal/extras"
 	"tivilauncher/internal/programs"
 	"tivilauncher/internal/update"
 )
@@ -26,7 +28,8 @@ const usage = `usage, from the root of the project:
   tivilauncher-release pack --version 1.2.3 --bin bin --out release  sign, with the key in ` + keyVariable + `
 For build.ps1:
   tivilauncher-release icon program.exe...   give it an icon
-  tivilauncher-release bundle bin programs.zip                 pack the programs for the installer`
+  tivilauncher-release bundle bin programs.zip                 pack the programs for the installer
+  tivilauncher-release filter remote-filter.zip                download the driver of the remote for it`
 
 func main() {
 	if err := dispatch(os.Args[1:]); err != nil {
@@ -43,6 +46,8 @@ func dispatch(args []string) error {
 		return pack(args[1:])
 	case len(args) > 0 && args[0] == "bundle":
 		return bundle(args[1:])
+	case len(args) == 2 && args[0] == "filter":
+		return extras.RemoteFilter.Fetch(context.Background(), args[1])
 	case len(args) > 1 && args[0] == "icon":
 		for _, program := range args[1:] {
 			if err := addIcon(program); err != nil {
