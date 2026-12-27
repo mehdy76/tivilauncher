@@ -3,7 +3,7 @@ import { mount } from "svelte";
 import "../app.css";
 import { messagesFor } from "../i18n";
 import { applyMotion } from "../motion.svelte";
-import { applyTheme } from "../themes";
+import { applyHighlight, applyTheme } from "../themes";
 import { follow, send } from "./link";
 import Overlay from "./Overlay.svelte";
 import { Session } from "./session.svelte";
@@ -14,6 +14,7 @@ const query = new URLSearchParams(location.search);
 const t = messagesFor(query.get("language") ?? "");
 
 applyTheme(query.get("theme") ?? "");
+applyHighlight(query.get("highlight") ?? "");
 applyMotion();
 document.documentElement.lang = t.locale;
 document.documentElement.classList.add("clear");

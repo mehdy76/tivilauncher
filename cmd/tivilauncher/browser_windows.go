@@ -111,7 +111,7 @@ func (l *Launcher) OpenSite(address string) error {
 		return l.bring(browserID, "--url="+address)
 	}
 	l.closed(browserID)
-	return l.apps.Open(browserID, "--url="+address, "--language="+ui.Language, "--theme="+ui.Theme, "--keyboard="+ui.Keyboard, "--search="+engine)
+	return l.apps.Open(browserID, "--url="+address, "--language="+ui.Language, "--theme="+ui.Theme, "--highlight="+ui.Highlight, "--keyboard="+ui.Keyboard, "--search="+engine)
 }
 
 // closed forgets a program of ours that has no window any more, for it to start again.

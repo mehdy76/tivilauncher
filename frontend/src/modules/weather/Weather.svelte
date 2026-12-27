@@ -123,7 +123,7 @@
     color: var(--ink);
     outline-color: var(--ring);
     /* The name of the town is right above. */
-    box-shadow: 0 calc(10 * var(--u)) calc(40 * var(--u)) calc(4 * var(--u)) var(--halo);
+    box-shadow: 0 calc(10 * var(--u)) calc(40 * var(--u) * var(--highlight, 1)) calc(4 * var(--u) * var(--highlight, 1)) var(--halo);
   }
 
   .days b {

@@ -20,14 +20,14 @@
   --key: var(--ink);
   --key-ink: oklch(0.18 0.01 250);
 
-  --rest-opacity: 0.5;
+  --rest-opacity: max(0.3, 1 - 0.5 * var(--highlight, 1));
   --ring: var(--ink);
-  --ring-width: calc(8 * var(--u));
+  --ring-width: calc(8 * var(--u) * var(--highlight, 1));
   --ring-gap: calc(6 * var(--u));
-  --tile-scale: 1.04;
-  --row-scale: 1.015;
+  --tile-scale: calc(1 + 0.04 * var(--highlight, 1));
+  --row-scale: calc(1 + 0.015 * var(--highlight, 1));
   --halo: oklch(0.66 0.15 245);
-  --focus-shadow: 0 0 0 calc(6 * var(--u)) var(--halo), 0 0 calc(56 * var(--u)) calc(6 * var(--u)) color-mix(in oklab, var(--halo) 75%, transparent);
+  --focus-shadow: 0 0 0 calc(6 * var(--u) * var(--highlight, 1)) var(--halo), 0 0 calc(56 * var(--u) * var(--highlight, 1)) calc(6 * var(--u)) color-mix(in oklab, var(--halo) min(100%, 75% * var(--highlight, 1)), transparent);
   --glow: 0;
 
   --round-tile: calc(16 * var(--u));

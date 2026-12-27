@@ -92,7 +92,7 @@ func run() error {
 		return err
 	}
 	view := newScreen(app, log, r.windowed, func(role string, more url.Values) string {
-		query := url.Values{"role": {role}, "language": {r.language}, "theme": {r.theme}}
+		query := url.Values{"role": {role}, "language": {r.language}, "theme": {r.theme}, "highlight": {r.highlight}}
 		if r.windowed {
 			query.Set("silent", "true")
 		}

@@ -75,7 +75,10 @@ describe.each(themeNames)("%s", (theme) => {
     expect(contrast(colour(own, "--ring"), colour(own, "--ground"))).toBeGreaterThan(5);
     expect(contrast(colour(own, "--halo"), colour(own, "--ground"))).toBeGreaterThan(3);
     expect(read(own, "--focus-shadow")).toContain("var(--halo)");
-    expect(Number(read(own, "--tile-scale"))).toBeGreaterThanOrEqual(1.03);
+    // How much it grows, at the usual strength.
+    expect(Number(/^calc\(1 \+ ([\d.]+) \* var\(--highlight, 1\)\)$/.exec(read(own, "--tile-scale"))?.[1])).toBeGreaterThanOrEqual(0.03);
+    // The setting changes all the signs.
+    for (const name of ["--ring-width", "--row-scale", "--rest-opacity", "--focus-shadow"]) expect(read(own, name), name).toContain("var(--highlight, 1)");
   });
 
   test("has light words over a video", () => {

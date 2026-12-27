@@ -80,15 +80,15 @@
   li.focused {
     z-index: 1;
     box-shadow:
-      0 0 0 calc(6 * var(--u)) var(--ring),
+      0 0 0 calc(6 * var(--u) * var(--highlight, 1)) var(--ring),
       var(--focus-shadow);
     transform: scale(var(--tile-scale));
   }
 
   :global([data-theme="daylight"]) li.focused {
     box-shadow:
-      0 0 0 calc(5 * var(--u)) var(--ground),
-      0 0 0 calc(12 * var(--u)) var(--ring),
+      0 0 0 calc(5 * var(--u) * var(--highlight, 1)) var(--ground),
+      0 0 0 calc(12 * var(--u) * var(--highlight, 1)) var(--ring),
       var(--focus-shadow);
   }
 

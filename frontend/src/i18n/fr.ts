@@ -106,6 +106,8 @@ const fr = {
     layout: "Présentation de l’accueil",
     motion: "Animations",
     motionNames: { system: "Comme Windows", systemOff: "Comme Windows, qui les désactive", full: "Toujours", reduced: "Réduites" } as Record<string, string>,
+    highlight: "Surbrillance",
+    highlightNames: { soft: "Douce", normal: "Normale", strong: "Forte", brightest: "Maximale" } as Record<string, string>,
     keyboard: "Clavier à l’écran",
     chat: "Chat à l’ouverture d’un direct",
     streams: "Langue des directs à découvrir",

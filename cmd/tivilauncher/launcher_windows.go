@@ -559,6 +559,11 @@ func (l *Launcher) SetOption(name, value string) error {
 				c.UI.Motion = ""
 			}
 		},
+		"highlight": func(c *config.Launcher) {
+			if c.UI.Highlight = value; value == "normal" {
+				c.UI.Highlight = ""
+			}
+		},
 		"evening":      func(c *config.Launcher) { c.UI.Evening = value == "true" },
 		"eveningFrom":  func(c *config.Launcher) { c.UI.EveningFrom = value },
 		"eveningUntil": func(c *config.Launcher) { c.UI.EveningUntil = value },

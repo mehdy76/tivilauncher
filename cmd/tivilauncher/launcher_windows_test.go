@@ -78,6 +78,25 @@ func TestSaverSettings(t *testing.T) {
 	}
 }
 
+func TestHighlightSetting(t *testing.T) {
+	at := testPaths(t)
+	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
+	l.emit = func(Snapshot) {}
+	for _, step := range [][2]string{{"strong", "strong"}, {"normal", ""}} {
+		if err := l.SetOption("highlight", step[0]); err != nil {
+			t.Error(err)
+		}
+		saved, err := config.LoadLauncher(at.config)
+		if err != nil || saved.UI.Highlight != step[1] {
+			t.Errorf("%s: saved %+v, %v", step[0], saved.UI, err)
+		}
+	}
+	// Older versions can then read the file.
+	if data, err := os.ReadFile(at.config); err != nil || strings.Contains(string(data), "highlight") {
+		t.Errorf("written %s, %v", data, err)
+	}
+}
+
 func TestMotionSetting(t *testing.T) {
 	at := testPaths(t)
 	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))

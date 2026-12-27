@@ -174,6 +174,7 @@ function wordOf(setting: Values, value: string, choices: Choices, { settings: te
   if (setting.id === "streams") return text.streamLanguages[value] ?? value;
   // "Like Windows" says what that means, when it takes the animations away.
   if (setting.id === "motion") return text.motionNames[value === "system" && windowsReduces() ? "systemOff" : value] ?? value;
+  if (setting.id === "highlight") return text.highlightNames[value] ?? value;
   if (setting.id === "saver") return text.saverNames[value] ?? value;
   if (setting.id === "saverDelay") return text.minutes(Number(value));
   if (value === "sunset") return text.sunset;

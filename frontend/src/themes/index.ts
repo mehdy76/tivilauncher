@@ -17,6 +17,18 @@ export const themeNames = ["velvet", "graphite", "glass", "oled", "cinema", "nor
 
 const themes = Object.fromEntries(themeNames.map((name) => [name, name]));
 
+/** The values of the setting "Highlight", from the lightest, and how strong each is. */
+const highlights: Record<string, number> = { soft: 0.6, normal: 1, strong: 1.4, brightest: 1.8 };
+export const highlightNames = Object.keys(highlights);
+
+/** The snapshot leaves out what was never chosen. */
+export const highlightOf = (highlight?: string): string => (highlight && highlight in highlights ? highlight : "normal");
+
+/** How much what has the focus stands out, in every theme. */
+export function applyHighlight(highlight?: string): void {
+  document.documentElement.style.setProperty("--highlight", String(highlights[highlightOf(highlight)]));
+}
+
 export function applyTheme(theme: string): void {
   document.documentElement.dataset.theme = pick("theme", themes, theme, "velvet");
 }

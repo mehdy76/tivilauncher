@@ -47,8 +47,8 @@ func (o order) valid() bool {
 // request is a whole command line. Only the order counts when the player runs already.
 type request struct {
 	order
-	language, theme string
-	chat, windowed  bool
+	language, theme, highlight string
+	chat, windowed             bool
 }
 
 func parse(args []string) (request, error) {
@@ -60,6 +60,7 @@ func parse(args []string) (request, error) {
 	flags.BoolVar(&r.Beside, "beside", false, "play next to what a running player shows")
 	flags.StringVar(&r.language, "language", "fr", "language of the messages")
 	flags.StringVar(&r.theme, "theme", "velvet", "theme of the messages")
+	flags.StringVar(&r.highlight, "highlight", "", "how much what has the focus stands out")
 	flags.BoolVar(&r.chat, "chat", false, "show the chat")
 	flags.BoolVar(&r.windowed, "windowed", false, "show a normal window, without sound, for development")
 	if err := flags.Parse(args); err != nil {

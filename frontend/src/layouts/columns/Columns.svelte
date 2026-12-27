@@ -185,9 +185,9 @@
   .focused .light::after {
     position: absolute;
     inset: auto 0 0;
-    height: calc(16 * var(--u));
+    height: calc(16 * var(--u) * var(--highlight, 1));
     background: var(--ring);
-    box-shadow: 0 0 calc(50 * var(--u)) calc(8 * var(--u)) var(--halo);
+    box-shadow: 0 0 calc(50 * var(--u) * var(--highlight, 1)) calc(8 * var(--u) * var(--highlight, 1)) var(--halo);
     content: "";
   }
 

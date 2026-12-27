@@ -239,6 +239,8 @@ type UI struct {
 	// Motion says whether the pages move, whatever Windows asks. Empty follows
 	// Windows, and is left out of the file for the same reason.
 	Motion string `json:"motion,omitempty"`
+	// Highlight is how much what has the focus stands out, empty for the default.
+	Highlight string `json:"highlight,omitempty"`
 	// Evening shows a darker theme and less light between two hours. The other
 	// ones are empty for the defaults of the frontend. From may be "sunset".
 	Evening      bool   `json:"evening,omitempty"`
@@ -400,6 +402,9 @@ func (l Launcher) validate() error {
 	}
 	if l.UI.Motion != "" && !identifier.MatchString(l.UI.Motion) {
 		errs = append(errs, fmt.Errorf("ui.motion: %q is not a valid name", l.UI.Motion))
+	}
+	if l.UI.Highlight != "" && !identifier.MatchString(l.UI.Highlight) {
+		errs = append(errs, fmt.Errorf("ui.highlight: %q is not a valid name", l.UI.Highlight))
 	}
 	if l.UI.SaverDelay < 0 || l.UI.SaverDelay > maxSaverDelay {
 		errs = append(errs, fmt.Errorf("ui.saverDelay: %d is outside 0-%d minutes", l.UI.SaverDelay, maxSaverDelay))

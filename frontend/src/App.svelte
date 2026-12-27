@@ -56,7 +56,7 @@
   import YouTubeChannel from "./screens/YouTubeChannel.svelte";
   import Tabs from "./Tabs.svelte";
   import TabSlide from "./TabSlide.svelte";
-  import { applyTheme, themeNames } from "./themes";
+  import { applyHighlight, applyTheme, themeNames } from "./themes";
   import type { AppSnapshot, Intent, ModuleId, Shelf, Snapshot } from "./types";
   import VoicePanel from "./VoicePanel.svelte";
   import { buildConfirmation, buildMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, menuActions, menuColumns, moveInRows, needsConfirmation, timerColumns, timerMinutes } from "./view";
@@ -298,6 +298,7 @@
     document.documentElement.classList.toggle("evening", dim);
   });
   $effect.pre(() => applyMotion(snapshot.ui.motion));
+  $effect.pre(() => applyHighlight(snapshot.ui.highlight));
   $effect(() => {
     document.documentElement.lang = t.locale;
   });

@@ -13,8 +13,8 @@ export type ModuleScreen = ModuleId | Modules[ModuleId]["screens"];
 
 /** Mirrors the Go type Snapshot in cmd/tivilauncher, with the modules next to the rest. */
 export interface Snapshot extends ModuleStates {
-  /** saver, saverDelay, in minutes, motion and the evening are left out until chosen. */
-  ui: { language: string; theme: string; layout: string; keyboard: string; saver?: string; saverDelay?: number; motion?: string; evening?: boolean; eveningFrom?: string; eveningUntil?: string; eveningTheme?: string };
+  /** saver, saverDelay, in minutes, motion, highlight and the evening are left out until chosen. */
+  ui: { language: string; theme: string; layout: string; keyboard: string; saver?: string; saverDelay?: number; motion?: string; highlight?: string; evening?: boolean; eveningFrom?: string; eveningUntil?: string; eveningTheme?: string };
   /** An answer is being read aloud. */
   reading?: boolean;
   /** Mirrors sleeptimer.State. */

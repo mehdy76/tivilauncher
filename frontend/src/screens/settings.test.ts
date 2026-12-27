@@ -240,6 +240,13 @@ describe("the settings page", () => {
     expect(at()).toBe("look layout");
   });
 
+  test("the highlight is normal until something else is chosen", () => {
+    press("ok down down down");
+    expect(page.view.rows[3]).toMatchObject({ id: "highlight", value: fr.settings.highlightNames["normal"] });
+    press("ok down ok");
+    expect(calls).toEqual(["setOption highlight strong"]);
+  });
+
   test("animations follow Windows until something else is chosen", () => {
     press("ok down down");
     expect(page.view.rows[2]).toMatchObject({ id: "motion", value: fr.settings.motionNames["system"] });
