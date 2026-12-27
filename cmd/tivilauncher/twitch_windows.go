@@ -151,7 +151,7 @@ func (l *Launcher) play(kind, id string, beside bool) error {
 		err = l.bring(playerID, what, "--beside="+strconv.FormatBool(beside))
 	} else {
 		l.closed(playerID)
-		err = l.apps.Open(playerID, what, "--language", ui.Language, "--theme", ui.Theme, "--highlight="+ui.Highlight, "--chat="+strconv.FormatBool(chat))
+		err = l.apps.Open(playerID, what, "--language", ui.Language, "--theme", ui.Theme, "--highlight="+ui.Highlight, "--scale="+strconv.Itoa(ui.Scale), "--chat="+strconv.FormatBool(chat))
 	}
 	if err == nil {
 		l.added()

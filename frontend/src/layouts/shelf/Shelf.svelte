@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fitWidth } from "../../scale.svelte";
   import { flip } from "svelte/animate";
   import ActionHint from "../../ActionHint.svelte";
   import AppIcon from "../../AppIcon.svelte";
@@ -22,14 +23,14 @@
     const tile = row?.children[view.focused] as HTMLElement | undefined;
     void view.cards;
     if (!row || !tile || !width) return;
-    const unit = width / 1920;
+    const unit = width / fitWidth();
     shift = rowShift(tile.offsetLeft, tile.offsetWidth, row.offsetWidth, width - 192 * unit) / unit;
   });
 
   const current = $derived(view.cards[view.focused]);
 </script>
 
-<main bind:clientWidth={width} class={[view.place, { away: view.away, over: view.over, signs: view.cards.some((card) => card.open) }]}>
+<main bind:clientWidth={width} class={["fits", view.place, { away: view.away, over: view.over, signs: view.cards.some((card) => card.open) }]}>
   {#each view.cards as card, i (card.id)}
     <div class={["light", { lit: i === view.focused }]} style:--hue={card.hue}></div>
   {/each}

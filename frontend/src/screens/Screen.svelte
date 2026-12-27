@@ -12,6 +12,7 @@
     clock,
     floating = false,
     beneath = false,
+    full = false,
     children,
   }: {
     view: ScreenView;
@@ -20,6 +21,8 @@
     floating?: boolean;
     /** Comes from below, and leaves there, instead of the right. */
     beneath?: boolean;
+    /** Fills the screen already: the setting of the size cannot make it larger. */
+    full?: boolean;
     children?: Snippet;
   } = $props();
 
@@ -28,8 +31,8 @@
 
 
 {#if floating}<div class={["scrim", { open }]} data-key="Escape"></div>{/if}
-<main class={{ open, floating, beneath }} style:--hue={view.hue} aria-hidden={!open}>
-  <header class={{ within: view.path }}>
+<main class={{ open, floating, beneath, fits: full }} style:--hue={view.hue} aria-hidden={!open}>
+  <header class={["fits", { within: view.path }]}>
     <div>
       {#if view.path}<p class="path" data-key="Escape">{view.path}</p>{/if}
       <h1>{view.title}</h1>
@@ -148,7 +151,8 @@
   }
 
   main.floating {
-    inset: calc(90 * var(--u)) calc(210 * var(--u));
+    /* 1500 x 900 in the middle, or what the screen leaves. */
+    inset: max(40 * var(--u), (100vh - 900 * var(--u)) / 2) max(60 * var(--u), (100vw - 1500 * var(--u)) / 2);
     border-radius: var(--round-panel);
     background: var(--panel);
     backdrop-filter: var(--panel-filter);

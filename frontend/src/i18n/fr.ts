@@ -106,6 +106,8 @@ const fr = {
     layout: "Présentation de l’accueil",
     motion: "Animations",
     motionNames: { system: "Comme Windows", systemOff: "Comme Windows, qui les désactive", full: "Toujours", reduced: "Réduites" } as Record<string, string>,
+    scale: "Taille d’affichage",
+    percent: (n: number): string => (n === 100 ? "100 %, normale" : `${n} %`),
     highlight: "Surbrillance",
     highlightNames: { faintest: "Minimale", fainter: "Très discrète", faint: "Discrète", soft: "Douce", normal: "Normale", strong: "Forte", brightest: "Maximale" } as Record<string, string>,
     keyboard: "Clavier à l’écran",

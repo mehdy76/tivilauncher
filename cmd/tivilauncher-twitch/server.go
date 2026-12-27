@@ -48,6 +48,7 @@ func (o order) valid() bool {
 type request struct {
 	order
 	language, theme, highlight string
+	scale                      int
 	chat, windowed             bool
 }
 
@@ -61,6 +62,7 @@ func parse(args []string) (request, error) {
 	flags.StringVar(&r.language, "language", "fr", "language of the messages")
 	flags.StringVar(&r.theme, "theme", "velvet", "theme of the messages")
 	flags.StringVar(&r.highlight, "highlight", "", "how much what has the focus stands out")
+	flags.IntVar(&r.scale, "scale", 0, "how large the menus are, in percent")
 	flags.BoolVar(&r.chat, "chat", false, "show the chat")
 	flags.BoolVar(&r.windowed, "windowed", false, "show a normal window, without sound, for development")
 	if err := flags.Parse(args); err != nil {

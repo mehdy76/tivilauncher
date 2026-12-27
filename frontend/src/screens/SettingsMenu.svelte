@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { panelRoom } from "../scale.svelte";
   import type { Component } from "svelte";
   import Help from "./Help.svelte";
   import SaverPreview from "../saver/SaverPreview.svelte";
@@ -10,6 +11,10 @@
 
   let { view, open, clock }: { view: SettingsView; open: boolean; clock: string } = $props();
 
+  const room = $derived(panelRoom());
+  /** The menus above the first one shown. */
+  const above = $derived(Math.max(0, view.focused + 1 - Math.floor((room + 6) / 86)));
+
   /** Draws a value of an option that has pictureColumns, 164 pixels high in three columns. */
   const previews: Record<string, Component<{ value: string; live?: boolean }>> = { theme: ThemePreview, eveningTheme: ThemePreview, layout: LayoutPreview, saver: SaverPreview };
 </script>
@@ -18,9 +23,9 @@
   {#key view.id}
     <div class="level">
       {#if view.menus}
-        <ul class="menus" data-hover>
+        <ul class="menus" data-hover style:--above={above}>
           {#each view.menus as menu, i (menu.id)}
-            <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i}>
+            <li class={{ focused: i === view.focused, gone: i < above || i >= above + Math.floor((room + 6) / 86) }} aria-current={i === view.focused} data-i={i}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={menu.icon} /></svg>
               <strong>{menu.name}</strong>
               <span>{menu.summary}</span>
@@ -30,7 +35,7 @@
       {:else if view.pictures}
         {const { columns, items } = $derived(view.pictures)}
         {const Preview = $derived(previews[view.pictures.of])}
-        <ul class={["pictures", { large: columns === 2, many: columns > 4 }]} style:--columns={columns}>
+        <ul class={["pictures", "fits", { large: columns === 2, many: columns > 4 }]} style:--columns={columns}>
           {#each items as item, i (item.id)}
             <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i}>
               {#if open && Preview}<Preview value={item.id} live={i === view.focused} />{/if}
@@ -42,7 +47,7 @@
           {/each}
         </ul>
       {:else}
-        <Rows rows={view.rows} focused={view.focused} height={600} />
+        <Rows rows={view.rows} focused={view.focused} height={room} />
       {/if}
     </div>
   {/key}
@@ -74,6 +79,7 @@
     display: grid;
     gap: calc(6 * var(--u));
     padding: 0 calc(36 * var(--u));
+    transform: translateY(calc(var(--above) * -86 * var(--u)));
   }
 
   .menus li {
@@ -86,6 +92,10 @@
     border-radius: var(--round-row);
     font-size: calc(36 * var(--u));
     white-space: nowrap;
+  }
+
+  .menus .gone {
+    visibility: hidden;
   }
 
   .menus :is(strong, span) {

@@ -1,3 +1,4 @@
+import { pageHeight, pageWidth } from "../../scale.svelte";
 import type { Messages } from "../../i18n";
 import type { Hint, KeyboardView, Panel, ScreenView, Tile } from "../../types";
 import { buildEntry, streamTile } from "../build";
@@ -63,12 +64,12 @@ export interface TwitchPagesView extends ScreenView {
   adding?: { title: string; hints: Hint[] };
 }
 
-const gridRows = 2;
+const gridRows = (): number => Math.max(1, Math.floor((pageHeight() - 156) / 446));
 /** Drawn before and after what is shown: it takes time to slide. */
 const spareRows = 2;
 const spareTiles = 3;
-const wideFit = 4;
-const smallFit = 6;
+const wideFit = (): number => Math.floor(pageWidth() / 480);
+const smallFit = (): number => Math.floor(pageWidth() / 320);
 /** What fits next to the clock. */
 const titleLength = 42;
 
@@ -111,17 +112,18 @@ function recordTile(item: Video | Clip, t: Messages, text: TwitchTexts["channel"
 }
 
 export function buildGrid<T>(feed: Pick<Feed<T>, "items" | "index">, shape: Shape, active: boolean, tile: (item: T) => Tile): GridView {
-  const columns = shape === "wide" ? streamColumns : smallColumns;
+  const columns = shape === "wide" ? streamColumns() : smallColumns();
   const { items, index } = feed;
+  const rows = gridRows();
   // The focused row comes first, unless it is the last of all.
-  const row = clamp(Math.floor(index / columns), Math.ceil(items.length / columns) - gridRows);
+  const row = clamp(Math.floor(index / columns), Math.ceil(items.length / columns) - rows);
   const first = Math.max(0, row - spareRows) * columns;
-  const tiles = items.slice(first, (row + gridRows + spareRows) * columns).map((item, i) => ({ tile: tile(item), index: first + i }));
+  const tiles = items.slice(first, (row + rows + spareRows) * columns).map((item, i) => ({ tile: tile(item), index: first + i }));
   return { shape, columns, row, tiles, focused: active ? index : -1 };
 }
 
 function buildRow<T>(id: number, title: string, feed: Feed<T>, shape: Shape, active: boolean, text: string, tile: (item: T) => Tile): RowView {
-  const fit = shape === "wide" ? wideFit : smallFit;
+  const fit = shape === "wide" ? wideFit() : smallFit();
   const { items, index } = feed;
   const shift = clamp(index, items.length - fit);
   const first = Math.max(0, shift - spareTiles);
@@ -151,8 +153,9 @@ export function buildPages(pages: TwitchPages, hue: number, note: string, t: Mes
 /** The side that the focus needs, for a small picture above the page not to hide it. */
 export function neededSide({ grid }: TwitchPagesView): "" | "left" | "right" {
   if (!grid || grid.focused < 0 || Math.floor(grid.focused / grid.columns) === grid.row) return "";
-  const at = (grid.focused % grid.columns) / grid.columns;
-  return at < 1 / 3 ? "left" : at >= 2 / 3 - 0.01 ? "right" : "";
+  const column = grid.focused % grid.columns;
+  if (column / grid.columns < 0.33) return "left";
+  return (column + 1) / grid.columns > 0.67 ? "right" : "";
 }
 
 function buildPage(pages: TwitchPages, hue: number, note: string, t: Messages, text: TwitchTexts): TwitchPagesView {

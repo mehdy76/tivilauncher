@@ -212,6 +212,7 @@ const state: Snapshot = {
     saverDelay: Number(query.get("delay") ?? 0),
     motion: query.get("motion") ?? "",
     highlight: query.get("highlight") ?? "",
+    scale: Number(query.get("scale")),
     // ?evening=1, and from=, until=, night= for the rest
     evening: query.has("evening"),
     eveningFrom: query.get("from") ?? "",

@@ -542,9 +542,9 @@ func (l *Launcher) findModels() {
 
 // SetOption changes a setting now, and for the next times if it can be saved.
 func (l *Launcher) SetOption(name, value string) error {
-	minutes, err := strconv.Atoi(value)
-	if name == "saverDelay" && err != nil {
-		return fmt.Errorf("saverDelay: %q is not a number of minutes", value)
+	number, err := strconv.Atoi(value)
+	if (name == "saverDelay" || name == "scale") && err != nil {
+		return fmt.Errorf("%s: %q is not a number", name, value)
 	}
 	set := map[string]func(*config.Launcher){
 		"language":   func(c *config.Launcher) { c.UI.Language = value },
@@ -552,11 +552,16 @@ func (l *Launcher) SetOption(name, value string) error {
 		"layout":     func(c *config.Launcher) { c.UI.Layout = value },
 		"keyboard":   func(c *config.Launcher) { c.UI.Keyboard = value },
 		"saver":      func(c *config.Launcher) { c.UI.Saver = value },
-		"saverDelay": func(c *config.Launcher) { c.UI.SaverDelay = minutes },
+		"saverDelay": func(c *config.Launcher) { c.UI.SaverDelay = number },
 		"motion": func(c *config.Launcher) {
 			// The default is left out of the file, which older versions can then read.
 			if c.UI.Motion = value; value == "system" {
 				c.UI.Motion = ""
+			}
+		},
+		"scale": func(c *config.Launcher) {
+			if c.UI.Scale = number; number == 100 {
+				c.UI.Scale = 0
 			}
 		},
 		"highlight": func(c *config.Launcher) {

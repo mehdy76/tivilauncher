@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fitWidth } from "../../scale.svelte";
   import ActionHint from "../../ActionHint.svelte";
   import AlertIcon from "../../AlertIcon.svelte";
   import AppIcon from "../../AppIcon.svelte";
@@ -13,7 +14,7 @@
   const count = $derived(view.cards.length);
   // The door of the source being opened slides over the whole screen.
   const opening = $derived(view.cards[view.focused]?.status === "starting");
-  const names = $derived(nameSizes(view.cards.map((card) => nameWidth(card.name)), view.focused));
+  const names = $derived(nameSizes(view.cards.map((card) => nameWidth(card.name)), view.focused, fitWidth()));
   // To a pixel, or a line would show between two doors that let the video through.
   const lefts = $derived(edges(count, view.focused, opening).map((left) => Math.round(left * 1920) / 1920));
 
@@ -43,7 +44,7 @@
   }
 </script>
 
-<main class={[view.place || { rich }, { away: view.away, over: view.over, alerted: view.cards.some((card) => card.status === "error") }]}>
+<main class={["fits", view.place || { rich }, { away: view.away, over: view.over, alerted: view.cards.some((card) => card.status === "error") }]}>
   {#each placed as { card, i } (card.id)}
     <section
       class={{ focused: i === view.focused, edge: !inside(i), gone: i < near.start - 1 || i > near.end }}

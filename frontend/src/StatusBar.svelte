@@ -22,7 +22,7 @@
     {/each}
   </ul>
 {:else if pairs.length > 0}
-  <div class="facts">
+  <div class="facts fits">
     {#each pairs as pair (pair[0]!.label)}
       <dl>
         {#each pair as { label, value, level } (label)}
@@ -32,7 +32,7 @@
     {/each}
   </div>
 {/if}
-<div class={["bar", view.aside]}>
+<div class={["bar", "fits", view.aside]}>
   {#if view.glance}
     <section>
       <span class="icon"><LineIcon path={view.glance.icon} /></span>

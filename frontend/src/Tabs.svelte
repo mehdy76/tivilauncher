@@ -5,7 +5,7 @@
   let { view, reachable }: { view: TabsView; reachable: boolean } = $props();
 </script>
 
-<nav class={{ focused: view.focused }}>
+<nav class={["fits", { focused: view.focused }]}>
   <svg class={{ shown: reachable && !view.focused }} viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 7-7 7 7" /></svg>
   {#each view.items as { id, label }, i (id)}
     {const selected = $derived(id === view.selected)}

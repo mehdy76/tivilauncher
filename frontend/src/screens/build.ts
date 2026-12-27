@@ -1,6 +1,7 @@
 import type { Messages } from "../i18n";
 import type { Entry } from "./entry.svelte";
 import { motionNames, motionOf } from "../motion.svelte";
+import { scaleOf, scales } from "../scale.svelte";
 import { highlightNames, highlightOf } from "../themes";
 import { delayOf, hasPhotos, saverDelays, saverNames, saverOf } from "../saver/options";
 import { endOf, eveningEnds, eveningStarts, eveningThemeOf, startOf } from "../evening";
@@ -267,7 +268,7 @@ export type Setting = {
   /** Heading above it, in a menu that has several. */
   group?: GroupId;
 } & (
-  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "saverTry"; trial: true }
@@ -292,6 +293,7 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     { menu: "look", id: "theme", values: choices.theme, value: ui.theme },
     { menu: "look", id: "layout", values: choices.layout, value: ui.layout },
     { menu: "look", id: "motion", values: motionNames, value: motionOf(ui.motion) },
+    { menu: "look", id: "scale", values: scales.map(String), value: String(scaleOf(ui.scale)) },
     { menu: "look", id: "highlight", values: highlightNames, value: highlightOf(ui.highlight) },
     { menu: "look", id: "language", values: Object.keys(choices.language), value: ui.language },
     { menu: "look", group: "saver", id: "saver", values: hasPhotos(photos) ? saverNames : saverNames.filter((name) => name !== "photos"), value: saverOf(ui, photos) },

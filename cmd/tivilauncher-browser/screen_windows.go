@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"net/url"
+	"strconv"
 	"sync"
 	"time"
 	"unsafe"
@@ -91,7 +92,7 @@ func (s *screen) open() {
 		}
 	})
 	r := s.driver.request
-	query := url.Values{"language": {r.language}, "theme": {r.theme}, "highlight": {r.highlight}, "keyboard": {r.keyboard}}
+	query := url.Values{"language": {r.language}, "theme": {r.theme}, "highlight": {r.highlight}, "scale": {strconv.Itoa(r.scale)}, "keyboard": {r.keyboard}}
 	over := s.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name: "overlay", Title: "TiviLauncher Browser", URL: "/browser.html?" + query.Encode(),
 		Width: 1280, Height: 720,

@@ -11,6 +11,7 @@ import (
 
 // request is what the command line asks.
 type request struct {
+	scale                                             int
 	url, language, theme, highlight, keyboard, search string
 	windowed, mute, local                             bool
 	extension                                         string // folder of the one for the cookies
@@ -23,6 +24,7 @@ func parse(args []string) (request, error) {
 	flags.StringVar(&r.language, "language", "fr", "language of the messages")
 	flags.StringVar(&r.theme, "theme", "velvet", "theme of the menus")
 	flags.StringVar(&r.highlight, "highlight", "", "how much what has the focus stands out")
+	flags.IntVar(&r.scale, "scale", 0, "how large the menus are, in percent")
 	flags.StringVar(&r.keyboard, "keyboard", "azerty", "arrangement of the letters")
 	flags.StringVar(&r.search, "search", browser.DefaultEngine, "search engine")
 	flags.BoolVar(&r.windowed, "windowed", false, "show a normal window, for development")

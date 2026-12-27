@@ -6,7 +6,7 @@ OK or right goes down, Back or left goes up. The settings window of the PC,
 
 | Menu | Options |
 |---|---|
-| Appearance and language | theme, home screen layout, animations, highlight, language, screensaver and its delay |
+| Appearance and language | theme, home screen layout, animations, display size, highlight, language, screensaver and its delay |
 | Home and applications | applications shown, town for the weather |
 | Accounts and services | YouTube, Twitch and its streams, Jellyfin and its server |
 | Voice and assistant | who answers, with which model, the voice |
@@ -38,3 +38,11 @@ A newer version reads the file of an older one, and adds the new applications af
 others. An older version refuses what it does not know. Before its first change, the
 launcher copies `launcher.json` to `launcher.backup.json`, next to it: put this copy in
 place to go back. It is never written again; delete it for a newer one.
+
+## Display size
+
+`ui.scale` is in percent, from 80 to 130 in the settings; it is left out at 100. It
+multiplies `--u`, the unit of all sizes (`frontend/src/scale.svelte.ts`). Grids and lists
+count what fits from `pageWidth()` and `pageHeight()`. What fills the screen already has
+the class `fits`: it gets smaller, never larger. While an application is in a corner, the
+page keeps its usual size. The Twitch player and the browser take it when they open.

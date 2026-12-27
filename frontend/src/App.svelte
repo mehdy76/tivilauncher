@@ -56,6 +56,7 @@
   import YouTubeChannel from "./screens/YouTubeChannel.svelte";
   import Tabs from "./Tabs.svelte";
   import TabSlide from "./TabSlide.svelte";
+  import { applyScale } from "./scale.svelte";
   import { applyHighlight, applyTheme, themeNames } from "./themes";
   import type { AppSnapshot, Intent, ModuleId, Shelf, Snapshot } from "./types";
   import VoicePanel from "./VoicePanel.svelte";
@@ -259,7 +260,7 @@
   );
   /** Where the application in a corner is once it has made room for Discover. */
   const discoverHome = $derived.by(() => {
-    if (!snapshot.stage.open.some(({ mode }) => mode === "corner")) return view;
+    if (!cornered) return view;
     return { ...view, aside: snapshot.stage.place.endsWith("left") ? "left" as const : "right" as const };
   });
   let sideAsked = "";
@@ -299,6 +300,9 @@
   });
   $effect.pre(() => applyMotion(snapshot.ui.motion));
   $effect.pre(() => applyHighlight(snapshot.ui.highlight));
+  // An application in a corner has its own size: the page keeps the usual one around it.
+  const cornered = $derived(snapshot.stage.open.some(({ mode }) => mode === "corner"));
+  $effect.pre(() => applyScale(cornered ? undefined : snapshot.ui.scale));
   $effect(() => {
     document.documentElement.lang = t.locale;
   });
@@ -725,7 +729,7 @@
   function onchoicekey(event: Press, direction?: Direction): void {
     const { choices } = snapshot.assistant;
     if (direction) {
-      answered.picked = moveInGrid(answered.picked, choices.length, streamColumns, direction);
+      answered.picked = moveInGrid(answered.picked, choices.length, streamColumns(), direction);
     } else if (event.repeat) {
       return;
     } else if (event.key === "Escape") {
@@ -806,7 +810,7 @@
     } else if (starting) {
       // Only Back does something here.
     } else if (direction) {
-      channelIndex = moveInGrid(channelIndex, videos.length, streamColumns, direction);
+      channelIndex = moveInGrid(channelIndex, videos.length, streamColumns(), direction);
     } else if (!event.repeat) {
       const video = videos[channelIndex];
       if (video) void backend.playVideo(video.id);

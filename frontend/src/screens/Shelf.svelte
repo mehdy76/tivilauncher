@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pageHeight, pageWidth } from "../scale.svelte";
   import Tile from "../Tile.svelte";
   import type { ShelfView } from "../types";
   import Screen from "./Screen.svelte";
@@ -6,9 +7,10 @@
   let { view, open, clock, beneath }: { view: ShelfView; open: boolean; clock: string; beneath: boolean } = $props();
 
   // In pixels of the 1080p page. Avatars leave room for a glimpse of the next row.
-  const pictures = { height: 452, step: 500, fit: 3 };
-  const avatars = { height: 352, step: 260, fit: 6 };
-  const visible = 924;
+  const fit = (step: number) => Math.floor((pageWidth() - 130) / step);
+  const pictures = $derived({ height: 452, step: 500, fit: fit(500) });
+  const avatars = $derived({ height: 352, step: 260, fit: fit(260) });
+  const visible = $derived(pageHeight() - 156);
   /** Drawn before and after what is shown: it takes time to slide. */
   const spare = 3;
 

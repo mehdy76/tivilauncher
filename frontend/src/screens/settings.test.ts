@@ -246,9 +246,16 @@ describe("the settings page", () => {
     expect(at()).toBe("look layout");
   });
 
-  test("the highlight is normal until something else is chosen", () => {
+  test("the display size is given in percent", () => {
     press("ok down down down");
-    expect(page.view.rows[3]).toMatchObject({ id: "highlight", value: fr.settings.highlightNames["normal"] });
+    expect(page.view.rows[3]).toMatchObject({ id: "scale", value: fr.settings.percent(100) });
+    press("ok down ok");
+    expect(calls).toEqual(["setOption scale 110"]);
+  });
+
+  test("the highlight is normal until something else is chosen", () => {
+    press("ok down down down down");
+    expect(page.view.rows[4]).toMatchObject({ id: "highlight", value: fr.settings.highlightNames["normal"] });
     press("ok down ok");
     expect(calls).toEqual(["setOption highlight strong"]);
   });

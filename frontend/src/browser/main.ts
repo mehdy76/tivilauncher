@@ -3,6 +3,7 @@ import { mount } from "svelte";
 import "../app.css";
 import { messagesFor } from "../i18n";
 import { applyMotion } from "../motion.svelte";
+import { applyScale } from "../scale.svelte";
 import { applyHighlight, applyTheme } from "../themes";
 import { follow, send } from "./link";
 import Overlay from "./Overlay.svelte";
@@ -15,6 +16,7 @@ const t = messagesFor(query.get("language") ?? "");
 
 applyTheme(query.get("theme") ?? "");
 applyHighlight(query.get("highlight") ?? "");
+applyScale(Number(query.get("scale")));
 applyMotion();
 document.documentElement.lang = t.locale;
 document.documentElement.classList.add("clear");

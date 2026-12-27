@@ -62,7 +62,7 @@
     </article>
 {/snippet}
 
-<Screen {view} {open} {clock}>
+<Screen {view} {open} {clock} full>
   <nav>
     {#each view.chips as chip, i (chip.id)}
       <span class={{ current: chip.current, focused: chip.focused, last: chip.id === "sources" }} aria-current={chip.focused} data-i={i} data-row="1">{chip.label}</span>

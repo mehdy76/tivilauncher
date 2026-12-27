@@ -7,7 +7,7 @@
   const row = $derived(Math.floor(view.focused / columns));
 </script>
 
-<Screen {view} {open} {clock}>
+<Screen {view} {open} {clock} full>
   <p class="status" role="status">{view.status}</p>
 
   <div class="window">

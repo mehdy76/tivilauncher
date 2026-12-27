@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pageHeight, pageWidth } from "./scale.svelte";
   import ActionHint from "./ActionHint.svelte";
   import AlertIcon from "./AlertIcon.svelte";
   import AppIcon from "./AppIcon.svelte";
@@ -11,7 +12,7 @@
 
   // In pixels of the 1080p page.
   const step = 428;
-  const fit = 4;
+  const fit = $derived(Math.floor((pageWidth() - 160) / step));
   /** Drawn before and after what is shown: it takes time to slide. */
   const spare = 2;
   /** Under the clock, or under an application in a corner. */
@@ -33,7 +34,7 @@
     }),
   );
   /** A page too long for the screen: what is far from it is not drawn. */
-  const near = (at: number) => at > -500 && at < 1500;
+  const near = (at: number) => at > -500 && at < pageHeight() + 420;
 
   let broken = $state("");
 </script>

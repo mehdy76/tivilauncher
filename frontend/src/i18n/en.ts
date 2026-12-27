@@ -106,6 +106,8 @@ const en: Messages = {
     layout: "Home screen layout",
     motion: "Animations",
     motionNames: { system: "Like Windows", systemOff: "Like Windows, which turns them off", full: "Always", reduced: "Reduced" },
+    scale: "Display size",
+    percent: (n) => (n === 100 ? "100%, normal" : `${n}%`),
     highlight: "Highlight",
     highlightNames: { faintest: "Minimal", fainter: "Very subtle", faint: "Subtle", soft: "Soft", normal: "Normal", strong: "Strong", brightest: "Maximum" },
     keyboard: "On-screen keyboard",

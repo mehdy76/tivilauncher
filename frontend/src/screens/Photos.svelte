@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pageHeight, pageWidth } from "../scale.svelte";
   import { motionReduced } from "../motion.svelte";
   import { fade } from "svelte/transition";
   import type { PhotosView } from "./photos";
@@ -10,10 +11,10 @@
   const albums = $derived(view.id === "albums");
   // In units of --u. Only the rows around the focus are drawn: an album may hold 20 000.
   const step = $derived(albums ? 392 : 224);
-  const shown = $derived(albums ? 2 : 4);
+  const shown = $derived(Math.max(1, Math.floor((pageHeight() - 160) / step)));
   const rows = $derived(Math.ceil(view.tiles.length / view.columns));
   const row = $derived(Math.floor(view.focused / view.columns));
-  const top = $derived(Math.max(0, Math.min(row - 1, rows - shown)));
+  const top = $derived(Math.max(0, Math.min(shown > 1 ? row - 1 : row, rows - shown)));
   const first = $derived(Math.max(0, top - 1) * view.columns);
   const drawn = $derived(view.tiles.slice(first, (top + shown + 3) * view.columns));
 
@@ -26,7 +27,7 @@
 <Screen {view} {open} {clock}>
   <div class="window">
     {#key view.id}
-      <ul class={{ albums }} style:--top={top} style:--step={step} style:--columns={view.columns}>
+      <ul class={{ albums }} style:--top={top} style:--step={step} style:--columns={view.columns} style:--room={pageWidth() - 192}>
         {#each drawn as tile, n (tile.id)}
           {const i = $derived(first + n)}
           <li
@@ -75,7 +76,7 @@
 
   ul {
     --gap: 24;
-    --wide: calc((1728 - (var(--columns) - 1) * var(--gap)) / var(--columns));
+    --wide: calc((var(--room) - (var(--columns) - 1) * var(--gap)) / var(--columns));
     position: absolute;
     inset: calc(20 * var(--u)) calc(96 * var(--u)) auto;
     margin: 0;

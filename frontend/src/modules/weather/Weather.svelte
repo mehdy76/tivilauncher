@@ -24,7 +24,7 @@
   </dl>
 {/snippet}
 
-<Screen {view} {open} {clock}>
+<Screen {view} {open} {clock} full>
   <ul class="days" data-hover>
     {#each view.days as day, i (day.name)}
       <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i} data-pick>

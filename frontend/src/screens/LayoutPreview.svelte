@@ -24,7 +24,7 @@
 <style>
   /* In pixels of the 1080p page, all made smaller. */
   .screen {
-    --u: calc(min(100vw / 1920, 100vh / 1080) * 0.33);
+    --u: calc(min(100vw / 1920, 100vh / 1080) * min(var(--scale, 1), 1) * 0.33);
     position: relative;
     height: calc(1080 * var(--u));
     border-radius: calc(48 * var(--u));

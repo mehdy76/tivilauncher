@@ -1,3 +1,4 @@
+import { pageHeight } from "../scale.svelte";
 import type { Messages } from "../i18n";
 import type { Direction } from "../layouts";
 import { locate, moveInGrid, type Place } from "../layouts/grid";
@@ -226,7 +227,7 @@ export function moveFocus(rows: Row[], focus: Focus, direction: Direction): Focu
 
 /** In pixels of the 1080p page. The first row ends the screen when the large picture has the focus. */
 const heights = { hero: 690, wide: 416, lines: 424, links: 230 };
-const bottom = 1080 - 30;
+const bottom = (): number => pageHeight() - 30;
 
 /**
  * Top of each row for the focused one to be under the clock and the tabs, or
@@ -241,7 +242,7 @@ export function placeRows(rows: Pick<Row, "shape">[], focused: number, anchor: n
     return at;
   });
   if (focused === 0) return tops;
-  const scroll = Math.max(0, Math.min(tops[focused]! - anchor, top - bottom));
+  const scroll = Math.max(0, Math.min(tops[focused]! - anchor, top - bottom()));
   return tops.map((at) => at - scroll);
 }
 

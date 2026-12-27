@@ -6,7 +6,7 @@
 </script>
 
 <div class={["scrim", { open }]} data-key="Escape"></div>
-<main class={{ open }} aria-hidden={!open}>
+<main class={["fits", { open }]} aria-hidden={!open}>
   <header>
     {#if path}<p class="path" data-key="Escape">{path} ›</p>{/if}
     <h1>{view.title}</h1>

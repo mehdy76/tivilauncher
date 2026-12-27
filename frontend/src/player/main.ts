@@ -3,6 +3,7 @@ import { mount } from "svelte";
 import "../app.css";
 import { messagesFor } from "../i18n";
 import { applyMotion } from "../motion.svelte";
+import { applyScale } from "../scale.svelte";
 import { applyHighlight, applyTheme } from "../themes";
 import { runHost } from "./host";
 import { link } from "./link";
@@ -21,6 +22,7 @@ const chat = query.get("chat") === "true";
 
 applyTheme(query.get("theme") ?? "");
 applyHighlight(query.get("highlight") ?? "");
+applyScale(Number(query.get("scale")));
 applyMotion();
 document.documentElement.dataset.over = "";
 document.documentElement.lang = t.locale;

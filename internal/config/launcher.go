@@ -244,6 +244,8 @@ type UI struct {
 	Motion string `json:"motion,omitempty"`
 	// Highlight is how much what has the focus stands out, empty for the default.
 	Highlight string `json:"highlight,omitempty"`
+	// Scale is how large everything is drawn, in percent. 0 is the usual size.
+	Scale int `json:"scale,omitempty"`
 	// Evening shows a darker theme and less light between two hours. The other
 	// ones are empty for the defaults of the frontend. From may be "sunset".
 	Evening      bool   `json:"evening,omitempty"`
@@ -251,6 +253,9 @@ type UI struct {
 	EveningUntil string `json:"eveningUntil,omitempty"`
 	EveningTheme string `json:"eveningTheme,omitempty"`
 }
+
+// Smaller cannot be read, and larger does not fit.
+const minScale, maxScale = 50, 200
 
 // The longest wait before the screen is protected.
 const maxSaverDelay = 30
@@ -408,6 +413,9 @@ func (l Launcher) validate() error {
 	}
 	if l.UI.Highlight != "" && !identifier.MatchString(l.UI.Highlight) {
 		errs = append(errs, fmt.Errorf("ui.highlight: %q is not a valid name", l.UI.Highlight))
+	}
+	if l.UI.Scale != 0 && (l.UI.Scale < minScale || l.UI.Scale > maxScale) {
+		errs = append(errs, fmt.Errorf("ui.scale: %d is outside %d-%d percent", l.UI.Scale, minScale, maxScale))
 	}
 	if l.UI.SaverDelay < 0 || l.UI.SaverDelay > maxSaverDelay {
 		errs = append(errs, fmt.Errorf("ui.saverDelay: %d is outside 0-%d minutes", l.UI.SaverDelay, maxSaverDelay))

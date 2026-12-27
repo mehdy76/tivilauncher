@@ -13,7 +13,7 @@
   const columns = $derived(view.board.actions.map((_, i) => view.board.actions.slice(0, i).reduce((sum, { span }) => sum + span, 0)));
 </script>
 
-<Screen {view} {open} {clock}>
+<Screen {view} {open} {clock} full>
   <div class="content" data-hover>
     <p class={["value", { empty: !view.value }]}><span>{view.value || view.placeholder}</span></p>
     <p class={["message", { alert: view.alert }]} role="status">

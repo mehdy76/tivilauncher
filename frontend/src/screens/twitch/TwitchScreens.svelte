@@ -33,7 +33,7 @@
 <!-- The note is drawn here: the tabs take its place in the header. -->
 <Screen view={{ title: panel ? "Twitch" : view.title, hue, note: panel ? note : "", panel }} {open} {clock} {beneath}>
   {#if view.tabs}
-    <nav>
+    <nav class="fits">
       {#each view.tabs.items as { id, label }, i (id)}
         {const selected = $derived(id === view.tabs.selected)}
         <span

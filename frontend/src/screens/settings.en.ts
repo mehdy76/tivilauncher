@@ -25,6 +25,7 @@ const en: SettingsWords = {
     theme: "The colours and the shapes of the whole interface.",
     layout: "How the home screen shows your applications.",
     motion: "The transitions between screens and the movements of the interface.",
+    scale: "Makes texts, pictures and buttons larger or smaller. Smaller shows more at once.",
     highlight: "How much the chosen item stands out: its frame, its halo and its size.",
     language: "The language of the menus and of the assistant.",
     saver: "What the TV shows when nobody presses anything, to spare an OLED screen. After 30 minutes, all is black.",

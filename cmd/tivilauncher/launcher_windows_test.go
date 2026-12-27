@@ -78,6 +78,31 @@ func TestSaverSettings(t *testing.T) {
 	}
 }
 
+func TestScaleSetting(t *testing.T) {
+	at := testPaths(t)
+	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
+	l.emit = func(Snapshot) {}
+	for _, step := range []struct {
+		value string
+		want  int
+	}{{"120", 120}, {"100", 0}} {
+		if err := l.SetOption("scale", step.value); err != nil {
+			t.Error(err)
+		}
+		saved, err := config.LoadLauncher(at.config)
+		if err != nil || saved.UI.Scale != step.want {
+			t.Errorf("%s: saved %+v, %v", step.value, saved.UI, err)
+		}
+	}
+	if l.SetOption("scale", "large") == nil {
+		t.Error("accepted a word")
+	}
+	// Older versions can then read the file.
+	if data, err := os.ReadFile(at.config); err != nil || strings.Contains(string(data), "scale") {
+		t.Errorf("written %s, %v", data, err)
+	}
+}
+
 func TestHighlightSetting(t *testing.T) {
 	at := testPaths(t)
 	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))

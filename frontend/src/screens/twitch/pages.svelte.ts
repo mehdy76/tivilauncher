@@ -1,3 +1,4 @@
+import { pageWidth } from "../../scale.svelte";
 import { untrack } from "svelte";
 import type { Direction } from "../../layouts";
 import { moveInGrid, moveInRow } from "../../layouts/grid";
@@ -9,9 +10,10 @@ import { Feed } from "./feed.svelte";
 export const tabs = ["following", "live", "categories", "channels", "search"] as const;
 export type Tab = (typeof tabs)[number];
 
-export const streamColumns = 3;
+/** As many as fit: 3 at the usual size. */
+export const streamColumns = (): number => Math.floor((pageWidth() - 172) / 520);
 /** Of pictures that are not as wide: categories and channels. */
-export const smallColumns = 6;
+export const smallColumns = (): number => Math.floor((pageWidth() - 172) / 270);
 /** How far before the end the next page is asked for. */
 const aheadInGrid = 18;
 const aheadInRow = 6;
@@ -386,7 +388,7 @@ export class TwitchPages {
       return;
     }
     if (!feed) return;
-    const columns = this.tab === "following" || this.tab === "live" ? streamColumns : smallColumns;
+    const columns = this.tab === "following" || this.tab === "live" ? streamColumns() : smallColumns();
     if (direction === "up" && feed.index < columns) this.inside = false;
     else if (direction) feed.go(moveInGrid(feed.index, feed.items.length, columns, direction));
     else if (this.tab === "categories") this.openCategory(this.categories.current);
@@ -398,7 +400,7 @@ export class TwitchPages {
     if (streams.items.length === 0) {
       if (!direction && streams.status === "failed") this.load(streams);
     } else if (direction) {
-      streams.go(moveInGrid(streams.index, streams.items.length, streamColumns, direction));
+      streams.go(moveInGrid(streams.index, streams.items.length, streamColumns(), direction));
     } else {
       this.choose(this.stream);
     }

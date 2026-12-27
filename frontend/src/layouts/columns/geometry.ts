@@ -65,13 +65,13 @@ export interface NameSize {
  * Sizes of the names at rest and of the focused one, given their full widths.
  * Names at rest share one scale: different sizes would read as a ranking.
  */
-export function nameSizes(widths: number[], focused: number): NameSize[] {
+export function nameSizes(widths: number[], focused: number, page = 1920): NameSize[] {
   const count = widths.length;
   const rest = restWidth(count);
   const { start, end } = range(count, focused);
   const strips = (Number(start > 0) + Number(end < count)) * strip;
   const room = (i: number, share: number) =>
-    share * 1920 - padding(count, i) - (i < count - 1 || count > 4 ? 24 : margin);
+    share * page - padding(count, i) - (i < count - 1 || count > 4 ? 24 : margin);
   const shared = Math.max(minScale, Math.min(restScale, ...widths.map((w, i) => room(i, rest) / w)));
   return widths.map((width, i) => {
     const wide = 1 - strips - (end - start - 1) * rest;
