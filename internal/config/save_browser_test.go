@@ -12,7 +12,7 @@ func TestEditKeepsSites(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "launcher.json")
 	none := []string{}
 	news := News{Sources: &none, Feeds: []Feed{{Name: "A", URL: "https://a.fr/rss"}}}
-	browser := Browser{ShowAds: true, Allowed: []string{"a.fr"}, Search: "qwant"}
+	browser := Browser{ShowAds: true, Allowed: []string{"a.fr"}, Search: "qwant", ShowCookies: true}
 	site := App{ID: "site-a", Name: "A", Hue: 12, URL: "https://a.fr/", Args: []string{}}
 	err := EditLauncher(path, func(l *Launcher) error {
 		l.News, l.Browser, l.Apps = news, browser, append(l.Apps, site)

@@ -21,7 +21,7 @@ const snapshotOf = () =>
     twitch: { status: "ready" },
     assistant: { model: "a" },
     phone: { enabled: false },
-    browser: { blocker: true, search: "duckduckgo" },
+    browser: { blocker: true, search: "duckduckgo", cookies: "hidden" },
     settings: {
       chat: false, streams: "fr", engine: "ollama", models: ["a", "b"], voices: ["estelle", "fabien"], voice: "estelle", recognitions: ["auto", "fast", "accurate"], recognition: "auto", unsaved: false, server: "",
       apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }, { id: "b", name: "VLC", hidden: true, installed: false }],
@@ -48,6 +48,12 @@ describe("the options", () => {
     expect(placed.toSorted()).toEqual(lines().map(({ id }) => id).toSorted());
     expect(new Set(placed).size).toBe(placed.length);
     for (const { id } of menus) expect(linesOf(snapshot, choices, id), id).not.toHaveLength(0);
+  });
+
+  test("about cookies show only when something can hide the banners", () => {
+    expect(lineOf("cookies").value).toBe("Masqués");
+    snapshot.browser.cookies = "";
+    expect(lines().some(({ id }) => id === "cookies")).toBe(false);
   });
 
   test("of a group are together", () => {
@@ -101,7 +107,7 @@ describe("the options", () => {
   test("have headings in the menus with several groups", () => {
     const headings = (menu: SettingsState["menu"]) => buildSettings(snapshot, choices, { menu, focused: 0, saving: false, failed: "" }, fr).rows.map(({ heading }) => heading);
     expect(headings("services")).toEqual(["YouTube", "Twitch", "", "", "Jellyfin", ""]);
-    expect(headings("web")).toEqual(["Actualités", "Navigateur", ""]);
+    expect(headings("web")).toEqual(["Actualités", "Navigateur", "", ""]);
     expect(headings("home")).toEqual(["", ""]);
   });
 

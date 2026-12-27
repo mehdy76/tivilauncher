@@ -45,6 +45,8 @@ type Kept struct {
 	// ShowAds and Allowed copy the settings, for the browser.
 	ShowAds bool     `json:"showAds"`
 	Allowed []string `json:"allowed,omitempty"`
+	// ShowCookies copies the setting about the banners.
+	ShowCookies bool `json:"showCookies,omitempty"`
 }
 
 // Page is one that was seen.

@@ -19,4 +19,7 @@ type State struct {
 	Blocker bool `json:"blocker"`
 	// Search is the engine in use, one of Engines.
 	Search string `json:"search"`
+	// Cookies tells what becomes of the banners about cookies: "hidden", "shown", or ""
+	// when no extension can hide them.
+	Cookies string `json:"cookies"`
 }

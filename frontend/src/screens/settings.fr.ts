@@ -44,6 +44,7 @@ const fr = {
     recognition: "Ce qui comprend le micro. Automatique choisit selon la puissance du PC.",
     feeds: "Choisir les journaux et les sites dont l’écran Actualités montre les articles.",
     ads: "Cache les publicités et ce qui suit vos visites. Le menu du navigateur le change pour un site.",
+    cookies: "Masque les bandeaux des sites, si possible en refusant. Le choix vaut à la prochaine ouverture du navigateur.",
     search: "Le site qui cherche quand vous n’écrivez pas une adresse. Tous les quatre annoncent ne pas suivre leurs visiteurs.",
     phone: "Votre téléphone sert de télécommande, de clavier et de micro.",
     keyboard: "L’ordre des lettres du clavier qui s’affiche pour écrire avec la télécommande.",

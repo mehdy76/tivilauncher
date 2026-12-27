@@ -42,6 +42,7 @@ const en: SettingsWords = {
     recognition: "What understands the microphone. Automatic chooses by the power of the PC.",
     feeds: "Choose the newspapers and the sites whose articles the News screen shows.",
     ads: "Hides ads and what follows your visits. The menu of the browser changes it for one site.",
+    cookies: "Hides the banners of sites, by refusing if possible. The choice holds from the next time the browser opens.",
     search: "The site that searches when you do not type an address. All four say that they do not follow their visitors.",
     phone: "Your phone becomes a remote, a keyboard and a microphone.",
     keyboard: "The order of the letters on the keyboard that shows to type with the remote.",

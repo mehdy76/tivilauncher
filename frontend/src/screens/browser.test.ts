@@ -18,7 +18,7 @@ const snapshotOf = (sites: number, recent: number) =>
     browser: {
       sites: Array.from({ length: sites }, (_, i) => site(i, i === 0)),
       recent: Array.from({ length: recent }, (_, i) => site(100 + i)),
-      blocker: true, search: "duckduckgo",
+      blocker: true, search: "duckduckgo", cookies: "",
     },
   }) as unknown as Snapshot;
 

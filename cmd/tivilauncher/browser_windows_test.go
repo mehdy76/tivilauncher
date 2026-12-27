@@ -1,7 +1,10 @@
 package main
 
 import (
+	"errors"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -148,6 +151,34 @@ func TestBrowserSettings(t *testing.T) {
 	kept, _ := browser.LoadKept(at.data)
 	if s := l.Snapshot().Browser; s.Blocker || s.Search != "qwant" || !kept.ShowAds {
 		t.Errorf("browser = %+v, kept %+v", s, kept)
+	}
+}
+
+func TestCookieBanners(t *testing.T) {
+	l, at := webLauncher(t)
+	if got := l.Snapshot().Browser.Cookies; got != "" {
+		t.Errorf("%q without the extension", got)
+	}
+	folder := filepath.Join(at.programs, "extensions", "cookies")
+	if err := errors.Join(os.MkdirAll(folder, 0o755), os.WriteFile(filepath.Join(folder, "manifest.json"), []byte("{}"), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	l.newBrowser(at.data, at.programs)
+	if got := l.Snapshot().Browser.Cookies; got != "hidden" {
+		t.Errorf("%q by default", got)
+	}
+	for _, value := range []string{"shown", "hidden"} {
+		if err := l.SetOption("cookies", value); err != nil {
+			t.Fatal(err)
+		}
+		kept, err := browser.LoadKept(at.data)
+		if got := l.Snapshot().Browser.Cookies; err != nil || got != value || kept.ShowCookies != (value == "shown") {
+			t.Errorf("%q: %q, kept %+v, %v", value, got, kept, err)
+		}
+	}
+	data, err := os.ReadFile(at.config)
+	if err != nil || strings.Contains(string(data), "showCookies") {
+		t.Errorf("older versions refuse %s, %v", data, err)
 	}
 }
 

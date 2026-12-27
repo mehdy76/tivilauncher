@@ -42,6 +42,13 @@ sites share one browser.
   alone writes `browser.json` (favourites), both in `%LOCALAPPDATA%\TiviLauncher`. A
   Windows event tells the other one.
 
+- Banners about cookies are the work of an extension of Chromium, when its files are in
+  `extensions\cookies`, beside the programs. None is there for now: nothing is hidden,
+  and the setting does not show. Only this folder is read, never one of the user's data:
+  an extension sees all that pages show. It is loaded each time the browser opens, others
+  are removed, and pages open without it when it fails. "Bandeaux de cookies" in the
+  settings turns it off, from the next time the browser opens.
+
 Known limits: a site may refuse to play protected video, or ask to prove that one is not
 a robot. Windows does not tell which of our programs plays: pausing may touch both
 Twitch and the browser. Some sites only offer to accept cookies or to pay: the browser
@@ -50,7 +57,8 @@ does not choose.
 ## Development
 
 `tivilauncher-browser --windowed --mute --url https://fr.wikipedia.org` shows a normal
-window, without sound. `--local` lets pages of this PC open, with `--windowed` only.
+window, without sound. `--extension <folder>` tries an extension, with `--windowed` only;
+`testdata/extension` is one that marks pages and tells what WebView2 lets it do. `--local` lets pages of this PC open, with `--windowed` only.
 With `npm --prefix frontend run dev`, `/browser.html?show=menu` shows the menus alone.
 
 ## Manual checklist
@@ -69,3 +77,4 @@ With `npm --prefix frontend run dev`, `/browser.html?show=menu` shows the menus 
 | 10 | Home, hold Home, corner | As with other applications |
 | 11 | A game controller | Same moves; A is OK, B is Back, Y the menu |
 | 12 | OK on a headline in News and in Discover | The article opens |
+| 13 | With `extensions\cookies`, a site that asks about cookies, then again with the setting on "Affichés" | No banner, then the banner |

@@ -274,7 +274,7 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 		log.With("source", "twitch"), l.twitchChanged)
 	l.weather = weather.New(log.With("source", "weather"), l.publish)
 	l.newNews(at.data)
-	l.newBrowser(at.data)
+	l.newBrowser(at.data, at.programs)
 	l.newAssistant(at.data)
 	l.newVoice(at.data)
 	l.newPhone(at.data)
@@ -559,6 +559,7 @@ func (l *Launcher) SetOption(name, value string) error {
 		"engine":      func(c *config.Launcher) { c.Assistant.Engine = value },
 		"ads":         func(c *config.Launcher) { c.Browser.ShowAds = value != "true" }, // blocked or not
 		"search":      func(c *config.Launcher) { c.Browser.Search = value },
+		"cookies":     func(c *config.Launcher) { c.Browser.ShowCookies = value == "shown" },
 		"model": func(c *config.Launcher) {
 			if c.Assistant.Engine == config.EngineClaude {
 				c.Assistant.ClaudeModel = value
@@ -576,7 +577,7 @@ func (l *Launcher) SetOption(name, value string) error {
 		set(c)
 		return nil
 	})
-	if name == "ads" {
+	if name == "ads" || name == "cookies" {
 		l.keepWeb()
 	}
 	l.mu.Unlock()

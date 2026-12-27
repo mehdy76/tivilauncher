@@ -13,6 +13,7 @@ import (
 type request struct {
 	url, language, theme, keyboard, search string
 	windowed, mute, local                  bool
+	extension                              string // folder of the one for the cookies
 }
 
 func parse(args []string) (request, error) {
@@ -26,10 +27,14 @@ func parse(args []string) (request, error) {
 	flags.BoolVar(&r.windowed, "windowed", false, "show a normal window, for development")
 	flags.BoolVar(&r.mute, "mute", false, "play no sound, for development")
 	flags.BoolVar(&r.local, "local", false, "with --windowed, let pages of this PC open, for tests")
+	flags.StringVar(&r.extension, "extension", "", "with --windowed, folder of the extension to try")
 	if err := flags.Parse(args); err != nil {
 		return r, err
 	}
 	r.local = r.local && r.windowed
+	if !r.windowed {
+		r.extension = ""
+	}
 	if !r.allowed(r.url, false) {
 		return r, errors.New("--url: expected the address of a site")
 	}

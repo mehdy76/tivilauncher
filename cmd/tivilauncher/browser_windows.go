@@ -24,10 +24,12 @@ type web struct {
 	kept  browser.Kept
 	pages browser.Pages
 	site  string // in the browser now
+	// cookies: an extension can hide the banners about cookies.
+	cookies bool
 }
 
-func (l *Launcher) newBrowser(data string) {
-	l.web.data = data
+func (l *Launcher) newBrowser(data, programs string) {
+	l.web.data, l.web.cookies = data, browser.CookieExtension(programs) != ""
 	kept, err := browser.LoadKept(data)
 	if err != nil {
 		l.log.Error("the favourites are lost", "error", err)
@@ -52,6 +54,7 @@ func (l *Launcher) readPages() {
 func (l *Launcher) keepWeb() {
 	l.web.kept.Sites = l.sites()
 	l.web.kept.ShowAds, l.web.kept.Allowed = l.cfg.Browser.ShowAds, l.cfg.Browser.Allowed
+	l.web.kept.ShowCookies = l.cfg.Browser.ShowCookies
 	if err := l.web.kept.Save(l.web.data); err != nil {
 		l.log.Error("cannot save the favourites", "error", err)
 	}
@@ -59,7 +62,18 @@ func (l *Launcher) keepWeb() {
 
 // browserState is what the page shows. It needs l.mu.
 func (l *Launcher) browserState() browser.State {
-	return browser.State{Sites: l.sites(), Recent: l.web.kept.Shown(l.web.pages.Recent), Blocker: !l.cfg.Browser.ShowAds, Search: l.engine()}
+	return browser.State{Sites: l.sites(), Recent: l.web.kept.Shown(l.web.pages.Recent), Blocker: !l.cfg.Browser.ShowAds, Search: l.engine(), Cookies: l.cookies()}
+}
+
+// cookies is what becomes of the banners. It needs l.mu.
+func (l *Launcher) cookies() string {
+	switch {
+	case !l.web.cookies:
+		return ""
+	case l.cfg.Browser.ShowCookies:
+		return "shown"
+	}
+	return "hidden"
 }
 
 // sites are the favourites. Those on the home screen are the ones of the settings.

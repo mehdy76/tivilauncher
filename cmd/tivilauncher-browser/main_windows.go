@@ -17,6 +17,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"tivilauncher/frontend"
+	"tivilauncher/internal/browser"
 	"tivilauncher/internal/gamepad"
 	"tivilauncher/internal/logfile"
 	"tivilauncher/internal/programs"
@@ -64,6 +65,9 @@ func run() error {
 	script, err := fs.ReadFile(dist, "page.js")
 	if err != nil {
 		return err
+	}
+	if program, err := os.Executable(); err == nil && r.extension == "" {
+		r.extension = browser.CookieExtension(filepath.Dir(program))
 	}
 	d := newDriver(r, dataDir, log)
 	d.overlay = newOverlay(http.FileServerFS(dist), func(o order) { d.post(func() { d.chosen(o) }) })

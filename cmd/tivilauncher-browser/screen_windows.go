@@ -128,18 +128,19 @@ func (s *screen) attach(host *application.WebviewWindow) error {
 		arguments += " --mute-audio"
 	}
 	return s.show(webview.Options{
-		Window: handle, DataDir: s.dataDir, Arguments: arguments,
+		Extensions: s.driver.hidesCookies(),
+		Window:     handle, DataDir: s.dataDir, Arguments: arguments,
 		Language: s.driver.request.language, Muted: s.driver.request.mute, Script: noPrint, Events: s.events(),
 	}, time.Now().Add(leaving))
 }
 
 // leaving is how long the browser of the last time may take to go. It keeps the data
-// folder meanwhile.
+// folder meanwhile, with its own choice about extensions.
 const leaving = 8 * time.Second
 
 func (s *screen) show(options webview.Options, until time.Time) error {
 	return webview.Open(options, func(view *webview.View, err error) {
-		if errors.Is(err, windows.ERROR_BUSY) && time.Now().Before(until) {
+		if (errors.Is(err, windows.ERROR_BUSY) || errors.Is(err, windows.ERROR_INVALID_STATE)) && time.Now().Before(until) {
 			time.AfterFunc(300*time.Millisecond, func() {
 				application.InvokeAsync(func() { s.driver.warn("open the page again", s.show(options, until)) })
 			})
@@ -156,11 +157,36 @@ func (s *screen) show(options webview.Options, until time.Time) error {
 		s.driver.warn("follow the frames", s.followFrames())
 		// A window that starts full screen, without a page of Wails, never says that it shows.
 		go s.open()
-		s.driver.post(func() {
-			s.driver.start()
-			s.driver.warn("prepare the page", s.driver.tools.prepare(""))
-			s.Navigate(s.driver.request.url)
+		s.extend(options.Extensions, func() {
+			s.driver.post(func() {
+				s.driver.start()
+				s.driver.warn("prepare the page", s.driver.tools.prepare(""))
+				s.Navigate(s.driver.request.url)
+			})
 		})
+	})
+}
+
+// extending is how long the first page waits for the extension, which would miss it.
+const extending = 3 * time.Second
+
+// extend starts the extension, then the pages, with or without it.
+func (s *screen) extend(wanted bool, then func()) {
+	if !wanted {
+		then()
+		return
+	}
+	var once sync.Once
+	late := time.AfterFunc(extending, func() {
+		s.driver.log.Warn("the extension is late")
+		once.Do(then)
+	})
+	began := time.Now()
+	s.view.Extend(s.driver.request.extension, func(err error) {
+		late.Stop()
+		s.driver.warn("start the extension", err)
+		s.driver.log.Debug("extension", "took", time.Since(began).String())
+		once.Do(then)
 	})
 }
 
