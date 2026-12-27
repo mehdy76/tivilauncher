@@ -1,7 +1,7 @@
 import type { Messages } from "../i18n";
 import type { Entry } from "./entry.svelte";
 import { motionNames, motionOf } from "../motion.svelte";
-import { delayOf, saverDelays, saverNames, saverOf } from "../saver/options";
+import { delayOf, hasPhotos, saverDelays, saverNames, saverOf } from "../saver/options";
 import { endOf, eveningEnds, eveningStarts, eveningThemeOf, startOf } from "../evening";
 import { pick } from "../registry";
 import { assistantLanguages } from "./assistant";
@@ -288,7 +288,7 @@ const engines = ["duckduckgo", "qwant", "startpage", "brave"];
  * Every option, in the order of the TV. To add one: a line here, its name in
  * settings of i18n, and what it does in help of screens/settings.*.ts.
  */
-export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, youtube, update, browser }: Snapshot, choices: Choices): Setting[] {
+export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, youtube, update, browser, photos }: Snapshot, choices: Choices): Setting[] {
   const account = (status: string) =>
     status === "unconfigured" ? status : ["ready", "offline", "loading"].includes(status) ? "in" : "out";
   const models = settings.models ?? [];
@@ -299,10 +299,10 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     { menu: "look", id: "layout", values: choices.layout, value: ui.layout },
     { menu: "look", id: "motion", values: motionNames, value: motionOf(ui.motion) },
     { menu: "look", id: "language", values: Object.keys(choices.language), value: ui.language },
-    { menu: "look", group: "saver", id: "saver", values: saverNames, value: saverOf(ui) },
+    { menu: "look", group: "saver", id: "saver", values: hasPhotos(photos) ? saverNames : saverNames.filter((name) => name !== "photos"), value: saverOf(ui, photos) },
     { menu: "look", group: "saver", id: "saverDelay", values: saverDelays.map(String), value: String(delayOf(ui)) },
     // Never over an application, which has a picture of its own.
-    ...(saverOf(ui) === "off" || stage?.layer ? [] : [{ menu: "look", group: "saver", id: "saverTry", trial: true } as const]),
+    ...(saverOf(ui, photos) === "off" || stage?.layer ? [] : [{ menu: "look", group: "saver", id: "saverTry", trial: true } as const]),
 
     { menu: "look", group: "evening", id: "evening", values: ["false", "true"], value: String(Boolean(ui.evening)) },
     // The rest only matters once it is on.

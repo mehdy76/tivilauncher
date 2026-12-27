@@ -207,7 +207,7 @@ const en: Messages = {
     eveningTheme: "Evening theme",
     sunset: "At sunset",
     tryNow: "Try it now",
-    saverNames: { logo: "Drifting logo", clock: "Clock", dvd: "Bouncing TV", apps: "App icons", stars: "Stars", black: "Black screen", dim: "Dim only", off: "None" },
+    saverNames: { logo: "Drifting logo", clock: "Clock", dvd: "Bouncing TV", apps: "App icons", stars: "Stars", photos: "Photos", black: "Black screen", dim: "Dim only", off: "None" },
     minutes: (n: number) => (n > 1 ? `${n} minutes` : `${n} minute`),
     phone: "Phone as a remote",
     feeds: "News sources",

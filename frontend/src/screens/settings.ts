@@ -73,6 +73,9 @@ export const isSwitch = ({ values }: Values): boolean => values.join() === "fals
 /** Those whose values are shown as pictures, and how many of these in a row. */
 export const pictureColumns: Partial<Record<Setting["id"], number>> = { theme: 3, layout: 2, saver: 4, eveningTheme: 3 };
 
+/** One more column for the savers when the photos make a third row of them. */
+export const columnsOf = (id: Setting["id"], count: number): number | undefined => (id === "saver" && count > 8 ? 5 : pictureColumns[id]);
+
 /** The menu that opens a screen, for its title. */
 export function pathTo(screen: Screen | "", snapshot: Snapshot, choices: Choices, t: Messages): string {
   const setting = settingsOf(snapshot, choices).find(({ id }) => id === screen);
@@ -134,7 +137,7 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, state: Setti
     const items = chosen.values.map((value) => ({ id: value, label: wordOf(chosen, value, choices, t), used: value === chosen.value }));
     const notes = chosen.id === "model" ? t.desktop.config.modelNotes : chosen.id === "saver" ? words.savers : words.values;
     const note = (value: string) => notes[value] ?? "";
-    const columns = pictureColumns[chosen.id];
+    const columns = columnsOf(chosen.id, items.length);
     const values = { ...view, id: chosen.id, title: text[chosen.id], path: pathOf(t, menu) };
     if (columns) return { ...values, pictures: { of: chosen.id, columns, items }, help: note(items[focused]?.id ?? "") };
     return { ...values, rows: items.map((item) => ({ ...item, value: "", note: note(item.id) })), help: words.help[chosen.id] };

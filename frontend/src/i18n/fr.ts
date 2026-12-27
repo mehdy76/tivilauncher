@@ -207,7 +207,7 @@ const fr = {
     eveningTheme: "Thème du soir",
     sunset: "Au coucher du soleil",
     tryNow: "Essayer maintenant",
-    saverNames: { logo: "Logo qui dérive", clock: "Horloge", dvd: "Rebond TV", apps: "Icônes", stars: "Étoiles", black: "Écran noir", dim: "Assombrir", off: "Aucun" } as Record<string, string>,
+    saverNames: { logo: "Logo qui dérive", clock: "Horloge", dvd: "Rebond TV", apps: "Icônes", stars: "Étoiles", photos: "Photos", black: "Écran noir", dim: "Assombrir", off: "Aucun" } as Record<string, string>,
     minutes: (n: number) => (n > 1 ? `${n} minutes` : `${n} minute`),
     phone: "Télécommande sur téléphone",
     feeds: "Sources d’actualités",

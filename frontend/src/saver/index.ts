@@ -4,6 +4,7 @@ import Clock from "./Clock.svelte";
 import Dvd from "./Dvd.svelte";
 import type { SaverData } from "./idle";
 import Logo from "./Logo.svelte";
+import Photos from "./Photos.svelte";
 import type { Drawn } from "./options";
 import Stars from "./Stars.svelte";
 import type { Motion } from "./ticker.svelte";
@@ -26,5 +27,6 @@ export const savers: Record<Drawn, Component<SaverProps> | null> = {
   dvd: Dvd,
   apps: Apps,
   stars: Stars,
+  photos: Photos,
   black: null, // every pixel off: the box is black already
 };

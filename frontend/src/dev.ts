@@ -4,6 +4,7 @@ import { arrange } from "./arrange";
 import type { Backend } from "./backend";
 import { simulatedStage, simulateStage } from "./multitask.dev";
 import type { Choice } from "./screens/assistant";
+import { simulatedPhotos } from "./screens/photos.dev";
 import { simulatedEnd, simulatedStats } from "./screens/stats.dev";
 import { picture, simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
 import type { AppSnapshot, Condition, Intent, Item, Place, Site, Snapshot, TwitchSnapshot, Video } from "./types";
@@ -31,6 +32,7 @@ const all: AppSnapshot[] = [
   { id: "assistant", name: "Assistant", icon: "assistant", image: "", url: "", hue: 165, status: "idle", view: "assistant", source: "", reason: "" },
   { id: "news", name: "Actualités", icon: "news", image: "", url: "", hue: 100, status: "idle", view: "news", source: "", reason: "" },
   { id: "browser", name: "Navigateur", icon: "browser", image: "", url: "", hue: 200, status: "idle", view: "browser", source: "", reason: "" },
+  { id: "photos", name: "Photos", icon: "photos", image: "", url: "", hue: 60, status: "idle", view: "photos", source: "", reason: "" },
   { id: "other", name: "Médiathèque", icon: "", image: "", url: "", hue: 160, status: "idle", view: "", source: "", reason: "" },
   // Sites kept on the home screen: ?apps=20 for all of them.
   ...["Arte", "France Télévisions", "Allociné", "Le site d’une chaîne au nom très long", "Molotov", "Le Monde", "Wikipédia", "Marmiton", "Deezer", "Crunchyroll", "GitHub", "OpenStreetMap"]
@@ -188,6 +190,7 @@ const choices: Choice[] = [
   found("jellyfin", "resume1", "Un très long titre de documentaire qui ne tient pas sur deux lignes, même petites", { year: 2019 }),
 ];
 
+const photos = simulatedPhotos(query.get("photos") ?? "");
 const heard = query.get("voice") ?? "";
 // ?saver=dvd shows one at once.
 if (query.has("saver")) trial.on = true;
@@ -195,6 +198,7 @@ if (query.has("saver")) trial.on = true;
 const state: Snapshot = {
   weather,
   news,
+  photos: photos.state,
   browser,
   assistant: {
     turns: assistantCode ? [exchange] : [],
@@ -219,7 +223,7 @@ const state: Snapshot = {
     eveningUntil: query.get("until") ?? "",
     eveningTheme: query.get("night") ?? "",
   },
-  apps: all.slice(0, Number(query.get("apps") ?? 7)).map((app) => {
+  apps: all.slice(0, Number(query.get("apps") ?? 8)).map((app) => {
     const [status, reason] = (query.get(app.id) ?? "idle:").split(":");
     return { ...app, status, reason: reason ?? "" } as AppSnapshot;
   }),
@@ -371,6 +375,9 @@ export const simulated: Backend = {
     notify(structuredClone(state));
   },
   refreshNews: async () => {},
+  photoAlbums: async () => photos.albums(),
+  photoList: async (album) => photos.list(album),
+  refreshPhotos: async () => {},
   setFeed: async (id, enabled) => {
     for (const feed of news.feeds ?? []) if (feed.id === id) feed.enabled = enabled;
     notify(structuredClone(state));
@@ -520,7 +527,7 @@ export const simulated: Backend = {
     notify(structuredClone(state));
   },
   open: async (id) => {
-    if (["twitch", "weather", "assistant", "news", "browser"].includes(id)) {
+    if (["twitch", "weather", "assistant", "news", "browser", "photos"].includes(id)) {
       state.screen = id as Snapshot["screen"];
       return notify(structuredClone(state));
     }

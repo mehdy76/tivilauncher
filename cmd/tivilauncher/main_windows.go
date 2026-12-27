@@ -135,7 +135,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 		Name:     "TiviLauncher",
 		Logger:   wailsLog,
 		Services: []application.Service{application.NewService(launcher)},
-		Assets:   application.AssetOptions{Handler: application.AssetFileServerFS(dist)},
+		Assets:   application.AssetOptions{Handler: launcher.photos.Handler(application.AssetFileServerFS(dist))},
 		Windows:  application.WindowsOptions{WebviewUserDataPath: webviewDir},
 	})
 	options := application.WebviewWindowOptions{
@@ -216,6 +216,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 		sources.Go(func() { launcher.youtube.Run(ctx) })
 		sources.Go(func() { launcher.runWeather(ctx) })
 		sources.Go(func() { launcher.runNews(ctx) })
+		sources.Go(func() { launcher.photos.Run(ctx) })
 		sources.Go(func() { launcher.phone.Run(ctx) })
 		sources.Wait()
 		close(sourcesDone)

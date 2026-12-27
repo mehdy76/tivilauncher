@@ -1,7 +1,7 @@
 import { Call, Events } from "@wailsio/runtime";
 import type { EndResult, ProcessID, Sample } from "./screens/stats";
 import type { TwitchApi } from "./screens/twitch/api";
-import type { Corner, Facts, Intent, LivePicture, Place, PowerAction, Screen, Shelf, Snapshot, Video } from "./types";
+import type { Album, Corner, Facts, Intent, LivePicture, Photo, Place, PowerAction, Screen, Shelf, Snapshot, Video } from "./types";
 
 export interface Backend {
   snapshot(): Promise<Snapshot>;
@@ -25,6 +25,10 @@ export interface Backend {
   /** Puts a site among the applications of the home screen, or takes it away. */
   pinSite(url: string, pinned: boolean): Promise<void>;
   refreshNews(): Promise<void>;
+  photoAlbums(): Promise<Album[] | null>;
+  /** The photos of an album. */
+  photoList(album: string): Promise<Photo[] | null>;
+  refreshPhotos(): Promise<void>;
   setFeed(id: string, enabled: boolean): Promise<void>;
   /** Adds the feed of an address, which may be that of a site. */
   addFeed(address: string): Promise<"" | "invalid" | "unreachable" | "none" | "known">;
@@ -141,6 +145,9 @@ const wails: Backend = {
   forgetSite: (url) => Call.ByName("main.Launcher.ForgetSite", url),
   pinSite: (url, pinned) => Call.ByName("main.Launcher.PinSite", url, pinned),
   refreshNews: () => Call.ByName("main.Launcher.RefreshNews"),
+  photoAlbums: () => Call.ByName("main.Launcher.PhotoAlbums"),
+  photoList: (album) => Call.ByName("main.Launcher.PhotoList", album),
+  refreshPhotos: () => Call.ByName("main.Launcher.RefreshPhotos"),
   setFeed: (id, enabled) => Call.ByName("main.Launcher.SetFeed", id, enabled),
   addFeed: (address) => Call.ByName("main.Launcher.AddFeed", address),
   removeFeed: (id) => Call.ByName("main.Launcher.RemoveFeed", id),
