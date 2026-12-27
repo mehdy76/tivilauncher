@@ -1,5 +1,6 @@
 import type { Messages } from "../i18n";
 import type { Entry } from "./entry.svelte";
+import { delayOf, saverDelays, saverNames, saverOf } from "../saver/options";
 import { pick } from "../registry";
 import { assistantLanguages } from "./assistant";
 import { boardFor, firstKey } from "./keyboard";
@@ -270,12 +271,13 @@ const streamLanguages = ["fr", "en", "es", "de", "it", "pt", "all"];
 
 /** An "account" setting signs in or out; the others go through a list of values. */
 export type Setting =
-  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "saver" | "saverDelay"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
+  | { id: "saverTry"; trial: true }
   | { id: "apps" | "server" | "city" | "phone" | "feeds" | "stats"; screen: "apps" | "server" | "city" | "phone" | "feeds" | "stats" };
 
-export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube, update }: Snapshot, choices: Choices): Setting[] {
+export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, youtube, update }: Snapshot, choices: Choices): Setting[] {
   const account = (status: string) =>
     status === "unconfigured" ? status : ["ready", "offline", "loading"].includes(status) ? "in" : "out";
   const models = settings.models ?? [];
@@ -303,6 +305,10 @@ export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube,
     { id: "feeds", screen: "feeds" },
     { id: "update", next: installable ? "install" : checkable ? "check" : "" },
     { id: "stats", screen: "stats" },
+    { id: "saver", values: saverNames, value: saverOf(ui) },
+    { id: "saverDelay", values: saverDelays.map(String), value: String(delayOf(ui)) },
+    // Never over an application, which has a picture of its own.
+    ...(saverOf(ui) === "off" || stage?.layer ? [] : [{ id: "saverTry", trial: true } as const]),
   ];
 }
 
@@ -322,6 +328,9 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, focused: num
     if (setting.id === "feeds") return text.appCount((snapshot.news.feeds ?? []).filter(({ enabled }) => enabled).length, snapshot.news.feeds?.length ?? 0);
     if (setting.id === "phone") return snapshot.phone.enabled ? text.on : text.off;
     if (setting.id === "stats") return text.statsValue;
+    if (setting.id === "saver") return text.saverNames[setting.value] ?? setting.value;
+    if (setting.id === "saverDelay") return text.minutes(Number(setting.value));
+    if ("trial" in setting) return text.tryNow;
     if (setting.id === "server") return server.replace(/^https:\/\//, "") || text.noServer;
     if ("next" in setting) return text.updateState[update.status](update.current, update.available);
     if ("screen" in setting) return "";
@@ -339,6 +348,7 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, focused: num
     return text.names[setting.value] ?? setting.value;
   };
   const action = (setting: Setting): Hint | undefined => {
+    if ("trial" in setting) return { button: t.ok, label: text.tryNow };
     if ("screen" in setting) return { button: t.ok, label: setting.id === "stats" ? t.open : text.change };
     // A failure must be read before it is tried again.
     if ("next" in setting) {

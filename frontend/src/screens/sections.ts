@@ -16,6 +16,7 @@ const places: Record<string, SectionId> = {
   engine: "assistant", model: "assistant", voice: "assistant",
   apps: "content", chat: "content", streams: "content", city: "content", feeds: "content",
   phone: "system", update: "system",
+  saver: "appearance", saverDelay: "appearance", saverTry: "appearance",
 };
 
 export const sectionOf = (id: string): SectionId => places[id] ?? "system";

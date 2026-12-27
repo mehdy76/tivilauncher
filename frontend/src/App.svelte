@@ -24,6 +24,10 @@
   import { Entry, type Press } from "./screens/entry.svelte";
   import { keyboardNames } from "./screens/keyboard";
   import Pointer from "./Pointer.svelte";
+  import { blocked, phaseAt, saverData } from "./saver/idle";
+  import { drawnNames, saverOf } from "./saver/options";
+  import Saver from "./saver/Saver.svelte";
+  import { trial } from "./saver/trial.svelte";
   import Screen from "./screens/Screen.svelte";
   import { SettingsPage } from "./screens/sections.svelte";
   import Settings from "./screens/Settings.svelte";
@@ -45,7 +49,6 @@
   import VoicePanel from "./VoicePanel.svelte";
   import { buildConfirmation, buildMenu, buildTileMenu, buildView, buildVoice, menuActions, menuColumns, moveInRows, needsConfirmation } from "./view";
 
-  const dimAfter = 5 * 60 * 1000;
   const directions: Record<string, Direction> = {
     ArrowLeft: "left",
     ArrowRight: "right",
@@ -136,8 +139,11 @@
   let menuFocused = $state(0);
   let confirming = $state<"restart" | "shutdown">();
   let now = $state(new Date());
-  let dimmed = $state(false);
   let lastInput = Date.now();
+  /** How long nothing was pressed, to the second. */
+  let idle = $state(0);
+  /** The key that woke the screen: holding it does nothing either. */
+  let woken = "";
 
   const t = $derived(messagesFor(snapshot.ui.language));
   const layout = $derived(layoutFor(snapshot.ui.layout));
@@ -186,6 +192,8 @@
   const opening = $derived(buildOpening(snapshot, t));
 
   const layer = $derived(snapshot.stage.layer);
+  const phase = $derived(phaseAt(snapshot, idle, trial.on));
+  const saver = $derived(drawnNames.find((name) => name === (phase === "black" ? "black" : saverOf(snapshot.ui))));
   /** The home screen or one of its screens shows. */
   const atHome = $derived(layer === "" || layer === "home");
   const panels = $derived(layer === "" || layer === "menu");
@@ -243,13 +251,13 @@
   $effect(() => void backend.typing(Boolean(line), lineValue, lineAddress));
   $effect(() => {
     backend.onText(({ text, done }) => {
-      wake();
+      // The phone sends the whole line each time: nothing is lost.
+      if (wake()) return;
       line?.replace(text);
       if (done) line?.submit();
     });
     backend.onOrder((intent) => {
-      wake();
-      if (!updating && !snapshot.menu.open) void obey(intent);
+      if (!wake() && !updating && !snapshot.menu.open) void obey(intent);
     });
     backend.onHome(() => {
       leaveTile();
@@ -261,12 +269,17 @@
       else openOptions();
     });
     backend.onChange(update);
-    backend.onVoice(() => void listen());
+    backend.onVoice(() => {
+      // Like any button, the first press only wakes the screen.
+      if (!wake()) void listen();
+    });
     backend.onPad(({ up, ...event }) => (up ? onrelease(event.key) : onpad(event)));
     void backend.snapshot().then(update); // something may have changed meanwhile
     const timer = setInterval(() => {
       now = new Date();
-      dimmed = layer === "" && Date.now() - lastInput >= dimAfter;
+      // The wait starts once nothing else holds the screen.
+      if (blocked(snapshot)) lastInput = Date.now();
+      idle = Date.now() - lastInput;
     }, 1000);
     void backend.alive();
     backend.onPing(() => void backend.alive());
@@ -304,6 +317,8 @@
       homeFocused = Math.max(0, next.apps.findIndex(({ id }) => id === under));
     }
     snapshot = next;
+    // Home and Power act before the page hears of them.
+    if (next.screen !== before.screen || next.menu.open !== before.menu.open || blocked(next)) wake();
     if (next.screen !== before.screen || next.stage.layer !== before.stage.layer || next.menu.open !== before.menu.open) home.arrive();
     if (next.stage.layer !== before.stage.layer) {
       wake(); // it may have slept for hours under an application
@@ -330,25 +345,35 @@
     if (snapshot.screen !== "twitch" || !atHome) await backend.show("twitch");
   }
 
+  /** Reports whether the screen was protecting itself. */
   function wake(): boolean {
-    const wasDimmed = dimmed;
+    const was = phase !== "";
     lastInput = Date.now();
-    dimmed = false;
-    return wasDimmed;
+    idle = 0;
+    trial.on = false;
+    return was;
   }
 
   function onkeydown(event: KeyboardEvent): void {
+    // Any key wakes, known or not.
+    if (wake()) {
+      event.preventDefault();
+      woken = aliases[event.key] ?? event.key;
+      return;
+    }
+    if (event.repeat && (aliases[event.key] ?? event.key) === woken) return;
+    woken = "";
     // AltGr, which some characters need, counts as Ctrl and Alt on Windows.
     if ((event.altKey || event.ctrlKey || event.metaKey) && !event.getModifierState("AltGraph")) return;
     const line = snapshot.menu.open || updating ? undefined : typing();
     if (line?.accepts(event.key)) {
       event.preventDefault();
-      if (!wake()) line.type(event.key);
+      line.type(event.key);
       return;
     }
     if (menuKeys.includes(event.key)) {
       event.preventDefault();
-      if (!event.repeat && !wake()) void backend.toggleMenu();
+      if (!event.repeat) void backend.toggleMenu();
       return;
     }
     const key = aliases[event.key] ?? event.key;
@@ -375,7 +400,7 @@
   /** The buttons of a controller that the remote does not have, or the same as its own. */
   function onpad({ key, repeat }: Press): void {
     if (key === "Voice") {
-      wake();
+      if (wake()) return;
       if (!repeat) void backend.voiceButton();
     } else if (key === "Erase") {
       if (!wake() && !voice && !snapshot.menu.open && !updating) typing()?.erase();
@@ -419,7 +444,12 @@
   function press(event: Press, spoken = false): void {
     const direction = directions[event.key];
     // Like any TV, the first press only wakes the screen.
-    if (wake()) return;
+    if (wake()) {
+      woken = event.key;
+      return;
+    }
+    if (event.repeat && event.key === woken) return;
+    woken = "";
     if (!event.repeat) hold.cancel();
     if (updating) {
       // The programs are being replaced: nothing can start.
@@ -915,7 +945,8 @@
 <VoicePanel view={voice ?? card.view} />
 <TileMenu menu={tileOptions} open={tileMenu} />
 <PowerMenu {menu} asks={Boolean(confirming)} open={snapshot.menu.open} />
-{#if layer === ""}<div class={["dim", { dimmed }]}></div>{/if}
+{#if layer === ""}<div class={["dim", { dimmed: phase === "dim" }]}></div>{/if}
+{#if saver && (phase === "saver" || phase === "black")}<Saver name={saver} data={saverData(snapshot, now, t)} />{/if}
 
 <style>
   .pages {

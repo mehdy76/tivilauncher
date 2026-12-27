@@ -4,7 +4,10 @@ import type { Board, KeyAction, KeyPlace } from "./screens/keyboard";
 
 /** Mirrors the Go type Snapshot in cmd/tivilauncher. */
 export interface Snapshot {
-  ui: { language: string; theme: string; layout: string; keyboard: string };
+  /** saver and saverDelay, in minutes, are left out until chosen. */
+  ui: { language: string; theme: string; layout: string; keyboard: string; saver?: string; saverDelay?: number };
+  /** An answer is being read aloud. */
+  reading?: boolean;
   apps: AppSnapshot[];
   online: boolean;
   bridge: boolean;

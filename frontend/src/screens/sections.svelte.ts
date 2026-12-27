@@ -2,6 +2,7 @@ import type { Backend } from "../backend";
 import type { Messages } from "../i18n";
 import type { Direction } from "../layouts";
 import { locate, moveInGrid, type Place } from "../layouts/grid";
+import { trial } from "../saver/trial.svelte";
 import type { Snapshot } from "../types";
 import { step, type Choices, type Setting } from "./build";
 import type { Press } from "./entry.svelte";
@@ -119,6 +120,7 @@ export class SettingsPage {
     else if (direction) return;
     else if (current.id === "theme") this.theme = Math.max(0, this.choices.theme.indexOf(this.context.snapshot().ui.theme));
     else if ("screen" in current) void backend.show(current.screen);
+    else if ("trial" in current) trial.on = true;
     else if ("next" in current) {
       if (current.next) void backend.continueUpdate();
     } else if ("account" in current) {

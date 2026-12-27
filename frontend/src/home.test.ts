@@ -375,7 +375,7 @@ describe("settings", () => {
 
   test.each(Object.entries(languages))("%s words them all", (_, t) => {
     const { items } = buildSettings(snapshot(), choices, 0, false, t);
-    expect(items).toHaveLength(19);
+    expect(items).toHaveLength(22);
     expect(items.every(({ label, value }) => label && value)).toBe(true);
   });
 

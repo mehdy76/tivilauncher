@@ -84,6 +84,8 @@ type Snapshot struct {
 	Stage     StageView                    `json:"stage"`
 	News      news.State                   `json:"news"`
 	Browser   browser.State                `json:"browser"`
+	// Reading: an answer is being read aloud.
+	Reading bool `json:"reading,omitempty"`
 }
 
 // Settings are those that the settings screen shows, besides UI.
@@ -301,7 +303,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.Player.Channel = l.channel
 	s.Twitch.Adding = l.isAdding()
 	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
-	s.Voice = l.heard
+	s.Voice, s.Reading = l.heard, l.multi.voices > 0
 	list := l.cfg.Apps
 	l.revision++
 	s.Revision = l.revision
@@ -506,15 +508,21 @@ func (l *Launcher) findModels() {
 
 // SetOption changes a setting now, and for the next times if it can be saved.
 func (l *Launcher) SetOption(name, value string) error {
+	minutes, err := strconv.Atoi(value)
+	if name == "saverDelay" && err != nil {
+		return fmt.Errorf("saverDelay: %q is not a number of minutes", value)
+	}
 	set := map[string]func(*config.Launcher){
-		"language": func(c *config.Launcher) { c.UI.Language = value },
-		"theme":    func(c *config.Launcher) { c.UI.Theme = value },
-		"layout":   func(c *config.Launcher) { c.UI.Layout = value },
-		"keyboard": func(c *config.Launcher) { c.UI.Keyboard = value },
-		"chat":     func(c *config.Launcher) { c.Twitch.Chat = value == "true" },
-		"streams":  func(c *config.Launcher) { c.Twitch.Language = value },
-		"voice":    func(c *config.Launcher) { c.Assistant.Voice = value },
-		"engine":   func(c *config.Launcher) { c.Assistant.Engine = value },
+		"language":   func(c *config.Launcher) { c.UI.Language = value },
+		"theme":      func(c *config.Launcher) { c.UI.Theme = value },
+		"layout":     func(c *config.Launcher) { c.UI.Layout = value },
+		"keyboard":   func(c *config.Launcher) { c.UI.Keyboard = value },
+		"saver":      func(c *config.Launcher) { c.UI.Saver = value },
+		"saverDelay": func(c *config.Launcher) { c.UI.SaverDelay = minutes },
+		"chat":       func(c *config.Launcher) { c.Twitch.Chat = value == "true" },
+		"streams":    func(c *config.Launcher) { c.Twitch.Language = value },
+		"voice":      func(c *config.Launcher) { c.Assistant.Voice = value },
+		"engine":     func(c *config.Launcher) { c.Assistant.Engine = value },
 		"model": func(c *config.Launcher) {
 			if c.Assistant.Engine == config.EngineClaude {
 				c.Assistant.ClaudeModel = value
