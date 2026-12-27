@@ -327,6 +327,16 @@ export class TwitchPages {
     else this.fill();
   }
 
+  /** LB and RB, on the tabs only. The focus goes into the list as soon as there is one. */
+  turn(by: -1 | 1): void {
+    const tab = tabs[tabs.indexOf(this.tab) + by];
+    if (this.page || !tab) return;
+    this.playFailed = false;
+    this.select(tab);
+    this.inside = true;
+    this.fill();
+  }
+
   /** Puts the focus on what the mouse points at. The tabs are the row -1. */
   point(index: number, row: number): void {
     const page = this.page;

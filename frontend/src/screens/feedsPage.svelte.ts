@@ -95,6 +95,14 @@ export class FeedsPage {
     }
   }
 
+  /** LB and RB. */
+  turn(by: -1 | 1): void {
+    if (this.asking !== undefined) return;
+    this.row = moveTopic(this.context.snapshot().news.feeds ?? [], this.row, by < 0 ? "up" : "down");
+    this.inside = false;
+    this.leaveRow();
+  }
+
   private answer(event: Press, direction: Direction | undefined, list: Feed[]): void {
     if (direction) {
       if (direction === "left" || direction === "right") this.asking = direction === "left" ? 0 : 1;

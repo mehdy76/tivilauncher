@@ -223,6 +223,16 @@ export class SeerrPage implements ModulePage {
     else this.onlistkey(event, direction);
   }
 
+  turn(by: -1 | 1): void {
+    if (this.screen !== "seerr" || this.detailOpen || this.barred) return;
+    const next = sources[sources.indexOf(this.chip || this.source) + by];
+    if (!next) return;
+    this.notice = "";
+    this.choose(next);
+    // On the search, it stays there for OK to open the keyboard.
+    if (next === this.source) this.chip = "";
+  }
+
   private onlistkey(event: Press, direction?: Direction): void {
     const { list, context } = this;
     const { backend, snapshot } = context;

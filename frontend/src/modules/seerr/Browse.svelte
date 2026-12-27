@@ -6,6 +6,8 @@
   import Bar from "./Bar.svelte";
   import MarkLine from "./MarkLine.svelte";
   import { posterColumns, posterPitch, type BrowseView, type CellView } from "./seerr";
+  import Phrase from "../../input/Phrase.svelte";
+  import Shoulder from "../../input/Shoulder.svelte";
 
   let { view, open, clock }: { view: BrowseView; open: boolean; clock: string } = $props();
 
@@ -30,15 +32,17 @@
 
 <Screen {view} {open} {clock}>
   <nav>
+    <Shoulder name="LB" />
     {#each view.chips as chip, i (chip.id)}
       <span class={{ current: chip.current, focused: chip.focused }} aria-current={chip.focused} data-i={i} data-row="1">{chip.label}</span>
     {/each}
+    <Shoulder name="RB" />
   </nav>
 
   {#if view.message}
     <section>
       <h2>{view.message.title}</h2>
-      {#if view.message.text}<p>{view.message.text}</p>{/if}
+      {#if view.message.text}<p><Phrase text={view.message.text} /></p>{/if}
       {#if view.message.busy}<div class="progress"><span></span></div>{/if}
       {#if view.message.action}<ActionHint action={view.message.action} />{/if}
     </section>
@@ -68,7 +72,7 @@
           </ul>
         {/each}
         {#if view.end}
-          <p class={["end", { alert: view.end.alert }]} style:--at={view.end.at * pitch} role="status">{#if view.end.alert}<AlertIcon />{/if}{view.end.text}</p>
+          <p class={["end", { alert: view.end.alert }]} style:--at={view.end.at * pitch} role="status">{#if view.end.alert}<AlertIcon />{/if}<Phrase text={view.end.text} /></p>
         {/if}
       </div>
     </div>

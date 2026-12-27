@@ -123,6 +123,10 @@ export class QBittorrentPage implements ModulePage {
     else this.onlist(event, direction);
   }
 
+  turn(by: -1 | 1): void {
+    if (this.screen === "qbittorrent" && !this.details) this.onlist({ key: "", repeat: true }, by < 0 ? "left" : "right");
+  }
+
   point(index: number): void {
     if (this.screen === "qbittorrent-setup") {
       if (this.asking !== undefined) this.asking = index;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import AlertIcon from "./AlertIcon.svelte";
   import type { MenuView, SiteAction, TileAction } from "./types";
+  import Cap from "./input/Cap.svelte";
 
   let { menu, open }: { menu: MenuView<TileAction | SiteAction>; open: boolean } = $props();
 
@@ -27,7 +28,7 @@
       <li role="menuitem" class={{ focused: i === menu.focused }} aria-current={i === menu.focused} data-i={i}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[item.action]} /></svg>
         <span>{item.label}</span>
-        <kbd>{menu.button}</kbd>
+        <kbd><Cap name={menu.button} /></kbd>
       </li>
     {/each}
   </ul>

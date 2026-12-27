@@ -303,6 +303,34 @@ describe("keys", () => {
     expect(session.panel).toBe("");
   });
 
+  test("a controller: LT and RT go far, X pauses, Menu shows the bar", () => {
+    const { session, play, report, tell, of } = start();
+    play("1", false, "video");
+    session.report(of("1").id, { status: "playing", position: 600, duration: 7200 });
+    session.button("PageDown", false);
+    expect(session.seeking).toBeTruthy();
+    vi.advanceTimersByTime(5000);
+    expect(tell).toHaveBeenCalledWith(of("1").id, { do: "seek", to: 720 });
+    session.button("Erase", false);
+    expect(tell).toHaveBeenLastCalledWith(of("1").id, { do: "pause" });
+    report("1", "playing");
+  });
+
+  test("a controller: LB and RB go from one stream to the next, both ways round", () => {
+    const { session, watch, names } = start();
+    watch("a", "b", "c");
+    const first = session.current?.value;
+    session.button("NextTab", false);
+    expect(session.current?.value).not.toBe(first);
+    session.button("PreviousTab", false);
+    expect(session.current?.value).toBe(first);
+    expect(names()).toHaveLength(3);
+    session.button("Menu", false);
+    expect(session.panel).toBe("bar");
+    session.button("Menu", false);
+    expect(session.panel).toBe("");
+  });
+
   test("seeking adds up, and asks once", () => {
     const { session, play, press, tell } = start();
     play("1", false, "video");

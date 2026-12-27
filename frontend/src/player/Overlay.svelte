@@ -3,6 +3,9 @@
   import { renderSVG } from "uqr";
   import ActionHint from "../ActionHint.svelte";
   import AlertIcon from "../AlertIcon.svelte";
+  import { keyNamed } from "../input/buttons";
+  import Cap from "../input/Cap.svelte";
+  import { device } from "../input/device.svelte";
   import type { Messages } from "../i18n";
   import Tile from "../Tile.svelte";
   import type { Hint } from "../types";
@@ -10,7 +13,7 @@
   import { followChat, type ChatMessage } from "./irc";
   import type { Rect } from "./geometry";
   import type { Link } from "./link";
-  import { maxStreams, Session, tuneSteps, type Arrow, type BarAction, type BreakAction, type Choice, type Kind, type MultiRow, type Stream } from "./session.svelte";
+  import { maxStreams, Session, shownPictures, tuneSteps, type Arrow, type BarAction, type BreakAction, type Choice, type Kind, type MultiRow, type Stream } from "./session.svelte";
   import { layouts, readSettings, type Layout } from "./settings";
   import { wordsFor } from "./words";
 
@@ -27,7 +30,6 @@
   } = $props();
 
   const words = $derived(wordsFor(t.locale));
-  const shownTiles = 4;
   const refreshLives = 60_000;
   const refreshShown = 2_000;
 
@@ -72,7 +74,8 @@
   onMount(() => {
     session.obey({ kind, value, beside: false });
     link.onWord((word) => {
-      if (word.from === "host") session.press(word.key, word.repeat);
+      if (word.from === "host") hear(word);
+      if (word.from === "keys") device.source(word.device);
       if (word.from !== "stream") return;
       const { from: _, id, ...news } = word;
       if (news.status === "opening") {
@@ -224,7 +227,7 @@
   const compact = (n: number): string => new Intl.NumberFormat(t.locale, { notation: "compact", maximumFractionDigits: 1 }).format(n);
   const facts = $derived(live ? [live.game, t.twitch.viewers(live.viewers, compact(live.viewers))].filter(Boolean).join(" · ") : "");
 
-  const shift = $derived(Math.max(0, Math.min(session.focus.lives, session.choices.length - shownTiles)));
+  const shift = $derived(Math.max(0, Math.min(session.focus.lives, session.choices.length - shownPictures)));
   const tile = ({ login, live, stream }: Choice) => ({
     id: login,
     name: live?.name ?? login,
@@ -252,11 +255,21 @@
     return `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
   };
 
+  /** What was pressed: once, even when a button also comes as a key. */
+  function hear({ key, repeat, pad }: { key: string; repeat: boolean; pad?: boolean }): boolean {
+    const press = { key: { Backspace: "Escape", " ": "Enter" }[key] ?? key, repeat };
+    if (pad) return device.controller(press) && session.button(key, repeat);
+    return !device.key(press) || session.press(key, repeat);
+  }
+
   function onkeydown(event: KeyboardEvent): void {
-    if (session.press(event.key, event.repeat)) event.preventDefault();
+    if (hear(event)) event.preventDefault();
   }
 
   function onclick(event: MouseEvent): void {
+    device.mouse();
+    const named = keyNamed((event.target as Element).closest<HTMLElement>("[data-button]")?.dataset["button"] ?? "");
+    if (named === "Enter" || named === "Escape") return void session.press(named, false);
     const place = (event.target as Element).closest<HTMLElement>("[data-i]");
     if (place) {
       session.point(Number(place.dataset["i"]), place.dataset["row"] as MultiRow | undefined);
@@ -267,10 +280,12 @@
 
   function oncontextmenu(event: MouseEvent): void {
     event.preventDefault();
+    device.mouse();
     session.press("Escape", false);
   }
 
-  function onpointermove(): void {
+  function onpointermove({ movementX, movementY }: PointerEvent): void {
+    device.moved(movementX, movementY);
     document.documentElement.classList.add("pointing");
     clearTimeout(pointing);
     pointing = setTimeout(() => document.documentElement.classList.remove("pointing"), 3000);
@@ -303,7 +318,7 @@
         {#if arrow}{words.arrows[arrow]}{/if}
       </li>
     {/each}
-    <li class="ok">{t.ok}</li>
+    <li class="ok"><Cap name={t.ok} small /></li>
   </ul>
 {/snippet}
 
@@ -337,7 +352,7 @@
 {#if message || timed}
   <section class="message" style:right={column}>
     <h1>{message?.title ?? ""}</h1>
-    {#if timed}<ActionHint action={{ button: "◀ ▶", label: "30 s" }} />{/if}
+    {#if timed}<ActionHint action={{ button: "◀ ▶", label: "30 s" }} />{#if device.pad}<ActionHint action={{ button: "LT", label: "" }} /><ActionHint action={{ button: "RT", label: "2 min" }} />{/if}{/if}
     {#each message?.hints ?? [] as hint (hint.button)}<ActionHint action={hint} />{/each}
     {#if timed && main}
       <div class="times">

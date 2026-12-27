@@ -1,6 +1,7 @@
 import { hueOf } from "./screens/browser";
 import { trial } from "./saver/trial.svelte";
 import { arrange } from "./arrange";
+import { deviceAsked, simulatePad } from "./input/dev";
 import type { Backend } from "./backend";
 import { simulatedStage, simulateStage } from "./multitask.dev";
 import type { SimulatedModule } from "./modules/dev";
@@ -23,6 +24,7 @@ import type { AppSnapshot, Intent, Item, ModuleId, Modules, Site, Snapshot, Twit
 // ?screen=settings&unsaved&update=ready (or current, checking, downloading, offline, failed, off, installing)
 // ?voice=listening (or transcribing, or a code), ?say=ask (or any kind of intent) answers the microphone button, F8
 // ?layer=home, switcher, card or app: see multitask.dev.ts
+// ?pad for a controller, ?device=keyboard or mouse: see input/dev.ts
 // F10 stands for the Power button.
 const query = new URLSearchParams(location.search);
 
@@ -191,6 +193,7 @@ if (query.has("saver")) trial.on = true;
 
 const state: Snapshot = {
   ...(Object.fromEntries(modules.map(({ tile, state }) => [tile.id, state])) as { [Id in ModuleId]: Modules[Id]["state"] }),
+  device: deviceAsked(),
   news,
   photos: photos.state,
   radio,
@@ -521,7 +524,12 @@ export const simulated: Backend = {
     state.phone.enabled = false;
     await simulated.show("settings");
   },
-  onPad: () => {},
+  onKeys: () => {},
+  onPad: (listener) =>
+    simulatePad((press) => {
+      if (press.key === "Pad") void simulated.toggleMenu();
+      listener(press);
+    }, { F10: "Pad" }),
   continueUpdate: async () => {
     const go = (status: Snapshot["update"]["status"]) => {
       state.update = { ...state.update, status };

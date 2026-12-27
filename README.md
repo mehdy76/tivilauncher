@@ -210,9 +210,27 @@ from Power menu > Settings. With a mouse, the right button does the same as hold
 
 `ui.keyboard` is the arrangement of the letters on the TV: `azerty` by default,
 `qwerty` or `abc`. A real keyboard types directly, and a mouse points at what the
-remote would focus on. With an Xbox controller, A is OK, B is Back, X erases, Y is
-the microphone and Menu opens the power menu. View and Menu together are Home, from
-any application; held for half a second, they are the long OK.
+remote would focus on.
+
+The hints on the screen name the buttons of what was used last: the remote, a
+controller, a keyboard or the mouse. Plugging something in changes nothing.
+
+| Xbox controller | Does |
+| --- | --- |
+| Left stick or cross, A, B | Arrows, OK, Back; A held is OK held |
+| X, Y | Erases while typing; the microphone |
+| LB, RB | The tab, the list or the day before and after; while typing, capitals and space |
+| LT, RT | Goes several places at once; while typing, the first letter and the last key |
+| Right stick | Scrolls |
+| Menu | The power menu |
+| View | The open applications |
+| View and Menu | Home, from any application; held for half a second, Home held |
+| View and Up or Down | The volume |
+
+The Twitch player and the browser have their own: see [twitch](docs/twitch.md) and
+[browser](docs/browser.md). YouTube and Jellyfin read the controller by themselves, so
+the launcher only keeps View and Menu there: nothing acts twice. Windows keeps the
+Xbox button. A remote that Windows takes for a keyboard gets the hints of a keyboard.
 
 ### Microphone
 

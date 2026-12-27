@@ -48,6 +48,10 @@ export class WeatherPage implements ModulePage {
     else if (event.key === "Enter" && !event.repeat) void backend.show("city");
   }
 
+  turn(by: -1 | 1): void {
+    if (this.screen === "weather") this.press({ key: "", repeat: false }, by < 0 ? "left" : "right");
+  }
+
   point(index: number): void {
     if (this.screen === "city") this.place = index;
     else this.day = index;

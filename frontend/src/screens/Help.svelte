@@ -1,10 +1,11 @@
 <script lang="ts">
   import AlertIcon from "../AlertIcon.svelte";
+  import Phrase from "../input/Phrase.svelte";
 
   let { text, alert }: { text: string; alert: boolean } = $props();
 </script>
 
-<p class={{ alert }} role="status">{#if alert}<AlertIcon />{/if}{text}</p>
+<p class={{ alert }} role="status">{#if alert}<AlertIcon />{/if}<Phrase {text} /></p>
 
 <style>
   /* Two lines, at the bottom of the panel. */

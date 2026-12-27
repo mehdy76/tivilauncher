@@ -2,6 +2,7 @@
   import AlertIcon from "../AlertIcon.svelte";
   import type { Row } from "../types";
   import Switch from "./Switch.svelte";
+  import Phrase from "../input/Phrase.svelte";
 
   /** height is that of the window on the list, in 1080p pixels. */
   let { rows, focused, height }: { rows: Row[]; focused: number; height: number } = $props();
@@ -25,7 +26,7 @@
         <span class="value">
           {#if row.problem}<AlertIcon />{/if}
           {#if row.value}<em>{row.value}</em>{/if}
-          {#if row.action}<b>{row.action}</b>{/if}
+          {#if row.action}<b><Phrase text={row.action} /></b>{/if}
           {#if row.on !== undefined}<Switch on={row.on} />{/if}
           {#if row.used}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>{/if}
           {#if row.opens}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>{/if}

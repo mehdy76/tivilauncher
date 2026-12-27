@@ -52,6 +52,7 @@ type request struct {
 	order
 	language, theme, highlight string
 	scale                      int
+	device                     string
 	chat, windowed             bool
 }
 
@@ -68,6 +69,7 @@ func parse(args []string) (request, error) {
 	flags.StringVar(&r.highlight, "highlight", "", "how much what has the focus stands out")
 	flags.IntVar(&r.scale, "scale", 0, "how large the menus are, in percent")
 	flags.BoolVar(&r.chat, "chat", false, "show the chat")
+	flags.StringVar(&r.device, "device", "", "what the hints name the buttons of: remote, keyboard or pad")
 	flags.BoolVar(&r.windowed, "windowed", false, "show a normal window, without sound, for development")
 	if err := flags.Parse(args); err != nil {
 		return r, err
@@ -148,6 +150,7 @@ type server struct {
 	files    http.Handler
 	log      *slog.Logger
 	orders   chan order
+	keys     *keys
 	settings string // file of what the user chose in the player
 	lives    string // file in which the launcher tells who is live
 	others   string // and the one for the channels that are not followed
@@ -202,7 +205,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	answer := map[string]http.HandlerFunc{
 		"/close": s.onClose, "/focus": s.onFocus, "/click": s.onClick, "/confirm": s.onConfirm, "/add": s.onAsk(func() error { return s.add() }), "/leave": s.onAsk(func() error { return s.leave() }), "/arrange": s.onArrange,
-		"/order": s.onOrder, "/state": s.onState, "/settings": s.onSettings,
+		"/order": s.onOrder, "/state": s.onState, "/keys": s.onKeys, "/settings": s.onSettings,
 	}[r.URL.Path]
 	if answer != nil {
 		if r.Method != http.MethodPost || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Token")), []byte(s.token)) != 1 {

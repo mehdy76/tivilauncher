@@ -28,7 +28,8 @@ export interface Part {
 
 /** From one page to another. */
 export type Word =
-  | { from: "host"; key: string; repeat: boolean }
+  | { from: "host"; key: string; repeat: boolean; /** Of a controller: see gamepad.ts. */ pad?: boolean }
+  | { from: "keys"; device: string }
   | ({ from: "stream"; id: number } & Partial<Pick<Stream, "status" | "position" | "duration" | "qualities">>)
   | { from: "overlay"; id: number; command: Command };
 

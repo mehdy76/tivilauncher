@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { StatsView } from "./stats";
   import StatsChart from "./StatsChart.svelte";
+  import Cap from "../input/Cap.svelte";
+  import Phrase from "../input/Phrase.svelte";
 
   let { view, path, open }: { view: StatsView; /** In the settings. */ path: string; open: boolean } = $props();
 </script>
@@ -65,13 +67,13 @@
             </li>
           {/each}
         </ul>
-        <p class="hint"><span>{view.table.hint}</span><span>{view.table.count}</span></p>
+        <p class="hint"><span><Phrase text={view.table.hint} /></span><span>{view.table.count}</span></p>
         {#if view.table.detail}
           <div class="detail">
             <p class="path">{view.table.detail.path || view.table.detail.name}</p>
             <p>{view.table.detail.facts}</p>
             {#if view.table.detail.refused}<p class="refused">{view.table.detail.refused}</p>{/if}
-            {#if view.table.detail.action}<p class="action"><kbd>OK</kbd>{view.table.detail.action}</p>{/if}
+            {#if view.table.detail.action}<p class="action"><kbd><Cap name="OK" /></kbd>{view.table.detail.action}</p>{/if}
           </div>
         {/if}
       {/if}

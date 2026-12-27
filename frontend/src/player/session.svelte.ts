@@ -60,6 +60,8 @@ export interface Choice {
 
 /** Also in cmd/tivilauncher-twitch/server.go. */
 export const maxStreams = 4;
+/** In the list of who is live: a trigger goes over as many. */
+export const shownPictures = 4;
 const barTime = 8_000;
 const breakTime = 15_000;
 const noticeTime = 6_000;
@@ -67,6 +69,7 @@ const welcomeTime = 6_000;
 /** The buttons, at the bottom of the screen, as a part of its height. */
 const barHeight = 0.22;
 const seekStep = 30; // seconds
+const seekPage = 120; // with a trigger
 const seekRest = 700; // longer than a keyboard waits before repeating a key
 
 export interface SessionOptions {
@@ -434,6 +437,33 @@ export class Session {
     // There is nothing to choose: a phone reads the code, and it stays until then.
     else if (this.panel === "phone") this.panel = name === "Enter" || name === "Escape" ? "" : "phone";
     else this.pressVideo(name, repeat);
+    return true;
+  }
+
+  /** The buttons of a controller: those of the remote, and the others. */
+  button(key: string, repeat: boolean): boolean {
+    const { panel, current } = this;
+    const turn = { PreviousTab: -1, NextTab: 1 }[key];
+    const page = { PageUp: -1, PageDown: 1 }[key];
+    const sideways = (by: number) => (by < 0 ? "ArrowLeft" : "ArrowRight");
+    if (key.startsWith("Scroll")) return this.press(key.replace("Scroll", "Arrow"), true);
+    if (turn) {
+      if (panel && panel !== "tune") return this.press(sideways(turn), repeat);
+      const { length } = this.streams;
+      if (!panel && !repeat && length > 1) this.front(this.streams[(this.streams.indexOf(current!) + turn + length) % length]!.id);
+    } else if (page) {
+      if (!panel && current?.kind === "video") this.seek(page * seekPage);
+      else if (panel === "lives") for (let i = 0; i < shownPictures; i++) this.press(sideways(page), true);
+    } else if (repeat) return true;
+    else if (key === "Erase") {
+      if ((!panel || panel === "bar") && current?.kind !== "clip") this.toggle();
+    } else if (key === "Menu") {
+      if (panel) this.panel = "";
+      else if (current) {
+        this.focus.bar = 0;
+        this.open("bar");
+      }
+    } else return this.press(key, repeat);
     return true;
   }
 

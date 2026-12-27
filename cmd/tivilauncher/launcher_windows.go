@@ -96,6 +96,8 @@ type Snapshot struct {
 	// Reading: an answer is being read aloud.
 	Reading bool             `json:"reading,omitempty"`
 	Sleep   sleeptimer.State `json:"sleep"` // the sleep timer
+	// Device is what was used last: see device_windows.go.
+	Device string `json:"device"`
 }
 
 // Settings are those that the settings screen shows, besides UI.
@@ -203,6 +205,7 @@ type Launcher struct {
 	phoneMu      sync.Mutex // held while the firewall opens
 	openFirewall func() error
 	padAt        atomic.Int64 // when a controller was last used
+	typed        atomic.Bool  // the last key came from a keyboard, rather than from the remote
 	alive        atomic.Bool  // the page gave a sign of life
 	usable       sync.Once
 	emit         func(Snapshot)
@@ -362,6 +365,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Phone = l.phone.State()
 	s.News = l.news.State()
 	s.Photos = l.photos.State()
+	s.Device = l.device()
 	s.Radio = l.radio.State()
 	s.Twitch.Player = player(s.Twitch.Player.Channel, states[playerID])
 	return s

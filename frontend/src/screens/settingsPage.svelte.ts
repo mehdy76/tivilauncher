@@ -126,6 +126,15 @@ export class SettingsPage {
     }
   }
 
+  /** LB and RB: the menu before or after, open if this one is. */
+  turnMenu(by: -1 | 1): void {
+    const next = menus[this.menuIndex + by];
+    if (!next || this.values || this.asking !== undefined) return;
+    this.menuIndex += by;
+    this.failed = "";
+    if (this.menu) this.menu = next.id;
+  }
+
   private get columns(): number {
     return (this.current && columnsOf(this.current.id, this.values?.length ?? 0)) ?? 1;
   }

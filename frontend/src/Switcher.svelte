@@ -4,6 +4,7 @@
   import { cardsShown, corners, type SwitcherView } from "./multitask";
   import StateIcon from "./StateIcon.svelte";
   import type { LivePicture } from "./types";
+  import Cap from "./input/Cap.svelte";
 
   let { view, open, preview }: { view: SwitcherView; open: boolean; preview: (pictures: LivePicture[]) => void } = $props();
 
@@ -64,7 +65,7 @@
     <ActionHint action={view.ok} />
     {#if view.actions.length > 0}
       <div class="more">
-        <kbd data-key="ArrowDown">{view.down}</kbd>
+        <kbd data-key="ArrowDown"><Cap name={view.down} /></kbd>
         {#each view.actions as { action, label, focused }, i (action)}
           <span class={{ focused }} aria-current={focused} data-row="1" data-i={i} data-hover>{label}</span>
         {/each}

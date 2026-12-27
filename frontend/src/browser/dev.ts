@@ -1,3 +1,5 @@
+import { deviceAsked, simulatePad } from "../input/dev";
+import { device } from "../input/device.svelte";
 import type { Scene } from "./link";
 import type { Session } from "./session.svelte";
 
@@ -24,5 +26,7 @@ const scenes: Record<string, Omit<Scene, "bar">> = {
 export function simulate(session: Session, show: string): void {
   document.body.style.background = "#8a8f98";
   session.change({ ...(scenes[show] ?? scenes["menu"]!), bar });
-  addEventListener("keydown", ({ key, repeat }) => session.press({ key: key.length === 1 ? `+${key}` : key, repeat }));
+  device.follow(deviceAsked());
+  simulatePad((press) => !press.up && device.controller(press) && session.press(press), { F8: "Menu" });
+  addEventListener("keydown", ({ key, repeat }) => device.key({ key, repeat }) && session.press({ key: key.length === 1 ? `+${key}` : key, repeat }));
 }

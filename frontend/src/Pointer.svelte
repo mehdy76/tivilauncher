@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { device } from "./input/device.svelte";
   import type { Press } from "./screens/entry.svelte";
 
   // What can be clicked says so with an attribute, for the layouts to stay free of
   // code: data-i (and data-row) is a place that can have the focus, data-key a key
   // of the remote, data-button the name of a button on the screen. With data-pick,
   // a click only moves the focus.
-  let { wake, point, press, pressHint, options, menu, home, vertical, labels }: {
+  let { wake, point, press, pressHint, options, menu, holds, home, vertical, labels }: {
     wake: () => boolean;
     point: (index: number, row: number) => void;
     press: (event: Press) => void;
@@ -13,6 +14,8 @@
     /** What holding OK does, for the right button. */
     options: () => void;
     menu: () => void;
+    /** Holding OK does something on this screen too. */
+    holds: boolean;
     home: boolean;
     /** The home screen is a page rather than a line. */
     vertical: boolean;
@@ -48,6 +51,7 @@
   function onpointermove(event: PointerEvent): void {
     // Also sent when the page moves under a mouse at rest.
     if (event.movementX === 0 && event.movementY === 0) return;
+    device.moved(event.movementX, event.movementY);
     if (show()) return;
     const element = target(event);
     // Elsewhere, moving the focus also moves the page: it would run away.
@@ -55,6 +59,7 @@
   }
 
   function onclick(event: MouseEvent): void {
+    device.mouse();
     if (show()) return;
     const element = target(event);
     if (!element) return;
@@ -73,8 +78,9 @@
 
   function oncontextmenu(event: MouseEvent): void {
     event.preventDefault();
+    device.mouse();
     if (show()) return;
-    const element = home ? target(event)?.closest<HTMLElement>("[data-i]") : undefined;
+    const element = home || holds ? target(event)?.closest<HTMLElement>("[data-i]") : undefined;
     if (!element) return press({ key: "Escape", repeat: false });
     place(element);
     options();
@@ -82,6 +88,7 @@
 
   function onwheel(event: WheelEvent): void {
     if (event.ctrlKey || event.deltaY === 0) return;
+    device.mouse();
     if (show() || event.timeStamp - lastWheel < wheelInterval) return;
     lastWheel = event.timeStamp;
     const keys = home && !vertical ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];

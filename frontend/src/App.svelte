@@ -6,6 +6,9 @@
   import Discover from "./Discover.svelte";
   import { HomePage } from "./home.svelte";
   import { languages, messagesFor } from "./i18n";
+  import { keyNamed } from "./input/buttons";
+  import { device } from "./input/device.svelte";
+  import { arrowsOf, padKeys, turnOf } from "./input/pad";
   import { applyMotion } from "./motion.svelte";
   import { isModule, moduleOf, modules } from "./modules";
   import type { ModulePage } from "./modules/module";
@@ -84,6 +87,8 @@
   // Only the first value matters: later ones arrive through onChange.
   // svelte-ignore state_referenced_locally
   let snapshot = $state.raw(initial);
+  // svelte-ignore state_referenced_locally
+  device.follow(initial.device);
   let homeFocused = $state(0);
   // An application may have been hidden.
   const focused = $derived(Math.min(homeFocused, snapshot.apps.length - 1));
@@ -309,7 +314,7 @@
   const cornered = $derived(snapshot.stage.open.some(({ mode }) => mode === "corner"));
   $effect.pre(() => applyScale(cornered ? undefined : snapshot.ui.scale));
   $effect(() => {
-    document.documentElement.lang = t.locale;
+    document.documentElement.lang = device.language = t.locale;
   });
   // Phones show the same line, to fill it with their own keyboard.
   const line = $derived(snapshot.menu.open || updating ? undefined : typing());
@@ -343,7 +348,8 @@
       // Like any button, the first press only wakes the screen.
       if (!wake()) void listen();
     });
-    backend.onPad(({ up, ...event }) => (up ? onrelease(event.key) : onpad(event)));
+    backend.onPad(({ up, ...event }) => (up ? onrelease(event.key, true) : device.controller(event, true) && onpad(event)));
+    backend.onKeys((name) => device.source(name));
     void backend.snapshot().then(update); // something may have changed meanwhile
     const timer = setInterval(() => {
       now = new Date();
@@ -382,6 +388,8 @@
       card.answering();
     }
     const before = snapshot;
+    // Only then: a mouse that shakes counts as a key for Windows.
+    if (next.stage.layer !== before.stage.layer || next.screen !== before.screen || next.menu.open !== before.menu.open || next.voice.status !== before.voice.status) device.follow(next.device);
     const opened = next.screen === "twitch" && snapshot.screen !== "twitch";
     const signedIn = snapshot.twitch.status === "code" && next.twitch.status !== "code";
     // The home screen over an application starts on that one.
@@ -473,6 +481,7 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
+    if (!device.key({ key: aliases[event.key] ?? event.key, repeat: event.repeat })) return event.preventDefault();
     // Nor the volume nor the music need a picture.
     if (snapshot.menu.black) {
       if (/^(Audio|Media)/.test(event.key)) return;
@@ -511,8 +520,8 @@
     if (!repeat) void backend.closeMenu();
   }
 
-  function onrelease(key: string): void {
-    if ((aliases[key] ?? key) === "Enter") hold.release();
+  function onrelease(key: string, pad = false): void {
+    if (device.release(aliases[key] ?? key, pad) && (aliases[key] ?? key) === "Enter") hold.release();
   }
 
   function onpaste(event: ClipboardEvent): void {
@@ -528,15 +537,47 @@
 
   /** The buttons of a controller that the remote does not have, or the same as its own. */
   function onpad({ key, repeat }: Press): void {
+    if (key === padKeys.used) return;
     if (snapshot.menu.black) return leaveBlack(repeat);
-    if (key === "Voice") {
-      if (wake()) return;
+    if (directions[key] || key === "Enter" || key === "Escape") return press({ key, repeat });
+    const line = voice || snapshot.menu.open || updating ? undefined : typing();
+    if (wake()) woken = key;
+    else if (repeat && key === woken) return;
+    else if (key === padKeys.voice) {
       if (!repeat) void backend.voiceButton();
-    } else if (key === "Erase") {
-      if (!wake() && !voice && !snapshot.menu.open && !updating) typing()?.erase();
+    } else if (line && !key.startsWith("Scroll")) line.shortcut(key);
+    else if (turnOf(key)) {
+      if (!repeat) turn(turnOf(key) as -1 | 1);
     } else {
-      press({ key, repeat });
+      woken = "";
+      for (const arrow of arrowsOf(key, sideways)) press(arrow);
     }
+  }
+
+  /** What shows is a line rather than a page: the triggers go along it. */
+  const sideways = $derived.by(() => {
+    if (layer === "switcher") return true;
+    if (snapshot.menu.open || !atHome) return false;
+    if (snapshot.screen === "photos") return Boolean(photosView.one);
+    if (snapshot.screen === "twitch") return pages.page?.kind === "channel" || pages.page?.kind === "results";
+    if (snapshot.screen) return shelf === snapshot.screen && !channelOpen;
+    return !discovering && !home.onTabs && layout.move(0, apps.length, "down") === 0;
+  });
+
+  /** LB and RB: what is before or after the tab, the list or the day that shows. */
+  function turn(by: -1 | 1): void {
+    if (voice || snapshot.menu.open || updating || starting || opening || layer === "app" || layer === "card" || layer === "switcher") return;
+    leaveTile();
+    if (homeShows) home.turn(by);
+    else if (snapshot.screen === "twitch") {
+      if (!twitch.panel) pages.turn(by);
+    } else if (snapshot.screen === "settings") settings.turnMenu(by);
+    else if (snapshot.screen === "stats") stats.turn(by);
+    else if (snapshot.screen === "news") newsPage.turn(by);
+    else if (snapshot.screen === "feeds") feedsPage.turn(by);
+    else if (snapshot.screen === "photos") {
+      if (photosView.one) press({ key: by < 0 ? "ArrowLeft" : "ArrowRight", repeat: false });
+    } else modulePage?.turn?.(by);
   }
 
   /** Writes what the user says if there is a line to fill, else obeys. */
@@ -657,6 +698,14 @@
     if (!open) void backend.open(id);
     else if (open.mode === "main" && layer === "home") void backend.returnToApp();
     else void backend.switchTo(open.id);
+  }
+
+  /** The right button of the mouse, on something: holds OK, or goes back when that does nothing. */
+  function rightClick(): void {
+    if (moving) leaveTile();
+    else if (starting || opening || (snapshot.screen === "twitch" && !pages.stream)) click({ key: "Escape", repeat: false });
+    else if (snapshot.screen === "twitch") openStreamPage();
+    else openOptions();
   }
 
   /** What holding OK does on the home screen. */
@@ -971,8 +1020,9 @@
 
   /** The key that a hint on the screen names. */
   function pressHint(button: string): void {
-    const key = { [t.ok]: "Enter", [t.back]: "Escape", [t.down]: "ArrowDown" }[button];
-    if (key) click({ key, repeat: false });
+    const key = keyNamed(button);
+    if (directions[key] || key === "Enter" || key === "Escape") click({ key, repeat: false });
+    else if (turnOf(key) && !wake()) turn(turnOf(key) as -1 | 1);
   }
 
   function onmenukey(event: Press, direction?: Direction): void {
@@ -1038,8 +1088,9 @@
   {point}
   press={click}
   {pressHint}
-  options={() => (moving ? leaveTile() : openOptions())}
+  options={rightClick}
   menu={() => void backend.toggleMenu()}
+  holds={atHome && !typing() && ["twitch", "radio", "browser"].includes(snapshot.screen)}
   home={homeShows && !snapshot.menu.open && !tileMenu}
   vertical={discovering}
   labels={{ back: t.back, menu: t.power.title }}

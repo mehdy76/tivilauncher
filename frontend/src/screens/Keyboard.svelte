@@ -1,7 +1,10 @@
 <script lang="ts">
   import AlertIcon from "../AlertIcon.svelte";
+  import Cap from "../input/Cap.svelte";
+  import { device } from "../input/device.svelte";
+  import Phrase from "../input/Phrase.svelte";
   import type { KeyboardView } from "../types";
-  import { keyAt } from "./keyboard";
+  import { keyAt, keyButtons } from "./keyboard";
   import Screen from "./Screen.svelte";
 
   let { view, open, clock }: { view: KeyboardView; open: boolean; clock: string } = $props();
@@ -17,7 +20,7 @@
   <div class="content" data-hover>
     <p class={["value", { empty: !view.value }]}><span>{view.value || view.placeholder}</span></p>
     <p class={["message", { alert: view.alert }]} role="status">
-      {#if view.alert}<AlertIcon />{/if}{view.message}
+      {#if view.alert}<AlertIcon />{/if}<Phrase text={view.message} />
     </p>
     <div class={["keys", { many: view.board.rows.length > 5, full: view.board.rows.length > 6 }]}>
       {#each view.board.rows as row, r (r)}
@@ -31,7 +34,7 @@
           style:--span={span}
           aria-current={id === action}
           data-row={view.board.rows.length}
-          data-i={columns[i]}>{view.labels[id]}</span>
+          data-i={columns[i]}>{#if device.pad}<kbd><Cap name={keyButtons[id]} /></kbd>{/if}{view.labels[id]}</span>
       {/each}
     </div>
   </div>
@@ -116,6 +119,15 @@
   .keys .wide {
     grid-column: span var(--span);
     font-size: calc(36 * var(--u));
+  }
+
+  .keys kbd {
+    margin-right: calc(16 * var(--u));
+    background: color-mix(in oklab, currentColor 18%, transparent);
+    color: inherit;
+    font: inherit;
+    font-size: calc(26 * var(--u));
+    line-height: 1;
   }
 
   .keys .on {

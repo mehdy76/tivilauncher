@@ -3,6 +3,7 @@
   import AppIcon from "../AppIcon.svelte";
   import type { BrowserView, SiteView } from "./browser";
   import Screen from "./Screen.svelte";
+  import Phrase from "../input/Phrase.svelte";
 
   let { view, open, clock, beneath }: { view: BrowserView; open: boolean; clock: string; beneath: boolean } = $props();
 </script>
@@ -22,7 +23,7 @@
     <div class="shift" style:--sites={view.hidden.sites} style:--recent={view.hidden.recent}>
       <h2>{view.labels.sites}</h2>
       {#if view.empty}
-        <p class="empty">{view.empty}</p>
+        <p class="empty"><Phrase text={view.empty} /></p>
       {:else}
         <ul class="sites">
           {#each view.sites as site, i (site.url)}
@@ -48,7 +49,7 @@
       {/if}
     </div>
   </div>
-  <div class="hints">{#each view.hints as { button, label } (label)}{#if button}<ActionHint action={{ button, label }} />{:else}<span>{label}</span>{/if}{/each}</div>
+  <div class="hints">{#each view.hints as { button, label } (label)}{#if button}<ActionHint action={{ button, label }} />{:else}<span><Phrase text={label} /></span>{/if}{/each}</div>
 </Screen>
 
 <style>

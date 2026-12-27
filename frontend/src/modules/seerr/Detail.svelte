@@ -6,6 +6,7 @@
   import Bar from "./Bar.svelte";
   import MarkLine from "./MarkLine.svelte";
   import type { DetailView } from "./seerr";
+  import Phrase from "../../input/Phrase.svelte";
 
   let { view, open, clock }: { view: DetailView; open: boolean; clock: string } = $props();
 
@@ -39,7 +40,7 @@
         {/each}
       </ul>
     {/if}
-    <p class={["said", { alert: view.said.alert }]} role="status">{#if view.said.alert}<AlertIcon />{/if}{view.said.text}</p>
+    <p class={["said", { alert: view.said.alert }]} role="status">{#if view.said.alert}<AlertIcon />{/if}<Phrase text={view.said.text} /></p>
     {#if view.back}<ActionHint action={view.back} />{/if}
   </article>
 </Screen>

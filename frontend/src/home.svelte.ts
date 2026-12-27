@@ -103,6 +103,12 @@ export class HomePage {
     this.slides = slides;
   }
 
+  /** LB and RB. The focus goes into the page. */
+  turn(by: -1 | 1): void {
+    this.show(tabs[by < 0 ? 0 : 1]);
+    this.above = false;
+  }
+
   /** The focus goes back into the page. */
   enter(): void {
     this.above = false;

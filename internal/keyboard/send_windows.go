@@ -48,13 +48,27 @@ func newInput(key remote.Key, down bool) (keyboardInput, error) {
 	return in, nil
 }
 
+// Replayed marks, in dwExtraInfo, a key of a real keyboard that was held back and is
+// given again. "TIVI" in ASCII.
+const Replayed = 0x54495649
+
 // Send injects one key transition into the foreground window. Never call it
 // from the hook, nor holding a lock the hook may wait for: injecting runs hooks.
 func Send(key remote.Key, down bool) error {
+	return send(key, down, 0)
+}
+
+// Replay does the same for a key of a real keyboard: see Replayed.
+func Replay(key remote.Key, down bool) error {
+	return send(key, down, Replayed)
+}
+
+func send(key remote.Key, down bool, extra uintptr) error {
 	in, err := newInput(key, down)
 	if err != nil {
 		return err
 	}
+	in.ExtraInfo = extra
 	sent, _, callErr := procSendInput.Call(1, uintptr(unsafe.Pointer(&in)), inputStructureSize)
 	if sent != 1 {
 		return fmt.Errorf("SendInput %v: %w", key, callErr)

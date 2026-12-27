@@ -11,6 +11,8 @@
   import Row from "./Row.svelte";
   import { twitchTextsFor } from "./texts";
   import { buildPages, buildTyping } from "./view";
+  import { device } from "../../input/device.svelte";
+  import Shoulder from "../../input/Shoulder.svelte";
 
   let { pages, language, open, beneath, clock, panel, note, hue }: {
     pages: TwitchPages;
@@ -33,7 +35,8 @@
 <!-- The note is drawn here: the tabs take its place in the header. -->
 <Screen view={{ title: panel ? "Twitch" : view.title, hue, note: panel ? note : "", panel }} {open} {clock} {beneath}>
   {#if view.tabs}
-    <nav class="fits">
+    <nav class={["fits", { pad: device.pad }]}>
+      <Shoulder name="LB" tight />
       {#each view.tabs.items as { id, label }, i (id)}
         {const selected = $derived(id === view.tabs.selected)}
         <span
@@ -42,6 +45,7 @@
           data-row="-1"
           data-i={i}>{label}</span>
       {/each}
+      <Shoulder name="RB" tight />
     </nav>
   {/if}
   {#if view.note}
@@ -82,6 +86,11 @@
     top: calc(54 * var(--u));
     display: flex;
     gap: calc(8 * var(--u));
+  }
+
+  /* The title of some themes is wide: room for LB. */
+  .pad {
+    transform: translateX(calc(14 * var(--u)));
   }
 
   nav span {

@@ -84,6 +84,12 @@ export class StatsPage {
     }
   }
 
+  /** LB and RB. */
+  turn(by: -1 | 1): void {
+    if (this.state.asking) return;
+    this.change({ tab: Math.max(0, Math.min(tabs.length - 1, this.state.tab + by)), inList: false });
+  }
+
   private focusOn(index: number): void {
     const program = programList(this.state, this.context.snapshot().ui.language).programs[index];
     this.change({ focus: { id: program?.id ?? "", index } });

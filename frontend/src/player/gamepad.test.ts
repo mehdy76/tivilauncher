@@ -10,7 +10,9 @@ const keys = (...pads: (PadReading | null)[]) => [...pressedKeys(pads)];
 describe("controller", () => {
   test("buttons and directional pad, of all controllers", () => {
     expect(keys(pad([0, 1]), null, pad([14]))).toEqual(["Enter", "Escape", "ArrowLeft"]);
-    expect(keys(pad([3, 9]))).toEqual([]);
+    expect(keys(pad([2, 4, 5, 6, 7, 9]))).toEqual(["Erase", "PreviousTab", "NextTab", "PageUp", "PageDown", "Menu"]);
+    // Y and View are for the launcher.
+    expect(keys(pad([3, 8]))).toEqual([]);
   });
 
   test("left stick, with a dead zone and one direction at a time", () => {
@@ -19,7 +21,12 @@ describe("controller", () => {
     expect(keys(pad([], [0.6, 0.9]))).toEqual(["ArrowDown"]);
   });
 
-  test("only left and right repeat", () => {
+  test("right stick, apart from the left one", () => {
+    expect(keys(pad([], [0, 0, 0.9, 0.1]))).toEqual(["ScrollRight"]);
+    expect(keys(pad([], [-1, 0, 0, -1]))).toEqual(["ArrowLeft", "ScrollUp"]);
+  });
+
+  test("up and down do not repeat", () => {
     const held: Held = new Map();
     const down = new Set<PadKey>(["Enter", "ArrowRight"]);
     expect(advance(held, down, 0, false)).toEqual([{ key: "Enter", repeat: false }, { key: "ArrowRight", repeat: false }]);

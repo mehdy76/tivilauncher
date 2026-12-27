@@ -81,6 +81,8 @@ export interface Backend {
   onVoice(listener: () => void): void;
   /** The buttons of a controller, named like keys. */
   onPad(listener: (press: { key: string; repeat: boolean; up: boolean }) => void): void;
+  /** The keys come from a keyboard, or from the remote again. */
+  onKeys(listener: (device: string) => void): void;
   /** Checks for an update, or installs the one that is ready. */
   continueUpdate(): Promise<void>;
   /** Tells that the page works. Go asks with onPing, and reloads it otherwise. */
@@ -196,6 +198,7 @@ const wails: Backend = {
   usePhoneCard: (card) => Call.ByName("main.Launcher.UsePhoneCard", card),
   onVoice: (listener) => void Events.On("voice", listener),
   onPad: (listener) => void Events.On("pad", (event) => listener(event.data)),
+  onKeys: (listener) => void Events.On("device", (event) => listener(event.data)),
   onPing: (listener) => void Events.On("ping", listener),
   goHome: () => Call.ByName("main.Launcher.GoHome"),
   returnToApp: () => Call.ByName("main.Launcher.ReturnToApp"),

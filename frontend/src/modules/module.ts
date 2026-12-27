@@ -82,6 +82,8 @@ export interface ModulePage {
   asked(number: number): void;
   /** Not called while a line is being typed. */
   press(event: Press, direction?: Direction): void;
+  /** LB and RB of a controller: the tab, the list or the day before or after. */
+  turn?(by: -1 | 1): void;
   /** The mouse, on a place of a line of the screen. */
   point(index: number, line: number): void;
 }

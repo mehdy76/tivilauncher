@@ -220,6 +220,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	go launcher.twitch.FollowPlaying(ctx, filepath.Dir(launcher.livesFile), func() bool { return launcher.isOpen(playerID) })
 	go launcher.update.Run(ctx)
 	launcher.watchPads(ctx, func(p PadPress) { app.Event.Emit("pad", p) })
+	launcher.watchKeys(ctx, func(device string) { app.Event.Emit("device", device) })
 	go launcher.watchPage(ctx, home, func() { app.Event.Emit("ping") })
 	sourcesDone := make(chan struct{})
 	go func() {

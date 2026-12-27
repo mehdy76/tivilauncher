@@ -26,6 +26,8 @@ export interface Snapshot extends ModuleStates {
   menu: { open: boolean; failed: boolean; /** Nothing shows until the next press. */ black?: boolean };
   /** Grows with every snapshot. */
   revision: number;
+  /** A controller was used last, rather than the remote. */
+  device?: string;
   stage: Stage;
   news: NewsSnapshot;
   photos: PhotosSnapshot;
@@ -444,6 +446,7 @@ export interface Panel {
 }
 
 export interface Hint {
+  /** As the remote names it: input/buttons.ts knows what a controller has instead. */
   button: string;
   label: string;
 }

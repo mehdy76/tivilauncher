@@ -75,6 +75,17 @@ export class NewsPage {
     }
   }
 
+  /** LB and RB: the topic before or after, or the article when one shows. */
+  turn(by: -1 | 1): void {
+    const { articles, status } = this.context.snapshot().news;
+    if (this.reading) return this.onreading({ key: "", repeat: false }, by < 0 ? "left" : "right");
+    if (status === "empty") return;
+    const topics = topicsOf(articles ?? []);
+    const next = topics[Math.max(0, topics.indexOf(this.topic)) + by];
+    if (next) this.choose(next);
+    this.chip = "";
+  }
+
   private onreading(event: Press, direction?: Direction): void {
     const reading = this.reading!;
     if (direction === "left" || direction === "right") {

@@ -101,6 +101,11 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   for a code, an error or a wait.
 - **Typing.** A keyboard on the TV only for an address: 10 columns, no layers, and
   the two actions as wide keys below. A real keyboard also works.
+- **Hints.** A button is written with its name on the remote ("OK", "Retour"), and
+  `input/buttons.ts` alone knows what another device has instead. Always through
+  `ActionHint`, or `Cap` in a `<kbd>`, or `Phrase` for a sentence. `Shoulder` puts LB and
+  RB at the ends of tabs, and only a controller shows them. The drawings keep the colours
+  of the key: a letter or a shape tells the button, never a colour, and there is no logo.
 - **Windows on the PC.** Setup and configuration use the colours and the font of
   the TV, but normal pixels, a pointer and native controls. Changes are saved as
   they are made; what is refused is explained next to its field.

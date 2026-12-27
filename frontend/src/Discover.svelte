@@ -7,6 +7,7 @@
   import StatusBar from "./StatusBar.svelte";
   import Tile from "./Tile.svelte";
   import type { HomeView } from "./types";
+  import Phrase from "./input/Phrase.svelte";
 
   let { view, home }: { view: DiscoverView; home: HomeView } = $props();
 
@@ -58,7 +59,7 @@
         {#if leading.tile.progress > 0}<div class="watched"><i style:--done={leading.tile.progress}></i></div>{/if}
         <div class={["hints", { resting: view.row !== 0 }]}>
           <ActionHint action={{ button: view.ok, label: leading.ok }} />
-          {#if view.row === 0 && leading.hold}<small>{leading.hold}</small>{/if}
+          {#if view.row === 0 && leading.hold}<small><Phrase text={leading.hold} /></small>{/if}
         </div>
       </div>
       {#if hero.choices.length > 1}

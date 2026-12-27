@@ -14,6 +14,10 @@ official player.
 On a video, Left and Right move 30 s and OK pauses. Up does the same as on a live
 stream, twice too.
 
+With a controller, X pauses, ☰ shows the buttons, LB and RB go from one stream to the
+next, and LT and RT move a video by 2 min. The hints follow the device in use, as in the
+rest of the launcher: `keys.go` tells the page whether the keys are those of a keyboard.
+
 When a live stream starts, a ring shows for 6 s what the arrows do. It goes beside the other
 streams and the chat, never over them, unless they leave no room.
 

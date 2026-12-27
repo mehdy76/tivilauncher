@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { Hint } from "./types";
+  import Cap from "./input/Cap.svelte";
 
   let { action }: { action: Hint } = $props();
 </script>
 
-<span class="hint" data-button={action.button}><kbd>{action.button}</kbd>{action.label}</span>
+<span class="hint" data-button={action.button}><kbd><Cap name={action.button} /></kbd>{action.label}</span>
 
 <style>
   .hint {

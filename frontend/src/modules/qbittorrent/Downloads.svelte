@@ -5,6 +5,8 @@
   import Bar from "./Bar.svelte";
   import Sign from "./Sign.svelte";
   import type { TorrentRow, TorrentsView } from "./types";
+  import Cap from "../../input/Cap.svelte";
+  import { device } from "../../input/device.svelte";
 
   let { view, open, clock }: { view: TorrentsView; open: boolean; clock: string } = $props();
 
@@ -75,7 +77,7 @@
 
   <footer>
     {#if view.filtering}
-      <span class="arrows"><kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6-6 6 6 6 M15 6l6 6-6 6" /></svg></kbd>{view.filtering}</span>
+      <span class="arrows"><kbd>{#if device.kind !== "remote"}<Cap name="◀ ▶" />{:else}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6-6 6 6 6 M15 6l6 6-6 6" /></svg>{/if}</kbd>{view.filtering}</span>
     {/if}
     {#each view.hints as action (action.button)}<ActionHint {action} />{/each}
     {#if view.cut}<span class="cut">{view.cut}</span>{/if}

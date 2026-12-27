@@ -17,6 +17,8 @@ import (
 const (
 	usagePageConsumer = 0x0C
 	usageControl      = 0x01
+	usagePageDesktop  = 0x01
+	usageKeyboard     = 0x06
 	inputSink         = 0x00000100 // also when another window is in front
 	remove            = 0x00000001
 
@@ -67,9 +69,11 @@ type message struct {
 }
 
 // Listener receives the reports of the remote. Windows keeps one registration
-// per process, so there must be one Listener at a time.
+// per process and per kind of device, so there must be one Listener of each at a time.
 type Listener struct {
-	handler  func(report []byte)
+	page     uint16
+	usage    uint16
+	receive  func(input uintptr)
 	threadID uint32
 	done     chan struct{}
 	err      error // set before done is closed
@@ -79,7 +83,11 @@ type Listener struct {
 // Start calls handler, on a thread of its own, with each report of the remote.
 // The report is only valid during the call. The remote may be absent or asleep.
 func Start(handler func(report []byte)) (*Listener, error) {
-	l := &Listener{handler: handler, done: make(chan struct{})}
+	return start(usagePageConsumer, usageControl, func(input uintptr) { receive(input, handler) })
+}
+
+func start(page, usage uint16, receive func(input uintptr)) (*Listener, error) {
+	l := &Listener{page: page, usage: usage, receive: receive, done: make(chan struct{})}
 	ready := make(chan error, 1)
 	go l.run(ready)
 	if err := <-ready; err != nil {
@@ -123,11 +131,11 @@ func (l *Listener) run(ready chan<- error) {
 		return
 	}
 	defer func() { _, _, _ = procDestroyWindow.Call(window) }()
-	if err := register(inputSink, window); err != nil {
+	if err := l.register(inputSink, window); err != nil {
 		ready <- err
 		return
 	}
-	defer func() { _ = register(remove, 0) }()
+	defer func() { _ = l.register(remove, 0) }()
 	ready <- nil
 
 	for {
@@ -146,15 +154,15 @@ func (l *Listener) run(ready chan<- error) {
 	}
 }
 
-func register(flags uint32, target uintptr) error {
-	d := device{usagePageConsumer, usageControl, flags, target}
+func (l *Listener) register(flags uint32, target uintptr) error {
+	d := device{l.page, l.usage, flags, target}
 	if ok, _, err := procRegister.Call(uintptr(unsafe.Pointer(&d)), 1, unsafe.Sizeof(d)); ok == 0 {
 		return fmt.Errorf("RegisterRawInputDevices: %w", err)
 	}
 	return nil
 }
 
-func (l *Listener) receive(input uintptr) {
+func receive(input uintptr, handler func(report []byte)) {
 	data, err := read(input)
 	if err != nil {
 		return // the device is gone
@@ -164,7 +172,7 @@ func (l *Listener) receive(input uintptr) {
 		return
 	}
 	for _, report := range reports {
-		l.handler(report)
+		handler(report)
 	}
 }
 
