@@ -13,6 +13,9 @@ official player.
 
 On a video, Left and Right move 30 s and OK pauses.
 
+With the buttons, and when a live stream starts, its title, category and viewers
+show, followed or not. They are at most about a minute old.
+
 While the player is open, OK on Twitch on the home screen goes back to it. Down on
 Twitch opens the Twitch screens, to choose another channel or add one beside.
 
@@ -52,13 +55,17 @@ from the tabs returns to the player without a change.
   choice, at your own judgement. The chat can go next to the video instead.
 - The settings of the player are in `%LOCALAPPDATA%\TiviLauncher\twitch-player.json`.
   The launcher tells who is live in `twitch-lives.json`, in the same folder.
+- The player says which channels are on its screen in `twitch-playing.json`, and the
+  launcher asks Twitch about those that are not followed, then answers in
+  `twitch-others.json`. These are not offered among the other live channels.
 
 ## Development
 
 `tivilauncher-twitch --windowed --channel <login>` shows a normal window, without
 sound. With `npm --prefix frontend run dev`, the page
 `/player.html?channel=domingo&chat=true&ad=6` simulates the player: `ad` is the length
-of the advertisements in seconds. F9 changes channel, F8 adds one.
+of the advertisements in seconds. F9 changes channel, F8 adds one. The channels
+`voisin` and `discret` are not followed.
 
 ## Manual checklist
 
@@ -85,3 +92,4 @@ Automatic tests cannot check the real player, the remote or the TV.
 | 17 | A channel for certain audiences | It plays without a question, after the advertisement |
 | 18 | "Ajouter un direct", then OK on a channel | The player goes on in the corner; the channel joins it, full screen |
 | 19 | "Ajouter un direct", then Back | The player again, with nothing changed |
+| 20 | Play a channel that is not followed, then Down | Its title, category and viewers show within a few seconds; "Autres directs" does not list it once closed |
