@@ -39,4 +39,11 @@
   --panel: oklch(0.26 0.008 265 / 0.72);
   --panel-edge: oklch(1 0 0 / 0.16);
   --panel-filter: blur(calc(40 * var(--u))) saturate(1.6);
+  --metric-cpu: #338ced;
+  --metric-memory: #e76624;
+  --metric-gpu: #00a888;
+  --metric-network: #d28e05;
+  --metric-network-second: #e24d8b;
+  --metric-disk: #9887ef;
+  --metric-disk-second: #d28e05;
 }

@@ -13,6 +13,7 @@ const snapshotOf = () =>
   ({
     ui: { language: "fr", theme: "graphite", layout: "columns", keyboard: "azerty" },
     weather: { place: null },
+    news: { feeds: null },
     jellyfin: { status: "unconfigured" },
     youtube: { status: "signed-out" },
     twitch: { status: "ready" },

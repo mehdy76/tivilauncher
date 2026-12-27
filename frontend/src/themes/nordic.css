@@ -39,4 +39,12 @@
   --panel: oklch(0.28 0.032 245);
   --panel-edge: oklch(0.86 0.065 215 / 0.22);
   --panel-filter: none;
+
+  --metric-cpu: #338ced;
+  --metric-memory: #e76624;
+  --metric-gpu: #00a888;
+  --metric-network: #d28e05;
+  --metric-network-second: #e24d8b;
+  --metric-disk: #9887ef;
+  --metric-disk-second: #d28e05;
 }

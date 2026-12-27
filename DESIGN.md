@@ -59,7 +59,8 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
 - **Twitch player.** The video fills the screen and the menus come only when asked:
   round buttons at the bottom, with the name of the focused one, a row of live
   channels, or a strip to adjust the chat. A short reminder of the keys shows when a
-  stream starts. Up to four streams: small pictures, a column or a mosaic, where a
+  stream starts. Above both, a live stream shows its name, its title on two lines at
+  most, then "live", the category and the viewers. Up to four streams: small pictures, a column or a mosaic, where a
   frame marks the one heard while menus show. The chat is over the video, on an
   adjustable dark ground, or next to it. It hides over a stream that shows an
   advertisement.
@@ -69,6 +70,10 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   the top, which no layout covers; an alert takes the place of the details. The screen
   is one page: left and right choose the day, and all below follows. A coloured dot tells
   how bad UV and air are, always next to a number or a word.
+- **News.** One large story and two beside it, then rows of three; the topics that
+  have articles filter them, and the sources are at the end of that line. Without a
+  picture, a card takes the colour of its topic and shows the summary. OK opens a page
+  to read before the whole article; left and right go to the next story.
 - **Built-in screens.** All in `Screen`, with the same header and the same panel
   for a code, an error or a wait.
 - **Typing.** A keyboard on the TV only for an address: 10 columns, no layers, and
@@ -76,6 +81,10 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
 - **Windows on the PC.** Setup and configuration use the colours and the font of
   the TV, but normal pixels, a pointer and native controls. Changes are saved as
   they are made; what is refused is explained next to its field.
+- **Measures.** "Stats for nerds" is a wide panel: pages on the left, graphs of two
+  minutes that fill from the right. Each measure has its colour (`--metric-*`),
+  always next to its name and number; a second line is dashed. Graphs move for a
+  quarter of a second a second, so that looking costs little.
 - **OLED.** Dark grounds, and dimming after 5 idle minutes.
 - **Brand.** Three doors, the middle one lit, form a T. `brand` holds the logo, the
   icons that the programs get and the patterns. The home screen shows it only while

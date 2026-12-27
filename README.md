@@ -83,7 +83,7 @@ application keeps its settings but does not show. `hue`
 are in `%LOCALAPPDATA%\TiviLauncher\logs`.
 
 An application has either an `exe` or a `view`, a screen of the launcher itself.
-They are `twitch`, `weather` and `assistant`. `"source": "jellyfin"` marks the application that plays
+They are `twitch`, `weather`, `assistant` and `news`. `"source": "jellyfin"` marks the application that plays
 what the Jellyfin rows offer, and `"source": "youtube"` the same for YouTube: it has
 to be VacuumTube, for its `--deeplink` option.
 
@@ -216,6 +216,12 @@ installed, see [voice](docs/voice.md).
 A phone can be a remote, a keyboard and a microphone: scan the code of Menu >
 Phone. See [phone](docs/phone.md).
 
+### Stats for nerds
+
+Menu > Settings > Stats for nerds shows the processor, memory, graphics card,
+network, disk and programs of the PC, and can end a program of yours. It costs
+nothing when closed, see [stats](docs/stats.md).
+
 ### Weather and assistant
 
 The weather comes from [Open-Meteo](https://open-meteo.com), without an account,
@@ -249,6 +255,12 @@ model named `claude-…` is asked with the key of `ANTHROPIC_API_KEY`, which cos
 
 It can read its answers aloud, in French, with a choice of voices that run on this PC:
 see [voices](docs/speech.md).
+
+### News
+
+Headlines from RSS and Atom feeds, without an account. The sources are chosen on the
+TV, in a list by topic or by typing the address of a site or of a feed: see
+[news](docs/news.md).
 
 ### Languages, themes and layouts
 

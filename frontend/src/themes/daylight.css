@@ -38,6 +38,14 @@
   --panel: oklch(0.985 0.003 240);
   --panel-edge: oklch(0.23 0.025 260 / 0.16);
   --panel-filter: none;
+
+  --metric-cpu: #1f66b8;
+  --metric-memory: #b04510;
+  --metric-gpu: #007a62;
+  --metric-network: #8a5b00;
+  --metric-network-second: #b52a66;
+  --metric-disk: #6450c4;
+  --metric-disk-second: #8a5b00;
 }
 
 /* Over a video, words stay light whatever the theme: see player/main.ts. */

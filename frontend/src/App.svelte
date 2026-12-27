@@ -13,6 +13,11 @@
   import Assistant from "./screens/Assistant.svelte";
   import { buildOpening } from "./screens/discover";
   import Keyboard from "./screens/Keyboard.svelte";
+  import Feeds from "./screens/Feeds.svelte";
+  import { FeedsPage } from "./screens/feedsPage.svelte";
+  import { NewsPage } from "./screens/newsPage.svelte";
+  import News from "./screens/News.svelte";
+  import { newsTextsFor } from "./screens/news.texts";
   import { CardPage, SwitcherPage } from "./multitask.svelte";
   import { openAs } from "./multitask";
   import Switcher from "./Switcher.svelte";
@@ -24,6 +29,8 @@
   import Settings from "./screens/Settings.svelte";
   import SettingsSections from "./screens/SettingsSections.svelte";
   import ShelfScreen from "./screens/Shelf.svelte";
+  import Stats from "./screens/Stats.svelte";
+  import { StatsPage } from "./screens/statsPage.svelte";
   import { streamColumns, TwitchPages } from "./screens/twitch/pages.svelte";
   import { twitchTextsFor } from "./screens/twitch/texts";
   import { buildPages, neededSide } from "./screens/twitch/view";
@@ -123,6 +130,9 @@
   const home = new HomePage(context);
   const switcher = new SwitcherPage(context);
   const card = new CardPage({ ...context, ask, searchTwitch });
+  const stats = new StatsPage(context);
+  const newsPage = new NewsPage(context);
+  const feedsPage = new FeedsPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
   let menuFocused = $state(0);
   let confirming = $state<"restart" | "shutdown">();
   let now = $state(new Date());
@@ -155,6 +165,9 @@
   const assistant = $derived(buildAssistant(snapshot, exchange, t, answered));
   const question = $derived(buildQuestion(entry, snapshot, t));
   const places = $derived(buildPlaces(towns, town, t));
+  const newsView = $derived(newsPage.view(now, t));
+  const feedsView = $derived(feedsPage.view(t));
+  const feedsKeyboard = $derived(feedsPage.keyboard(t));
   const menu = $derived(
     confirming ? buildConfirmation(confirming, menuFocused, t) : buildMenu(snapshot.menu.failed, menuFocused, t),
   );
@@ -181,6 +194,11 @@
   const twitchSide = $derived(
     atHome && snapshot.screen === "twitch" && !twitch.panel ? neededSide(buildPages(pages, 0, "", t, twitchTextsFor(snapshot.ui.language))) : "",
   );
+  // The PC is only looked at while the panel shows.
+  const statsOpen = $derived(panels && snapshot.screen === "stats");
+  $effect(() => {
+    if (statsOpen) return stats.watch();
+  });
   // An application in a corner is a window above this page.
   const side = $derived(
     tileMenu ? "right" : voice || card.view || (switcher.open && !switcher.view.moving) ? "bottom" : homeShows && discovering ? "bottom" : twitchSide,
@@ -262,6 +280,7 @@
       if (next.screen === "city") cityFrom = snapshot.screen === "settings" ? "settings" : "weather";
       if (next.screen === "phone") phoneFrom = snapshot.screen === "settings" ? "settings" : "";
       entry = entryFor(next);
+      if (next.screen === "feeds") feedsPage.opened(snapshot.screen);
       forgetting = false;
       phoneCard = "";
       appSetting = 0;
@@ -420,12 +439,18 @@
       onshelfkey(event, direction);
     } else if (snapshot.screen === "settings") {
       settings.press(event, direction);
+    } else if (snapshot.screen === "stats") {
+      stats.press(event, direction);
     } else if (snapshot.screen === "apps") {
       onappskey(event, direction);
     } else if (snapshot.screen === "phone") {
       onphonekey(event, direction);
     } else if (entry) {
       entry.press(event, direction);
+    } else if (snapshot.screen === "news") {
+      newsPage.press(event, direction);
+    } else if (snapshot.screen === "feeds") {
+      feedsPage.press(event, direction);
     } else if (snapshot.screen === "assistant") {
       onassistantkey(event, direction);
     } else if (snapshot.screen === "weather") {
@@ -785,6 +810,7 @@
   /** Puts the focus on what the mouse points at. */
   function point(index: number, line: number): void {
     if (snapshot.menu.open) menuFocused = index;
+    else if (statsOpen) stats.point(index, line);
     else if (tileMenu) tileFocused = index;
     else if (layer === "switcher") switcher.point(index, line);
     else if (layer === "card") card.point(index);
@@ -800,6 +826,8 @@
     } else if (snapshot.screen === "apps") appSetting = index;
     else if (snapshot.screen === "weather") weatherDay = index;
     else if (snapshot.screen === "city") town = index;
+    else if (snapshot.screen === "news") newsPage.point(index, line);
+    else if (snapshot.screen === "feeds") feedsPage.point(index, line);
     else if (snapshot.screen === "assistant") answered.picked = index;
     else if (!opening && !moving) {
       home.point(index, line);
@@ -871,6 +899,9 @@
   <Weather view={weather} open={snapshot.screen === "weather"} clock={view.clock} />
   <Settings view={places} open={snapshot.screen === "city" && !entry} clock={view.clock} />
   <Keyboard view={city} open={snapshot.screen === "city" && Boolean(entry)} clock={view.clock} />
+  <News view={newsView} open={snapshot.screen === "news"} clock={view.clock} labels={newsTextsFor(snapshot.ui.language)} />
+  <Feeds view={feedsView} open={snapshot.screen === "feeds" && !entry} clock={view.clock} />
+  <Keyboard view={feedsKeyboard} open={snapshot.screen === "feeds" && Boolean(entry)} clock={view.clock} />
   <Assistant view={assistant} open={snapshot.screen === "assistant" && !entry} clock={view.clock} />
   <Keyboard view={question} open={snapshot.screen === "assistant" && Boolean(entry)} clock={view.clock} />
   <Screen view={buildUpdating(snapshot, t)} open={updating} clock={view.clock} />
@@ -879,6 +910,7 @@
 <SettingsSections view={settings.view} open={panels && snapshot.screen === "settings"} clock={view.clock} />
 <Settings view={appSettings} open={panels && snapshot.screen === "apps"} clock={view.clock} floating />
 <Screen view={phone} open={panels && snapshot.screen === "phone"} clock={view.clock} floating />
+<Stats view={stats.view} open={statsOpen} />
 <Switcher view={switcher.view} open={switcher.open} preview={(pictures) => void backend.preview(pictures)} />
 <VoicePanel view={voice ?? card.view} />
 <TileMenu menu={tileOptions} open={tileMenu} />

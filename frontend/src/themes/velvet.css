@@ -52,4 +52,13 @@
   --panel: var(--ground);
   --panel-edge: oklch(1 0 0 / 0.16);
   --panel-filter: none;
+  /* One colour for each measure of the statistics, told apart from each other on
+     a dark ground, also by those who do not see all colours. */
+  --metric-cpu: #338ced;
+  --metric-memory: #e76624;
+  --metric-gpu: #00a888;
+  --metric-network: #d28e05;
+  --metric-network-second: #e24d8b;
+  --metric-disk: #9887ef;
+  --metric-disk-second: #d28e05;
 }

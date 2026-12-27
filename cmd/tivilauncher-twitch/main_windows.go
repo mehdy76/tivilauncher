@@ -62,6 +62,7 @@ func run() error {
 	s := &server{
 		files: http.FileServerFS(dist), log: log, orders: make(chan order, 8),
 		settings: filepath.Join(dataDir, "twitch-player.json"), lives: filepath.Join(dataDir, twitch.LivesFile),
+		others: filepath.Join(dataDir, twitch.OthersFile), playing: filepath.Join(dataDir, twitch.PlayingFile),
 	}
 	instance := "tivilauncher-twitch"
 	if r.windowed {
@@ -111,6 +112,7 @@ func run() error {
 	})
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		<-ready
+		_ = os.Remove(s.playing) // what played the last time
 		view.open(url.Values{r.Kind: {r.Value}, "chat": {strconv.FormatBool(r.chat)}})
 	})
 	return app.Run()

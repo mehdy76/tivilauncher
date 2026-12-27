@@ -44,6 +44,8 @@ type Feed struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
 	Off  bool   `json:"off,omitempty"`
+	// Local: on the home network, which the other feeds may not reach.
+	Local bool `json:"local,omitempty"`
 }
 
 // Browser holds the settings of the browser of the TV.

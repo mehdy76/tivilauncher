@@ -316,3 +316,22 @@ describe("keys", () => {
     expect(session.panel).toBe("");
   });
 });
+
+describe("channels that are not followed", () => {
+  test("are named from what the launcher tells, without joining the other lives", () => {
+    const { session, watch } = start();
+    session.others = [live("z"), live("gone")];
+    watch("z");
+    expect(session.nameOf(session.current)).toBe("Z");
+    expect(session.infoOf("z")).toEqual(live("z"));
+    expect(session.choices.map(({ login }) => login)).toEqual(["z", "a", "b", "c", "d", "e"]);
+    expect(session.choices[0]!.live).toEqual(live("z"));
+  });
+
+  test("have only their login until then", () => {
+    const { session, watch } = start();
+    watch("z");
+    expect(session.nameOf(session.current)).toBe("z");
+    expect(session.infoOf("z")).toBeUndefined();
+  });
+});

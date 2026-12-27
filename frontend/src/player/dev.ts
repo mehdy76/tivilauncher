@@ -5,7 +5,8 @@ import { simulatedFollowing } from "../screens/twitch/dev";
 
 // Development only: /player.html?channel=domingo&chat=true (or video=1) shows the page
 // above pictures that stand for the streams. &ad=6 is how long the advertisements last,
-// in seconds. F9 does what the launcher does to play "ponce" instead, F8 next to it.
+// in seconds. "voisin" and "discret" are not followed: a very long title, and no
+// category. F9 does what the launcher does to play "ponce" instead, F8 next to it.
 const query = new URLSearchParams(location.search);
 const adTime = Number(query.get("ad") ?? 6) * 1000;
 const video = query.has("video");
@@ -33,6 +34,7 @@ function open({ id, value }: Part): void {
   element.style.cssText = `position:absolute;background:center/cover url('${image}');color:white;font:600 24px sans-serif;box-sizing:border-box;padding:12px`;
   element.innerHTML = `<b></b> <i></i>`;
   element.querySelector("b")!.textContent = value;
+  element.dataset["login"] = value;
   ground.append(element);
   shown.set(id, { element, status: "opening", position: 600 });
   setTimeout(() => become(id, "loading"), 200);
@@ -47,6 +49,12 @@ setInterval(() => {
     hear({ from: "stream", id, position: stream.position, duration: 7200 });
   }
 }, 1000);
+
+/** Channels that are not followed, to look at: told about only while they play. */
+const strangers = [
+  { login: "voisin", name: "LeVoisinDuDessus", game: "Just Chatting", viewers: 48_213, title: "GRAND TOURNOI ENTRE VOISINS !! on joue toute la nuit avec les abonnés, le perdant fait la vaisselle de tout l’immeuble pendant un mois | !planning !discord !merch" },
+  { login: "discret", name: "Discret", game: "", viewers: 1, title: "Petite soirée tranquille" },
+].map((stranger) => ({ ...stranger, thumbnail: "" }));
 
 export const simulated: Link = {
   arrange: (parts) => {
@@ -73,7 +81,11 @@ export const simulated: Link = {
     console.info("add");
     return !query.has("alone");
   },
-  state: async () => ({ settings: undefined, lives: query.has("alone") ? [] : simulatedFollowing }),
+  state: async () => ({
+    settings: undefined,
+    lives: query.has("alone") ? [] : simulatedFollowing,
+    others: strangers.filter(({ login }) => [...shown.values()].some(({ element }) => element.dataset["login"] === login)),
+  }),
   onWord: (listener) => (hear = listener),
   onOrder: (listener) =>
     window.addEventListener("keydown", ({ key }) => {
