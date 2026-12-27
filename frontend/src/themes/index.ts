@@ -18,7 +18,7 @@ export const themeNames = ["velvet", "graphite", "glass", "oled", "cinema", "nor
 const themes = Object.fromEntries(themeNames.map((name) => [name, name]));
 
 /** The values of the setting "Highlight", from the lightest, and how strong each is. */
-const highlights: Record<string, number> = { soft: 0.6, normal: 1, strong: 1.4, brightest: 1.8 };
+const highlights: Record<string, number> = { faintest: 0.2, fainter: 0.33, faint: 0.46, soft: 0.6, normal: 1, strong: 1.4, brightest: 1.8 };
 export const highlightNames = Object.keys(highlights);
 
 /** The snapshot leaves out what was never chosen. */

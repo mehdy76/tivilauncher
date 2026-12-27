@@ -107,7 +107,7 @@ const en: Messages = {
     motion: "Animations",
     motionNames: { system: "Like Windows", systemOff: "Like Windows, which turns them off", full: "Always", reduced: "Reduced" },
     highlight: "Highlight",
-    highlightNames: { soft: "Soft", normal: "Normal", strong: "Strong", brightest: "Maximum" },
+    highlightNames: { faintest: "Minimal", fainter: "Very subtle", faint: "Subtle", soft: "Soft", normal: "Normal", strong: "Strong", brightest: "Maximum" },
     keyboard: "On-screen keyboard",
     chat: "Chat when a stream opens",
     streams: "Language of the streams to discover",

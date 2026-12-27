@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { languages } from "../i18n";
-import { themeNames } from ".";
+import { highlightNames, themeNames } from ".";
 
 const files = import.meta.glob<string>("./*.css", { query: "?raw", import: "default", eager: true });
 const sources = import.meta.glob<string>("../**/*.svelte", { query: "?raw", import: "default", eager: true });
@@ -93,4 +93,8 @@ test("every colour of a surface comes from the theme", () => {
     if (file.includes("/desktop/")) continue;
     expect(source, file).not.toMatch(/background(-color)?: oklch\(1 0 0/);
   }
+});
+
+test.each(Object.entries(languages))("every strength of the highlight has a name in %s", (_, t) => {
+  for (const name of highlightNames) expect((t.settings.highlightNames as Record<string, string>)[name], name).toBeTruthy();
 });
