@@ -234,6 +234,12 @@ Menu > Settings > System > Stats for nerds shows the processor, memory, graphics
 network, disk and programs of the PC, and can end a program of yours. It costs
 nothing when closed, see [stats](docs/stats.md).
 
+### Network and Bluetooth
+
+Menu > Settings > Network and Bluetooth turns the Wi-Fi and the Bluetooth on or off,
+connects to a network, pairs a remote or a controller, and tells whether the cable is
+plugged in. See [settings](docs/settings.md#network-and-bluetooth).
+
 ### Weather and assistant
 
 The weather comes from [Open-Meteo](https://open-meteo.com), without an account,

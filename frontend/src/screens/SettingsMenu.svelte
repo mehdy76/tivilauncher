@@ -14,8 +14,10 @@
   let { view, open, clock }: { view: SettingsView; open: boolean; clock: string } = $props();
 
   const room = $derived(panelRoom());
+  /** From one menu to the next: all of them fit at the usual size. */
+  const pitch = 74;
   /** The menus above the first one shown. */
-  const above = $derived(Math.max(0, view.focused + 1 - Math.floor((room + 6) / 86)));
+  const above = $derived(Math.max(0, view.focused + 1 - Math.floor((room + 6) / pitch)));
 
   /** Draws a value of an option that has pictureColumns, 164 pixels high in three columns. */
   const previews: Record<string, Component<{ value: string; live?: boolean }>> = { theme: ThemePreview, eveningTheme: ThemePreview, layout: LayoutPreview, saver: SaverPreview };
@@ -27,7 +29,7 @@
       {#if view.menus}
         <ul class="menus" data-hover style:--above={above}>
           {#each view.menus as menu, i (menu.id)}
-            <li class={{ focused: i === view.focused, gone: i < above || i >= above + Math.floor((room + 6) / 86) }} aria-current={i === view.focused} data-i={i}>
+            <li class={{ focused: i === view.focused, gone: i < above || i >= above + Math.floor((room + 6) / pitch) }} aria-current={i === view.focused} data-i={i}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={menu.icon} /></svg>
               <strong>{menu.name}</strong>
               <span>{menu.summary}</span>
@@ -85,7 +87,7 @@
     display: grid;
     gap: calc(6 * var(--u));
     padding: 0 calc(36 * var(--u));
-    transform: translateY(calc(var(--above) * -86 * var(--u)));
+    transform: translateY(calc(var(--above) * -74 * var(--u)));
   }
 
   .menus li {
@@ -93,7 +95,7 @@
     grid-template-columns: calc(44 * var(--u)) calc(530 * var(--u)) 1fr;
     align-items: center;
     gap: calc(28 * var(--u));
-    height: calc(80 * var(--u));
+    height: calc(68 * var(--u));
     padding: 0 calc(36 * var(--u));
     border-radius: var(--round-row);
     font-size: calc(36 * var(--u));

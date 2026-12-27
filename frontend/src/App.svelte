@@ -19,6 +19,8 @@
   import { BrowserPage } from "./screens/browserPage.svelte";
   import Assistant from "./screens/Assistant.svelte";
   import { buildOpening } from "./screens/discover";
+  import { isConnection } from "./screens/connections";
+  import { ConnectionsPage } from "./screens/connectionsPage.svelte";
   import Keyboard from "./screens/Keyboard.svelte";
   import Feeds from "./screens/Feeds.svelte";
   import { FeedsPage } from "./screens/feedsPage.svelte";
@@ -155,6 +157,9 @@
   const photosPage = new PhotosPage(context);
   const radio = new RadioPage(context);
   const feedsPage = new FeedsPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
+  const connectionsPage = new ConnectionsPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next) });
+  // svelte-ignore state_referenced_locally
+  connectionsPage.follow(initial);
   const browserPage = new BrowserPage({ ...context, above: ascend, entry: () => entry, setEntry: (next) => (entry = next), dictate });
   const modulePages = Object.fromEntries(
     modules.map((module) => [module.id, module.page({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate, fromSettings: () => fromSettings })]),
@@ -202,7 +207,7 @@
   const newsView = $derived(newsPage.view(now, t));
   const photosView = $derived(photosPage.view(t));
   /** Shown above the title of a screen that the settings opened. */
-  const path = $derived(fromSettings || ["apps", "server"].includes(snapshot.screen) ? pathTo(snapshot.screen, snapshot, choices, t) : "");
+  const path = $derived(fromSettings || ["apps", "server"].includes(snapshot.screen) || isConnection(snapshot.screen) ? pathTo(snapshot.screen, snapshot, choices, t) : "");
   const feedsView = $derived(feedsPage.view(t));
   const feedsKeyboard = $derived(feedsPage.keyboard(t));
   const browserView = $derived(browserPage.view(t));
@@ -393,6 +398,7 @@
       homeFocused = Math.max(0, next.apps.findIndex(({ id }) => id === under));
     }
     snapshot = next;
+    connectionsPage.follow(next, before);
     if (next.screen === "radio" && before.screen !== "radio") radio.opened();
     // Home and Power act before the page hears of them.
     if (next.screen !== before.screen || next.menu.open !== before.menu.open || blocked(next)) wake();
@@ -615,6 +621,8 @@
       onphonekey(event, direction);
     } else if (entry) {
       entry.press(event, direction);
+    } else if (isConnection(snapshot.screen)) {
+      connectionsPage.press(event, direction);
     } else if (snapshot.screen === "news") {
       newsPage.press(event, direction);
     } else if (snapshot.screen === "radio") {
@@ -961,6 +969,7 @@
     } else if (snapshot.screen === "apps") appSetting = index;
     else if (snapshot.screen === "phone") forgetting = forgetting === undefined ? undefined : index;
     else if (modulePage) modulePage.point(index, line);
+    else if (isConnection(snapshot.screen)) connectionsPage.point(index, line);
     else if (snapshot.screen === "news") newsPage.point(index, line);
     else if (snapshot.screen === "radio") radio.point(index);
     else if (snapshot.screen === "feeds") feedsPage.point(index, line);
@@ -1070,6 +1079,8 @@
   <Radio view={radio.view()} open={snapshot.screen === "radio"} clock={view.clock} />
   <Feeds view={{ ...feedsView, path }} open={snapshot.screen === "feeds" && !entry} clock={view.clock} />
   <Keyboard view={{ ...feedsKeyboard, path }} open={snapshot.screen === "feeds" && Boolean(entry)} clock={view.clock} />
+  <Settings view={{ ...connectionsPage.view(t), path }} open={isConnection(snapshot.screen) && !entry} clock={view.clock} />
+  <Keyboard view={{ ...connectionsPage.keyboard(t), path }} open={isConnection(snapshot.screen) && Boolean(entry)} clock={view.clock} />
   <Browser view={browserView} open={snapshot.screen === "browser" && !entry} beneath={beneath === "browser"} clock={view.clock} />
   <Keyboard view={browserPage.keyboard(t)} open={snapshot.screen === "browser" && Boolean(entry)} clock={view.clock} />
   <Assistant view={assistant} open={snapshot.screen === "assistant" && !entry} clock={view.clock} />
