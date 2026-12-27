@@ -22,6 +22,7 @@ const alone = (change: Record<string, unknown> = {}) =>
     youtube: { status: "signed-out" },
     phone: { status: "ready" },
     weather: { place: null, forecast: null },
+    sleep: { minutes: 0, warning: false },
     ...change,
   }) as unknown as Snapshot;
 

@@ -8,6 +8,8 @@ export interface Snapshot {
   ui: { language: string; theme: string; layout: string; keyboard: string; saver?: string; saverDelay?: number };
   /** An answer is being read aloud. */
   reading?: boolean;
+  /** Mirrors sleeptimer.State. */
+  sleep: { /** Left, rounded up; 0 without a timer. */ minutes: number; /** The last minute. */ warning: boolean };
   apps: AppSnapshot[];
   online: boolean;
   bridge: boolean;
@@ -558,7 +560,8 @@ export interface KeyboardView extends ScreenView {
 /** The Power menu, or the options of an application, shown over any layout. */
 export interface MenuView<Action = MenuAction> {
   title: string;
-  items: { action: Action; label: string }[];
+  /** detail is said under the label; minutes is the delay of a sleep timer. */
+  items: { action: Action; label: string; detail?: string; minutes?: number }[];
   focused: number;
   /** Name of the button that confirms. */
   button: string;
@@ -569,7 +572,7 @@ export interface MenuView<Action = MenuAction> {
 }
 
 /** "settings", "phone" and "cancel" are handled by the page. */
-export type MenuAction = PowerAction | "settings" | "phone" | "cancel";
+export type MenuAction = PowerAction | "settings" | "phone" | "timer" | "after" | "cancel";
 
 /** What holding OK on an application offers. */
 export type TileAction = "corner" | "close" | "move" | "hide" | "unpin";

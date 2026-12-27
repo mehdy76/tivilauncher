@@ -153,7 +153,8 @@ export class CardPage {
       const timer = setTimeout(() => void context.backend.closeVoice(false), 6000);
       return () => clearTimeout(timer);
     });
-    const idle = $derived(!this.view && !this.working && !context.snapshot().voice.status && !failed);
+    // The notice of the sleep timer is over the application too.
+    const idle = $derived(!this.view && !this.working && !context.snapshot().voice.status && !failed && !context.snapshot().sleep.warning);
     // After a countdown, the application it opens takes some time to show.
     const opening = $derived(context.snapshot().stage.pending?.action === "open" || context.snapshot().stage.pending?.action === "play");
     let patience = 2000;

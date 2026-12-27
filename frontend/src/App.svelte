@@ -51,7 +51,7 @@
   import { applyTheme, themeNames } from "./themes";
   import type { AppSnapshot, Intent, Place as Town, Shelf, Snapshot } from "./types";
   import VoicePanel from "./VoicePanel.svelte";
-  import { buildConfirmation, buildMenu, buildTileMenu, buildView, buildVoice, menuActions, menuColumns, moveInRows, needsConfirmation } from "./view";
+  import { buildConfirmation, buildMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, menuActions, menuColumns, moveInRows, needsConfirmation, timerColumns, timerMinutes } from "./view";
 
   const directions: Record<string, Direction> = {
     ArrowLeft: "left",
@@ -146,6 +146,8 @@
   const browserPage = new BrowserPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
   let menuFocused = $state(0);
   let confirming = $state<"restart" | "shutdown">();
+  /** The delays of the sleep timer are listed. */
+  let timing = $state(false);
   let now = $state(new Date());
   let lastInput = Date.now();
   /** How long nothing was pressed, to the second. */
@@ -186,8 +188,12 @@
   const feedsKeyboard = $derived(feedsPage.keyboard(t));
   const browserView = $derived(browserPage.view(t));
   const menu = $derived(
-    confirming ? buildConfirmation(confirming, menuFocused, t) : buildMenu(snapshot.menu.failed, menuFocused, t),
+    timing
+      ? buildTimerMenu(snapshot.sleep.minutes, menuFocused, t)
+      : confirming ? buildConfirmation(confirming, menuFocused, t) : buildMenu(snapshot.menu.failed, menuFocused, t, snapshot.sleep.minutes),
   );
+  /** The menu says itself what is left. */
+  const sleepNotice = $derived(snapshot.sleep.warning && !snapshot.menu.open ? buildSleepNotice(t) : undefined);
   /** The screen under the focused application, if it has one. */
   const focusedSource = $derived.by(() => {
     const app = apps[focused];
@@ -315,6 +321,7 @@
     if (!next.menu.open) {
       menuFocused = 0;
       confirming = undefined;
+      timing = false;
     }
     if (isNewExchange(snapshot.assistant, next.assistant)) {
       newExchange();
@@ -478,6 +485,9 @@
     if (!event.repeat) hold.cancel();
     if (updating) {
       // The programs are being replaced: nothing can start.
+    } else if (sleepNotice && !voice && (event.key === "Enter" || event.key === "Escape")) {
+      if (event.repeat) return;
+      void (event.key === "Enter" ? backend.setSleepTimer(0) : backend.hideSleepWarning());
     } else if (voice && !spoken) {
       onvoicekey(event);
     } else if (snapshot.menu.open) {
@@ -907,12 +917,23 @@
 
   function onmenukey(event: Press, direction?: Direction): void {
     if (event.key === "Escape") {
-      if (confirming) leaveConfirmation(confirming);
+      if (timing) leaveTimer();
+      else if (confirming) leaveConfirmation(confirming);
       else void backend.closeMenu();
     } else if (direction) {
-      menuFocused = moveInRows(menuFocused, menu.items.length, confirming ? menu.items.length : menuColumns, direction);
+      menuFocused = moveInRows(menuFocused, menu.items.length, timing ? timerColumns : confirming ? menu.items.length : menuColumns, direction);
     } else if (!event.repeat) {
-      const { action } = menu.items[menuFocused]!;
+      const { action, minutes } = menu.items[menuFocused]!;
+      if (action === "timer") {
+        timing = true;
+        // On the way to stop it, when one runs.
+        menuFocused = snapshot.sleep.minutes ? timerMinutes.indexOf(0) : 0;
+        return;
+      }
+      if (action === "after") {
+        void backend.setSleepTimer(minutes!);
+        return leaveTimer();
+      }
       if (!confirming && needsConfirmation(action)) {
         confirming = action;
         menuFocused = 0;
@@ -928,6 +949,12 @@
         void backend.power(action);
       }
     }
+  }
+
+  /** Back to the list, where the timer is. */
+  function leaveTimer(): void {
+    timing = false;
+    menuFocused = menuActions.indexOf("timer");
   }
 
   /** Back to the list, where it was. */
@@ -978,10 +1005,10 @@
 <Screen view={{ ...phone, path }} open={panels && snapshot.screen === "phone"} clock={view.clock} floating />
 <Stats view={stats.view} {path} open={statsOpen} />
 <Switcher view={switcher.view} open={switcher.open} preview={(pictures) => void backend.preview(pictures)} />
-<VoicePanel view={voice ?? card.view} />
+<VoicePanel view={voice ?? sleepNotice ?? card.view} />
 <TileMenu menu={tileOptions} open={tileMenu} />
 <TileMenu menu={browserPage.menu(t)} open={browserPage.menuOpen && atHome && snapshot.screen === "browser"} />
-<PowerMenu {menu} asks={Boolean(confirming)} open={snapshot.menu.open} />
+<PowerMenu {menu} asks={Boolean(confirming) || timing} columns={timing ? timerColumns : 2} open={snapshot.menu.open} />
 {#if layer === ""}<div class={["dim", { dimmed: phase === "dim" }]}></div>{/if}
 {#if saver && (phase === "saver" || phase === "black")}<Saver name={saver} data={saverData(snapshot, now, t)} />{/if}
 

@@ -36,12 +36,13 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
 - **Motion.** 240 ms, strong ease-out, `transform` and `opacity` only. It shows
   where the focus went. With reduced motion, changes are immediate.
 - **Power menu.** A panel in the middle of the screen, over any layout and over the
-  application, which goes on: 2 rows of 3 round buttons with their name below. The
+  application, which goes on: 2 rows of up to 4 round buttons with their name below. The
   focused one is filled, the only bright area. It covers the small picture too.
   No reminder of the buttons: the grid is enough. Settings and Phone are larger
   panels of the same kind. Settings have their sections on the left and the lines of one
   on the right; themes are chosen among small screens drawn with themselves.
-  Restart and shut down ask again, with "Annuler" focused.
+  Restart and shut down ask again, with "Annuler" focused. The sleep timer lists its
+  delays the same way, and shows what is left under its name.
 - **Options of an application.** Holding OK for half a second opens a door that
   slides in from the right. OK alone thus acts when released. An application being moved
   stands higher than the focus, with arrows towards where it can go.

@@ -265,6 +265,8 @@ const state: Snapshot = {
     ],
   },
   menu: { open: query.has("menu"), failed: query.get("menu") === "failed" },
+  // ?sleep=28, or 1 for the notice of the last minute. Nothing sleeps here.
+  sleep: { minutes: Number(query.get("sleep") ?? 0), warning: query.get("sleep") === "1" },
 };
 
 let notify: (snapshot: Snapshot) => void = () => {};
@@ -521,6 +523,14 @@ export const simulated: Backend = {
   toggleMenu: async () => setMenu(!state.menu.open),
   closeMenu: async () => setMenu(false),
   power: async () => setMenu(true, true),
+  setSleepTimer: async (minutes) => {
+    state.sleep = { minutes, warning: minutes === 1 };
+    notify(structuredClone(state));
+  },
+  hideSleepWarning: async () => {
+    state.sleep.warning = false;
+    notify(structuredClone(state));
+  },
   onHome: (listener) => addEventListener("keydown", ({ key }) => key === "F7" && listener()),
   onChange: (listener) => (notify = listener),
 };

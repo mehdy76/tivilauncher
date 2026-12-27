@@ -25,6 +25,7 @@ import (
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/hotkey"
 	"tivilauncher/internal/logfile"
+	"tivilauncher/internal/power"
 	"tivilauncher/internal/remote"
 	"tivilauncher/internal/shell"
 	"tivilauncher/internal/speech"
@@ -158,6 +159,8 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	home := app.Window.NewWithOptions(options)
 
 	launcher.listModels = assistant.Downloaded
+	launcher.suspend, launcher.pauseAll = power.Sleep, func() { launcher.pauseNow() }
+	launcher.sleeper = launcher.newTimer(systemVolume{})
 	launcher.emit = func(s Snapshot) { app.Event.Emit("snapshot", s) }
 	cover := func() {
 		if windowed {
@@ -194,6 +197,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	defer cancel()
 	go launcher.watchHealth(ctx)
 	go launcher.direct(ctx, windows)
+	go launcher.sleeper.Run(ctx)
 	go func() {
 		if err := twitch.OnAdd(ctx, launcher.addStream); err != nil {
 			log.Warn("the player cannot ask for one more channel", "error", err)
@@ -241,6 +245,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	}
 	log.Info("launcher running", "language", launcher.cfg.UI.Language, "theme", launcher.cfg.UI.Theme, "layout", launcher.cfg.UI.Layout)
 	err = app.Run()
+	_ = launcher.sleeper.Set(0) // the volume is given back
 	// It may be saving a session that Twitch has just renewed.
 	cancel()
 	select {

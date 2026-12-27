@@ -6,6 +6,7 @@ import fr from "./i18n/fr";
 import { buildJellyfin, buildPhone, buildTwitch, buildYouTube, streamTile } from "./screens/build";
 import { buildYouTubeChannel } from "./screens/youtube";
 import { moveInGrid } from "./layouts/grid";
+import { phaseAt } from "./saver/idle";
 import { Entry } from "./screens/entry.svelte";
 import { actionPlace, boardFor, keyAt, keyboardNames, moveKey, type Board } from "./screens/keyboard";
 import { edges, nameSizes, range } from "./layouts/columns/geometry";
@@ -13,7 +14,7 @@ import { rowShift } from "./layouts/shelf/geometry";
 import { pick } from "./registry";
 import type { LiveStream } from "./screens/twitch/api";
 import type { Item, Snapshot, TwitchSnapshot, Video } from "./types";
-import { buildConfirmation, buildMenu, buildTileMenu, buildView, buildVoice, moveInRows } from "./view";
+import { buildConfirmation, buildMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, moveInRows } from "./view";
 
 const snapshot = (status = "idle", reason = ""): Snapshot => ({
   ui: { language: "fr", theme: "velvet", layout: "columns", keyboard: "azerty" },
@@ -22,6 +23,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   bridge: true,
   configError: false,
   menu: { open: false, failed: false },
+  sleep: { minutes: 0, warning: false },
   revision: 0,
   stage: { layer: "", open: [], place: "bottom-right", pending: null, undo: null },
   news: { status: "empty", articles: null, feeds: null, updated: "" },
@@ -64,7 +66,7 @@ describe("view", () => {
 
   test.each(Object.entries(languages))("%s words the Power menu", (_, t) => {
     const menu = buildMenu(false, 0, t);
-    expect(menu.items.map((item) => item.action)).toEqual(["sleep", "restart", "shutdown", "settings", "phone", "desktop"]);
+    expect(menu.items.map((item) => item.action)).toEqual(["sleep", "timer", "restart", "shutdown", "settings", "phone", "desktop"]);
     expect(menu.items.every((item) => item.label)).toBe(true);
     expect(menu.message).toBe("");
     expect(buildMenu(true, 0, t).message).toBe(t.power.failed);
@@ -73,6 +75,22 @@ describe("view", () => {
       expect(question.title).toMatch(/\?$/);
       expect(question.items.map((item) => item.action)).toEqual(["cancel", action]);
     }
+  });
+
+  test.each(Object.entries(languages))("%s words the sleep timer", (_, t) => {
+    expect(buildMenu(false, 0, t).items[1]!.detail).toBe("");
+    expect(buildMenu(false, 0, t, 28).items[1]!.detail).toContain("28");
+    const delays = buildTimerMenu(0, 0, t);
+    expect(delays.items.map((item) => item.minutes)).toEqual([15, 30, 45, 60, 90, 0]);
+    expect(delays.items.every((item) => item.label)).toBe(true);
+    expect(buildTimerMenu(12, 0, t).text).toContain("12");
+    expect(buildSleepNotice(t).actions.map((action) => action.button)).toEqual([t.ok, t.back]);
+  });
+
+  test("says the last minute over everything", () => {
+    const last = { ...snapshot(), sleep: { minutes: 1, warning: true } };
+    expect(phaseAt(last, 3_600_000)).toBe("");
+    expect(phaseAt(snapshot(), 3_600_000)).toBe("black");
   });
 
   test("moves in the rows of the Power menu", () => {

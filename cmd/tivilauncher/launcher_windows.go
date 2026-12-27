@@ -29,6 +29,7 @@ import (
 	"tivilauncher/internal/programs"
 	"tivilauncher/internal/secret"
 	"tivilauncher/internal/shell"
+	"tivilauncher/internal/sleeptimer"
 	"tivilauncher/internal/source"
 	"tivilauncher/internal/speech"
 	"tivilauncher/internal/stage"
@@ -89,7 +90,8 @@ type Snapshot struct {
 	News      news.State                   `json:"news"`
 	Browser   browser.State                `json:"browser"`
 	// Reading: an answer is being read aloud.
-	Reading bool `json:"reading,omitempty"`
+	Reading bool             `json:"reading,omitempty"`
+	Sleep   sleeptimer.State `json:"sleep"` // the sleep timer
 }
 
 // Settings are those that the settings screen shows, besides UI.
@@ -216,7 +218,12 @@ type Launcher struct {
 	line       phone.Line         // that the page has to fill
 	multi      multitask
 	web        web
-	stats      stats.Session // releases itself when not asked any more
+	sleeper    *sleeptimer.Timer
+	// What sleeps and pauses the PC: main gives the real ones, so that no test
+	// can reach them.
+	suspend  func() error
+	pauseAll func()
+	stats    stats.Session // releases itself when not asked any more
 
 	livesMu   sync.Mutex // not with mu
 	livesFile string     // for the player of Twitch
@@ -271,6 +278,7 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	l.twitch = twitch.New(clientID, secret.File(filepath.Join(at.data, "twitch.token")),
 		log.With("source", "twitch"), l.twitchChanged)
 	l.weather = weather.New(log.With("source", "weather"), l.publish)
+	l.newSleeper()
 	l.newNews(at.data)
 	l.newBrowser(at.data)
 	l.newAssistant(at.data)
@@ -318,7 +326,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.Player.Channel = l.channel
 	s.Twitch.Adding = l.isAdding()
 	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
-	s.Voice, s.Reading = l.heard, l.multi.voices > 0
+	s.Voice, s.Reading, s.Sleep = l.heard, l.multi.voices > 0, l.sleeper.State()
 	list, images, shown := l.cfg.Apps, l.siteImages(), l.siteTile()
 	s.Browser, s.Stage = l.browserState(), l.stageView()
 	l.revision++
@@ -749,7 +757,7 @@ func (l *Launcher) configChanged() bool {
 	l.mu.Lock()
 	changed := !modified(l.configPath).Equal(l.configTime) || !modified(l.youtubeFile).Equal(l.clientTime)
 	l.mu.Unlock()
-	if !changed || !apps.InFront() || l.updating() {
+	if !changed || !apps.InFront() || l.updating() || l.sleeper.State().Minutes > 0 {
 		return false
 	}
 	return !slices.ContainsFunc(l.apps.States(), func(s apps.State) bool {
@@ -795,6 +803,10 @@ func (l *Launcher) updating() bool { return l.update.State().Status == update.St
 
 // quiet reports whether an update would disturb nobody.
 func (l *Launcher) quiet() bool {
+	// Starting again would forget the sleep timer.
+	if l.sleeper.State().Minutes > 0 {
+		return false
+	}
 	if !apps.InFront() || update.SinceInput() < time.Minute || time.Since(time.Unix(0, l.padAt.Load())) < time.Minute {
 		return false
 	}
@@ -937,17 +949,14 @@ func (l *Launcher) Power(action string) error {
 	var err error
 	switch action {
 	case "sleep":
-		l.setMenu(Menu{})
-		l.arrange((*stage.Stage).Leave) // so that the PC wakes up on the home screen
-		l.pauseNow()                    // the small picture as well
-		if err = power.Sleep(); err == nil {
-			l.log.Info("awake")
-			l.showHome()
-			l.refreshAll()
-		}
+		awake := l.sleeper.Take()
+		err = l.sleepNow()
+		awake()
 	case "restart":
+		_ = l.sleeper.Set(0)
 		err = power.Restart()
 	case "shutdown":
+		_ = l.sleeper.Set(0)
 		err = power.ShutDown()
 	case "desktop":
 		l.quit(shell.ExitDesktop)

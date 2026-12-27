@@ -90,6 +90,22 @@ func Set(percent int) error {
 	})
 }
 
+// Level is the volume, from 0 to 1.
+func Level() (level float32, err error) {
+	err = withEndpoint(func(endpoint *object) error {
+		return endpoint.call("GetMasterVolumeLevelScalar", slotGetLevel, uintptr(unsafe.Pointer(&level)))
+	})
+	return level, err
+}
+
+// SetLevel is Set, from 0 to 1, without turning a muted sound back on.
+func SetLevel(level float32) error {
+	if !(level >= 0 && level <= 1) {
+		return fmt.Errorf("volume: level %v is out of range", level)
+	}
+	return withEndpoint(func(endpoint *object) error { return endpoint.setLevel(level) })
+}
+
 func (o *object) setLevel(level float32) error {
 	return o.call("SetMasterVolumeLevelScalar", slotSetLevel, uintptr(math.Float32bits(level)), 0)
 }
