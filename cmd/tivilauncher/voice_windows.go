@@ -128,6 +128,9 @@ func (l *Launcher) understand(text string) voice.Intent {
 			names = append(names, voice.App{ID: app.ID, Name: app.Name})
 		}
 	}
+	if intent, ok := voice.ParseRadio(text, l.stationNames()); ok {
+		return intent
+	}
 	return voice.Parse(text, names, l.favourites()...)
 }
 
@@ -160,6 +163,10 @@ func (l *Launcher) SetVolume(percent int) error { return volume.Set(percent) }
 // Control acts on what the application under the microphone plays: "pause", "play",
 // "next" or "previous". It gives false when nothing could be done.
 func (l *Launcher) Control(action string) (bool, error) {
+	if action == "pause" && l.radio.Playing() {
+		l.StopRadio()
+		return true, nil
+	}
 	l.mu.Lock()
 	id := l.multi.stage.Main()
 	l.mu.Unlock()

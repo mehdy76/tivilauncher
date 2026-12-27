@@ -135,7 +135,8 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 		Logger:   wailsLog,
 		Services: []application.Service{application.NewService(launcher)},
 		Assets:   application.AssetOptions{Handler: application.AssetFileServerFS(dist)},
-		Windows:  application.WindowsOptions{WebviewUserDataPath: webviewDir},
+		// The radio may be asked for aloud, without any key pressed in the page.
+		Windows: application.WindowsOptions{WebviewUserDataPath: webviewDir, AdditionalBrowserArgs: []string{"--autoplay-policy=no-user-gesture-required"}},
 	})
 	options := application.WebviewWindowOptions{
 		Name:                       "home",

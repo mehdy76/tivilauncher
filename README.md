@@ -87,7 +87,7 @@ application keeps its settings but does not show. `hue`
 are in `%LOCALAPPDATA%\TiviLauncher\logs`.
 
 An application has either an `exe` or a `view`, a screen of the launcher itself.
-They are `twitch`, `weather`, `assistant`, `news` and `browser`. One with a `url` is a site
+They are `twitch`, `weather`, `assistant`, `news`, `radio` and `browser`. One with a `url` is a site
 pinned from the browser. `"source": "jellyfin"` marks the application that plays what the
 Jellyfin rows offer, and `"source": "youtube"` the same for YouTube: it has to be
 VacuumTube, for its `--deeplink` option.
@@ -270,6 +270,11 @@ see [voices](docs/speech.md).
 Headlines from RSS and Atom feeds, without an account. The sources are chosen on the
 TV, in a list by topic or by typing the address of a site or of a feed: see
 [news](docs/news.md).
+
+### Radio
+
+Internet radio with French stations, which goes on behind the screens of the launcher
+and stops when a video starts. See [radio](docs/radio.md).
 
 ### Browser
 

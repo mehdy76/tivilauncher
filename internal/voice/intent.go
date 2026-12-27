@@ -34,6 +34,8 @@ const (
 	Discover     Kind = "discover" // the first tab of the home screen
 	Site         Kind = "site"     // Text is its address
 	Browse       Kind = "browse"   // Text is what to look for on the web
+	Radio        Kind = "radio"    // Text is the station, "" for the last one
+	RadioStop    Kind = "radio_stop"
 )
 
 // App is an application that can be named.

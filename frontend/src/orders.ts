@@ -11,6 +11,10 @@ export async function carryOut(backend: Backend, { kind, text, number }: Intent)
   const screen = screens[kind];
   if (screen) return await backend.show(screen), "shown";
   switch (kind) {
+    case "radio":
+      return await backend.playRadio(text), "quiet";
+    case "radio_stop":
+      return await backend.stopRadio(), "quiet";
     case "volume_up":
       return await backend.volume("up"), "quiet";
     case "volume_down":

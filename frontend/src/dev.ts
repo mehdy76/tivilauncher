@@ -14,6 +14,7 @@ import type { AppSnapshot, Condition, Intent, Item, Place, Site, Snapshot, Twitc
 // ?screen=jellyfin&jellyfin=code (or any status, or "resume,latest" as two numbers)
 // ?screen=youtube&subscriptions=code (or any status, or "recent,earlier" as two numbers)
 // ?screen=apps, ?screen=server
+// ?screen=radio, &radio=fip to play one, &radio=dead for a stream that does not answer
 // ?screen=stats&stats=novalues: see screens/stats.dev.ts
 // ?screen=phone&phone=starting (or ready, failed)&paired
 // ?screen=settings&unsaved&update=ready (or current, checking, downloading, offline, failed, off, installing)
@@ -30,6 +31,7 @@ const all: AppSnapshot[] = [
   { id: "assistant", name: "Assistant", icon: "assistant", image: "", url: "", hue: 165, status: "idle", view: "assistant", source: "", reason: "" },
   { id: "news", name: "Actualités", icon: "news", image: "", url: "", hue: 100, status: "idle", view: "news", source: "", reason: "" },
   { id: "browser", name: "Navigateur", icon: "browser", image: "", url: "", hue: 200, status: "idle", view: "browser", source: "", reason: "" },
+  { id: "radio", name: "Radio", icon: "radio", image: "", url: "", hue: 50, status: "idle", view: "radio", source: "", reason: "" },
   { id: "other", name: "Médiathèque", icon: "", image: "", url: "", hue: 160, status: "idle", view: "", source: "", reason: "" },
   // Sites kept on the home screen: ?apps=20 for all of them.
   ...["Arte", "France Télévisions", "Allociné", "Le site d’une chaîne au nom très long", "Molotov", "Le Monde", "Wikipédia", "Marmiton", "Deezer", "Crunchyroll", "GitHub", "OpenStreetMap"]
@@ -153,6 +155,23 @@ const news: Snapshot["news"] = {
   ],
 };
 
+const station = (id: string, name: string, file: string, hue: number, url = `https://icecast.radiofrance.fr/${file}-midfi.mp3`) =>
+  ({ id, name, url, hue, favourite: false });
+const radio: Snapshot["radio"] = {
+  stations: [
+    station("franceinter", "France Inter", "franceinter", 20), station("franceinfo", "franceinfo", "franceinfo", 75),
+    station("fip", "FIP", "fip", 350), station("francemusique", "France Musique", "francemusique", 310),
+    station("franceculture", "France Culture", "franceculture", 290), station("mouv", "Mouv’", "mouv", 130),
+    station("ici-paris", "ICI Paris", "fb1071", 250), station("rfi", "RFI Monde", "", 45, "https://rfimonde64k.ice.infomaniak.ch/rfimonde-64.mp3"),
+    station("tsfjazz", "TSF Jazz", "", 185, "https://tsfjazz.ice.infomaniak.ch/tsfjazz-high.mp3"),
+    station("nova", "Radio Nova", "", 160, "https://novazz.ice.infomaniak.ch/novazz-128.mp3"),
+    station("classique", "Radio Classique", "", 100, "https://radioclassique.ice.infomaniak.ch/radioclassique-high.mp3"),
+  ],
+  playing: query.get("radio") ?? "",
+  last: "",
+};
+if (radio.playing === "dead") radio.stations[0] = { ...radio.stations[0]!, id: "dead", url: "https://icecast.radiofrance.fr/nothing.mp3" };
+
 const site = (name: string, url: string, pinned = false): Site => ({ name, url, image: "", pinned });
 const pinnedApp = ({ url, name, image }: Site): AppSnapshot =>
   ({ id: `site-${new URL(url).hostname}`, name, icon: "", image, hue: hueOf(url), status: "idle", view: "", url, source: "", reason: "" });
@@ -193,6 +212,7 @@ if (query.has("saver")) trial.on = true;
 const state: Snapshot = {
   weather,
   news,
+  radio,
   browser,
   assistant: {
     turns: assistantCode ? [exchange] : [],
@@ -211,7 +231,7 @@ const state: Snapshot = {
     saver: query.get("saver") ?? "",
     saverDelay: Number(query.get("delay") ?? 0),
   },
-  apps: all.slice(0, Number(query.get("apps") ?? 7)).map((app) => {
+  apps: all.slice(0, Number(query.get("apps") ?? 8)).map((app) => {
     const [status, reason] = (query.get(app.id) ?? "idle:").split(":");
     return { ...app, status, reason: reason ?? "" } as AppSnapshot;
   }),
@@ -361,6 +381,20 @@ export const simulated: Backend = {
     notify(structuredClone(state));
   },
   refreshNews: async () => {},
+  playRadio: async (id) => {
+    radio.playing = radio.last = id || radio.last || radio.stations[0]!.id;
+    state.stage.layer = "";
+    notify(structuredClone(state));
+  },
+  stopRadio: async () => {
+    radio.playing = "";
+    notify(structuredClone(state));
+  },
+  setRadioFavourite: async (id, favourite) => {
+    for (const s of radio.stations) if (s.id === id) s.favourite = favourite;
+    radio.stations.sort((a, b) => Number(b.favourite) - Number(a.favourite));
+    notify(structuredClone(state));
+  },
   setFeed: async (id, enabled) => {
     for (const feed of news.feeds ?? []) if (feed.id === id) feed.enabled = enabled;
     notify(structuredClone(state));
@@ -510,7 +544,7 @@ export const simulated: Backend = {
     notify(structuredClone(state));
   },
   open: async (id) => {
-    if (["twitch", "weather", "assistant", "news", "browser"].includes(id)) {
+    if (["twitch", "weather", "assistant", "news", "radio", "browser"].includes(id)) {
       state.screen = id as Snapshot["screen"];
       return notify(structuredClone(state));
     }

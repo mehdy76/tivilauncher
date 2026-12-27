@@ -1,3 +1,5 @@
+import { playingStation } from "./radio/radio";
+import { radioTextsFor } from "./radio/radio.texts";
 import { browserTextsFor } from "./screens/browser.texts";
 import type { Messages } from "./i18n";
 import { iconOf, openAs } from "./multitask";
@@ -42,7 +44,9 @@ function buildTile(app: AppSnapshot, snapshot: Snapshot, t: Messages): Card {
             ? buildWeatherCard(app, snapshot, t)
             : app.view === "browser"
               ? buildBrowserCard(app, snapshot, t)
-              : buildCard(app, t);
+              : app.view === "radio"
+                ? buildRadioCard(app, snapshot, t)
+                : buildCard(app, t);
   const open = openAs(snapshot.stage, app.id);
   if (!open) return card;
   const shown = { ...card, open: iconOf(open, snapshot.stage.layer, t) };
@@ -234,6 +238,12 @@ function buildBrowserCard(app: AppSnapshot, { stage, ui }: Snapshot, t: Messages
   if (app.status === "starting" || app.status === "error" || !openAs(stage, app.id)) return card;
   const { down, resume } = browserTextsFor(ui.language);
   return { ...card, message: "", badge: "", action: { button: t.ok, label: resume }, more: { button: t.down, label: down } };
+}
+
+function buildRadioCard(app: AppSnapshot, snapshot: Snapshot, t: Messages): Card {
+  const card = buildCard(app, t);
+  const name = playingStation(snapshot)?.name;
+  return name ? { ...card, message: radioTextsFor(snapshot.ui.language).listening(name) } : card;
 }
 
 function buildCard({ id, name, icon, image, hue, status, reason }: AppSnapshot, t: Messages): Card {

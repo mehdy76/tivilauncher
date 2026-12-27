@@ -17,6 +17,7 @@ export interface Snapshot {
   revision: number;
   stage: Stage;
   news: NewsSnapshot;
+  radio: RadioSnapshot;
   browser: BrowserSnapshot;
   screen: "" | Screen;
   twitch: TwitchSnapshot;
@@ -104,7 +105,7 @@ export interface LivePicture {
   height: number;
 }
 
-export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "weather" | "city" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats";
+export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "weather" | "city" | "assistant" | "phone" | "news" | "radio" | "feeds" | "browser" | "stats";
 
 /** Services shown as rows of videos, that another application plays. */
 export type Shelf = "jellyfin" | "youtube";
@@ -152,6 +153,23 @@ export interface TwitchSnapshot extends SourceSnapshot<LiveStream[] | null> {
   player: { channel: string; status: Status; reason: Reason };
   /** What is chosen goes next to what the player shows, in the corner meanwhile. */
   adding: boolean;
+}
+
+/** Mirrors radio.State: favourites first. */
+export interface RadioSnapshot {
+  stations: Station[];
+  /** The ID of the station to hear, or "". */
+  playing: string;
+  last: string;
+}
+
+/** Mirrors radio.Station. */
+export interface Station {
+  id: string;
+  name: string;
+  url: string;
+  hue: number;
+  favourite: boolean;
 }
 
 /** Mirrors news.State. */
@@ -222,7 +240,7 @@ export type VoiceCode = "" | "not_installed" | "no_microphone" | "microphone_blo
 /** What a spoken command asks for; mirrors voice.Intent. */
 export interface Intent {
   kind: "" | "open" | "volume_up" | "volume_down" | "mute" | "home" | "back" | "weather" | "twitch_search" | "corner" | "close" | "ask"
-    | "volume_set" | "pause" | "play" | "next" | "previous" | "news" | "stats" | "discover" | "site" | "browse";
+    | "volume_set" | "pause" | "play" | "next" | "previous" | "news" | "stats" | "discover" | "site" | "browse" | "radio" | "radio_stop";
   app: string;
   text: string;
   /** The volume in percent, or how many days from today the weather is asked for. */

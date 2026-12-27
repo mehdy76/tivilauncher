@@ -119,9 +119,15 @@ func poke(c chan struct{}) {
 // arrange changes the stage. What Windows shows follows, in direct.
 func (l *Launcher) arrange(change func(s *stage.Stage)) {
 	l.mu.Lock()
+	corner := l.multi.stage.Corner()
 	change(&l.multi.stage)
 	l.multi.undo = nil
+	// An application that takes the screen, or goes to the corner, is heard.
+	heard := l.multi.stage.Layer() == stage.App || l.multi.stage.Corner() != "" && l.multi.stage.Corner() != corner
 	l.mu.Unlock()
+	if heard {
+		l.radio.Stop()
+	}
 	l.publish()
 	poke(l.multi.wake)
 }
@@ -213,6 +219,7 @@ func (l *Launcher) appClosed(id string, _ bool) {
 // bring opens an application, or gives it the screen if it is open. args name
 // something to show.
 func (l *Launcher) bring(id string, args ...string) error {
+	l.StopRadio() // before it makes a sound
 	var err error
 	if len(args) == 0 {
 		err = l.apps.Open(id)
