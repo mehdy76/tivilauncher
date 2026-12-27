@@ -2,6 +2,7 @@ import { arrange } from "./arrange";
 import type { Backend } from "./backend";
 import { simulatedStage, simulateStage } from "./multitask.dev";
 import type { Choice } from "./screens/assistant";
+import { simulatedEnd, simulatedStats } from "./screens/stats.dev";
 import { simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
 import type { AppSnapshot, Condition, Intent, Item, Place, Site, Snapshot, TwitchSnapshot, Video } from "./types";
 
@@ -11,6 +12,7 @@ import type { AppSnapshot, Condition, Intent, Item, Place, Site, Snapshot, Twitc
 // ?screen=jellyfin&jellyfin=code (or any status, or "resume,latest" as two numbers)
 // ?screen=youtube&subscriptions=code (or any status, or "recent,earlier" as two numbers)
 // ?screen=apps, ?screen=server
+// ?screen=stats&stats=novalues: see screens/stats.dev.ts
 // ?screen=phone&phone=starting (or ready, failed)&paired
 // ?screen=settings&unsaved&update=ready (or current, checking, downloading, offline, failed, off, installing)
 // ?voice=listening (or transcribing, or a code), ?say=ask (or any kind of intent) answers the microphone button, F8
@@ -337,10 +339,15 @@ export const simulated: Backend = {
   },
   show: async (screen) => {
     state.screen = screen;
-    const floats = ["settings", "apps", "phone"].includes(screen) && state.stage.layer !== "";
+    const floats = ["settings", "apps", "phone", "stats"].includes(screen) && state.stage.layer !== "";
     state.stage.layer = floats ? "menu" : "";
     if (floats) return void ((state.menu = { open: false, failed: false }), notify(structuredClone(state)));
     setMenu(false);
+  },
+  stats: async () => simulatedStats(query.get("stats") === "novalues"),
+  endProgram: async (processes) => {
+    simulatedEnd(processes.length);
+    return "";
   },
   setOption: async (name, value) => {
     if (name === "chat") state.settings.chat = value === "true";

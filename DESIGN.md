@@ -62,6 +62,10 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
 - **Windows on the PC.** Setup and configuration use the colours and the font of
   the TV, but normal pixels, a pointer and native controls. Changes are saved as
   they are made; what is refused is explained next to its field.
+- **Measures.** "Stats for nerds" is a wide panel: pages on the left, graphs of two
+  minutes that fill from the right. Each measure has its colour (`--metric-*`),
+  always next to its name and number; a second line is dashed. Graphs move for a
+  quarter of a second a second, so that looking costs little.
 - **OLED.** Dark grounds, and dimming after 5 idle minutes.
 - **Brand.** Three doors, the middle one lit, form a T. `brand` holds the logo, the
   icons that the programs get and the patterns. The home screen shows it only while

@@ -1,0 +1,111 @@
+import { describe, expect, test } from "vitest";
+import { buildStats, ceiling, formatsFor, freshStats, paths, points, programList, record, sortPrograms, statsTextFor, tabs, type Sample, type StatsState } from "./stats";
+import { simulatedStats } from "./stats.dev";
+
+const f = formatsFor("fr-FR", statsTextFor("fr"));
+const plain = (text: string) => text.replace(/\s/g, " ");
+
+function state(sample: Sample = simulatedStats(false), change: Partial<StatsState> = {}): StatsState {
+  const empty = freshStats();
+  return { ...empty, sample, history: record(empty.history, sample), ...change };
+}
+
+describe("formats", () => {
+  test("says a value in the unit that fits", () => {
+    expect(plain(f.percent(0.42))).toBe("0,4 %");
+    expect(plain(f.percent(37.6))).toBe("38 %");
+    expect(plain(f.bytes(1024 ** 3 * 15.8))).toBe("15,8 Go");
+    expect(plain(f.bytes(318 * 1024 ** 2))).toBe("318 Mo");
+    expect(plain(f.bits(2_500_000))).toBe("20 Mbit/s");
+    expect(plain(f.rate(1_900_000))).toBe("1,9 Mo/s");
+    expect(plain(f.age(3 * 86400 + 4 * 3600))).toBe("3 j 4 h");
+    expect(plain(f.age(700))).toBe("11 min");
+  });
+
+  test("an absent value is not a zero", () => {
+    expect(f.percent(null)).toBe("—");
+    expect(f.bytes(undefined)).toBe("—");
+    expect(plain(f.percent(0))).toBe("0 %");
+  });
+});
+
+describe("graphs", () => {
+  test("the newest point is at the right, and what is absent is a gap", () => {
+    expect(paths([0, 50, 100], 100).line).toBe("M 117 100 L 118 50 L 119 0");
+    expect(paths([10, 20, null, 30, 40], 100).line.match(/M/g)).toHaveLength(2);
+    expect(paths([null, null], 100)).toEqual({ line: "", area: "" });
+  });
+
+  test("keeps two minutes", () => {
+    let history = freshStats().history;
+    for (let i = 0; i < points + 10; i++) history = record(history, simulatedStats(false));
+    expect(history.cpu).toHaveLength(points);
+    expect(history.cores).toHaveLength(8);
+    expect(history.tick).toBe(points + 10);
+  });
+
+  test("the axis has a round top", () => {
+    expect(ceiling(3_400_000, 1e6)).toBe(5_000_000);
+    expect(ceiling(0, 1e6)).toBe(1_000_000);
+    expect(ceiling(1.2e7)).toBe(2e7);
+  });
+});
+
+describe("programs", () => {
+  const sample = simulatedStats(false);
+
+  test("sorts by what the column says", () => {
+    const list = sample.programs!;
+    expect(sortPrograms(list, "memory", {}, "fr")[0]!.name).toBe("Ollama");
+    expect(sortPrograms(list, "name", {}, "fr")[0]!.name).toBe("Antimalware Service Executable");
+    expect(sortPrograms(list, "cpu", { "spotify.exe": 40 }, "fr")[0]!.name).toBe("Spotify");
+    expect(sortPrograms(list, "gpu", {}, "fr")[0]!.name).toBe("VacuumTube");
+  });
+
+  test("the focus stays on a program when the list changes", () => {
+    const focused = state(sample, { sort: "memory", focus: { id: "spotify.exe", index: 0 } });
+    const { programs, index } = programList(focused, "fr");
+    expect(programs[index]!.name).toBe("Spotify");
+    // Gone: the focus stays where it was.
+    expect(programList({ ...focused, focus: { id: "gone.exe", index: 3 } }, "fr").index).toBe(3);
+  });
+
+  test("shows the rows around the focus, and offers to end only what may be", () => {
+    const at = (id: string) => buildStats(state(sample, { tab: tabs.indexOf("processes"), inList: true, sort: "name", focus: { id, index: 0 } }), "fr").table!;
+    const table = at("vacuumtube.exe");
+    expect(table.rows).toHaveLength(9);
+    expect(table.rows.some((row) => row.focused && row.name === "VacuumTube")).toBe(true);
+    expect(table.detail?.action).toBe("Arrêter ce programme");
+    expect(at("explorer.exe").detail).toMatchObject({ action: "", refused: expect.stringContaining("Windows") });
+    expect(at("tivilauncher.exe").detail).toMatchObject({ action: "" });
+  });
+});
+
+describe("the panel", () => {
+  test("waits for the first sample", () => {
+    expect(buildStats(freshStats(), "fr").waiting).toBe("Lecture…");
+  });
+
+  test.each(tabs)("shows %s", (tab) => {
+    for (const language of ["fr", "en"]) {
+      for (const novalues of [false, true]) {
+        const view = buildStats(state(simulatedStats(novalues), { tab: tabs.indexOf(tab) }), language);
+        expect(view.tab).toBe(tab);
+        expect(view.charts.length + (view.table ? 1 : 0)).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test("an unreadable value says so", () => {
+    const view = buildStats(state(simulatedStats(true)), "fr");
+    const gpu = view.charts.find(({ id }) => id === "gpu")!;
+    expect([gpu.value, gpu.detail]).toEqual(["—", "Indisponible"]);
+    expect(view.charts.find(({ id }) => id === "network")!.detail).toBe("Aucun réseau");
+  });
+
+  test("asks with Cancel focused", () => {
+    const sample = simulatedStats(false);
+    const view = buildStats(state(sample, { asking: sample.programs![0]! }), "fr");
+    expect(view.dialog?.answers).toEqual([{ label: "Annuler", focused: true }, { label: "Arrêter", focused: false }]);
+  });
+});

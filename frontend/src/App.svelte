@@ -19,6 +19,8 @@
   import Screen from "./screens/Screen.svelte";
   import Settings from "./screens/Settings.svelte";
   import ShelfScreen from "./screens/Shelf.svelte";
+  import Stats from "./screens/Stats.svelte";
+  import { StatsPage } from "./screens/statsPage.svelte";
   import { streamColumns, TwitchPages } from "./screens/twitch/pages.svelte";
   import { twitchTextsFor } from "./screens/twitch/texts";
   import { buildPages, neededSide } from "./screens/twitch/view";
@@ -123,6 +125,7 @@
   const context = { backend, snapshot: () => snapshot, t: () => t };
   const switcher = new SwitcherPage(context);
   const card = new CardPage({ ...context, ask, searchTwitch });
+  const stats = new StatsPage(context);
   let menuFocused = $state(0);
   let confirming = $state<"restart" | "shutdown">();
   let now = $state(new Date());
@@ -177,6 +180,11 @@
   const twitchSide = $derived(
     atHome && snapshot.screen === "twitch" && !twitch.panel ? neededSide(buildPages(pages, 0, "", t, twitchTextsFor(snapshot.ui.language))) : "",
   );
+  // The PC is only looked at while the panel shows.
+  const statsOpen = $derived(panels && snapshot.screen === "stats");
+  $effect(() => {
+    if (statsOpen) return stats.watch();
+  });
   // An application in a corner is a window above this page.
   const side = $derived(
     tileMenu ? "right" : voice || card.view || (switcher.open && !switcher.view.moving) ? "bottom" : twitchSide,
@@ -414,6 +422,8 @@
       onshelfkey(event, direction);
     } else if (snapshot.screen === "settings") {
       onsettingskey(event, direction);
+    } else if (snapshot.screen === "stats") {
+      stats.press(event, direction);
     } else if (snapshot.screen === "apps") {
       onappskey(event, direction);
     } else if (snapshot.screen === "phone") {
@@ -793,6 +803,7 @@
   /** Puts the focus on what the mouse points at. */
   function point(index: number, line: number): void {
     if (snapshot.menu.open) menuFocused = index;
+    else if (statsOpen) stats.point(index, line);
     else if (tileMenu) tileFocused = index;
     else if (layer === "switcher") switcher.point(index, line);
     else if (layer === "card") card.point(index);
@@ -881,6 +892,7 @@
 <Settings view={settings} open={panels && snapshot.screen === "settings"} clock={view.clock} floating />
 <Settings view={appSettings} open={panels && snapshot.screen === "apps"} clock={view.clock} floating />
 <Screen view={phone} open={panels && snapshot.screen === "phone"} clock={view.clock} floating />
+<Stats view={stats.view} open={statsOpen} />
 <Switcher view={switcher.view} open={switcher.open} preview={(pictures) => void backend.preview(pictures)} />
 <VoicePanel view={voice ?? card.view} />
 <TileMenu menu={tileOptions} open={tileMenu} />
