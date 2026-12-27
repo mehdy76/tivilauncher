@@ -236,14 +236,16 @@ open an application: "mets le dernier Squeezie". When several results may suit, 
 shows them to choose from. It also knows what was last played, the results of the
 previous request, what is left to finish, what is new and who is live: "mets la
 suite", "plutôt le deuxième", "reprends ma série". It forgets the first two when the
-launcher stops. It has no other tool: it cannot turn the PC off or change a setting.
+launcher stops. It reads the headlines and the forecast of any town, and
+opens the web browser when asked. It cannot turn the PC off or change a setting, and
+after reading headlines it starts nothing in the same answer: strangers wrote them.
 With Claude, what was last played and the titles found are sent along with the
 question. Google
 allows 100 YouTube searches a day, so the subscriptions are looked at first.
 
 The model is chosen in Settings > Voice and assistant on the TV, among those that are downloaded, or in
 `tivilauncher-config`, which can also download one. It matters: with Ollama,
-`qwen3.5:4b` uses these tools far better than the default `ministral-3:3b`. The
+the default, `qwen3.5:4b`, uses these tools far better than the smaller ones. The
 advised ones are listed in `internal/assistant/models.go`. To compare models on this PC:
 
 ```powershell

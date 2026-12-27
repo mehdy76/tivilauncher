@@ -25,8 +25,6 @@ var (
 	voiceList   = flag.String("voices", "", "separated by commas, all of them otherwise")
 	variantList = flag.String("variants", "clean,noise,quiet,room,film", "")
 	engineName  = flag.String("engine", "server", "server, or cli")
-	lead        = flag.Int("lead", 0, "milliseconds of silence put before the sentence")
-	highPass    = flag.Bool("highpass", false, "remove what is under 100 Hz first")
 	fieldList   = flag.String("fields", "", "more parameters of whisper-server: beam_size=5,…")
 	hintName    = flag.String("hint", "names", "names, fixed or none")
 	each        = flag.Bool("each", false, "every sentence with every voice in every variant, not one voice each")
@@ -219,7 +217,7 @@ func TestLiveMeasure(t *testing.T) {
 				if d.heard() {
 					began := time.Now()
 					var err error
-					if text, err = recognize(t.Context(), prepared(d.speech())); err != nil {
+					if text, err = recognize(t.Context(), d.speech()); err != nil {
 						t.Fatal(err)
 					}
 					took = time.Since(began)
@@ -280,22 +278,6 @@ func measured(t *testing.T, names Names) func(context.Context, []int16) (string,
 	}
 	_, _ = s.transcribe(t.Context(), make([]int16, Rate), "fr", hint) // loads the model
 	return func(ctx context.Context, sound []int16) (string, error) { return s.transcribe(ctx, sound, "fr", hint) }
-}
-
-// prepared tries what could be done to the sound.
-func prepared(sound []int16) []int16 {
-	if *highPass {
-		// One pole at 100 Hz.
-		const keep = 0.9622
-		out, last, before := make([]int16, len(sound)), 0.0, 0.0
-		for i, v := range sound {
-			last = keep * (last + float64(v) - before)
-			before = float64(v)
-			out[i] = int16(max(math.MinInt16, min(math.MaxInt16, last)))
-		}
-		sound = louder(out)
-	}
-	return append(make([]int16, *lead*Rate/1000), sound...)
 }
 
 // readSound reads a WAV file of 16 bits at any rate, as whisper wants it.

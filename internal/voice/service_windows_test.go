@@ -67,3 +67,17 @@ func TestServerThatFails(t *testing.T) {
 	}
 	s.close()
 }
+
+func TestOnce(t *testing.T) {
+	for heard, want := range map[string]string{
+		"Lance Jellyfin. Lance Jellyfin.":                    "Lance Jellyfin.",
+		"Ponce est en direct ? Ponce est en direct ?":        "Ponce est en direct ?",
+		"Mets la suite. Monte le son.":                       "Mets la suite. Monte le son.",
+		"Va sur arte.tv.":                                    "Va sur arte.tv.",
+		"Vingt et un. Vingt et un. Vingt-deux. Vingt et un.": "Vingt et un. Vingt et un. Vingt-deux. Vingt et un.",
+	} {
+		if got := clean(heard); got != want {
+			t.Errorf("%q gave %q", heard, got)
+		}
+	}
+}

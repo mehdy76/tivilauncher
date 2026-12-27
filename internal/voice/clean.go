@@ -28,6 +28,7 @@ var (
 // clean returns the text on one line, or nothing if whisper made it up.
 func clean(text string) string {
 	text = strings.Join(strings.Fields(noises.ReplaceAllString(text, " ")), " ")
+	text = once(text)
 	plain := normal(text)
 	if slices.Contains(wholeInventions, plain) {
 		return ""
@@ -44,4 +45,21 @@ func clean(text string) string {
 		}
 	}
 	return text
+}
+
+var sentence = regexp.MustCompile(`[^.!?…]+[.!?…]*\s*`)
+
+// once keeps one of the same sentences in a row: the large model often repeats a
+// short order.
+func once(text string) string {
+	parts := sentence.FindAllString(text, -1)
+	if len(parts) < 2 {
+		return text
+	}
+	for _, part := range parts[1:] {
+		if normal(part) != normal(parts[0]) {
+			return text
+		}
+	}
+	return strings.TrimSpace(parts[0])
 }
