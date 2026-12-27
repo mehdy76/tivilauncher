@@ -2,6 +2,7 @@ import { pageHeight } from "../scale.svelte";
 import type { Messages } from "../i18n";
 import type { Direction } from "../layouts";
 import { locate, moveInGrid, type Place } from "../layouts/grid";
+import type { Room } from "../layouts/mosaic/geometry";
 import { modules } from "../modules";
 import type { Module, ModuleRow } from "../modules/module";
 import { pick } from "../registry";
@@ -83,6 +84,8 @@ export interface Choice {
 export interface Row {
   id: RowId;
   title: string;
+  /** For a list of the rows, next to the icon of the service. */
+  short: string;
   /** One large picture, pictures, headlines or names. */
   shape: "hero" | "wide" | "lines" | "links";
   choices: Choice[];
@@ -93,6 +96,27 @@ export interface Focus {
   /** "" for the first one. */
   row: RowId | "";
   places: Partial<Record<RowId, Place>>;
+  /** In the choices of the row rather than on its name, for a layout that lists the names. */
+  inside?: boolean;
+}
+
+/** Where the focus is on the page as it is drawn. */
+export interface Spot {
+  row: number;
+  index: number;
+  inside: boolean;
+}
+
+/** How a layout of the home screen shows Discover, when it has its own way. */
+export interface DiscoverLayout {
+  /** The rows as it draws them. */
+  arrange(rows: Row[]): Row[];
+  /** Where an arrow leads: the same spot at an end, unless it is one of the tabs. */
+  move(rows: Row[], at: Spot, direction: Direction, room: Room): Spot | "tabs" | "apps";
+  /** The names of the rows can have the focus: OK goes from one to its choices. */
+  lists?: boolean;
+  /** Its page goes sideways: the wheel of the mouse as well. */
+  sideways?: boolean;
 }
 
 export const startFocus = (): Focus => ({ row: "", places: {} });
@@ -121,7 +145,7 @@ export function buildRows(snapshot: Snapshot, now: Date, t: Messages): Row[] {
     ok: text.watch, hold: text.hold("Twitch"),
   });
   const headline = (one: Article): Choice => ({
-    id: one.id, tile: { id: one.id, name: one.title, title: "", details: join(one.name, age(one.published, now, text)), image: "", progress: 0 },
+    id: one.id, tile: { id: one.id, name: one.title, title: "", details: join(one.name, age(one.published, now, text)), image: one.image, progress: 0 },
     act: { kind: "site", id: one.url }, screen: "news", hue: hues.news, ok: text.read, hold: text.hold(text.allNews),
   });
 
@@ -144,7 +168,7 @@ export function buildRows(snapshot: Snapshot, now: Date, t: Messages): Row[] {
     top.push({ ...rest, id: `news:${article.id}`, tile: { ...tile, title: article.summary, image: article.image }, kicker: text.rows.news });
   }
 
-  const lines: Row[] = [
+  const lines: Omit<Row, "short">[] = [
     { id: "hero", title: "", shape: "hero", choices: kept("hero", top) },
     { id: "resume", title: text.rows.resume, shape: "wide", choices: resume },
     { id: "live", title: text.rows.live, shape: "wide", choices: live.map((one) => ({ ...one, tile: { ...one.tile, title: "" } })) },
@@ -159,7 +183,12 @@ export function buildRows(snapshot: Snapshot, now: Date, t: Messages): Row[] {
     if (on(row.id)) lines.push({ id: row.id, title: row.title(t), shape: row.shape, choices: entriesOf(module, row, snapshot, now, t) });
   }
   const order = rowOrder();
-  return lines.filter(({ choices }) => choices.length > 0).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  const names: Partial<Record<RowId, string>> = { ...text.rows, ...text.short };
+  for (const { row } of moduleRows()) names[row.id] = row.short?.(t);
+  return lines
+    .filter(({ choices }) => choices.length > 0)
+    .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+    .map((row) => ({ ...row, short: names[row.id] ?? row.title }));
 }
 
 function entriesOf({ id: module, hue }: Module, row: ModuleRow, snapshot: Snapshot, now: Date, t: Messages): Choice[] {
@@ -322,6 +351,12 @@ export interface DiscoverView {
   rows: (Row & { focused: number })[];
   /** -1 when the tabs have the focus. */
   row: number;
+  /** The one that shows, also then. */
+  chosen: number;
+  /** See Focus. */
+  inside: boolean;
+  /** Up leads to the tabs. */
+  atTop: boolean;
   message?: Panel;
   note: string;
   /** Name of the button. */

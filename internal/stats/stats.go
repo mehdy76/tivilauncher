@@ -15,9 +15,9 @@ type Sample struct {
 	CPU      CPU       `json:"cpu"`
 	Memory   *Memory   `json:"memory"`
 	GPU      *GPU      `json:"gpu"`
-	Network  *Network  `json:"network"` // null without a route to the Internet
-	Disk     Disk      `json:"disk"`
-	Own      *Usage    `json:"own"` // TiviLauncher, its web views included
+	Networks []Network `json:"networks"` // the one that leads to the Internet first
+	Disks    []Disk    `json:"disks"`    // the one of Windows first
+	Own      *Usage    `json:"own"`      // TiviLauncher, its web views included
 	Programs []Program `json:"programs"`
 }
 
@@ -50,26 +50,31 @@ type GPU struct {
 	SharedTotal    *uint64  `json:"sharedTotal"`
 }
 
-// Network is the card that leads to the Internet. Rates are in bytes a second,
-// the speed of the link in bits a second.
+// Network is one card of the PC, or the virtual one that leads to the Internet.
+// Rates are in bytes a second, the speed of the link in bits a second.
 type Network struct {
-	Name  string   `json:"name"`
-	Model string   `json:"model"`
-	Type  string   `json:"type"` // "wifi", "ethernet" or "other"
-	IP    string   `json:"ip"`
-	Link  *uint64  `json:"link"`
-	Down  *float64 `json:"down"`
-	Up    *float64 `json:"up"`
+	ID        string   `json:"id"` // stays when it is unplugged and back
+	Name      string   `json:"name"`
+	Model     string   `json:"model"`
+	Type      string   `json:"type"` // "wifi", "ethernet" or "other"
+	Connected bool     `json:"connected"`
+	IP        string   `json:"ip"`
+	Link      *uint64  `json:"link"`
+	Down      *float64 `json:"down"`
+	Up        *float64 `json:"up"`
 }
 
-// Disk is the one of Windows. Rates are in bytes a second.
+// Disk is one disk of the PC, with all its volumes. Rates are in bytes a second.
 type Disk struct {
-	Drive  string   `json:"drive"`
+	ID     string   `json:"id"`
+	Model  string   `json:"model"`
+	Drives []string `json:"drives"` // letters such as "C:"
+	Size   *uint64  `json:"size"`   // of the disk itself
 	Read   *float64 `json:"read"`
 	Write  *float64 `json:"write"`
 	Active *float64 `json:"active"` // share of the time, in percent
-	Free   *uint64  `json:"free"`
-	Total  *uint64  `json:"total"`
+	Free   *uint64  `json:"free"`   // of the volumes that have a letter
+	Total  *uint64  `json:"total"`  // of the same
 }
 
 // Usage is what some processes take together.

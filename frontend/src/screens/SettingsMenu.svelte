@@ -4,16 +4,20 @@
   import Help from "./Help.svelte";
   import SaverPreview from "../saver/SaverPreview.svelte";
   import LayoutPreview from "./LayoutPreview.svelte";
+  import { pictureRoom, pictureScroll, windowHeight } from "./pictures";
   import Rows from "./Rows.svelte";
   import Screen from "./Screen.svelte";
   import type { SettingsView } from "./settings";
   import ThemePreview from "./ThemePreview.svelte";
+  import Window from "./Window.svelte";
 
   let { view, open, clock }: { view: SettingsView; open: boolean; clock: string } = $props();
 
   const room = $derived(panelRoom());
+  /** From one menu to the next: all of them fit at the usual size. */
+  const pitch = 74;
   /** The menus above the first one shown. */
-  const above = $derived(Math.max(0, view.focused + 1 - Math.floor((room + 6) / 86)));
+  const above = $derived(Math.max(0, view.focused + 1 - Math.floor((room + 6) / pitch)));
 
   /** Draws a value of an option that has pictureColumns, 164 pixels high in three columns. */
   const previews: Record<string, Component<{ value: string; live?: boolean }>> = { theme: ThemePreview, eveningTheme: ThemePreview, layout: LayoutPreview, saver: SaverPreview };
@@ -25,7 +29,7 @@
       {#if view.menus}
         <ul class="menus" data-hover style:--above={above}>
           {#each view.menus as menu, i (menu.id)}
-            <li class={{ focused: i === view.focused, gone: i < above || i >= above + Math.floor((room + 6) / 86) }} aria-current={i === view.focused} data-i={i}>
+            <li class={{ focused: i === view.focused, gone: i < above || i >= above + Math.floor((room + 6) / pitch) }} aria-current={i === view.focused} data-i={i}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={menu.icon} /></svg>
               <strong>{menu.name}</strong>
               <span>{menu.summary}</span>
@@ -35,17 +39,21 @@
       {:else if view.pictures}
         {const { columns, items } = $derived(view.pictures)}
         {const Preview = $derived(previews[view.pictures.of])}
-        <ul class={["pictures", "fits", { large: columns === 2, many: columns > 4 }]} style:--columns={columns}>
-          {#each items as item, i (item.id)}
-            <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i}>
-              {#if open && Preview}<Preview value={item.id} live={i === view.focused} />{/if}
-              <p>
-                {item.label}
-                {#if item.used}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>{/if}
-              </p>
-            </li>
-          {/each}
-        </ul>
+        {const { shift, below } = $derived(pictureScroll(items.length, columns, view.focused, pictureRoom(!!view.help)))}
+        <!-- Whole rows show, down to their names. -->
+        <Window fade={14} height={windowHeight(!!view.help)} above={shift > 0} {below}>
+          <ul class={["pictures", "fits", { large: columns === 2, many: columns > 4 }]} style:--columns={columns} style:--shift={shift}>
+            {#each items as item, i (item.id)}
+              <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i}>
+                {#if open && Preview}<Preview value={item.id} live={i === view.focused} />{/if}
+                <p>
+                  {item.label}
+                  {#if item.used}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>{/if}
+                </p>
+              </li>
+            {/each}
+          </ul>
+        </Window>
       {:else}
         <Rows rows={view.rows} focused={view.focused} height={room} />
       {/if}
@@ -79,7 +87,7 @@
     display: grid;
     gap: calc(6 * var(--u));
     padding: 0 calc(36 * var(--u));
-    transform: translateY(calc(var(--above) * -86 * var(--u)));
+    transform: translateY(calc(var(--above) * -74 * var(--u)));
   }
 
   .menus li {
@@ -87,7 +95,7 @@
     grid-template-columns: calc(44 * var(--u)) calc(530 * var(--u)) 1fr;
     align-items: center;
     gap: calc(28 * var(--u));
-    height: calc(80 * var(--u));
+    height: calc(68 * var(--u));
     padding: 0 calc(36 * var(--u));
     border-radius: var(--round-row);
     font-size: calc(36 * var(--u));
@@ -140,7 +148,10 @@
     display: grid;
     grid-template-columns: repeat(var(--columns), 1fr);
     gap: calc(12 * var(--u)) calc(36 * var(--u));
-    margin: calc(-14 * var(--u)) calc(72 * var(--u)) 0;
+    margin: 0 calc(36 * var(--u));
+    padding-top: calc(16 * var(--u));
+    transform: translateY(calc(var(--shift) * -1 * var(--u)));
+    transition: transform var(--move);
   }
 
   .pictures li {
@@ -174,13 +185,10 @@
     white-space: nowrap;
   }
 
+  /* In the shape of the screen. */
   .large {
-    margin-top: calc(40 * var(--u));
-  }
-
-  .large p {
-    height: calc(72 * var(--u));
-    font-size: calc(38 * var(--u));
+    grid-template-columns: repeat(2, calc(385 * var(--u)));
+    column-gap: calc(80 * var(--u));
   }
 
   /* Most changes are over before anyone could read it. */

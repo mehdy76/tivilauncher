@@ -30,6 +30,7 @@ describe("names of the buttons", () => {
   test("sentences", () => {
     expect(marked("OK : écouter ou arrêter · Maintenir OK : favori")).toBe("[OK] : écouter ou arrêter · Maintenir [OK] : favori");
     expect(marked("When you hold Home: a card")).toBe("When you hold [Home]: a card");
+    expect(marked("OK ou Droite pour choisir")).toBe("[OK] ou [Droite] pour choisir");
     expect(marked("Press Back, and try again later.")).toBe("Press [Back], and try again later.");
     expect(marked("Appuyez sur Bas pour réessayer.")).toBe("Appuyez sur [Bas] pour réessayer.");
   });

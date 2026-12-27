@@ -74,6 +74,12 @@ func (h *windowHands) mute(id string, muted bool) {
 	h.warn("sound of "+id, err)
 }
 
+func (h *windowHands) sounds(id string) bool {
+	heard, err := sound.Heard(h.l.apps.Exe(id))
+	h.warn("listen to "+id, err)
+	return heard
+}
+
 func (h *windowHands) pause(id string) int { return h.l.pauseApp(id) }
 
 func (h *windowHands) resume(id string) {

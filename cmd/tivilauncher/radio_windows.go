@@ -28,8 +28,8 @@ func (l *Launcher) PlayRadio(id string) error {
 	l.hush()
 	if l.layer() != stage.Page {
 		l.closePanel()
-		l.arrange((*stage.Stage).Leave)
 	}
+	l.arrange((*stage.Stage).Leave)
 	l.mu.Lock()
 	corner := l.multi.stage.Corner()
 	l.mu.Unlock()

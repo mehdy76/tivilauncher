@@ -13,6 +13,16 @@ now, all services together. **Apps** is the layout chosen in the settings.
 | Back | The top of the page | | Enters the tab |
 | Home | Apps | Discover, at the top | The other tab |
 
+These are the arrows of Columns and Shelf. The two other layouts have their own Discover:
+
+- **Mosaic**: tiles of several sizes, one of each service in turn, the best thing first. The
+  arrows go to the closest tile; Right past the end of Discover: Apps. In Apps, holding OK
+  offers "See all", for the screen of the service. Over a video or with an application in a
+  corner, a single line of tiles leaves room for it.
+- **Contents**: a list on the left, of the rows or of the applications, and the content of
+  the chosen one on the right. In Discover, Right or OK goes into the content, Left or Back
+  returns to the list. In Apps, Right opens the screen of the service.
+
 Down on YouTube, Jellyfin, Twitch or the browser scrolls down to its screen. Up from the
 top of that screen, its tabs included, scrolls back to its application, wherever it was
 opened from. Holding Up stops at the top first.
@@ -31,6 +41,9 @@ application, a screen or a menu shows.
   a new video.
 - `frontend/src/home.svelte.ts` holds the tab and the focus. `Discover.svelte` only draws
   the rows and the pictures near the screen.
+- A layout may have its own Discover (`discover` in `frontend/src/layouts/index.ts`): it
+  arranges the same rows, says where the arrows lead and draws them. When there is only a
+  message to show, it is always that of `Discover.svelte`.
 - A service that is signed out or silent hides nothing else: it gets one entry in a last
   row, unless its application is hidden. One that was only cut off keeps its last rows.
 - The rows of the modules come from the modules themselves (`discover` in
@@ -75,7 +88,9 @@ which section each one shows. One that is not listed there shows in the last sec
 | 10 | Settings > Apparence > Thème, try each | The whole screen changes at once; every text is readable |
 | 11 | Leave the TV asleep a night, then wake it | The rows are those of the morning within a minute |
 | 12 | Walk down and up all the rows on the mini PC | It stays smooth |
-| 13 | Apps with more than five applications, in both layouts, then move one across | The others wait behind an edge with a number, or run past the side; no built-in name is cut |
+| 13 | Apps with more than five applications, in each layout, then move one across | The others wait behind an edge with a number, or run past the side; no built-in name is cut |
 | 14 | Settings > Home and applications > Content of Discover, turn off the lives, then the large picture | They leave Discover, and no live shows at the top; kept after a restart |
 | 15 | Turn everything off | Discover says so, and where to turn rows on; the tabs still answer |
 | 16 | OK on a download, then on a film of Seerr | The details of that download; the page of that film, with nothing requested |
+| 17 | Mosaic: go through Discover and Apps with each arrow, then hold OK on YouTube | Every tile can be reached; "See all" opens the screen of YouTube |
+| 18 | Contents: Right on a row of Discover, Down, then Left; the same with Right on an application | Into the content and back to the list; the screen of the application |

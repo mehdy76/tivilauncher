@@ -1,7 +1,8 @@
-import type { Program, Sample } from "./stats";
+import type { Disk, Network, Program, Sample } from "./stats";
 
 // Development only: a PC like the NUC 8 that TiviLauncher is made for.
 // ?screen=stats&stats=novalues shows what an unreadable value looks like.
+// &stats=plug adds a USB disk and a card that come and go every few seconds.
 const gb = 1024 ** 3;
 const mb = 1024 ** 2;
 let at = 0;
@@ -32,10 +33,33 @@ const programs = (): Program[] =>
     program("svchost", "svchost.exe", 512, wave(0.9, 0.6, 7, 5), null, 71, "system"),
   ].filter(({ id }) => !ended.has(id));
 
-export function simulatedStats(novalues: boolean): Sample {
+const disk = (id: string, model: string, drives: string[], size: number, free: number | null, busy: number): Disk => ({
+  id, model, drives, size: size * gb, free: free === null ? null : free * gb, total: free === null ? null : size * gb,
+  read: wave(2.2e6, 2e6, 3, busy) * busy, write: wave(9e5, 8e5, 4, busy + 2) * busy, active: wave(6, 4, 5, busy) * busy,
+});
+
+const card = (id: string, name: string, model: string, type: string, link: number | null, ip: string, busy: number): Network => ({
+  id, name, model, type, connected: link !== null, ip, link,
+  down: wave(2.4e6, 1.6e6, 8, id.length) * busy, up: wave(1.4e5, 9e4, 5, 3) * busy,
+});
+
+const disks = (plugged: boolean): Disk[] => [
+  disk("0", "Samsung SSD 970 EVO Plus 250GB", ["C:"], 237, 141, 1),
+  disk("1", "Seagate Expansion HDD 2TB", ["D:", "E:"], 1863, 612, 0.4),
+  disk("2", "Crucial MX500 SSD 1TB", [], 931, null, 0),
+  ...(plugged ? [disk("3", "SanDisk Ultra USB 3.0", ["F:"], 57, 12, 0.7)] : []),
+];
+
+const networks = (plugged: boolean): Network[] => [
+  card("wifi", "Wi-Fi", "Intel(R) Wireless-AC 9560 160MHz", "wifi", 866e6, "192.168.1.20", 1),
+  ...(plugged ? [card("usb", "Ethernet 2", "Realtek USB GbE Family Controller", "ethernet", 1e9, "192.168.1.31", 0.3)] : []),
+  card("lan", "Ethernet", "Intel(R) Ethernet Connection I219-V", "ethernet", null, "", 0),
+];
+
+export function simulatedStats(novalues: boolean, plug = false): Sample {
   at++;
   const cpu = Math.min(100, wave(24, 11, 9));
-  const down = wave(2.4e6, 1.6e6, 8);
+  const plugged = plug && Math.floor(at / 8) % 2 === 1;
   return {
     host: "SALON-NUC",
     uptime: 3 * 86400 + 4 * 3600 + at,
@@ -49,8 +73,8 @@ export function simulatedStats(novalues: boolean): Sample {
     },
     memory: { total: 15.8 * gb, used: wave(7.4, 0.35, 21) * gb, committed: 11.2 * gb, commitLimit: 18.2 * gb, cached: 4.1 * gb },
     gpu: novalues ? null : { name: "Intel(R) Iris(R) Plus Graphics 655", load: Math.min(100, wave(27, 9, 7, 2)), dedicated: 96 * mb, dedicatedTotal: 128 * mb, shared: 1.3 * gb, sharedTotal: 7.9 * gb },
-    network: novalues ? null : { name: "Wi-Fi", model: "Intel(R) Wireless-AC 9560 160MHz", type: "wifi", ip: "192.168.1.20", link: 866e6, down, up: wave(1.4e5, 9e4, 5, 3) },
-    disk: { drive: "C:", read: wave(2.2e6, 2e6, 3), write: wave(9e5, 8e5, 4, 2), active: wave(6, 4, 5), free: 141 * gb, total: 237 * gb },
+    networks: novalues ? [] : networks(plugged),
+    disks: disks(plugged),
     own: { cpu: wave(1.1, 0.7, 3), memory: 318 * mb, processes: 9 },
     programs: programs(),
   };

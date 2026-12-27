@@ -108,6 +108,8 @@ describe("home screen", () => {
     expect(view({ layer: "", open: [] }).cards[0]).toMatchObject({ message: fr.paused, badge: fr.paused });
     expect(iconOf(app("a", "main"), "home", fr).state).toBe("playing");
     expect(iconOf(app("a", "main"), "", fr).state).toBe("paused");
+    expect(iconOf(app("a", "behind", true), "", fr).state).toBe("playing");
+    expect(buildSwitcher(stage({ open: [app("a", "behind", true)] }), focus, fr).cards[0]!.state).toBe(fr.multitask.withSound(fr.multitask.background));
   });
 
   test("the names leave room for what plays", () => {

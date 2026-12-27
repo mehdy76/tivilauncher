@@ -135,7 +135,7 @@ func (l *Launcher) closed(id string) {
 	if l.isOpen(id) { // appClosed may come too late
 		l.arrange(func(s *stage.Stage) {
 			if s.Main() == id {
-				s.Leave() // for no other application to take its place
+				s.Keep() // for no other application to take its place
 			}
 			s.Closed(id)
 		})

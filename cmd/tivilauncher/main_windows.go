@@ -233,6 +233,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 		}
 		sources.Go(func() { launcher.runNews(ctx) })
 		sources.Go(func() { launcher.photos.Run(ctx) })
+		sources.Go(func() { launcher.connections.Run(ctx) })
 		sources.Go(func() { launcher.phone.Run(ctx) })
 		sources.Wait()
 		close(sourcesDone)

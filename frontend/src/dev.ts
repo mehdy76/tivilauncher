@@ -6,6 +6,7 @@ import type { Backend } from "./backend";
 import { simulatedStage, simulateStage } from "./multitask.dev";
 import type { SimulatedModule } from "./modules/dev";
 import type { Choice } from "./screens/assistant";
+import { simulatedConnections } from "./screens/connections.dev";
 import { simulatedPhotos } from "./screens/photos.dev";
 import { simulatedEnd, simulatedStats } from "./screens/stats.dev";
 import { picture, simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
@@ -20,6 +21,7 @@ import type { AppSnapshot, Intent, Item, ModuleId, Modules, Site, Snapshot, Twit
 // ?screen=apps, ?screen=server
 // ?screen=radio, &radio=fip to play one, &radio=dead for a stream that does not answer
 // ?screen=stats&stats=novalues: see screens/stats.dev.ts
+// ?screen=wifi, ethernet or bluetooth: see screens/connections.dev.ts
 // ?screen=phone&phone=starting (or ready, failed)&paired
 // ?screen=settings&unsaved&update=ready (or current, checking, downloading, offline, failed, off, installing)
 // ?voice=listening (or transcribing, or a code), ?say=ask (or any kind of intent) answers the microphone button, F8
@@ -187,6 +189,7 @@ const choices: Choice[] = [
 ];
 
 const photos = simulatedPhotos(query.get("photos") ?? "");
+const connections = simulatedConnections(query, () => notify(structuredClone(state)));
 const heard = query.get("voice") ?? "";
 // ?saver=dvd shows one at once.
 if (query.has("saver")) trial.on = true;
@@ -198,6 +201,7 @@ const state: Snapshot = {
   photos: photos.state,
   radio,
   browser,
+  connections: connections.state,
   assistant: {
     turns: assistantCode ? [exchange] : [],
     busy: false,
@@ -413,6 +417,7 @@ export const simulated: Backend = {
     news.feeds = (news.feeds ?? []).filter((feed) => feed.id !== id);
     notify(structuredClone(state));
   },
+  connections: connections.api,
   show: async (screen) => {
     state.screen = screen;
     const floats = ["settings", "apps", "phone", "stats"].includes(screen) && state.stage.layer !== "";
@@ -420,7 +425,7 @@ export const simulated: Backend = {
     if (floats) return void ((state.menu = { open: false, failed: false }), notify(structuredClone(state)));
     setMenu(false);
   },
-  stats: async () => simulatedStats(query.get("stats") === "novalues"),
+  stats: async () => simulatedStats(query.get("stats") === "novalues", query.get("stats") === "plug"),
   endProgram: async (processes) => {
     simulatedEnd(processes.length);
     return "";

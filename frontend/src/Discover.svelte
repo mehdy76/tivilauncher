@@ -7,6 +7,7 @@
   import StatusBar from "./StatusBar.svelte";
   import Tile from "./Tile.svelte";
   import type { HomeView } from "./types";
+  import Cap from "./input/Cap.svelte";
   import Phrase from "./input/Phrase.svelte";
 
   let { view, home }: { view: DiscoverView; home: HomeView } = $props();
@@ -85,7 +86,7 @@
         <header>
           <h2>{row.title}</h2>
           {#if active}
-            <p>{#each view.hints as { button, label } (label)}<span>{#if button}<kbd>{button}</kbd>{/if}{label}</span>{/each}</p>
+            <p>{#each view.hints as { button, label } (label)}<span>{#if button}<kbd><Cap name={button} /></kbd>{/if}<Phrase text={label} /></span>{/each}</p>
           {/if}
         </header>
         <ul style:--shift={shift * step}>

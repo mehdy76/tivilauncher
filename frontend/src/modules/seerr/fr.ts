@@ -1,7 +1,7 @@
 /** The reference, like ../../i18n/fr.ts. */
 const fr = {
   /** Its rows in Discover. */
-  discover: { movies: "Films à découvrir sur Seerr", series: "Séries à découvrir sur Seerr", missing: "Seerr n’est pas relié", open: "Voir la fiche" },
+  discover: { movies: "Films à découvrir sur Seerr", series: "Séries à découvrir sur Seerr", short: { movies: "Idées de films", series: "Idées de séries" }, missing: "Seerr n’est pas relié", open: "Voir la fiche" },
   chips: { search: "Rechercher", trending: "Tendances", movies: "Films", series: "Séries", upcoming: "À venir", requests: "Demandes" },
   found: (text: string) => `« ${text} »`,
   marks: { pending: "Demandé", processing: "En cours", partial: "En partie", available: "Disponible", blocked: "Bloqué" },

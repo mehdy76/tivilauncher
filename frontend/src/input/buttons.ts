@@ -80,7 +80,7 @@ export function faceOf(name: string, kind: Kind, language = "fr"): Face | undefi
 
 // Elsewhere these words mean something else: "Menu > Réglages", "Home screen".
 const verbs = "maintenir|maintenez|garder|gardez|appuyez sur|appuyer sur|holding|hold|press";
-const button = new RegExp(`(?<![\\p{L}\\p{N}])(?:OK|(?<=(?:${verbs})\\s)(?:Accueil|Home|Retour|Back|Bas|Down|Menu))(?![\\p{L}\\p{N}])`, "giu");
+const button = new RegExp(`(?<![\\p{L}\\p{N}])(?:OK|(?<=(?:${verbs})\\s)(?:Accueil|Home|Retour|Back|Bas|Down|Menu)|(?<=OK (?:ou|or)\\s)(?:Droite|Right))(?![\\p{L}\\p{N}])`, "giu");
 
 // "Hold OK: options" is what the right button of a mouse does at once.
 const holding = /(?<![\p{L}\p{N}])(?:maintenir|hold) OK(?=\s?:)/giu;

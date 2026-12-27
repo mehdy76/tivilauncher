@@ -1,4 +1,5 @@
 import { Call, Events } from "@wailsio/runtime";
+import type { ConnectionsApi } from "./screens/connections";
 import type { EndResult, ProcessID, Sample } from "./screens/stats";
 import type { TwitchApi } from "./screens/twitch/api";
 import type { Album, Corner, Facts, Intent, LivePicture, ModuleId, Photo, PowerAction, Screen, Shelf, Snapshot, StreamAction, Video } from "./types";
@@ -37,6 +38,8 @@ export interface Backend {
   /** Adds the feed of an address, which may be that of a site. */
   addFeed(address: string): Promise<"" | "invalid" | "unreachable" | "none" | "known">;
   removeFeed(id: string): Promise<void>;
+  /** The Wi-Fi and the Bluetooth of the PC. */
+  connections: ConnectionsApi;
   show(screen: Screen): Promise<void>;
   /** What the PC is doing, null when the panel is not open. */
   stats(): Promise<Sample | null>;
@@ -165,6 +168,17 @@ const wails: Backend = {
   addFeed: (address) => Call.ByName("main.Launcher.AddFeed", address),
   removeFeed: (id) => Call.ByName("main.Launcher.RemoveFeed", id),
   playVideo: (id) => Call.ByName("main.Launcher.PlayVideo", id),
+  connections: {
+    switchWiFi: (on) => Call.ByName("main.Launcher.SwitchWiFi", on),
+    joinWiFi: (id, password) => Call.ByName("main.Launcher.JoinWiFi", id, password),
+    leaveWiFi: () => Call.ByName("main.Launcher.LeaveWiFi"),
+    forgetWiFi: (id) => Call.ByName("main.Launcher.ForgetWiFi", id),
+    switchBluetooth: (on) => Call.ByName("main.Launcher.SwitchBluetooth", on),
+    searchBluetooth: () => Call.ByName("main.Launcher.SearchBluetooth"),
+    pairBluetooth: (id) => Call.ByName("main.Launcher.PairBluetooth", id),
+    answerPairing: (typed, ok) => Call.ByName("main.Launcher.AnswerPairing", typed, ok),
+    forgetBluetooth: (id) => Call.ByName("main.Launcher.ForgetBluetooth", id),
+  },
   show: (screen) => Call.ByName("main.Launcher.Show", screen),
   stats: () => Call.ByName("main.Launcher.Stats"),
   endProgram: (processes) => Call.ByName("main.Launcher.EndProgram", processes),
