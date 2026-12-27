@@ -242,7 +242,7 @@ const fr = {
   voice: {
     listening: "Je vous écoute…",
     transcribing: "Un instant…",
-    examples: "« Ouvre YouTube », « monte le son », « mets le son à 30 », « cherche ZeratoR sur Twitch », ou une question.",
+    examples: "« Ouvre YouTube », « mets le son à 30 », « cherche ZeratoR sur Twitch », ou une question.",
     dictating: "Dictez votre texte.",
     remote: "Parlez en maintenant le bouton de la télécommande",
     pc: "Micro du PC",
@@ -282,7 +282,7 @@ const fr = {
     },
     cornered: (name: string) => `${name} est dans un coin`,
     notOpen: (name: string) => `${name} n’est pas ouvert`,
-    cannot: "Rien ne peut répondre à cette commande",
+    cannot: "Aucune vidéo ne répond à cette commande",
     which: (count: number): string => (count > 1 ? "Laquelle ?" : "Est-ce celle-ci ?"),
     more: "Lire la suite",
     keep: "Garder affiché",

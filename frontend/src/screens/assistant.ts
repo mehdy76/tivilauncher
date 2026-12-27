@@ -161,7 +161,7 @@ export function buildAssistant(snapshot: Snapshot, focused: number, t: Messages,
   const app = apps.find(({ view }) => view === "assistant");
   const { turns, busy, code, engine } = assistant;
   const claude = engine === "claude";
-  const model = assistant.model || (claude ? "claude-haiku-5-5" : "ministral-3:3b");
+  const model = assistant.model || (claude ? "claude-haiku-5-5" : "qwen3.5:4b");
   const back = Math.min(Math.max(0, focused), Math.max(0, turns.length - 1));
   const index = turns.length - 1 - back;
   const turn = turns[index];

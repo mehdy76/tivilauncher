@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -24,7 +25,9 @@ import (
 // The defaults of the local engine.
 const (
 	DefaultOllamaAddress = "http://127.0.0.1:11434"
-	DefaultOllamaModel   = "ministral-3:3b"
+	DefaultOllamaModel   = "qwen3.5:4b"
+	// formerModel was the default one: PCs that only have it keep it.
+	formerModel = "ministral-3:3b"
 )
 
 var hostName = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9_-]{0,62})(\.[A-Za-z0-9_-]{1,63})*\.?$`)
@@ -36,6 +39,8 @@ type Ollama struct {
 	http      *http.Client
 	limits    limits
 	installed func() bool
+	former    string         // to use when model is not there, or empty
+	extra     map[string]any // options to try, for TestLive
 }
 
 // NewOllama refuses an address or a model name that is not one. Empty ones
@@ -45,14 +50,15 @@ func NewOllama(address, model string) (*Ollama, error) {
 	if err != nil {
 		return nil, err
 	}
+	former := ""
 	if model == "" {
-		model = DefaultOllamaModel
+		model, former = DefaultOllamaModel, formerModel
 	}
 	if !modelName.MatchString(model) {
 		return nil, errors.New("invalid model name")
 	}
 	return &Ollama{
-		base: base, model: model, http: newHTTPClient(), installed: ollamaInstalled,
+		base: base, model: model, former: former, http: newHTTPClient(), installed: ollamaInstalled,
 		// A model is first read from the disk, which is slow without a GPU.
 		limits: limits{first: 2 * time.Minute, idle: 30 * time.Second, total: 4 * time.Minute},
 	}, nil
@@ -188,11 +194,17 @@ func (o *Ollama) Status(ctx context.Context) Code {
 		}
 		return strings.ToLower(name)
 	}
-	if slices.ContainsFunc(names, func(n string) bool { return full(n) == full(o.model) }) {
+	there := func(model string) bool {
+		return slices.ContainsFunc(names, func(n string) bool { return full(n) == full(model) })
+	}
+	if there(o.model) || o.former != "" && there(o.former) {
 		return Ready
 	}
 	return ModelMissing
 }
+
+// answering is the model that answers, once a question was asked.
+func (o *Ollama) answering() string { return o.model }
 
 // Ask implements Engine.
 func (o *Ollama) Ask(ctx context.Context, q Question, onText func(string)) (Answer, error) {
@@ -267,6 +279,7 @@ func (o *ollamaChat) next(ctx context.Context, w *writer) ([]call, error) {
 		"model": o.model, "messages": o.messages,
 		"stream": true, "think": false, "keep_alive": "10m", "options": options,
 	}
+	maps.Copy(options, o.extra)
 	if o.tools != nil {
 		parameters["tools"] = o.tools
 		options["num_ctx"] = 8192 // for what the searches find
@@ -297,6 +310,10 @@ func (o *ollamaChat) next(ctx context.Context, w *writer) ([]call, error) {
 		}
 		code := Failed
 		if response.StatusCode == http.StatusNotFound && strings.Contains(failure.Error, "not found") {
+			if o.former != "" {
+				o.model, o.former = o.former, ""
+				return o.next(ctx, w)
+			}
 			code = ModelMissing
 		}
 		return nil, &Error{code, fmt.Errorf("status %d from Ollama: %s", response.StatusCode, clip(failure.Error, maxFact))}

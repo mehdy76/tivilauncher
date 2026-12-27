@@ -193,6 +193,8 @@ var phrases = []phrase{
 
 var live = flag.String("live", "", `models for TestLive, separated by commas; those named "claude-…" use the key of ANTHROPIC_API_KEY, and cost money`)
 
+var small = flag.Bool("small", false, "TestLive on 4 cores without a graphics card, nearly as on a small PC")
+
 // TestLive compares real models on what is said to the assistant. It changes nothing
 // on this PC, and fails for no wrong answer: a model is never always right.
 //
@@ -215,6 +217,9 @@ func TestLive(t *testing.T) {
 			o, err := NewOllama("", model)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if *small {
+				o.extra = map[string]any{"num_gpu": 0, "num_thread": 4}
 			}
 			engine = o
 		}

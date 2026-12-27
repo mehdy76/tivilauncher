@@ -282,7 +282,7 @@ const en: Messages = {
     },
     cornered: (name: string) => `${name} is in a corner`,
     notOpen: (name: string) => `${name} is not open`,
-    cannot: "Nothing can obey this command",
+    cannot: "No video responds to this command",
     which: (count: number): string => (count > 1 ? "Which one?" : "Is it this one?"),
     more: "Read on",
     keep: "Keep showing",

@@ -248,7 +248,7 @@ func visit(sessions *object, index uint32, wanted int32, f func(session *object)
 	if err := info.get("get_PlaybackStatus", slotPlaybackInfoStatus, unsafe.Pointer(&status)); err != nil {
 		return err
 	}
-	if status != wanted && !(wanted == playingOrPaused && (status == statusPlaying || status == statusPaused)) {
+	if status != wanted && (wanted != playingOrPaused || status != statusPlaying && status != statusPaused) {
 		return nil
 	}
 	return f(session)

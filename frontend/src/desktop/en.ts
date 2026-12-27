@@ -138,6 +138,7 @@ const en: DesktopMessages = {
     model: "Model",
     modelNotes: {
       "qwen3.5:4b": "advised, understands best",
+      "qwen3.5:2b": "lighter, wrong more often",
       "ministral-3:3b": "faster, often wrong",
       "claude-haiku-5-5": "the fastest and cheapest",
       "claude-sonnet-5-6": "finer, about 20 times the price",

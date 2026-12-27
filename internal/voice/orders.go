@@ -22,7 +22,7 @@ var (
 	siteFiller = set("web internet officiel de du des d l la le les the of moi")
 
 	units = strings.Fields("zero un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize")
-	tens  = map[string]int{"vingt": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60}
+	tens  = map[string]int{"vingt": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60} //nolint:misspell // French
 
 	weekdays = [][]string{
 		set("dimanche sunday"), set("lundi monday"), set("mardi tuesday"), set("mercredi wednesday"),

@@ -137,6 +137,7 @@ const fr = {
     model: "Modèle",
     modelNotes: {
       "qwen3.5:4b": "conseillé, comprend le mieux",
+      "qwen3.5:2b": "plus léger, se trompe plus souvent",
       "ministral-3:3b": "plus rapide, se trompe souvent",
       "claude-haiku-5-5": "le plus rapide et le moins cher",
       "claude-sonnet-5-6": "plus fin, environ 20 fois plus cher",

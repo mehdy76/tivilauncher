@@ -349,7 +349,7 @@ func resample(in []float64, rate int) []int16 {
 
 // disturb puts a sentence in a room: silence around it, and what a living room adds.
 func disturb(variant string, sound, film []int16, seed uint64) []int16 {
-	random := rand.New(rand.NewPCG(seed, 7))
+	random := rand.New(rand.NewPCG(seed, 7)) //nolint:gosec // the same noise each time
 	loud := loudness(sound)
 	speech := make([]float64, Rate/2, Rate/2+len(sound)+2*Rate)
 	for _, v := range sound {

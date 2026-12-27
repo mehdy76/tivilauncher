@@ -47,7 +47,7 @@ func TestCorrectLeavesTheRest(t *testing.T) {
 		"Cherche Gotaga sur Twitch.", "Lance une chanson de Dalida", "Mets une vidéo sur les étoiles de mer",
 		"Mets la haie", "Je veux voir un parc", "Lance un film d'horreur", "Mets une chanson de Renaud",
 		"Mais le film est nul.", "Mais qui est-ce ?", "Mes amis arrivent", "Lance Normandie Actu",
-		"Mets un documentaire sur la Normandie", "Lance Dune", "Mets Dune : Deuxième partie", "Regarde dehors",
+		"Mets un reportage sur la Normandie", "Lance Dune", "Mets Dune : Deuxième partie", "Regarde dehors",
 		"Mets Avatar 2",
 	} {
 		if got := testNames.Correct(text); got != text {

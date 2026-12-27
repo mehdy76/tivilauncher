@@ -72,9 +72,7 @@ func (l *Launcher) voiceNames() voice.Names {
 	l.names.mu.Unlock()
 
 	// "The second one" is said of the last results, but their names are too.
-	for _, name := range l.media.Names() {
-		n.Titles = append(n.Titles, name)
-	}
+	n.Titles = l.media.Names()
 	var live, videos []string
 	for _, stream := range l.twitch.State().Items {
 		live = append(live, stream.Name)

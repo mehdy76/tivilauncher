@@ -137,3 +137,37 @@ func TestWarm(t *testing.T) {
 		t.Error("it shows")
 	}
 }
+
+// A PC that only has the former default model goes on with it.
+func TestFormerModel(t *testing.T) {
+	var asked []string
+	o := ollama(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/tags" {
+			send(w, `{"models":[{"name":"`+formerModel+`"}]}`)
+			return
+		}
+		var body struct{ Model string }
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		asked = append(asked, body.Model)
+		if body.Model != formerModel {
+			w.WriteHeader(http.StatusNotFound)
+			send(w, `{"error":"model not found"}`)
+			return
+		}
+		send(w, ollamaBody("stop", "Bonjour."))
+	})
+	same, err := NewOllama(o.base, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := same.Status(t.Context()); code != Ready {
+		t.Error(code)
+	}
+	answer, err := same.Ask(t.Context(), Question{Text: "?"}, nil)
+	if err != nil || answer.Text != "Bonjour." || len(asked) != 2 || same.answering() != formerModel {
+		t.Errorf("%+v, %v, asked %q", answer, err, asked)
+	}
+	if chosen, _ := NewOllama(o.base, DefaultOllamaModel); chosen.Status(t.Context()) != ModelMissing {
+		t.Error("a model that was chosen is not replaced")
+	}
+}

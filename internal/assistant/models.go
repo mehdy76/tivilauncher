@@ -13,7 +13,7 @@ type Advised struct {
 }
 
 // OllamaModels are those that were tried with TestLive, the best one first.
-var OllamaModels = []Advised{{"qwen3.5:4b", 3.3}, {DefaultOllamaModel, 3}}
+var OllamaModels = []Advised{{DefaultOllamaModel, 3.3}, {"qwen3.5:2b", 2.7}}
 
 // ClaudeModels go from the cheapest to the dearest.
 var ClaudeModels = []Advised{{ID: DefaultClaudeModel}, {ID: "claude-sonnet-5-6"}, {ID: "claude-opus-5-6"}}

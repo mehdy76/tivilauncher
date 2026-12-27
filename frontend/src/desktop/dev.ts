@@ -85,7 +85,7 @@ export const config: ConfigBackend = {
   models: async () => {
     await wait(300);
     return {
-      ollama: [{ id: "qwen3.5:4b", gb: 3.3 }, { id: "ministral-3:3b", gb: 3 }],
+      ollama: [{ id: "qwen3.5:4b", gb: 3.3 }, { id: "qwen3.5:2b", gb: 2.7 }],
       claude: [{ id: "claude-haiku-5-5" }, { id: "claude-sonnet-5-6" }, { id: "claude-opus-5-6" }],
       downloaded: query.has("noollama") ? null : downloaded,
       code: query.has("noollama") ? "not_installed" : "",
