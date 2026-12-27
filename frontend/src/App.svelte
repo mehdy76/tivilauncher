@@ -49,6 +49,7 @@
   import { buildYouTubeChannel, type OpenChannel } from "./screens/youtube";
   import YouTubeChannel from "./screens/YouTubeChannel.svelte";
   import Tabs from "./Tabs.svelte";
+  import TabSlide from "./TabSlide.svelte";
   import { applyTheme, themeNames } from "./themes";
   import type { AppSnapshot, Intent, Place as Town, Shelf, Snapshot } from "./types";
   import VoicePanel from "./VoicePanel.svelte";
@@ -144,7 +145,7 @@
   let answered = $state(freshPage());
   // svelte-ignore state_referenced_locally
   const context = { backend, snapshot: () => snapshot, t: () => t, now: () => now };
-  const home = new HomePage(context);
+  const home = new HomePage({ ...context, firstApplication: () => (homeFocused = 0) });
   const switcher = new SwitcherPage(context);
   const card = new CardPage({ ...context, ask, searchTwitch, showWeather, discover });
   const stats = new StatsPage(context);
@@ -381,7 +382,7 @@
 
   /** The first tab of the home screen. */
   async function discover(): Promise<void> {
-    home.discover();
+    home.discover(homeShows);
     await backend.goHome();
   }
 
@@ -558,6 +559,8 @@
       // It was for the tabs or for Discover.
     } else if (direction === "up" && layout.move(focused, apps.length, direction) === focused) {
       home.toTabs(event);
+    } else if (direction === "left" && layout.move(focused, apps.length, direction) === focused) {
+      home.toDiscover(event);
     } else if (direction === "down" && !event.repeat && focusedSource) {
       descend(focusedSource);
     } else if (direction) {
@@ -983,7 +986,10 @@
 
 <div class="pages" hidden={!atHome}>
   <div class={["home", { left: beneath !== "" && beneath === snapshot.screen }]}>
-    {#if discovering}<Discover view={home.view} home={discoverHome} />{:else}<layout.component view={{ ...view, away: home.onTabs }} />{/if}
+    <TabSlide tab={home.tab} slides={home.slides && homeShows}>
+      {#snippet left()}<Discover view={home.view} home={discoverHome} />{/snippet}
+      {#snippet right()}<layout.component view={{ ...view, away: home.onTabs }} />{/snippet}
+    </TabSlide>
     {#if !moving && !(opening && homeShows)}
       <Tabs view={home.tabs} reachable={!discovering || home.view.row === 0} />
     {/if}

@@ -7,7 +7,7 @@ now, all services together. **Apps** is the layout chosen in the settings.
 | --- | --- | --- | --- |
 | Up | The row above, then the tabs | The tabs | |
 | Down | The row below | The screen of the service | Enters the tab |
-| Left, Right | In the row | As before | Switches at once |
+| Left, Right | In the row; Right past its end: Apps | As before; Left of the first application: Discover | Switches tab |
 | OK | Plays, or opens the article | Opens the application | Enters the tab |
 | Hold OK | The screen of the service | The options of the application | |
 | Back | The top of the page | | Enters the tab |
@@ -16,6 +16,9 @@ now, all services together. **Apps** is the layout chosen in the settings.
 Down on YouTube, Jellyfin, Twitch or the browser scrolls down to its screen. Up from the
 top of that screen, its tabs included, scrolls back to its application, wherever it was
 opened from. Holding Up stops at the top first.
+
+A change of tab slides the two pages. Holding Left or Right stops at the edge first. Apps
+is entered on its first application, and Discover where its focus was left.
 
 Over a video, Back returns to it. A tab and its focus stay as they were while an
 application, a screen or a menu shows.
@@ -52,7 +55,8 @@ which section each one shows. One that is not listed there shows in the last sec
 | # | Do | Expect |
 | --- | --- | --- |
 | 1 | Start the launcher | Discover, with the large picture and the first row |
-| 2 | Up, Right, Down | The tabs, then Apps at once, then the focus on an application |
+| 2 | Up, Right, Down | The tabs, then Apps slides in, then the focus on an application |
+| 2b | Left on the first application, then Right until the end of a row, and once more | Discover slides in, then Apps again |
 | 3 | Down several times, OK on a video, then Home | It plays; back on the same video |
 | 4 | Home again, after a second | The top of Discover |
 | 5 | Home over a video | The video shows behind the large title, not behind the rows |
