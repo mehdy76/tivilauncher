@@ -467,10 +467,8 @@
     animation: slide 1.4s ease-in-out infinite;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .progress {
-      display: none;
-    }
+  :global([data-motion="reduced"]) .progress {
+    display: none;
   }
 
   @keyframes slide {

@@ -37,13 +37,13 @@ html.pointing :is([data-i], [data-key], [data-button]) {
   cursor: pointer;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-  }
+/* Windows or the setting asks for it: see motion.svelte.ts. */
+[data-motion="reduced"],
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  animation: none !important;
+  transition: none !important;
 }
 
 /* How bad UV and air are: a dot next to a number or a word, never alone. */

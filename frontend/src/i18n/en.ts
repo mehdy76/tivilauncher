@@ -167,6 +167,8 @@ const en: Messages = {
     language: "Language",
     theme: "Theme",
     layout: "Home screen layout",
+    motion: "Animations",
+    motionNames: { system: "Like Windows", systemOff: "Like Windows, which turns them off", full: "Always", reduced: "Reduced" },
     keyboard: "On-screen keyboard",
     chat: "Chat when a stream opens",
     streams: "Language of the streams to discover",

@@ -23,6 +23,7 @@ const en: SettingsWords = {
   help: {
     theme: "The colours and the shapes of the whole interface.",
     layout: "How the home screen shows your applications.",
+    motion: "The transitions between screens and the movements of the interface.",
     language: "The language of the menus and of the assistant.",
     saver: "What the TV shows when nobody presses anything, to spare an OLED screen. After 30 minutes, all is black.",
     saverDelay: "How long without a press before the screensaver starts.",
@@ -50,6 +51,9 @@ const en: SettingsWords = {
   values: {
     columns: "A tall column for each application. The chosen one opens and shows its content.",
     shelf: "The applications on a line at the bottom, and the content of the chosen one above.",
+    system: "Follows “Animation effects”, in the settings of Windows.",
+    full: "Animated, even when Windows turns animations off.",
+    reduced: "Screens change at once, without a transition.",
     ollama: "Free and private: nothing leaves the PC.",
     claude: "Answers better, but it needs a key, entered on the PC, and every question is charged.",
     azerty: "Like a French keyboard", qwerty: "Like an English keyboard", abc: "In the order of the alphabet",

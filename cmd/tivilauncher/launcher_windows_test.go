@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"tivilauncher/internal/config"
@@ -73,6 +75,24 @@ func TestSaverSettings(t *testing.T) {
 	}
 	if l.SetOption("saverDelay", "soon") == nil {
 		t.Error("accepted a delay that is not a number")
+	}
+}
+
+func TestMotionSetting(t *testing.T) {
+	at := testPaths(t)
+	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
+	l.emit = func(Snapshot) {}
+	for _, step := range [][2]string{{"reduced", "reduced"}, {"full", "full"}, {"system", ""}} {
+		if err := l.SetOption("motion", step[0]); err != nil {
+			t.Error(err)
+		}
+		saved, err := config.LoadLauncher(at.config)
+		if err != nil || saved.UI.Motion != step[1] || l.Snapshot().UI != saved.UI {
+			t.Errorf("%s: saved %+v, %v", step[0], saved.UI, err)
+		}
+	}
+	if data, err := os.ReadFile(at.config); err != nil || strings.Contains(string(data), "motion") {
+		t.Errorf("written %s, %v", data, err)
 	}
 }
 

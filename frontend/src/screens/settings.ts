@@ -1,4 +1,5 @@
 import type { Messages } from "../i18n";
+import { windowsReduces } from "../motion.svelte";
 import type { ListView, Row, Screen, Snapshot } from "../types";
 import { confirmation, join, settingsOf, type Choices, type MenuId, type Setting } from "./build";
 
@@ -164,6 +165,8 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, state: Setti
 function wordOf(setting: Values, value: string, choices: Choices, { settings: text }: Messages): string {
   if (setting.id === "language") return choices.language[value] ?? value;
   if (setting.id === "streams") return text.streamLanguages[value] ?? value;
+  // "Like Windows" says what that means, when it takes the animations away.
+  if (setting.id === "motion") return text.motionNames[value === "system" && windowsReduces() ? "systemOff" : value] ?? value;
   if (setting.id === "saver") return text.saverNames[value] ?? value;
   if (setting.id === "saverDelay") return text.minutes(Number(value));
   if (isSwitch(setting)) return value === "true" ? text.yes : text.no;

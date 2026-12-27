@@ -210,6 +210,7 @@ const state: Snapshot = {
     keyboard: query.get("keyboard") ?? "azerty",
     saver: query.get("saver") ?? "",
     saverDelay: Number(query.get("delay") ?? 0),
+    motion: query.get("motion") ?? "",
   },
   apps: all.slice(0, Number(query.get("apps") ?? 7)).map((app) => {
     const [status, reason] = (query.get(app.id) ?? "idle:").split(":");

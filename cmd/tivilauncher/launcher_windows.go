@@ -537,12 +537,18 @@ func (l *Launcher) SetOption(name, value string) error {
 		return fmt.Errorf("saverDelay: %q is not a number of minutes", value)
 	}
 	set := map[string]func(*config.Launcher){
-		"language":    func(c *config.Launcher) { c.UI.Language = value },
-		"theme":       func(c *config.Launcher) { c.UI.Theme = value },
-		"layout":      func(c *config.Launcher) { c.UI.Layout = value },
-		"keyboard":    func(c *config.Launcher) { c.UI.Keyboard = value },
-		"saver":       func(c *config.Launcher) { c.UI.Saver = value },
-		"saverDelay":  func(c *config.Launcher) { c.UI.SaverDelay = minutes },
+		"language":   func(c *config.Launcher) { c.UI.Language = value },
+		"theme":      func(c *config.Launcher) { c.UI.Theme = value },
+		"layout":     func(c *config.Launcher) { c.UI.Layout = value },
+		"keyboard":   func(c *config.Launcher) { c.UI.Keyboard = value },
+		"saver":      func(c *config.Launcher) { c.UI.Saver = value },
+		"saverDelay": func(c *config.Launcher) { c.UI.SaverDelay = minutes },
+		"motion": func(c *config.Launcher) {
+			// The default is left out of the file, which older versions can then read.
+			if c.UI.Motion = value; value == "system" {
+				c.UI.Motion = ""
+			}
+		},
 		"chat":        func(c *config.Launcher) { c.Twitch.Chat = value == "true" },
 		"streams":     func(c *config.Launcher) { c.Twitch.Language = value },
 		"voice":       func(c *config.Launcher) { c.Assistant.Voice = value },

@@ -219,6 +219,9 @@ type UI struct {
 	// of the file, which older versions can then still read.
 	Saver      string `json:"saver,omitempty"`
 	SaverDelay int    `json:"saverDelay,omitempty"`
+	// Motion says whether the pages move, whatever Windows asks. Empty follows
+	// Windows, and is left out of the file for the same reason.
+	Motion string `json:"motion,omitempty"`
 }
 
 // The longest wait before the screen is protected.
@@ -335,6 +338,9 @@ func (l Launcher) validate() error {
 	}
 	if l.UI.Saver != "" && !identifier.MatchString(l.UI.Saver) {
 		errs = append(errs, fmt.Errorf("ui.saver: %q is not a valid name", l.UI.Saver))
+	}
+	if l.UI.Motion != "" && !identifier.MatchString(l.UI.Motion) {
+		errs = append(errs, fmt.Errorf("ui.motion: %q is not a valid name", l.UI.Motion))
 	}
 	if l.UI.SaverDelay < 0 || l.UI.SaverDelay > maxSaverDelay {
 		errs = append(errs, fmt.Errorf("ui.saverDelay: %d is outside 0-%d minutes", l.UI.SaverDelay, maxSaverDelay))

@@ -1,16 +1,16 @@
 <script lang="ts">
+  import { motionReduced } from "../motion.svelte";
   import { points, type Chart } from "./stats";
 
   /** With bare, only the line: for one of the processors. */
   let { chart, tick, span, now, bare = false }: { chart: Chart; tick: number; span: string; now: string; bare?: boolean } = $props();
 
   let plot = $state<SVGSVGElement>();
-  const still = matchMedia("(prefers-reduced-motion: reduce)");
 
   // The newest point slides in from the right. Only a transform moves, for a short
   // moment: the panel must not be what keeps the PC busy.
   $effect(() => {
-    if (tick < 2 || still.matches) return;
+    if (tick < 2 || motionReduced()) return;
     plot?.animate([{ transform: `translateX(${100 / (points - 1)}%)` }, { transform: "none" }], { duration: 250, easing: "linear" });
   });
 </script>

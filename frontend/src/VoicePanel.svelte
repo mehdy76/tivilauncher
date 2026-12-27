@@ -172,10 +172,8 @@
   }
 
   /* Full from the start, it would say nothing. */
-  @media (prefers-reduced-motion: reduce) {
-    .bar {
-      display: none;
-    }
+  :global([data-motion="reduced"]) .bar {
+    display: none;
   }
 
   .hints {

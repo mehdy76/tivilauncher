@@ -5,6 +5,7 @@
   import Discover from "./Discover.svelte";
   import { HomePage } from "./home.svelte";
   import { languages, messagesFor } from "./i18n";
+  import { applyMotion } from "./motion.svelte";
   import PowerMenu from "./PowerMenu.svelte";
   import TileMenu from "./TileMenu.svelte";
   import { layoutFor, layoutNames, type Direction } from "./layouts";
@@ -258,6 +259,7 @@
 
   // Before the first paint, which would otherwise have no colours.
   $effect.pre(() => applyTheme(snapshot.ui.theme));
+  $effect.pre(() => applyMotion(snapshot.ui.motion));
   $effect(() => {
     document.documentElement.lang = t.locale;
   });

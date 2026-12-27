@@ -240,6 +240,13 @@ describe("the settings page", () => {
     expect(at()).toBe("look layout");
   });
 
+  test("animations follow Windows until something else is chosen", () => {
+    press("ok down down");
+    expect(page.view.rows[2]).toMatchObject({ id: "motion", value: fr.settings.motionNames["system"] });
+    press("ok down ok");
+    expect(calls).toEqual(["setOption motion full"]);
+  });
+
   test("signing out asks, with Cancel first", () => {
     press("down down ok down ok");
     expect(page.view.asks).toMatchObject({ focused: 0, answers: [fr.cancel, fr.settings.signOut] });

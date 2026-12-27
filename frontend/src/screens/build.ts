@@ -1,5 +1,6 @@
 import type { Messages } from "../i18n";
 import type { Entry } from "./entry.svelte";
+import { motionNames, motionOf } from "../motion.svelte";
 import { delayOf, saverDelays, saverNames, saverOf } from "../saver/options";
 import { pick } from "../registry";
 import { assistantLanguages } from "./assistant";
@@ -272,7 +273,7 @@ export type Setting = {
   /** Heading above it, in a menu that has several. */
   group?: GroupId;
 } & (
-  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "search"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "motion" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "search"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "saverTry"; trial: true }
@@ -295,6 +296,7 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
   return [
     { menu: "look", id: "theme", values: choices.theme, value: ui.theme },
     { menu: "look", id: "layout", values: choices.layout, value: ui.layout },
+    { menu: "look", id: "motion", values: motionNames, value: motionOf(ui.motion) },
     { menu: "look", id: "language", values: Object.keys(choices.language), value: ui.language },
     { menu: "look", group: "saver", id: "saver", values: saverNames, value: saverOf(ui) },
     { menu: "look", group: "saver", id: "saverDelay", values: saverDelays.map(String), value: String(delayOf(ui)) },

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { motionReduced } from "../motion.svelte";
   import type { SaverData } from "./idle";
   import { drawnNames, type Drawn } from "./options";
   import SaverBox from "./SaverBox.svelte";
@@ -7,7 +8,7 @@
   // focused one is live.
   let { value, live = false, data }: { value: string; live?: boolean; data?: SaverData } = $props();
 
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = $derived(motionReduced());
 
   const sample: SaverData = {
     apps: [

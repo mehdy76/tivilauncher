@@ -2,6 +2,7 @@
   import { flip } from "svelte/animate";
   import ActionHint from "../../ActionHint.svelte";
   import AppIcon from "../../AppIcon.svelte";
+  import { motionReduced } from "../../motion.svelte";
   import Preview from "../../Preview.svelte";
   import StatusBar from "../../StatusBar.svelte";
   import StateIcon from "../../StateIcon.svelte";
@@ -11,7 +12,7 @@
   let { view }: { view: HomeView } = $props();
 
   // The style sheet cannot stop this one.
-  const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200;
+  const duration = $derived(motionReduced() ? 0 : 200);
 
   // The names decide the widths, so the page is asked for them. In 1080p pixels.
   let width = $state(0);

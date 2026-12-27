@@ -416,10 +416,8 @@
   }
 
   /* A bar that does not move would look stuck; the text is enough. */
-  @media (prefers-reduced-motion: reduce) {
-    .progress {
-      display: none;
-    }
+  :global([data-motion="reduced"]) .progress {
+    display: none;
   }
 
   @keyframes slide {

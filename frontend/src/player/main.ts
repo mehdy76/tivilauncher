@@ -2,6 +2,7 @@ import "@fontsource-variable/schibsted-grotesk";
 import { mount } from "svelte";
 import "../app.css";
 import { messagesFor } from "../i18n";
+import { applyMotion } from "../motion.svelte";
 import { applyTheme } from "../themes";
 import { runHost } from "./host";
 import { link } from "./link";
@@ -19,6 +20,7 @@ const value = query.get(kind) ?? "";
 const chat = query.get("chat") === "true";
 
 applyTheme(query.get("theme") ?? "");
+applyMotion();
 document.documentElement.dataset.over = "";
 document.documentElement.lang = t.locale;
 

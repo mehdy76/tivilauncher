@@ -25,6 +25,7 @@ const fr = {
   help: {
     theme: "Les couleurs et les formes de toute l’interface.",
     layout: "La façon dont l’accueil montre vos applications.",
+    motion: "Les transitions entre les écrans et les mouvements de l’interface.",
     language: "La langue des menus et de l’assistant.",
     saver: "Ce que la TV montre quand personne ne touche à rien, pour ne pas marquer un écran OLED. Après 30 minutes, tout est noir.",
     saverDelay: "Le temps sans appuyer sur rien avant que l’écran de veille démarre.",
@@ -53,6 +54,9 @@ const fr = {
   values: {
     columns: "Une grande colonne par application. Celle qui est choisie s’ouvre et montre son contenu.",
     shelf: "Les applications sur une ligne, en bas, et le contenu de celle qui est choisie au-dessus.",
+    system: "Suit « Effets d’animation », dans les réglages de Windows.",
+    full: "Animées, même quand Windows désactive les animations.",
+    reduced: "Les écrans changent d’un coup, sans transition.",
     ollama: "Gratuit et privé : rien ne quitte le PC.",
     claude: "Répond mieux, mais il faut une clé à saisir sur le PC, et chaque question est payante.",
     azerty: "Comme sur un clavier français", qwerty: "Comme sur un clavier anglais", abc: "Dans l’ordre de l’alphabet",
