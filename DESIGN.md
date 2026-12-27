@@ -87,6 +87,8 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   drawn as one; themes and layouts are pictures. The right of a line tells what OK
   does: an arrow opens, a switch turns, a button names its action. What cannot be
   taken back is asked, with "Annuler" focused.
+- **Photos.** Albums, then a grid of six, then one photo on black. The date and the
+  place show for a moment after a key, then leave.
 - **Built-in screens.** All in `Screen`, with the same header and the same panel
   for a code, an error or a wait.
 - **Typing.** A keyboard on the TV only for an address: 10 columns, no layers, and
@@ -103,7 +105,8 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   back elsewhere. Every saver is almost all black, has nothing that stays in place,
   and turns fully black 30 minutes later. It never covers what plays, a dictation, an
   answer, an update or a code to sign in; with a small picture in a corner, the page
-  only dims.
+  only dims. The photos are the exception to "almost all black": offered only once a
+  folder exists, darkened, and their help line says what they cost.
 - **Brand.** Three doors, the middle one lit, form a T. `brand` holds the logo, the
   icons that the programs get and the patterns. The home screen shows it only while
   it loads, never longer.

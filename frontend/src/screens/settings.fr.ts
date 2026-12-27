@@ -66,6 +66,7 @@ const fr = {
     dvd: "Un badge qui rebondit et change de couleur, comme autrefois. Guettez le coin parfait.",
     apps: "Les icônes de vos applications flottent et se cognent doucement.",
     stars: "Un vol lent parmi les étoiles.",
+    photos: "Vos photos, assombries. Elles allument bien plus de pixels que les autres veilles.",
     black: "Tous les pixels sont éteints.",
     dim: "La page reste, très assombrie : elle protège moins.",
     off: "Rien ne change : déconseillé sur un écran OLED.",

@@ -6,7 +6,7 @@ import { trial } from "../saver/trial.svelte";
 import type { Snapshot } from "../types";
 import type { Choices, MenuId, Setting } from "./build";
 import type { Press } from "./entry.svelte";
-import { buildSettings, isSwitch, linesOf, menus, pictureColumns } from "./settings";
+import { buildSettings, isSwitch, linesOf, menus, columnsOf } from "./settings";
 
 interface Context {
   backend: Backend;
@@ -119,7 +119,7 @@ export class SettingsPage {
   }
 
   private get columns(): number {
-    return (this.current && pictureColumns[this.current.id]) ?? 1;
+    return (this.current && columnsOf(this.current.id, this.values?.length ?? 0)) ?? 1;
   }
 
   /** In the list that shows, and never out of it. */

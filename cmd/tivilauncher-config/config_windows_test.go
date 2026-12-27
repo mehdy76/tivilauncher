@@ -179,3 +179,22 @@ func TestPinnedSiteIsKept(t *testing.T) {
 		t.Errorf("%+v, %v", got.Apps, err)
 	}
 }
+
+func TestSavePhotoFolders(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "launcher.json")
+	last := fromLauncher(config.DefaultLauncher())
+	s := fromLauncher(config.DefaultLauncher())
+	// As pasted from the Explorer, twice.
+	s.Photos = []string{`"D:\Photos\"`, ` \\nas\partage\Vacances `, `D:\Photos`, ""}
+	if refused := save(path, last, s); refused != "" {
+		t.Fatalf("refused %q", refused)
+	}
+	got, err := config.LoadLauncher(path)
+	if want := []string{`D:\Photos`, `\\nas\partage\Vacances`}; err != nil || !slices.Equal(got.Photos.Folders, want) {
+		t.Errorf("%q, %v", got.Photos.Folders, err)
+	}
+	s.Photos = []string{"Photos"}
+	if refused := save(path, last, s); refused != fieldPhotos {
+		t.Errorf("refused %q", refused)
+	}
+}

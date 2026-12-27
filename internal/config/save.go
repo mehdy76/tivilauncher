@@ -37,6 +37,9 @@ func EditLauncher(path string, change func(*Launcher) error) error {
 	if !reflect.DeepEqual(l.Browser, Browser{}) {
 		document["browser"] = l.Browser
 	}
+	if len(l.Photos.Folders) > 0 {
+		document["photos"] = l.Photos
+	}
 	data, err := json.MarshalIndent(document, "", "  ")
 	if err != nil {
 		return err

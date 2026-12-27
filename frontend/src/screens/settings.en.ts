@@ -63,6 +63,7 @@ const en: SettingsWords = {
     dvd: "A badge that bounces and changes colour, old style. Watch for the perfect corner.",
     apps: "The icons of your applications float and bump gently.",
     stars: "A slow flight through the stars.",
+    photos: "Your photos, darkened. They light far more pixels than the other screensavers.",
     black: "Every pixel is off.",
     dim: "The page stays, very dark: it protects less.",
     off: "Nothing changes: not advised on an OLED screen.",

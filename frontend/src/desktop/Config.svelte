@@ -120,6 +120,15 @@
     changed();
   }
 
+  let folderPath = $state("");
+
+  function addFolder(path: string): void {
+    if (!path.trim() || settings.photos.includes(path.trim())) return;
+    settings.photos.push(path.trim());
+    folderPath = "";
+    changed();
+  }
+
   async function checkServer(): Promise<void> {
     server = "checking";
     const asked = settings.server;
@@ -309,6 +318,30 @@
       </ul>
       {@render alert("apps")}
       <div><button onclick={addApp}>{t.addApp}</button></div>
+    </section>
+
+    <section>
+      <div>
+        <h2>Photos</h2>
+        <p class="soft">{t.photosHelp}</p>
+      </div>
+      {#if settings.photos.length > 0}
+        <ul>
+          {#each settings.photos as folder, i (i)}
+            <li class="row">
+              <span class="grow folder">{folder}</span>
+              <button onclick={() => (settings.photos.splice(i, 1), changed())}>{t.remove}</button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <div><button onclick={async () => addFolder(await backend.pickFolder(t.addFolder))}>{t.addFolder}</button></div>
+      <!-- A share that the dialog does not show. Saved once added. -->
+      <form class="row" oninput={(event) => event.stopPropagation()} onsubmit={(event) => (event.preventDefault(), addFolder(folderPath))}>
+        <input class="grow" aria-label={t.folderPath} placeholder={t.folderPath} bind:value={folderPath} spellcheck="false" />
+        <button disabled={!folderPath.trim()}>{t.addPath}</button>
+      </form>
+      {@render alert("photos")}
     </section>
 
     <section>
@@ -612,6 +645,10 @@
     white-space: nowrap;
     direction: rtl;
     text-align: left;
+  }
+
+  .folder {
+    overflow-wrap: anywhere;
   }
 
   li .args {

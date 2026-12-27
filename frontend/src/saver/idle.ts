@@ -25,7 +25,7 @@ export function blocked(snapshot: Snapshot): boolean {
 
 /** idle is how long nothing was pressed; tried is "try it now" of the settings. */
 export function phaseAt(snapshot: Snapshot, idle: number, tried = false): Phase {
-  const saver = saverOf(snapshot.ui);
+  const saver = saverOf(snapshot.ui, snapshot.photos);
   if (saver === "off" || blocked(snapshot)) return "";
   const delay = delayOf(snapshot.ui) * 60 * 1000;
   if (!tried) {
@@ -43,6 +43,8 @@ export interface SaverData {
   date: string;
   /** Empty without a forecast. */
   temperature: string;
+  /** Ids of some photos, taken at random. */
+  photos: string[];
 }
 
 export function saverData(snapshot: Snapshot, now: Date, t: Messages): SaverData {
@@ -51,5 +53,6 @@ export function saverData(snapshot: Snapshot, now: Date, t: Messages): SaverData
     time: now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }),
     date: capital(now.toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "long" })),
     temperature: skyOf(snapshot)?.temperature ?? "",
+    photos: snapshot.photos?.sample ?? [],
   };
 }

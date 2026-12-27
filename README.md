@@ -27,6 +27,9 @@ Checklists: [batch 0](docs/batch-0.md), [batch 1](docs/batch-1.md),
 [batch 2](docs/batch-2.md), [batch 3](docs/batch-3.md),
 [batch 4](docs/batch-4.md), [batch 5](docs/batch-5.md), [batch 6](docs/batch-6.md).
 
+The home screen also shows the photos of folders chosen on the PC, read only, see
+[photos](docs/photos.md).
+
 ## Build and test
 
 ```powershell

@@ -71,6 +71,8 @@ export interface Settings {
   chat: boolean;
   apps: AppEntry[];
   startup: { exe: string; args: string }[];
+  /** The folders of the photos of the TV. */
+  photos: string[];
   /** The page does not edit the address. */
   assistant: { engine: string; address: string; model: string; claudeModel: string };
 }
@@ -115,6 +117,8 @@ export interface ConfigBackend {
   checkServer(address: string): Promise<boolean>;
   /** The path of a program, or "". */
   pickProgram(title: string): Promise<string>;
+  /** The path of a folder, or "". */
+  pickFolder(title: string): Promise<string>;
   reset(): Promise<ConfigState>;
   setBoots(on: boolean): Promise<"" | keyof DesktopMessages["config"]["bootsErrors"]>;
   uninstall(): Promise<"done" | keyof DesktopMessages["config"]["uninstallErrors"]>;
@@ -144,6 +148,7 @@ const config: ConfigBackend = {
   progress: () => Call.ByName("main.Config.Progress"),
   checkServer: (address) => Call.ByName("main.Config.CheckServer", address),
   pickProgram: (title) => Call.ByName("main.Config.PickProgram", title),
+  pickFolder: (title) => Call.ByName("main.Config.PickFolder", title),
   reset: () => Call.ByName("main.Config.Reset"),
   setBoots: (on) => Call.ByName("main.Config.SetBoots", on),
   uninstall: () => Call.ByName("main.Config.Uninstall"),

@@ -6,7 +6,7 @@ In `launcher.json`, `ui.saver` and `ui.saverDelay` are written only once chosen;
 older version refuses a file that has them.
 
 `logo` (default), `clock`, `dvd`, `apps`, `stars`, `black`, `dim` (the page, darkened)
-and `off`. After 30 minutes of any of them, all is black. With the animation effects of
+and `off`. `photos` shows too once a folder is chosen, see [photos](photos.md). After 30 minutes of any of them, all is black. With the animation effects of
 Windows turned off, `logo` does not move: it fades and comes back elsewhere. The others
 show only once chosen, so they still move.
 

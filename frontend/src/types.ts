@@ -17,6 +17,7 @@ export interface Snapshot {
   revision: number;
   stage: Stage;
   news: NewsSnapshot;
+  photos: PhotosSnapshot;
   browser: BrowserSnapshot;
   screen: "" | Screen;
   twitch: TwitchSnapshot;
@@ -104,7 +105,7 @@ export interface LivePicture {
   height: number;
 }
 
-export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "weather" | "city" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats";
+export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "weather" | "city" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats" | "photos";
 
 /** Services shown as rows of videos, that another application plays. */
 export type Shelf = "jellyfin" | "youtube";
@@ -454,6 +455,34 @@ export interface Tile {
   image: string;
   /** 0 to 1; 0 shows nothing. */
   progress: number;
+}
+
+/** Mirrors photos.State. */
+export interface PhotosSnapshot {
+  status: "unconfigured" | "scanning" | "ready" | "empty" | "unreachable";
+  /** Grows when the lists have changed. */
+  revision: number;
+  count: number;
+  /** HEIC photos, which cannot be shown. */
+  skipped: number;
+  busy: boolean;
+  /** Ids of photos taken at random, for the screensaver. */
+  sample: string[] | null;
+}
+
+/** Mirrors photos.Album. */
+export interface Album {
+  id: string;
+  name: string;
+  count: number;
+  cover: string;
+}
+
+/** Mirrors photos.Photo. */
+export interface Photo {
+  id: string;
+  /** "2026-12-27T21:30:00", in the time of the place. */
+  taken: string;
 }
 
 /** What every built-in screen has in common. */

@@ -21,6 +21,8 @@
   import { NewsPage } from "./screens/newsPage.svelte";
   import News from "./screens/News.svelte";
   import { newsTextsFor } from "./screens/news.texts";
+  import Photos from "./screens/Photos.svelte";
+  import { PhotosPage } from "./screens/photosPage.svelte";
   import { CardPage, SwitcherPage } from "./multitask.svelte";
   import { openAs } from "./multitask";
   import Switcher from "./Switcher.svelte";
@@ -142,6 +144,7 @@
   const card = new CardPage({ ...context, ask, searchTwitch, showWeather, discover });
   const stats = new StatsPage(context);
   const newsPage = new NewsPage(context);
+  const photosPage = new PhotosPage(context);
   const feedsPage = new FeedsPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
   const browserPage = new BrowserPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
   let menuFocused = $state(0);
@@ -180,6 +183,7 @@
   const question = $derived(buildQuestion(entry, snapshot, t));
   const places = $derived(buildPlaces(towns, town, t));
   const newsView = $derived(newsPage.view(now, t));
+  const photosView = $derived(photosPage.view(t));
   /** Shown above the title of a screen that the settings opened. */
   const path = $derived(fromSettings || ["apps", "server"].includes(snapshot.screen) ? pathTo(snapshot.screen, snapshot, choices, t) : "");
   const feedsView = $derived(feedsPage.view(t));
@@ -205,7 +209,7 @@
 
   const layer = $derived(snapshot.stage.layer);
   const phase = $derived(phaseAt(snapshot, idle, trial.on));
-  const saver = $derived(drawnNames.find((name) => name === (phase === "black" ? "black" : saverOf(snapshot.ui))));
+  const saver = $derived(drawnNames.find((name) => name === (phase === "black" ? "black" : saverOf(snapshot.ui, snapshot.photos))));
   /** The home screen or one of its screens shows. */
   const atHome = $derived(layer === "" || layer === "home");
   const panels = $derived(layer === "" || layer === "menu");
@@ -218,6 +222,19 @@
   const statsOpen = $derived(panels && snapshot.screen === "stats");
   $effect(() => {
     if (statsOpen) return stats.watch();
+  });
+  const photosOpen = $derived(snapshot.screen === "photos");
+  const photosRevision = $derived(snapshot.photos.revision);
+  $effect(() => {
+    if (photosOpen && photosRevision >= 0) void photosPage.load();
+  });
+  // The slideshow only goes on where it shows. A derived value, not to start the
+  // wait of a photo again with each snapshot.
+  const photosShow = $derived(photosOpen && atHome && !snapshot.menu.open);
+  $effect(() => {
+    if (!photosPage.playing) return;
+    if (photosShow) return photosPage.run();
+    photosPage.pause();
   });
   // An application in a corner is a window above this page.
   const side = $derived(
@@ -290,7 +307,7 @@
     const timer = setInterval(() => {
       now = new Date();
       // The wait starts once nothing else holds the screen.
-      if (blocked(snapshot)) lastInput = Date.now();
+      if (blocked(snapshot) || photosPage.playing) lastInput = Date.now();
       idle = Date.now() - lastInput;
     }, 1000);
     void backend.alive();
@@ -306,6 +323,7 @@
       entry = entryFor(next);
       if (next.screen === "feeds") feedsPage.opened(snapshot.screen);
       browserPage.reset();
+      photosPage.reset();
       forgetting = undefined;
       phoneCard = "";
       appSetting = 0;
@@ -506,6 +524,8 @@
       newsPage.press(event, direction);
     } else if (snapshot.screen === "feeds") {
       feedsPage.press(event, direction);
+    } else if (snapshot.screen === "photos") {
+      photosPage.press(event, direction);
     } else if (snapshot.screen === "browser") {
       browserPage.press(event, direction, (tap, long) => hold.start(tap, long));
     } else if (snapshot.screen === "assistant") {
@@ -891,6 +911,7 @@
     else if (snapshot.screen === "city") town = index;
     else if (snapshot.screen === "news") newsPage.point(index, line);
     else if (snapshot.screen === "feeds") feedsPage.point(index, line);
+    else if (snapshot.screen === "photos") photosPage.point(index);
     else if (snapshot.screen === "browser") browserPage.point(index, line);
     else if (snapshot.screen === "assistant") answered.picked = index;
     else if (!opening && !moving) {
@@ -964,6 +985,7 @@
   <Settings view={{ ...places, path }} open={snapshot.screen === "city" && !entry} clock={view.clock} />
   <Keyboard view={{ ...city, path }} open={snapshot.screen === "city" && Boolean(entry)} clock={view.clock} />
   <News view={newsView} open={snapshot.screen === "news"} clock={view.clock} labels={newsTextsFor(snapshot.ui.language)} />
+  <Photos view={photosView} open={snapshot.screen === "photos"} clock={view.clock} />
   <Feeds view={{ ...feedsView, path }} open={snapshot.screen === "feeds" && !entry} clock={view.clock} />
   <Keyboard view={{ ...feedsKeyboard, path }} open={snapshot.screen === "feeds" && Boolean(entry)} clock={view.clock} />
   <Browser view={browserView} open={snapshot.screen === "browser" && !entry} clock={view.clock} />

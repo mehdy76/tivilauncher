@@ -29,7 +29,16 @@ type Launcher struct {
 	// Left out when empty, like all that follows: older versions do not know them.
 	News    News    `json:"news,omitzero"`
 	Browser Browser `json:"browser,omitzero"`
+	Photos  Photos  `json:"photos,omitzero"`
 }
+
+// Photos tells where the photos of the TV are.
+type Photos struct {
+	// Folders are read and never written. A share of the network is one too.
+	Folders []string `json:"folders,omitempty"`
+}
+
+const maxPhotoFolders = 16
 
 // News tells what to read.
 type News struct {
@@ -164,12 +173,13 @@ const (
 	ViewAssistant = "assistant"
 	ViewBrowser   = "browser"
 	ViewNews      = "news"
+	ViewPhotos    = "photos"
 )
 
-var views = []string{ViewTwitch, ViewWeather, ViewAssistant, ViewBrowser, ViewNews}
+var views = []string{ViewTwitch, ViewWeather, ViewAssistant, ViewBrowser, ViewNews, ViewPhotos}
 
 // newViews came after people had saved their list of applications.
-var newViews = []string{ViewWeather, ViewAssistant, ViewBrowser, ViewNews}
+var newViews = []string{ViewWeather, ViewAssistant, ViewBrowser, ViewNews, ViewPhotos}
 
 // addNewViews puts the built-in screens that a saved list does not know about at
 // its end. Those that nobody wants are hidden, not removed.
@@ -272,6 +282,7 @@ func DefaultLauncher() Launcher {
 			{ID: "assistant", Name: "Assistant", Icon: "assistant", Hue: 165, View: ViewAssistant},
 			{ID: "news", Name: "Actualités", Icon: "news", Hue: 100, View: ViewNews},
 			{ID: "browser", Name: "Navigateur", Icon: "browser", Hue: 200, View: ViewBrowser},
+			{ID: "photos", Name: "Photos", Icon: "photos", Hue: 60, View: ViewPhotos},
 		},
 		Twitch:    Twitch{Language: "fr"},
 		Assistant: Assistant{Engine: EngineOllama},
@@ -384,6 +395,14 @@ func (l Launcher) validate() error {
 	for i, feed := range l.News.Feeds {
 		if feed.Name == "" || !ValidSite(feed.URL) {
 			errs = append(errs, fmt.Errorf("news.feeds[%d]: expected a name and an address", i))
+		}
+	}
+	if len(l.Photos.Folders) > maxPhotoFolders {
+		errs = append(errs, fmt.Errorf("photos.folders: at most %d", maxPhotoFolders))
+	}
+	for i, folder := range l.Photos.Folders {
+		if !filepath.IsAbs(folder) {
+			errs = append(errs, fmt.Errorf("photos.folders[%d]: %q is not the whole path of a folder", i, folder))
 		}
 	}
 	if err := l.Assistant.validate(); err != nil {

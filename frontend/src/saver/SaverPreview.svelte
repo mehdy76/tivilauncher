@@ -19,6 +19,7 @@
     time: "21:30",
     date: "",
     temperature: "",
+    photos: [],
   };
   const drawn = $derived(drawnNames.find((name): name is Drawn => name === value));
 </script>

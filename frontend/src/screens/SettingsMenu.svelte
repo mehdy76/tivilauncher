@@ -30,7 +30,7 @@
       {:else if view.pictures}
         {const { columns, items } = $derived(view.pictures)}
         {const Preview = $derived(previews[view.pictures.of])}
-        <ul class={["pictures", { large: columns === 2 }]} style:--columns={columns}>
+        <ul class={["pictures", { large: columns === 2, many: columns > 4 }]} style:--columns={columns}>
           {#each items as item, i (item.id)}
             <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i}>
               {#if open && Preview}<Preview value={item.id} live={i === view.focused} />{/if}
@@ -151,6 +151,17 @@
   .pictures p svg {
     width: calc(34 * var(--u));
     stroke-width: 3;
+  }
+
+  /* Five: closer, for the names to stay on one line. */
+  .many {
+    column-gap: calc(20 * var(--u));
+  }
+
+  .many p {
+    padding: 0 calc(4 * var(--u));
+    font-size: calc(27 * var(--u));
+    white-space: nowrap;
   }
 
   .large {

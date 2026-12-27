@@ -54,6 +54,8 @@ type Settings struct {
 	Startup  []Program `json:"startup"`
 	// The page does not edit the address.
 	Assistant config.Assistant `json:"assistant"`
+	// Photos are the folders of the photos of the TV.
+	Photos []string `json:"photos"`
 }
 
 // App is an application, with its arguments on one line.
@@ -116,7 +118,7 @@ func (c *Config) State() State {
 func fromLauncher(l config.Launcher) Settings {
 	s := Settings{
 		UI: l.UI, Assistant: l.Assistant, Server: l.Jellyfin.URL, ClientID: l.Twitch.ClientID, Chat: l.Twitch.Chat,
-		Apps: []App{}, Startup: []Program{}, // never null for the page
+		Apps: []App{}, Startup: []Program{}, Photos: append([]string{}, l.Photos.Folders...), // never null for the page
 	}
 	for _, a := range l.Apps {
 		s.Apps = append(s.Apps, App{
@@ -156,6 +158,7 @@ const (
 	fieldClientID = "clientId"
 	fieldApps     = "apps"
 	fieldStartup  = "startup"
+	fieldPhotos   = "photos"
 	fieldModel    = "model"
 	fieldFile     = "file"
 )
@@ -191,6 +194,19 @@ func save(path string, last, s Settings) string {
 	for _, name := range []string{model, claudeModel} {
 		if name != "" && !modelName.MatchString(name) {
 			return fieldModel
+		}
+	}
+	var folders []string
+	for _, folder := range s.Photos {
+		// As pasted from the Explorer, which may quote it.
+		if folder = strings.Trim(strings.TrimSpace(folder), `"`); folder == "" {
+			continue
+		}
+		if !filepath.IsAbs(folder) {
+			return fieldPhotos
+		}
+		if folder = filepath.Clean(folder); !slices.Contains(folders, folder) {
+			folders = append(folders, folder)
 		}
 	}
 	list := make([]config.App, 0, len(s.Apps))
@@ -230,6 +246,9 @@ func save(path string, last, s Settings) string {
 		change(&l.Twitch.Chat, last.Chat, s.Chat, s.Chat)
 		if !slices.Equal(last.Startup, s.Startup) {
 			l.Startup = startup
+		}
+		if !slices.Equal(last.Photos, s.Photos) {
+			l.Photos.Folders = folders
 		}
 		if !slices.Equal(last.Apps, s.Apps) {
 			for i, a := range s.Apps {
@@ -370,6 +389,16 @@ func (c *Config) CheckServer(address string) bool {
 // PickProgram returns the path of a program, or "" if none was chosen.
 func (c *Config) PickProgram(title string) string {
 	path, err := application.Get().Dialog.OpenFile().SetTitle(title).AddFilter("*.exe", "*.exe").
+		AttachToWindow(c.window).PromptForSingleSelection()
+	if err != nil {
+		return ""
+	}
+	return path
+}
+
+// PickFolder returns the path of a folder, or "" if none was chosen.
+func (c *Config) PickFolder(title string) string {
+	path, err := application.Get().Dialog.OpenFile().SetTitle(title).CanChooseDirectories(true).CanChooseFiles(false).
 		AttachToWindow(c.window).PromptForSingleSelection()
 	if err != nil {
 		return ""

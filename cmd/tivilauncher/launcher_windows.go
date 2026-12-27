@@ -25,6 +25,7 @@ import (
 	"tivilauncher/internal/netstate"
 	"tivilauncher/internal/news"
 	"tivilauncher/internal/phone"
+	"tivilauncher/internal/photos"
 	"tivilauncher/internal/power"
 	"tivilauncher/internal/programs"
 	"tivilauncher/internal/secret"
@@ -87,6 +88,7 @@ type Snapshot struct {
 	Phone     phone.State                  `json:"phone"`
 	Stage     StageView                    `json:"stage"`
 	News      news.State                   `json:"news"`
+	Photos    photos.State                 `json:"photos"`
 	Browser   browser.State                `json:"browser"`
 	// Reading: an answer is being read aloud.
 	Reading bool `json:"reading,omitempty"`
@@ -133,6 +135,7 @@ const (
 	screenNews      = config.ViewNews
 	screenFeeds     = "feeds" // chooses the sources of the news
 	screenBrowser   = config.ViewBrowser
+	screenPhotos    = config.ViewPhotos
 	screenStats     = "stats" // what the PC is doing
 )
 
@@ -172,6 +175,7 @@ type Launcher struct {
 	youtubeFile  string // of its identifier
 	weather      *weather.Service
 	news         *news.Service
+	photos       *photos.Library
 	assistant    *assistant.Session
 	media        assistant.Memory // of what was played and found
 	names        spokenNames
@@ -272,6 +276,7 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 		log.With("source", "twitch"), l.twitchChanged)
 	l.weather = weather.New(log.With("source", "weather"), l.publish)
 	l.newNews(at.data)
+	l.newPhotos(at.data)
 	l.newBrowser(at.data)
 	l.newAssistant(at.data)
 	l.newVoice(at.data)
@@ -346,6 +351,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Update, s.Weather, s.Assistant = l.update.State(), l.weather.State(), l.assistant.State()
 	s.Phone = l.phone.State()
 	s.News = l.news.State()
+	s.Photos = l.photos.State()
 	s.Twitch.Player = player(s.Twitch.Player.Channel, states[playerID])
 	return s
 }
@@ -477,7 +483,7 @@ func (l *Launcher) PlayVideo(id string) error {
 
 // Show opens a built-in screen, from the home screen or the Power menu.
 func (l *Launcher) Show(screen string) error {
-	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenApps, screenServer, screenWeather, screenCity, screenAssistant, screenPhone, screenNews, screenFeeds, screenBrowser, screenStats}, screen) {
+	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenApps, screenServer, screenWeather, screenCity, screenAssistant, screenPhone, screenNews, screenFeeds, screenBrowser, screenStats, screenPhotos}, screen) {
 		return fmt.Errorf("unknown screen %q", screen)
 	}
 	if screen == screenPhone {
@@ -485,6 +491,9 @@ func (l *Launcher) Show(screen string) error {
 	}
 	if screen == screenSettings {
 		l.findModels()
+	}
+	if screen == screenPhotos {
+		l.photos.Refresh() // photos may have been added
 	}
 	l.setScreen(screen)
 	if l.layer() != stage.Page {
