@@ -1,3 +1,4 @@
+import { hueOf } from "./screens/browser";
 import { arrange } from "./arrange";
 import type { Backend } from "./backend";
 import { simulatedStage, simulateStage } from "./multitask.dev";
@@ -21,14 +22,14 @@ import type { AppSnapshot, Condition, Intent, Item, Place, Site, Snapshot, Twitc
 const query = new URLSearchParams(location.search);
 
 const all: AppSnapshot[] = [
-  { id: "youtube", name: "YouTube", icon: "youtube", hue: 25, status: "idle", view: "", source: "youtube", reason: "" },
-  { id: "jellyfin", name: "Jellyfin", icon: "jellyfin", hue: 295, status: "idle", view: "", source: "jellyfin", reason: "" },
-  { id: "twitch", name: "Twitch", icon: "twitch", hue: 325, status: "idle", view: "twitch", source: "", reason: "" },
-  { id: "weather", name: "Météo", icon: "weather", hue: 235, status: "idle", view: "weather", source: "", reason: "" },
-  { id: "assistant", name: "Assistant", icon: "assistant", hue: 165, status: "idle", view: "assistant", source: "", reason: "" },
-  { id: "news", name: "Actualités", icon: "news", hue: 100, status: "idle", view: "news", source: "", reason: "" },
-  { id: "browser", name: "Navigateur", icon: "browser", hue: 200, status: "idle", view: "browser", source: "", reason: "" },
-  { id: "other", name: "Médiathèque", icon: "", hue: 160, status: "idle", view: "", source: "", reason: "" },
+  { id: "youtube", name: "YouTube", icon: "youtube", image: "", url: "", hue: 25, status: "idle", view: "", source: "youtube", reason: "" },
+  { id: "jellyfin", name: "Jellyfin", icon: "jellyfin", image: "", url: "", hue: 295, status: "idle", view: "", source: "jellyfin", reason: "" },
+  { id: "twitch", name: "Twitch", icon: "twitch", image: "", url: "", hue: 325, status: "idle", view: "twitch", source: "", reason: "" },
+  { id: "weather", name: "Météo", icon: "weather", image: "", url: "", hue: 235, status: "idle", view: "weather", source: "", reason: "" },
+  { id: "assistant", name: "Assistant", icon: "assistant", image: "", url: "", hue: 165, status: "idle", view: "assistant", source: "", reason: "" },
+  { id: "news", name: "Actualités", icon: "news", image: "", url: "", hue: 100, status: "idle", view: "news", source: "", reason: "" },
+  { id: "browser", name: "Navigateur", icon: "browser", image: "", url: "", hue: 200, status: "idle", view: "browser", source: "", reason: "" },
+  { id: "other", name: "Médiathèque", icon: "", image: "", url: "", hue: 160, status: "idle", view: "", source: "", reason: "" },
 ];
 
 const wanted = query.get("twitch") ?? "8";
@@ -149,11 +150,14 @@ const news: Snapshot["news"] = {
 };
 
 const site = (name: string, url: string, pinned = false): Site => ({ name, url, image: "", pinned });
-// ?sites=empty
+const pinnedApp = ({ url, name, image }: Site): AppSnapshot =>
+  ({ id: `site-${new URL(url).hostname}`, name, icon: "", image, hue: hueOf(url), status: "idle", view: "", url, source: "", reason: "" });
+// ?sites=empty, or many
 const browser: Snapshot["browser"] = {
-  sites: query.get("sites") === "empty" ? [] : [site("Wikipédia", "https://fr.wikipedia.org/", true), site("Arte", "https://www.arte.tv/fr/"), site("Marmiton", "https://www.marmiton.org/")],
-  recent: query.get("sites") === "empty" ? [] : [site("Horaires des marées", "https://example.com/marees"), site("Programme TV de ce soir", "https://example.com/programme")],
+  sites: query.get("sites") === "empty" ? [] : [site("Wikipédia", "https://fr.wikipedia.org/", true), site("Arte", "https://www.arte.tv/fr/"), site("Marmiton", "https://www.marmiton.org/"), ...Array.from({ length: query.get("sites") === "many" ? 14 : 0 }, (_, i) => site(`Un site au nom assez long ${i + 1}`, `https://exemple-${i}.fr/`))],
+  recent: query.get("sites") === "empty" ? [] : [site("Horaires des marées", "https://example.com/marees"), site("Programme TV de ce soir", "https://example.com/programme"), ...Array.from({ length: query.get("sites") === "many" ? 10 : 0 }, (_, i) => site(`Une page dont le titre est vraiment très long, comme souvent ${i + 1}`, `https://actualites.example.com/${i}`))],
   blocker: true,
+  search: "duckduckgo",
 };
 
 // ?assistant=ready, choices, or any code of a failure
@@ -323,18 +327,27 @@ export const simulated: Backend = {
     return query.get("channel") === "empty" ? [] : videos(2, 31, 40);
   },
   playVideo: async () => simulated.open("youtube"),
-  openSite: async (url) => console.info("open", url),
-  browse: async (text) => console.info("browse", text),
+  openSite: async (url) => {
+    console.info("open", url);
+    set("browser", "starting");
+    setTimeout(() => state.apps.some((a) => a.id === "browser" && a.status === "starting") && set("browser", "idle"), 2500);
+  },
+  browse: async (text) => simulated.openSite(text),
   keepSite: async (url, name) => {
     browser.sites = [...(browser.sites ?? []).filter((s) => s.url !== url), site(name, url)];
     notify(structuredClone(state));
   },
   forgetSite: async (url) => {
     browser.sites = (browser.sites ?? []).filter((s) => s.url !== url);
+    browser.recent = (browser.recent ?? []).filter((s) => s.url !== url);
     notify(structuredClone(state));
   },
   pinSite: async (url, pinned) => {
-    for (const s of browser.sites ?? []) if (s.url === url) s.pinned = pinned;
+    const known = [...(browser.sites ?? []), ...(browser.recent ?? [])].find((s) => s.url === url);
+    if (known && !browser.sites?.includes(known)) browser.sites = [...(browser.sites ?? []), known];
+    if (known) known.pinned = pinned;
+    state.apps = state.apps.filter((a) => a.url !== url);
+    if (known && pinned) state.apps.push(pinnedApp(known));
     notify(structuredClone(state));
   },
   refreshNews: async () => {},
@@ -367,7 +380,9 @@ export const simulated: Backend = {
     return "";
   },
   setOption: async (name, value) => {
-    if (name === "chat") state.settings.chat = value === "true";
+    if (name === "ads") browser.blocker = value === "true";
+    else if (name === "search") browser.search = value;
+    else if (name === "chat") state.settings.chat = value === "true";
     else if (name === "voice") state.settings.voice = value;
     else if (name === "streams") state.settings.streams = value;
     else if (name === "engine") {

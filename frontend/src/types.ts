@@ -80,6 +80,8 @@ export interface OpenApp {
   app: string;
   name: string;
   icon: string;
+  /** Of a site, as a data: address. */
+  image: string;
   hue: number;
   mode: "main" | "corner" | "paused";
   heard: boolean;
@@ -184,6 +186,8 @@ export interface BrowserSnapshot {
   sites: Site[] | null;
   recent: Site[] | null;
   blocker: boolean;
+  /** Name of the engine. */
+  search: string;
 }
 
 /** Mirrors browser.Site. */
@@ -336,9 +340,13 @@ export interface AppSnapshot {
   id: string;
   name: string;
   icon: string;
+  /** Of a site, as a data: address. */
+  image: string;
   hue: number;
   /** Set for a built-in screen. */
   view: string;
+  /** Set for a pinned site. */
+  url: string;
   /** Set when the home screen shows content of a service. */
   source: string;
   status: Status;
@@ -555,7 +563,10 @@ export interface MenuView<Action = MenuAction> {
 export type MenuAction = PowerAction | "settings" | "phone" | "cancel";
 
 /** What holding OK on an application offers. */
-export type TileAction = "corner" | "close" | "move" | "hide";
+export type TileAction = "corner" | "close" | "move" | "hide" | "unpin";
+
+/** What holding OK on a site offers. */
+export type SiteAction = "keep" | "pin" | "unpin" | "rename" | "remove";
 
 /** Mirrors the actions of Launcher.Power in cmd/tivilauncher. */
 export type PowerAction = "sleep" | "restart" | "shutdown" | "desktop";
@@ -564,6 +575,7 @@ export interface Card {
   id: string;
   name: string;
   icon: string;
+  image: string;
   hue: number;
   status: Status;
   /** What the application is doing or what went wrong, possibly empty. */

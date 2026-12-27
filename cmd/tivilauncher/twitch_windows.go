@@ -149,15 +149,7 @@ func (l *Launcher) play(kind, id string, beside bool) error {
 	if l.isOpen(playerID) && l.apps.Window(playerID) != 0 {
 		err = l.bring(playerID, what, "--beside="+strconv.FormatBool(beside))
 	} else {
-		l.apps.Close(playerID)  // it may be closing
-		if l.isOpen(playerID) { // appClosed may come too late
-			l.arrange(func(s *stage.Stage) {
-				if s.Main() == playerID {
-					s.Leave() // for no other application to take its place
-				}
-				s.Closed(playerID)
-			})
-		}
+		l.closed(playerID)
 		err = l.apps.Open(playerID, what, "--language", ui.Language, "--theme", ui.Theme, "--chat="+strconv.FormatBool(chat))
 	}
 	if err == nil {

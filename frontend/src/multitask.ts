@@ -38,7 +38,7 @@ export interface SwitcherFocus {
 export interface SwitcherView {
   title: string;
   /** The last one, with an empty id, is the home screen. */
-  cards: { id: string; name: string; icon: string; hue: number; state: string; sign: "sound" | "mute" | "corner" | "paused" | ""; focused: boolean }[];
+  cards: { id: string; name: string; icon: string; image: string; hue: number; state: string; sign: "sound" | "mute" | "corner" | "paused" | ""; focused: boolean }[];
   /** The first card on the screen. */
   first: number;
   ok: Hint;
@@ -71,13 +71,13 @@ export function buildSwitcher(stage: Stage, focus: SwitcherFocus, t: Messages): 
   const card = Math.min(focus.card, stage.open.length);
   const app = stage.open[card];
   const states = { main: text.main, corner: text.corner, paused: text.paused };
-  const cards: SwitcherView["cards"] = stage.open.map(({ id, name, icon, hue, mode, heard }, i) => ({
-    id, name, icon, hue,
+  const cards: SwitcherView["cards"] = stage.open.map(({ id, name, icon, image, hue, mode, heard }, i) => ({
+    id, name, icon, image, hue,
     state: heard ? text.withSound(states[mode]) : states[mode],
     sign: mode !== "main" ? mode : heard ? "sound" : "mute",
     focused: i === card,
   }));
-  cards.push({ id: "", name: t.home, icon: "", hue: 0, state: text.other, sign: "", focused: !app });
+  cards.push({ id: "", name: t.home, icon: "", image: "", hue: 0, state: text.other, sign: "", focused: !app });
   const ok = !app ? text.home : app.mode === "main" ? text.return : app.mode === "corner" && hasMain(stage) ? text.swap : text.full;
   return {
     title: text.title,

@@ -15,6 +15,7 @@ const (
 	BridgeWindowless = "tivilauncher-bridgew.exe"
 	Launcher         = "tivilauncher.exe"
 	TwitchPlayer     = "tivilauncher-twitch.exe"
+	Browser          = "tivilauncher-browser.exe"
 	Shell            = "tivilauncher-shell.exe"
 	ShellWindowless  = "tivilauncher-shellw.exe"
 	Updater          = "tivilauncher-update.exe"
@@ -26,7 +27,7 @@ const (
 const PhonePort = 8443
 
 // All lists every installed program.
-var All = []string{Bridge, BridgeWindowless, Launcher, TwitchPlayer, Shell, ShellWindowless, Updater, Config}
+var All = []string{Bridge, BridgeWindowless, Launcher, TwitchPlayer, Browser, Shell, ShellWindowless, Updater, Config}
 
 // Dir returns the installation directory. It does not trust environment
 // variables, which any program of the user could have changed.

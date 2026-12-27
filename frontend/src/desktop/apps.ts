@@ -18,7 +18,7 @@ export function newApp(path: string, apps: AppEntry[]): AppEntry {
       .replace(/^-+|-+$/g, "") || "app";
   let id = base;
   for (let n = 2; apps.some((app) => app.id === id); n++) id = `${base}-${n}`;
-  return { id, name, exe: path, args: "", view: "", source: "", icon: "", hue: freeHue(apps), hidden: false };
+  return { id, name, exe: path, args: "", view: "", url: "", source: "", icon: "", hue: freeHue(apps), hidden: false };
 }
 
 /** The middle of the widest gap between the colours in use. */

@@ -1,15 +1,20 @@
 <script lang="ts">
   import AlertIcon from "./AlertIcon.svelte";
-  import type { MenuView, TileAction } from "./types";
+  import type { MenuView, SiteAction, TileAction } from "./types";
 
-  let { menu, open }: { menu: MenuView<TileAction>; open: boolean } = $props();
+  let { menu, open }: { menu: MenuView<TileAction | SiteAction>; open: boolean } = $props();
 
   // Stroked on a 24 x 24 grid.
-  const icons: Record<TileAction, string> = {
+  const icons: Record<TileAction | SiteAction, string> = {
     corner: "M3 5h18v14H3Z M13 12.5h4.5v3H13Z",
     close: "M6 6l12 12 M18 6L6 18",
     move: "M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4",
     hide: "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z M4 20 20 4",
+    keep: "m12 3.5 2.600 5.400 5.900.800-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.800Z",
+    pin: "M3.500 11.500 12 4l8.500 7.500 M6 10v9.500h12V10 M12 12.500v4 M10 14.500h4",
+    unpin: "M3.500 11.500 12 4l8.500 7.500 M6 10v9.500h12V10 M10 14.500h4",
+    rename: "M4 20h4L19.500 8.500l-4-4L4 16Z M13 7l4 4",
+    remove: "M5 7h14 M9.500 7V4.500h5V7 M7 7l1 12.500h8L17 7",
   };
 </script>
 

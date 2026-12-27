@@ -21,6 +21,7 @@ const snapshotOf = () =>
     twitch: { status: "ready" },
     assistant: { model: "a" },
     phone: { enabled: false },
+    browser: { blocker: true, search: "duckduckgo" },
     settings: {
       chat: false, streams: "fr", engine: "ollama", models: ["a", "b"], voices: ["estelle", "fabien"], voice: "estelle", unsaved: false, server: "",
       apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }, { id: "b", name: "VLC", hidden: true, installed: false }],
@@ -100,7 +101,8 @@ describe("the options", () => {
   test("have headings in the menus with several groups", () => {
     const headings = (menu: SettingsState["menu"]) => buildSettings(snapshot, choices, { menu, focused: 0, saving: false, failed: "" }, fr).rows.map(({ heading }) => heading);
     expect(headings("services")).toEqual(["YouTube", "Twitch", "", "", "Jellyfin", ""]);
-    expect(headings("web")).toEqual([""]);
+    expect(headings("web")).toEqual(["Actualités", "Navigateur", ""]);
+    expect(headings("home")).toEqual(["", ""]);
   });
 
   test.each(Object.entries(languages))("%s words every step of an update", (_, t) => {

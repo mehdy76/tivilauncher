@@ -44,6 +44,7 @@ try {
         Build-Program $name "-H windowsgui $stamp $twitch $google"
     }
     Build-Program 'tivilauncher-twitch' '-H windowsgui'
+    Build-Program 'tivilauncher-browser' '-H windowsgui'
     Build-Program 'tivilauncher-update' "-H windowsgui $stamp"
     foreach ($name in 'tivilauncher-bridge', 'tivilauncher-shell') {
         Build-Program $name $stamp

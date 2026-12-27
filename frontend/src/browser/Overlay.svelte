@@ -323,7 +323,7 @@
   .buttons span {
     padding: calc(22 * var(--u)) calc(48 * var(--u));
     border-radius: calc(20 * var(--u));
-    background: oklch(1 0 0 / 0.1);
+    background: color-mix(in oklab, var(--ink) 10%, transparent);
     font-size: calc(38 * var(--u));
     font-weight: 650;
   }

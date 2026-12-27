@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"tivilauncher/internal/config"
@@ -148,5 +149,33 @@ func TestYouTubeSecretStaysOnThisSide(t *testing.T) {
 	}
 	if !c.ForgetYouTube() || c.State().YouTube {
 		t.Error("not forgotten")
+	}
+}
+
+func TestPinnedSiteIsKept(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "launcher.json")
+	if err := config.EditLauncher(path, func(l *config.Launcher) error {
+		l.Apps = append(l.Apps, config.App{ID: "site-arte-tv", Name: "Arte", URL: "https://www.arte.tv/", Hue: 91})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before, err := config.LoadLauncher(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := fromLauncher(before)
+	if slices.Contains(missing(last), "site-arte-tv") {
+		t.Error("a site has no program to miss")
+	}
+	s := fromLauncher(before)
+	s.Apps[len(s.Apps)-1].Name = "Arte TV"
+	s.Apps[0], s.Apps[len(s.Apps)-1] = s.Apps[len(s.Apps)-1], s.Apps[0]
+	if refused := save(path, last, s); refused != "" {
+		t.Fatalf("refused %q", refused)
+	}
+	got, err := config.LoadLauncher(path)
+	if err != nil || got.Apps[0].URL != "https://www.arte.tv/" || got.Apps[0].Name != "Arte TV" {
+		t.Errorf("%+v, %v", got.Apps, err)
 	}
 }

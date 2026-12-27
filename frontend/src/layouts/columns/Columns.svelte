@@ -56,7 +56,7 @@
     >
       <div class="light"></div>
       <div class="content">
-        <div class="mark"><AppIcon icon={card.icon} name={card.name} /></div>
+        <div class="mark"><AppIcon icon={card.icon} image={card.image} name={card.name} /></div>
         {#if card.open}<div class="state"><StateIcon sign={card.open.state} label={card.open.label} /></div>{/if}
         <h2>{card.name}</h2>
         <div class="details">

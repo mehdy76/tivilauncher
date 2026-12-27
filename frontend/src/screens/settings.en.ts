@@ -36,6 +36,8 @@ const en: SettingsWords = {
     model: "The larger it is, the better it understands, and the slower or dearer it is.",
     voice: "The one that reads the answers of the assistant. It says a sentence when you choose it.",
     feeds: "Choose the newspapers and the sites whose articles the News screen shows.",
+    ads: "Hides ads and what follows your visits. The menu of the browser changes it for one site.",
+    search: "The site that searches when you do not type an address. All four say that they do not follow their visitors.",
     phone: "Your phone becomes a remote, a keyboard and a microphone.",
     keyboard: "The order of the letters on the keyboard that shows to type with the remote.",
     update: "TiviLauncher looks for new versions by itself, and installs them when the TV is not in use.",

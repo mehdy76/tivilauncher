@@ -24,7 +24,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   revision: 0,
   stage: { layer: "", open: [], place: "bottom-right", pending: null, undo: null },
   news: { status: "empty", articles: null, feeds: null, updated: "" },
-  browser: { sites: null, recent: null, blocker: true },
+  browser: { sites: null, recent: null, blocker: true, search: "duckduckgo" },
   weather: { place: null, forecast: null, failed: false },
   screen: "",
   jellyfin: { status: "unconfigured", code: "", url: "", items: { resume: null, latest: null, suggested: null } },

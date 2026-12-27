@@ -8,10 +8,10 @@ import type { Corner, OpenApp, Snapshot, Stage } from "./types";
 // &pending=open (or close, play), &undo, &voice and &say as elsewhere, &answer=long
 // F7 stands for the Home button, F9 for a long press on it, F8 for OK held on a phone.
 const known: OpenApp[] = [
-  { id: "youtube", app: "youtube", name: "YouTube", icon: "youtube", hue: 25, mode: "paused", heard: false },
-  { id: "jellyfin", app: "jellyfin", name: "Jellyfin", icon: "jellyfin", hue: 295, mode: "paused", heard: false },
-  { id: "twitch-player", app: "twitch", name: "Twitch", icon: "twitch", hue: 325, mode: "paused", heard: false },
-  { id: "other", app: "other", name: "Médiathèque", icon: "", hue: 160, mode: "paused", heard: false },
+  { id: "youtube", app: "youtube", name: "YouTube", icon: "youtube", image: "", hue: 25, mode: "paused", heard: false },
+  { id: "jellyfin", app: "jellyfin", name: "Jellyfin", icon: "jellyfin", image: "", hue: 295, mode: "paused", heard: false },
+  { id: "twitch-player", app: "twitch", name: "Twitch", icon: "twitch", image: "", hue: 325, mode: "paused", heard: false },
+  { id: "other", app: "other", name: "Médiathèque", icon: "", image: "", hue: 160, mode: "paused", heard: false },
 ];
 
 /** Bright, the hardest case for what is written above. */

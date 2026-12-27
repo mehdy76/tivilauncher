@@ -58,7 +58,7 @@ func TestHost(t *testing.T) {
 		t.Error(got)
 	}
 	a, b := Hue("https://www.arte.tv/fr"), Hue("http://arte.tv")
-	if a != b || a < 0 || a > 359 {
+	if a != 91 || b != 91 { // the same as in frontend/src/screens/browser.test.ts
 		t.Error(a, b)
 	}
 }

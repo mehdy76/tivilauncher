@@ -249,6 +249,8 @@
                 <strong>{app.name || "…"}</strong>
                 {#if pc.missing.includes(app.id)}
                   <span class="alert">{t.missing}</span>
+                {:else if app.url}
+                  <span class="soft">{app.url}</span>
                 {:else if app.view}
                   <span class="soft">{t.builtIn}</span>
                 {/if}
@@ -282,14 +284,16 @@
                 <label>{t.name}<input bind:value={app.name} maxlength="40" /></label>
                 <label>{t.color}<input class="hue" type="range" min="0" max="359" bind:value={app.hue} /></label>
                 {#if !app.view}
-                  <label class="wide">
-                    {t.program}
-                    <span class="row">
-                      <input class="grow" bind:value={app.exe} spellcheck="false" />
-                      <button onclick={() => browse(app)}>{t.browse}</button>
-                    </span>
-                  </label>
-                  <label class="wide">{t.args}<input bind:value={app.args} spellcheck="false" /></label>
+                  {#if !app.url}
+                    <label class="wide">
+                      {t.program}
+                      <span class="row">
+                        <input class="grow" bind:value={app.exe} spellcheck="false" />
+                        <button onclick={() => browse(app)}>{t.browse}</button>
+                      </span>
+                    </label>
+                    <label class="wide">{t.args}<input bind:value={app.args} spellcheck="false" /></label>
+                  {/if}
                   {#if !app.icon}
                     <div class="wide">
                       <button onclick={() => ((settings.apps = settings.apps.filter(({ id }) => id !== app.id)), changed())}>

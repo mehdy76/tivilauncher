@@ -1,3 +1,4 @@
+import { browserTextsFor } from "./screens/browser.texts";
 import type { Messages } from "./i18n";
 import { iconOf, openAs } from "./multitask";
 import { capital, glanceOf, skyOf } from "./screens/weather";
@@ -39,7 +40,9 @@ function buildTile(app: AppSnapshot, snapshot: Snapshot, t: Messages): Card {
           ? buildYouTubeCard(app, snapshot.youtube, t)
           : app.view === "weather"
             ? buildWeatherCard(app, snapshot, t)
-            : buildCard(app, t);
+            : app.view === "browser"
+              ? buildBrowserCard(app, snapshot, t)
+              : buildCard(app, t);
   const open = openAs(snapshot.stage, app.id);
   if (!open) return card;
   const shown = { ...card, open: iconOf(open, snapshot.stage.layer, t) };
@@ -56,8 +59,9 @@ const movingWords = (t: Messages): Partial<Card> => ({
 });
 
 /** What holding OK on an application offers. The last one cannot be hidden, nor moved. */
-export function buildTileMenu(name: string, count: number, focused: number, t: Messages, open?: OpenApp): MenuView<TileAction> {
+export function buildTileMenu(name: string, count: number, focused: number, t: Messages, open?: OpenApp, site = false): MenuView<TileAction> {
   const actions: TileAction[] = count > 1 ? ["move", "hide"] : [];
+  if (site && count > 1) actions.push("unpin");
   if (open) actions.unshift("close");
   if (open && open.mode !== "corner") actions.unshift("corner");
   return {
@@ -224,8 +228,16 @@ function buildShelfCard(
   return { ...card, more: down(text.connect) };
 }
 
-function buildCard({ id, name, icon, hue, status, reason }: AppSnapshot, t: Messages): Card {
-  const card = { id, name, icon, hue, status };
+/** OK goes back to the page that is open, and Down to the sites. */
+function buildBrowserCard(app: AppSnapshot, { stage, ui }: Snapshot, t: Messages): Card {
+  const card = buildCard(app, t);
+  if (app.status === "starting" || app.status === "error" || !openAs(stage, app.id)) return card;
+  const { down, resume } = browserTextsFor(ui.language);
+  return { ...card, message: "", badge: "", action: { button: t.ok, label: resume }, more: { button: t.down, label: down } };
+}
+
+function buildCard({ id, name, icon, image, hue, status, reason }: AppSnapshot, t: Messages): Card {
+  const card = { id, name, icon, image, hue, status };
   const ok = (label: string) => ({ button: t.ok, label });
   switch (status) {
     case "starting":

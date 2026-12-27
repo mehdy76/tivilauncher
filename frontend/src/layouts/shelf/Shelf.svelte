@@ -41,7 +41,7 @@
         data-i={i}
         style:--hue={card.hue}
       >
-        <span><AppIcon icon={card.icon} name={card.name} /></span>
+        <span><AppIcon icon={card.icon} image={card.image} name={card.name} /></span>
         {card.name}
         {#if card.open}<b><StateIcon sign={card.open.state} label={card.open.label} /></b>{/if}
       </li>

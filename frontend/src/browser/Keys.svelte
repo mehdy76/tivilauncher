@@ -59,7 +59,7 @@
     margin-bottom: calc(20 * var(--u));
     padding: 0 calc(28 * var(--u));
     border-radius: calc(16 * var(--u));
-    background: oklch(1 0 0 / 0.1);
+    background: color-mix(in oklab, var(--ink) 10%, transparent);
     font-size: calc(42 * var(--u));
     font-weight: 600;
     line-height: calc(76 * var(--u));
@@ -91,7 +91,7 @@
   .keys span {
     height: calc(70 * var(--u));
     border-radius: calc(14 * var(--u));
-    background: oklch(1 0 0 / 0.07);
+    background: color-mix(in oklab, var(--ink) 7%, transparent);
     color: var(--ink-soft);
     font-size: calc(38 * var(--u));
     line-height: calc(70 * var(--u));
@@ -105,7 +105,7 @@
 
   .keys .on {
     color: var(--ink);
-    background: oklch(1 0 0 / 0.25);
+    background: color-mix(in oklab, var(--ink) 25%, transparent);
   }
 
   .keys .focused {

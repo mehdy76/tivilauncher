@@ -271,17 +271,20 @@ export type Setting = {
   /** Heading above it, in a menu that has several. */
   group?: GroupId;
 } & (
-  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "ads" | "search"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "apps" | "server" | "city" | "phone" | "feeds" | "stats"; screen: "apps" | "server" | "city" | "phone" | "feeds" | "stats" }
 );
 
+/** The search engines that Go knows, the default one first. */
+const engines = ["duckduckgo", "qwant", "startpage", "brave"];
+
 /**
  * Every option, in the order of the TV. To add one: a line here, its name in
  * settings of i18n, and what it does in help of screens/settings.*.ts.
  */
-export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube, update }: Snapshot, choices: Choices): Setting[] {
+export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube, update, browser }: Snapshot, choices: Choices): Setting[] {
   const account = (status: string) =>
     status === "unconfigured" ? status : ["ready", "offline", "loading"].includes(status) ? "in" : "out";
   const models = settings.models ?? [];
@@ -309,8 +312,9 @@ export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube,
     // Speaking and listening. The voices only speak French.
     { menu: "voice", group: "voice", id: "voice", values: ui.language === "fr" ? [...(settings.voices ?? []), "off"] : ["off"], value: settings.voice },
 
-    // Those of the web browser go after, in the group "browser".
     { menu: "web", group: "news", id: "feeds", screen: "feeds" },
+    { menu: "web", group: "browser", id: "ads", values: ["false", "true"], value: String(browser.blocker) },
+    { menu: "web", group: "browser", id: "search", values: engines, value: browser.search },
 
     { menu: "remote", id: "phone", screen: "phone" },
     { menu: "remote", id: "keyboard", values: choices.keyboard, value: ui.keyboard },

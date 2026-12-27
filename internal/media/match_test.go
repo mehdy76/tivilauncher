@@ -7,6 +7,7 @@ func TestMatches(t *testing.T) {
 		tube     = `C:\Users\me\AppData\Local\Programs\VacuumTube\VacuumTube.exe`
 		jellyfin = `C:\Program Files\Jellyfin\Jellyfin Media Player\JellyfinMediaPlayer.exe`
 		twitch   = `C:\Program Files\TiviLauncher\tivilauncher-twitch.exe`
+		browser  = `C:\Program Files\TiviLauncher\tivilauncher-browser.exe`
 		edge     = `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`
 	)
 	for _, test := range []struct {
@@ -23,6 +24,7 @@ func TestMatches(t *testing.T) {
 		{"JellyfinMediaPlayer.exe", tube, false},
 		{"msedgewebview2.exe", twitch, true}, // as seen on Windows 11
 		{"tivilauncher-twitch.exe", twitch, true},
+		{"msedgewebview2.exe", browser, true},
 		{"msedgewebview2.exe", edge, false},
 		{"msedgewebview2.exe", tube, false},
 		{"MSEdge", edge, true},

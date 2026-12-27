@@ -19,7 +19,7 @@
     <p class={["message", { alert: view.alert }]} role="status">
       {#if view.alert}<AlertIcon />{/if}{view.message}
     </p>
-    <div class="keys">
+    <div class={["keys", { many: view.board.rows.length > 5 }]}>
       {#each view.board.rows as row, r (r)}
         {#each row as key, c (key)}
           <span class={{ focused: key === character }} aria-current={key === character} data-row={r} data-i={c}>{key}</span>
@@ -92,14 +92,19 @@
     gap: calc(14 * var(--u));
   }
 
+  /* With all the signs of an address and the accents. */
+  .many {
+    --key-height: 82;
+  }
+
   .keys span {
-    height: calc(100 * var(--u));
+    height: calc(var(--key-height, 100) * var(--u));
     border-radius: var(--round-tile);
     background: color-mix(in oklab, var(--ink) 7%, transparent);
     box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--line);
     color: var(--ink-soft);
     font-size: calc(44 * var(--u));
-    line-height: calc(100 * var(--u));
+    line-height: calc(var(--key-height, 100) * var(--u));
     text-align: center;
   }
 

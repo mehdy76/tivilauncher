@@ -10,6 +10,8 @@
   import { locate, moveInGrid, moveInRow, type Place } from "./layouts/grid";
   import { buildJellyfin, buildCity, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, type Choices, type CityState, type ServerState } from "./screens/build";
   import { buildAssistant, freshPage, isNewExchange, moveAssistant, playChoice } from "./screens/assistant";
+  import Browser from "./screens/Browser.svelte";
+  import { BrowserPage } from "./screens/browserPage.svelte";
   import Assistant from "./screens/Assistant.svelte";
   import { buildOpening } from "./screens/discover";
   import Keyboard from "./screens/Keyboard.svelte";
@@ -135,6 +137,7 @@
   const stats = new StatsPage(context);
   const newsPage = new NewsPage(context);
   const feedsPage = new FeedsPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
+  const browserPage = new BrowserPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
   let menuFocused = $state(0);
   let confirming = $state<"restart" | "shutdown">();
   let now = $state(new Date());
@@ -144,7 +147,7 @@
   const t = $derived(messagesFor(snapshot.ui.language));
   const layout = $derived(layoutFor(snapshot.ui.layout));
   const view = $derived(buildView({ ...snapshot, apps }, focused, now, t, moving));
-  const tileOptions = $derived(buildTileMenu(apps[focused]?.name ?? "", apps.length, tileFocused, t, openAs(snapshot.stage, apps[focused]?.id ?? "")));
+  const tileOptions = $derived(buildTileMenu(apps[focused]?.name ?? "", apps.length, tileFocused, t, openAs(snapshot.stage, apps[focused]?.id ?? ""), Boolean(apps[focused]?.url)));
   const rows = $derived.by(() => {
     const { jellyfin, youtube } = snapshot;
     const lists = shelf === "youtube" ? [youtube.items.recent, youtube.items.channels, youtube.items.earlier] : [jellyfin.items.resume, jellyfin.items.latest];
@@ -172,6 +175,7 @@
   const path = $derived(fromSettings || ["apps", "server"].includes(snapshot.screen) ? pathTo(snapshot.screen, snapshot, choices, t) : "");
   const feedsView = $derived(feedsPage.view(t));
   const feedsKeyboard = $derived(feedsPage.keyboard(t));
+  const browserView = $derived(browserPage.view(t));
   const menu = $derived(
     confirming ? buildConfirmation(confirming, menuFocused, t) : buildMenu(snapshot.menu.failed, menuFocused, t),
   );
@@ -179,6 +183,7 @@
   const focusedSource = $derived.by(() => {
     const app = apps[focused];
     if (app?.view === "twitch") return "twitch";
+    if (app?.view === "browser") return "browser";
     const source = app?.source;
     if (source !== "jellyfin" && source !== "youtube") return undefined;
     return snapshot[source].status === "unconfigured" ? undefined : source;
@@ -284,6 +289,7 @@
       fromSettings = snapshot.screen === "settings";
       entry = entryFor(next);
       if (next.screen === "feeds") feedsPage.opened(snapshot.screen);
+      browserPage.reset();
       forgetting = undefined;
       phoneCard = "";
       appSetting = 0;
@@ -454,6 +460,8 @@
       newsPage.press(event, direction);
     } else if (snapshot.screen === "feeds") {
       feedsPage.press(event, direction);
+    } else if (snapshot.screen === "browser") {
+      browserPage.press(event, direction, (tap, long) => hold.start(tap, long));
     } else if (snapshot.screen === "assistant") {
       onassistantkey(event, direction);
     } else if (snapshot.screen === "weather") {
@@ -495,7 +503,9 @@
 
   /** What holding OK does on the home screen. */
   function openOptions(): void {
-    if (!discovering && !home.onTabs) openTileMenu();
+    if (atHome && snapshot.screen === "browser") {
+      if (!entry && !starting && !snapshot.menu.open && !updating && !voice) browserPage.options();
+    } else if (!discovering && !home.onTabs) openTileMenu();
     else if (homeShows && !snapshot.menu.open && !updating && !opening && !voice) home.options();
   }
 
@@ -513,10 +523,11 @@
     } else if (!event.repeat) {
       tileMenu = false;
       if (event.key === "Escape") return;
-      const { id } = apps[focused]!;
+      const { id, url } = apps[focused]!;
       const open = openAs(snapshot.stage, id);
       const action = tileOptions.items[tileFocused]?.action;
       if (action === "hide") return void backend.setAppHidden(id, true);
+      if (action === "unpin") return void backend.pinSite(url, false);
       if (action === "corner") return void (open && backend.putInCorner(open.id));
       if (action === "close") return void (open && backend.closeApp(open.id));
       if (action !== "move") return;
@@ -834,6 +845,7 @@
     else if (snapshot.screen === "city") town = index;
     else if (snapshot.screen === "news") newsPage.point(index, line);
     else if (snapshot.screen === "feeds") feedsPage.point(index, line);
+    else if (snapshot.screen === "browser") browserPage.point(index, line);
     else if (snapshot.screen === "assistant") answered.picked = index;
     else if (!opening && !moving) {
       home.point(index, line);
@@ -908,6 +920,8 @@
   <News view={newsView} open={snapshot.screen === "news"} clock={view.clock} labels={newsTextsFor(snapshot.ui.language)} />
   <Feeds view={{ ...feedsView, path }} open={snapshot.screen === "feeds" && !entry} clock={view.clock} />
   <Keyboard view={{ ...feedsKeyboard, path }} open={snapshot.screen === "feeds" && Boolean(entry)} clock={view.clock} />
+  <Browser view={browserView} open={snapshot.screen === "browser" && !entry} clock={view.clock} />
+  <Keyboard view={browserPage.keyboard(t)} open={snapshot.screen === "browser" && Boolean(entry)} clock={view.clock} />
   <Assistant view={assistant} open={snapshot.screen === "assistant" && !entry} clock={view.clock} />
   <Keyboard view={question} open={snapshot.screen === "assistant" && Boolean(entry)} clock={view.clock} />
   <Screen view={buildUpdating(snapshot, t)} open={updating} clock={view.clock} />
@@ -920,6 +934,7 @@
 <Switcher view={switcher.view} open={switcher.open} preview={(pictures) => void backend.preview(pictures)} />
 <VoicePanel view={voice ?? card.view} />
 <TileMenu menu={tileOptions} open={tileMenu} />
+<TileMenu menu={browserPage.menu(t)} open={browserPage.menuOpen && atHome && snapshot.screen === "browser"} />
 <PowerMenu {menu} asks={Boolean(confirming)} open={snapshot.menu.open} />
 {#if layer === ""}<div class={["dim", { dimmed }]}></div>{/if}
 

@@ -39,6 +39,7 @@ type OpenApp struct {
 	App   string     `json:"app"` // on the home screen
 	Name  string     `json:"name"`
 	Icon  string     `json:"icon"`
+	Image string     `json:"image"`
 	Hue   int        `json:"hue"`
 	Mode  stage.Mode `json:"mode"`
 	Heard bool       `json:"heard"`
@@ -141,9 +142,10 @@ func (l *Launcher) isOpen(id string) bool {
 func (l *Launcher) stageView() StageView {
 	m := &l.multi
 	view := StageView{Layer: m.stage.Layer(), Open: []OpenApp{}, Place: m.place}
+	images := l.siteImages()
 	for _, o := range m.stage.List() {
 		app := l.tile(o.ID)
-		view.Open = append(view.Open, OpenApp{ID: o.ID, App: app.ID, Name: app.Name, Icon: app.Icon, Hue: app.Hue, Mode: o.Mode, Heard: o.Heard})
+		view.Open = append(view.Open, OpenApp{ID: o.ID, App: app.ID, Name: app.Name, Icon: app.Icon, Image: images[app.ID], Hue: app.Hue, Mode: o.Mode, Heard: o.Heard})
 	}
 	if m.pending != nil {
 		p := m.pending.PendingView
@@ -159,6 +161,12 @@ func (l *Launcher) stageView() StageView {
 // tile returns the application of the home screen that stands for one that runs. It
 // needs l.mu.
 func (l *Launcher) tile(id string) config.App {
+	if id == browserID {
+		if i := l.siteTile(); i >= 0 {
+			return l.cfg.Apps[i]
+		}
+		return config.App{ID: id, Name: "Internet", Icon: "browser"}
+	}
 	i := slices.IndexFunc(l.cfg.Apps, func(app config.App) bool {
 		return app.ID == id || id == playerID && app.View == config.ViewTwitch
 	})

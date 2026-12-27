@@ -38,6 +38,8 @@ const fr = {
     model: "Plus il est grand, mieux il comprend, et plus il est lent ou cher.",
     voice: "Celle qui lit les réponses de l’assistant. Elle dit une phrase quand vous la choisissez.",
     feeds: "Choisir les journaux et les sites dont l’écran Actualités montre les articles.",
+    ads: "Cache les publicités et ce qui suit vos visites. Le menu du navigateur le change pour un site.",
+    search: "Le site qui cherche quand vous n’écrivez pas une adresse. Tous les quatre annoncent ne pas suivre leurs visiteurs.",
     phone: "Votre téléphone sert de télécommande, de clavier et de micro.",
     keyboard: "L’ordre des lettres du clavier qui s’affiche pour écrire avec la télécommande.",
     update: "TiviLauncher cherche seul les nouvelles versions, et les installe quand la TV ne sert pas.",

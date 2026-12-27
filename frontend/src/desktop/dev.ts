@@ -45,7 +45,7 @@ export const setup: SetupBackend = {
 };
 
 const downloaded = ["ministral-3:3b", "llama3.2:latest"];
-const app = { exe: "", args: "", view: "", source: "", hidden: false };
+const app = { exe: "", args: "", view: "", url: "", source: "", hidden: false };
 const state: ConfigState = {
   settings: {
     ui: { language: "fr", theme: "velvet", layout: "columns", keyboard: "azerty" },
@@ -56,6 +56,7 @@ const state: ConfigState = {
       { ...app, id: "youtube", name: "YouTube", icon: "youtube", hue: 25, exe: "%LOCALAPPDATA%\\Programs\\VacuumTube\\VacuumTube.exe", args: "--fullscreen", source: "youtube" },
       { ...app, id: "jellyfin", name: "Jellyfin", icon: "jellyfin", hue: 295, exe: "%ProgramFiles%\\Jellyfin\\Jellyfin Media Player\\JellyfinMediaPlayer.exe", args: "--tv --fullscreen", source: "jellyfin" },
       { ...app, id: "twitch", name: "Twitch", icon: "twitch", hue: 325, view: "twitch" },
+      { ...app, id: "site-arte-tv", name: "Arte", icon: "", hue: 91, url: "https://www.arte.tv/fr/" },
     ],
     startup: [],
     assistant: { engine: query.has("claude") ? "claude" : "ollama", address: "", model: "", claudeModel: "" },
