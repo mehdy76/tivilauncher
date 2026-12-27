@@ -14,6 +14,20 @@ export interface Backend {
   playVideo(id: string): Promise<void>;
   /** The latest videos of a channel. */
   youtubeChannel(id: string): Promise<Video[] | null>;
+  /** Opens a page in the browser of the TV. */
+  openSite(url: string): Promise<void>;
+  /** What the user typed: an address, or words to look for. */
+  browse(text: string): Promise<void>;
+  /** Adds a favourite, or changes its name. */
+  keepSite(url: string, name: string): Promise<void>;
+  forgetSite(url: string): Promise<void>;
+  /** Puts a site among the applications of the home screen, or takes it away. */
+  pinSite(url: string, pinned: boolean): Promise<void>;
+  refreshNews(): Promise<void>;
+  setFeed(id: string, enabled: boolean): Promise<void>;
+  /** Adds the feed of an address, which may be that of a site. */
+  addFeed(address: string): Promise<"" | "invalid" | "unreachable" | "none" | "known">;
+  removeFeed(id: string): Promise<void>;
   show(screen: Screen): Promise<void>;
   setOption(name: string, value: string): Promise<void>;
   signOut(service: "twitch" | Shelf): Promise<void>;
@@ -108,6 +122,15 @@ const wails: Backend = {
   },
   playItem: (id) => Call.ByName("main.Launcher.PlayItem", id),
   youtubeChannel: (id) => Call.ByName("main.Launcher.YouTubeChannel", id),
+  openSite: (url) => Call.ByName("main.Launcher.OpenSite", url),
+  browse: (text) => Call.ByName("main.Launcher.Browse", text),
+  keepSite: (url, name) => Call.ByName("main.Launcher.KeepSite", url, name),
+  forgetSite: (url) => Call.ByName("main.Launcher.ForgetSite", url),
+  pinSite: (url, pinned) => Call.ByName("main.Launcher.PinSite", url, pinned),
+  refreshNews: () => Call.ByName("main.Launcher.RefreshNews"),
+  setFeed: (id, enabled) => Call.ByName("main.Launcher.SetFeed", id, enabled),
+  addFeed: (address) => Call.ByName("main.Launcher.AddFeed", address),
+  removeFeed: (id) => Call.ByName("main.Launcher.RemoveFeed", id),
   playVideo: (id) => Call.ByName("main.Launcher.PlayVideo", id),
   show: (screen) => Call.ByName("main.Launcher.Show", screen),
   setOption: (name, value) => Call.ByName("main.Launcher.SetOption", name, value),

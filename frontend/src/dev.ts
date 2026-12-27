@@ -3,7 +3,7 @@ import type { Backend } from "./backend";
 import { simulatedStage, simulateStage } from "./multitask.dev";
 import type { Choice } from "./screens/assistant";
 import { simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
-import type { AppSnapshot, Condition, Intent, Item, Place, Snapshot, TwitchSnapshot, Video } from "./types";
+import type { AppSnapshot, Condition, Intent, Item, Place, Site, Snapshot, TwitchSnapshot, Video } from "./types";
 
 // Development only. The query string selects a state to look at, for example
 // ?theme=graphite&layout=shelf&language=en&youtube=error:timeout&alerts&apps=4&menu=failed
@@ -24,6 +24,8 @@ const all: AppSnapshot[] = [
   { id: "twitch", name: "Twitch", icon: "twitch", hue: 325, status: "idle", view: "twitch", source: "", reason: "" },
   { id: "weather", name: "Météo", icon: "weather", hue: 235, status: "idle", view: "weather", source: "", reason: "" },
   { id: "assistant", name: "Assistant", icon: "assistant", hue: 165, status: "idle", view: "assistant", source: "", reason: "" },
+  { id: "news", name: "Actualités", icon: "news", hue: 100, status: "idle", view: "news", source: "", reason: "" },
+  { id: "browser", name: "Navigateur", icon: "browser", hue: 200, status: "idle", view: "browser", source: "", reason: "" },
   { id: "other", name: "Médiathèque", icon: "", hue: 160, status: "idle", view: "", source: "", reason: "" },
 ];
 
@@ -108,6 +110,33 @@ const weather: Snapshot["weather"] = {
   },
 };
 
+
+// ?news=loading, offline, empty or a number of articles
+const wantedNews = query.get("news") ?? "24";
+const headlines = [
+  ["Le nouveau tramway ouvre avec deux ans d’avance", "Les premiers voyageurs sont montés à bord ce matin, dans une ambiance de fête.", "franceinfo", "general"],
+  ["Une sonde se pose pour la première fois près du pôle sud de Mercure", "Les images montrent des reliefs que personne n’attendait, et de la glace à l’ombre des cratères.", "Futura", "science"],
+  ["Ce petit studio français vend un million de jeux en trois jours", "", "Gamekult", "games"],
+  ["Les Bleus renversent le match dans les dernières minutes et filent en finale", "Menés de douze points à la pause, ils ont tout changé au retour des vestiaires.", "L’Équipe", "sport"],
+] as const;
+const news: Snapshot["news"] = {
+  status: (Number(wantedNews) ? "ready" : wantedNews) as Snapshot["news"]["status"],
+  updated: at(0),
+  articles: ["loading", "empty"].includes(wantedNews) ? null : Array.from({ length: Number(wantedNews) || 8 }, (_, i) => {
+    const [title, summary, name, topic] = headlines[i % 4]!;
+    return { id: `n${i}`, title, summary, name, source: name.toLowerCase(), topic, image: "", url: `https://example.com/${i}`, published: at(-i / 2) };
+  }),
+  feeds: headlines.map(([, , name, topic], i) => ({ id: `f${i}`, name, topic, language: "fr", enabled: i < 3, custom: i === 3 })),
+};
+
+const site = (name: string, url: string, pinned = false): Site => ({ name, url, image: "", pinned });
+// ?sites=empty
+const browser: Snapshot["browser"] = {
+  sites: query.get("sites") === "empty" ? [] : [site("Wikipédia", "https://fr.wikipedia.org/", true), site("Arte", "https://www.arte.tv/fr/"), site("Marmiton", "https://www.marmiton.org/")],
+  recent: query.get("sites") === "empty" ? [] : [site("Horaires des marées", "https://example.com/marees"), site("Programme TV de ce soir", "https://example.com/programme")],
+  blocker: true,
+};
+
 // ?assistant=ready, choices, or any code of a failure
 const assistantCode = query.get("assistant") ?? "";
 const choosing = assistantCode === "choices";
@@ -134,6 +163,8 @@ const heard = query.get("voice") ?? "";
 
 const state: Snapshot = {
   weather,
+  news,
+  browser,
   assistant: {
     turns: assistantCode ? [exchange] : [],
     busy: false,
@@ -149,7 +180,7 @@ const state: Snapshot = {
     layout: query.get("layout") ?? "columns",
     keyboard: query.get("keyboard") ?? "azerty",
   },
-  apps: all.slice(0, Number(query.get("apps") ?? 5)).map((app) => {
+  apps: all.slice(0, Number(query.get("apps") ?? 7)).map((app) => {
     const [status, reason] = (query.get(app.id) ?? "idle:").split(":");
     return { ...app, status, reason: reason ?? "" } as AppSnapshot;
   }),
@@ -163,13 +194,13 @@ const state: Snapshot = {
     status: (/\d/.test(library) ? "ready" : library) as Snapshot["jellyfin"]["status"],
     code: "482913",
     url: "https://tv.example.com/web/#/quickconnect",
-    items: { resume: row("resume", lengths[0]!), latest: row("latest", lengths[1] ?? 0) },
+    items: { resume: row("resume", lengths[0]!), latest: row("latest", lengths[1] ?? 0), suggested: row("suggested", lengths[1] ?? 0) },
   },
   youtube: {
     status: (/\d/.test(subscriptions) ? "ready" : subscriptions) as Snapshot["youtube"]["status"],
     code: "ABC-DEF-GHJ",
     url: "https://www.google.com/device",
-    items: { recent: videos(1, Number(subscriptions.split(",")[0]), 3), earlier: videos(26, Number(subscriptions.split(",")[1]), 9), channels: /\d/.test(subscriptions) ? channels : null },
+    items: { recent: videos(1, Number(subscriptions.split(",")[0]), 3), earlier: videos(26, Number(subscriptions.split(",")[1]), 9), suggested: videos(50, Number(subscriptions.split(",")[1]), 17), channels: /\d/.test(subscriptions) ? channels : null },
   },
   settings: {
     chat: false,
@@ -273,6 +304,37 @@ export const simulated: Backend = {
     return query.get("channel") === "empty" ? [] : videos(2, 31, 40);
   },
   playVideo: async () => simulated.open("youtube"),
+  openSite: async (url) => console.info("open", url),
+  browse: async (text) => console.info("browse", text),
+  keepSite: async (url, name) => {
+    browser.sites = [...(browser.sites ?? []).filter((s) => s.url !== url), site(name, url)];
+    notify(structuredClone(state));
+  },
+  forgetSite: async (url) => {
+    browser.sites = (browser.sites ?? []).filter((s) => s.url !== url);
+    notify(structuredClone(state));
+  },
+  pinSite: async (url, pinned) => {
+    for (const s of browser.sites ?? []) if (s.url === url) s.pinned = pinned;
+    notify(structuredClone(state));
+  },
+  refreshNews: async () => {},
+  setFeed: async (id, enabled) => {
+    for (const feed of news.feeds ?? []) if (feed.id === id) feed.enabled = enabled;
+    notify(structuredClone(state));
+  },
+  // ?feed=invalid, unreachable, none or known
+  addFeed: async (address) => {
+    await wait(900);
+    const problem = query.get("feed") as "invalid" | null;
+    if (!problem) news.feeds = [...(news.feeds ?? []), { id: address, name: address, topic: "custom", language: "", enabled: true, custom: true }];
+    notify(structuredClone(state));
+    return problem ?? "";
+  },
+  removeFeed: async (id) => {
+    news.feeds = (news.feeds ?? []).filter((feed) => feed.id !== id);
+    notify(structuredClone(state));
+  },
   show: async (screen) => {
     state.screen = screen;
     const floats = ["settings", "apps", "phone"].includes(screen) && state.stage.layer !== "";
@@ -295,8 +357,8 @@ export const simulated: Backend = {
   signOut: async (service) => {
     state[service].status = "signed-out";
     if (service === "twitch") twitch.items = null;
-    else if (service === "youtube") state.youtube.items = { recent: null, earlier: null, channels: null };
-    else state.jellyfin.items = { resume: null, latest: null };
+    else if (service === "youtube") state.youtube.items = { recent: null, earlier: null, suggested: null, channels: null };
+    else state.jellyfin.items = { resume: null, latest: null, suggested: null };
     notify(structuredClone(state));
   },
   setAppHidden: async (id, hidden) => {
@@ -394,8 +456,8 @@ export const simulated: Backend = {
     notify(structuredClone(state));
   },
   open: async (id) => {
-    if (id === "twitch" || id === "weather" || id === "assistant") {
-      state.screen = id;
+    if (["twitch", "weather", "assistant", "news", "browser"].includes(id)) {
+      state.screen = id as Snapshot["screen"];
       return notify(structuredClone(state));
     }
     set(id, "starting");

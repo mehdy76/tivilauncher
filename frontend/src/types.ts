@@ -13,10 +13,12 @@ export interface Snapshot {
   /** Grows with every snapshot. */
   revision: number;
   stage: Stage;
+  news: NewsSnapshot;
+  browser: BrowserSnapshot;
   screen: "" | Screen;
   twitch: TwitchSnapshot;
-  jellyfin: SourceSnapshot<{ resume: Item[] | null; latest: Item[] | null }>;
-  youtube: SourceSnapshot<{ recent: Video[] | null; earlier: Video[] | null; channels: Channel[] | null }>;
+  jellyfin: SourceSnapshot<{ resume: Item[] | null; latest: Item[] | null; /** What the server advises. */ suggested: Item[] | null }>;
+  youtube: SourceSnapshot<{ recent: Video[] | null; earlier: Video[] | null; /** Chosen here, among what is popular and what was watched. */ suggested: Video[] | null; channels: Channel[] | null }>;
   weather: WeatherSnapshot;
   assistant: AssistantSnapshot;
   voice: VoiceSnapshot;
@@ -94,7 +96,7 @@ export interface LivePicture {
   height: number;
 }
 
-export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "weather" | "city" | "assistant" | "phone";
+export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "weather" | "city" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats";
 
 /** Services shown as rows of videos, that another application plays. */
 export type Shelf = "jellyfin" | "youtube";
@@ -142,6 +144,54 @@ export interface TwitchSnapshot extends SourceSnapshot<LiveStream[] | null> {
   player: { channel: string; status: Status; reason: Reason };
   /** What is chosen goes next to what the player shows, in the corner meanwhile. */
   adding: boolean;
+}
+
+/** Mirrors news.State. */
+export interface NewsSnapshot {
+  status: "loading" | "ready" | "offline" | "empty";
+  /** The latest first. */
+  articles: Article[] | null;
+  feeds: Feed[] | null;
+  updated: string;
+}
+
+/** Mirrors news.Article. */
+export interface Article {
+  id: string;
+  title: string;
+  summary: string;
+  source: string;
+  /** Of the source. */
+  name: string;
+  topic: string;
+  image: string;
+  url: string;
+  published: string;
+}
+
+/** Mirrors news.Feed. */
+export interface Feed {
+  id: string;
+  name: string;
+  topic: string;
+  language: string;
+  enabled: boolean;
+  custom: boolean;
+}
+
+/** Mirrors browser.State. */
+export interface BrowserSnapshot {
+  sites: Site[] | null;
+  recent: Site[] | null;
+  blocker: boolean;
+}
+
+/** Mirrors browser.Site. */
+export interface Site {
+  url: string;
+  name: string;
+  image: string;
+  pinned: boolean;
 }
 
 /** Mirrors VoiceView in cmd/tivilauncher. */

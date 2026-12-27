@@ -48,6 +48,8 @@ type Item struct {
 type Items struct {
 	Resume []Item `json:"resume"`
 	Latest []Item `json:"latest"`
+	// Suggested is what the server advises.
+	Suggested []Item `json:"suggested"`
 }
 
 // session is what signing in gives. It must never be logged.

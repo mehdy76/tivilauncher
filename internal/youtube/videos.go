@@ -51,6 +51,8 @@ type Items struct {
 	Recent   []Video   `json:"recent"` // of the last 24 hours
 	Earlier  []Video   `json:"earlier"`
 	Channels []Channel `json:"channels"` // by name
+	// Suggested are chosen here: YouTube gives its recommendations to no program.
+	Suggested []Video `json:"suggested"`
 }
 
 type found struct {

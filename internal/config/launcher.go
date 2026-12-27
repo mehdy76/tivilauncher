@@ -26,6 +26,35 @@ type Launcher struct {
 	// Assistant answers questions.
 	Assistant Assistant `json:"assistant"`
 	Phone     Phone     `json:"phone"`
+	// Left out when empty, like all that follows: older versions do not know them.
+	News    News    `json:"news,omitzero"`
+	Browser Browser `json:"browser,omitzero"`
+}
+
+// News tells what to read.
+type News struct {
+	// Sources are identifiers of the built-in list of internal/news. Nil means those
+	// chosen by default, and an empty list none.
+	Sources *[]string `json:"sources,omitempty"`
+	Feeds   []Feed    `json:"feeds,omitempty"` // added by the user
+}
+
+// Feed is an RSS or Atom feed added by the user.
+type Feed struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+	Off  bool   `json:"off,omitempty"`
+}
+
+// Browser holds the settings of the browser of the TV.
+type Browser struct {
+	// ShowAds turns the blocker of advertisements off everywhere.
+	ShowAds bool `json:"showAds,omitempty"`
+	// Allowed are the hosts where it is off.
+	Allowed []string `json:"allowed,omitempty"`
+	// Search is the engine that looks for what is not an address, empty for the
+	// default one.
+	Search string `json:"search,omitempty"`
 }
 
 // Phone lets phones of the local network be a remote.
@@ -116,12 +145,14 @@ const (
 	ViewTwitch    = "twitch"
 	ViewWeather   = "weather"
 	ViewAssistant = "assistant"
+	ViewBrowser   = "browser"
+	ViewNews      = "news"
 )
 
-var views = []string{ViewTwitch, ViewWeather, ViewAssistant}
+var views = []string{ViewTwitch, ViewWeather, ViewAssistant, ViewBrowser, ViewNews}
 
 // newViews came after people had saved their list of applications.
-var newViews = []string{ViewWeather, ViewAssistant}
+var newViews = []string{ViewWeather, ViewAssistant, ViewBrowser, ViewNews}
 
 // addNewViews puts the built-in screens that a saved list does not know about at
 // its end. Those that nobody wants are hidden, not removed.
@@ -168,14 +199,16 @@ type UI struct {
 	Keyboard string `json:"keyboard"` // arrangement of the letters on the TV
 }
 
-// App is an entry of the home screen: an external application, or a built-in
-// screen when View is set.
+// App is an entry of the home screen: an external application, a built-in screen
+// when View is set, or a site when URL is.
 type App struct {
 	ID   string   `json:"id"`
 	Name string   `json:"name"`
 	Exe  string   `json:"exe"` // may contain %VARIABLES%
 	Args []string `json:"args"`
 	View string   `json:"view"`
+	// URL is a site pinned to the home screen, that the browser of the TV opens.
+	URL string `json:"url,omitempty"`
 	// Source is a service whose content the home screen shows for this
 	// application, or empty.
 	Source string `json:"source"`
@@ -212,6 +245,8 @@ func DefaultLauncher() Launcher {
 			{ID: "twitch", Name: "Twitch", Icon: "twitch", Hue: 325, View: ViewTwitch},
 			{ID: "weather", Name: "Météo", Icon: "weather", Hue: 235, View: ViewWeather},
 			{ID: "assistant", Name: "Assistant", Icon: "assistant", Hue: 165, View: ViewAssistant},
+			{ID: "news", Name: "Actualités", Icon: "news", Hue: 100, View: ViewNews},
+			{ID: "browser", Name: "Navigateur", Icon: "browser", Hue: 200, View: ViewBrowser},
 		},
 		Twitch:    Twitch{Language: "fr"},
 		Assistant: Assistant{Engine: EngineOllama},
@@ -288,8 +323,11 @@ func (l Launcher) validate() error {
 		if app.Name == "" {
 			errs = append(errs, fmt.Errorf("apps[%d]: name is required", i))
 		}
-		if (app.Exe == "") == (app.View == "") {
-			errs = append(errs, fmt.Errorf("apps[%d]: either exe or view is required", i))
+		if ways := countSet(app.Exe, app.View, app.URL); ways != 1 {
+			errs = append(errs, fmt.Errorf("apps[%d]: one of exe, view and url is required", i))
+		}
+		if app.URL != "" && !ValidSite(app.URL) {
+			errs = append(errs, fmt.Errorf("apps[%d]: %q is not the address of a site", i, app.URL))
 		}
 		if app.View != "" && !slices.Contains(views, app.View) {
 			errs = append(errs, fmt.Errorf("apps[%d]: unknown view %q", i, app.View))
@@ -312,6 +350,11 @@ func (l Launcher) validate() error {
 	if !streamLanguage.MatchString(l.Twitch.Language) {
 		errs = append(errs, fmt.Errorf("twitch.language: expected two letters, or %q", LanguageAll))
 	}
+	for i, feed := range l.News.Feeds {
+		if feed.Name == "" || !ValidSite(feed.URL) {
+			errs = append(errs, fmt.Errorf("news.feeds[%d]: expected a name and an address", i))
+		}
+	}
 	if err := l.Assistant.validate(); err != nil {
 		errs = append(errs, err)
 	}
@@ -324,6 +367,21 @@ func (l Launcher) validate() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func countSet(values ...string) (n int) {
+	for _, v := range values {
+		if v != "" {
+			n++
+		}
+	}
+	return n
+}
+
+// ValidSite reports whether an address is one that the browser of the TV may open.
+func ValidSite(address string) bool {
+	u, err := url.Parse(address)
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" && u.User == nil
 }
 
 // isLocal reports whether a host can only be on the local network.

@@ -16,10 +16,12 @@ import (
 	"tivilauncher/internal/apps"
 	"tivilauncher/internal/assistant"
 	"tivilauncher/internal/bridgestate"
+	"tivilauncher/internal/browser"
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/jellyfin"
 	"tivilauncher/internal/media"
 	"tivilauncher/internal/netstate"
+	"tivilauncher/internal/news"
 	"tivilauncher/internal/phone"
 	"tivilauncher/internal/power"
 	"tivilauncher/internal/programs"
@@ -79,6 +81,8 @@ type Snapshot struct {
 	Update    update.State                 `json:"update"`
 	Phone     phone.State                  `json:"phone"`
 	Stage     StageView                    `json:"stage"`
+	News      news.State                   `json:"news"`
+	Browser   browser.State                `json:"browser"`
 }
 
 // Settings are those that the settings screen shows, besides UI.
@@ -115,6 +119,10 @@ const (
 	screenCity      = "city"
 	screenAssistant = config.ViewAssistant
 	screenPhone     = "phone"
+	screenNews      = config.ViewNews
+	screenFeeds     = "feeds" // chooses the sources of the news
+	screenBrowser   = config.ViewBrowser
+	screenStats     = "stats" // what the PC is doing
 )
 
 // TwitchView is what the Twitch screen shows.
@@ -432,7 +440,7 @@ func (l *Launcher) PlayVideo(id string) error {
 
 // Show opens a built-in screen, from the home screen or the Power menu.
 func (l *Launcher) Show(screen string) error {
-	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenApps, screenServer, screenWeather, screenCity, screenAssistant, screenPhone}, screen) {
+	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenApps, screenServer, screenWeather, screenCity, screenAssistant, screenPhone, screenNews, screenFeeds, screenBrowser, screenStats}, screen) {
 		return fmt.Errorf("unknown screen %q", screen)
 	}
 	if screen == screenPhone {
@@ -749,7 +757,7 @@ func (l *Launcher) quiet() bool {
 // floats reports whether a screen is a panel in the middle, which leaves the
 // application under it.
 func floats(screen string) bool {
-	return screen == screenSettings || screen == screenApps || screen == screenPhone
+	return screen == screenSettings || screen == screenApps || screen == screenPhone || screen == screenStats
 }
 
 // CloseScreen goes back to the home screen, or to the application under a panel.
