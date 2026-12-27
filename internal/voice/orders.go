@@ -18,6 +18,15 @@ var (
 	volumeVerbs  = set("mets met mettre mettez regle regler monte monter baisse baisser pousse set put turn")
 	volumeFiller = set("moi le la the tele tv")
 
+	// Said before "dans 30 minutes".
+	sleepOrders = phrases("eteins la tele", "eteins la tv", "eteint la tele", "eteindre la tele", "eteindre la tv",
+		"mets la tele en veille", "mets la tv en veille", "mets en veille", "mettre la tele en veille", "veille",
+		"minuterie", "mets une minuterie", "mets la minuterie",
+		"turn off the tv", "turn the tv off", "turn off the television", "sleep", "sleep timer", "set a sleep timer")
+
+	cancelVerbs = set("annule annules annulez annuler arrete arreter desactive desactiver enleve stoppe cancel stop remove")
+	timerNames  = phrases("la minuterie", "la mise en veille", "minuterie", "the timer", "the sleep timer", "sleep timer")
+
 	siteWords  = set("site page")
 	siteFiller = set("web internet officiel de du des d l la le les the of moi")
 
@@ -58,6 +67,34 @@ func volumeLevel(said []word) (int, bool) {
 	}
 	level, ok := numberOf(said)
 	return level, ok && level <= 100
+}
+
+// The shortest and longest delays that a sentence can ask for: none sleeps at once.
+const soonestSleep, latestSleep = 5, 180
+
+// sleepIn finds "éteins la télé dans 30 minutes".
+func sleepIn(said []word) (int, bool) {
+	rest, ok := cutStart(said, sleepOrders)
+	if !ok || len(rest) < 3 || !slices.Contains([]string{"dans", "in", "de", "for"}, rest[0].plain) {
+		return 0, false
+	}
+	amount, unit := rest[1:len(rest)-1], rest[len(rest)-1].plain
+	minutes, ok := numberOf(amount)
+	switch unit {
+	case "minute", "minutes", "min":
+	case "heure", "hour":
+		ok = len(amount) == 1 && slices.Contains([]string{"1", "une", "an", "one"}, amount[0].plain)
+		minutes = 60
+	default:
+		ok = false
+	}
+	return minutes, ok && minutes >= soonestSleep && minutes <= latestSleep
+}
+
+// cancelsSleep finds "annule la minuterie".
+func cancelsSleep(said []word) bool {
+	return slices.Contains(cancelVerbs, said[0].plain) &&
+		slices.ContainsFunc(timerNames, func(p []string) bool { return same2(said[1:], p) })
 }
 
 // numberOf reads a number from 0 to 100, in digits or in French words.

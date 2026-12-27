@@ -16,6 +16,11 @@ can put it to sleep again. It is also forgotten if TiviLauncher closes; no updat
 no change of the settings restarts it while a timer runs. It never restarts nor shuts
 down the PC.
 
+By voice: "éteins la télé dans 30 minutes" (5 to 180 minutes, or "une heure") and
+"annule la minuterie". "Éteins la télé" alone does nothing: it goes to the assistant.
+Sleep is not a shut down: nothing is closed nor lost, and the delay leaves the time to
+refuse.
+
 There is no "at the end of the video": Windows only tells TiviLauncher whether something
 plays, not reliably when it ends.
 
@@ -46,6 +51,8 @@ No test sleeps the PC: these are by hand.
 - [ ] Timer running, then Sleep from the menu: once awake, nothing fires later.
 - [ ] Timer running, then the button of the PC: once awake, nothing fires later.
 - [ ] Timer off from the menu: no notice.
+- [ ] "Éteins la télé dans 30 minutes" from a video: the delay is said, the menu shows it.
+- [ ] "Annule la minuterie": said, and the menu shows none.
 - [ ] Muted before the last minute: still muted afterwards.
 - [ ] Evening mode from the next hour: the theme changes by itself; a theme chosen in the
       settings during the evening stays.

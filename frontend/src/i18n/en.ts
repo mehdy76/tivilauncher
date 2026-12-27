@@ -336,6 +336,8 @@ const en: Messages = {
     warning: "The TV turns off in 1 min · OK to stay",
     stay: "Stay",
     close: "Close",
+    set: (minutes: number) => `Sleep in ${minutes} minutes. To cancel: “cancel the timer”, or the menu.`,
+    cancelled: "Sleep timer off",
   },
   alerts: {
     bridge: "Remote not working: restart the PC",

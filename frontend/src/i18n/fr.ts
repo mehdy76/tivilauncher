@@ -336,6 +336,8 @@ const fr = {
     warning: "La TV s’éteint dans 1 min · OK pour rester",
     stay: "Rester",
     close: "Fermer",
+    set: (minutes: number) => `Veille dans ${minutes} minutes. Pour annuler : « annule la minuterie », ou le menu.`,
+    cancelled: "Minuterie de veille désactivée",
   },
   alerts: {
     bridge: "Télécommande hors service : redémarrez le PC",

@@ -473,6 +473,7 @@
     else if (kind === "back") press({ key: "Escape", repeat: false }, true);
     else if (kind === "weather") await showWeather(number);
     else if (kind === "corner" || kind === "close") await card.arrange(kind, app);
+    else if (kind === "sleep_timer" || kind === "sleep_cancel") await card.sleep(kind, number);
     else if (kind === "twitch_search") await searchTwitch(text);
     else if (kind === "ask") {
       await backend.show("assistant");

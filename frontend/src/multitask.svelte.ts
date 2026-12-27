@@ -217,9 +217,20 @@ export class CardPage {
         return this.context.showWeather(number);
       case "twitch_search":
         return this.context.searchTwitch(text);
+      case "sleep_timer":
+      case "sleep_cancel":
+        return this.sleep(kind, number);
       case "ask":
         return this.ask(text);
     }
+  }
+
+  /** A spoken sleep timer, which is said so that it can be refused. */
+  async sleep(kind: "sleep_timer" | "sleep_cancel", minutes: number): Promise<void> {
+    const { sleep } = this.context.t();
+    const set = kind === "sleep_timer";
+    await this.context.backend.setSleepTimer(set ? minutes : 0);
+    this.memory.notice = set ? sleep.set(minutes) : sleep.cancelled;
   }
 
   cannot(): void {
