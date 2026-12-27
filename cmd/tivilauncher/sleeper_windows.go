@@ -71,6 +71,7 @@ func (l *Launcher) sleepAtEnd() {
 // sleepNow pauses what plays and sleeps. It returns once the PC is awake.
 func (l *Launcher) sleepNow() error {
 	l.setMenu(Menu{})
+	l.StopRadio()
 	l.arrange((*stage.Stage).Leave) // so that the PC wakes up on the home screen
 	l.pauseAll()                    // the small picture as well
 	if err := l.suspend(); err != nil {

@@ -28,6 +28,7 @@ import (
 	"tivilauncher/internal/photos"
 	"tivilauncher/internal/power"
 	"tivilauncher/internal/programs"
+	"tivilauncher/internal/radio"
 	"tivilauncher/internal/secret"
 	"tivilauncher/internal/shell"
 	"tivilauncher/internal/sleeptimer"
@@ -91,6 +92,7 @@ type Snapshot struct {
 	News      news.State                   `json:"news"`
 	Photos    photos.State                 `json:"photos"`
 	Browser   browser.State                `json:"browser"`
+	Radio     radio.State                  `json:"radio"`
 	// Reading: an answer is being read aloud.
 	Reading bool             `json:"reading,omitempty"`
 	Sleep   sleeptimer.State `json:"sleep"` // the sleep timer
@@ -136,6 +138,7 @@ const (
 	screenPhone     = "phone"
 	screenNews      = config.ViewNews
 	screenFeeds     = "feeds" // chooses the sources of the news
+	screenRadio     = config.ViewRadio
 	screenBrowser   = config.ViewBrowser
 	screenPhotos    = config.ViewPhotos
 	screenStats     = "stats" // what the PC is doing
@@ -180,6 +183,7 @@ type Launcher struct {
 	weather      *weather.Service
 	news         *news.Service
 	photos       *photos.Library
+	radio        *radio.Radio
 	assistant    *assistant.Session
 	media        assistant.Memory // of what was played and found
 	names        spokenNames
@@ -287,6 +291,7 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	l.newSleeper()
 	l.newNews(at.data)
 	l.newPhotos(at.data)
+	l.newRadio(at.data)
 	l.newBrowser(at.data)
 	l.newAssistant(at.data)
 	l.newVoice(at.data)
@@ -363,6 +368,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Phone = l.phone.State()
 	s.News = l.news.State()
 	s.Photos = l.photos.State()
+	s.Radio = l.radio.State()
 	s.Twitch.Player = player(s.Twitch.Player.Channel, states[playerID])
 	return s
 }
@@ -494,7 +500,7 @@ func (l *Launcher) PlayVideo(id string) error {
 
 // Show opens a built-in screen, from the home screen or the Power menu.
 func (l *Launcher) Show(screen string) error {
-	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenApps, screenServer, screenWeather, screenCity, screenAssistant, screenPhone, screenNews, screenFeeds, screenBrowser, screenStats, screenPhotos}, screen) {
+	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenApps, screenServer, screenWeather, screenCity, screenAssistant, screenPhone, screenNews, screenFeeds, screenBrowser, screenStats, screenPhotos, screenRadio}, screen) {
 		return fmt.Errorf("unknown screen %q", screen)
 	}
 	if screen == screenPhone {
@@ -830,6 +836,9 @@ func (l *Launcher) quiet() bool {
 		return false
 	}
 	if !apps.InFront() || update.SinceInput() < time.Minute || time.Since(time.Unix(0, l.padAt.Load())) < time.Minute {
+		return false
+	}
+	if l.radio.Playing() {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)

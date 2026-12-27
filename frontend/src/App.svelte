@@ -25,6 +25,9 @@
   import { newsTextsFor } from "./screens/news.texts";
   import Photos from "./screens/Photos.svelte";
   import { PhotosPage } from "./screens/photosPage.svelte";
+  import Radio from "./radio/Radio.svelte";
+  import RadioLine from "./radio/RadioLine.svelte";
+  import { RadioPage } from "./radio/radioPage.svelte";
   import { CardPage, SwitcherPage } from "./multitask.svelte";
   import { openAs } from "./multitask";
   import Switcher from "./Switcher.svelte";
@@ -154,6 +157,7 @@
   const stats = new StatsPage(context);
   const newsPage = new NewsPage(context);
   const photosPage = new PhotosPage(context);
+  const radio = new RadioPage(context);
   const feedsPage = new FeedsPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
   const browserPage = new BrowserPage({ ...context, above: ascend, entry: () => entry, setEntry: (next) => (entry = next), dictate });
   let menuFocused = $state(0);
@@ -284,6 +288,10 @@
     };
   });
 
+  // It plays whatever screen shows.
+  $effect(() => radio.follow(snapshot));
+  $effect(() => () => radio.stop());
+
   // Before the first paint, which would otherwise have no colours.
   $effect.pre(() => {
     // Under an application, or left alone for a while.
@@ -372,6 +380,7 @@
       homeFocused = Math.max(0, next.apps.findIndex(({ id }) => id === under));
     }
     snapshot = next;
+    if (next.screen === "radio" && before.screen !== "radio") radio.opened();
     // Home and Power act before the page hears of them.
     if (next.screen !== before.screen || next.menu.open !== before.menu.open || blocked(next)) wake();
     if (next.screen !== before.screen || next.stage.layer !== before.stage.layer || next.menu.open !== before.menu.open) home.arrive();
@@ -570,6 +579,8 @@
       entry.press(event, direction);
     } else if (snapshot.screen === "news") {
       newsPage.press(event, direction);
+    } else if (snapshot.screen === "radio") {
+      radio.press(event, direction, (tap, long) => hold.start(tap, long));
     } else if (snapshot.screen === "feeds") {
       feedsPage.press(event, direction);
     } else if (snapshot.screen === "photos") {
@@ -621,6 +632,8 @@
   function openOptions(): void {
     if (atHome && snapshot.screen === "browser") {
       if (!entry && !starting && !snapshot.menu.open && !updating && !voice) browserPage.options();
+    } else if (atHome && snapshot.screen === "radio") {
+      if (!snapshot.menu.open && !updating && !voice) radio.options();
     } else if (!discovering && !home.onTabs) openTileMenu();
     else if (homeShows && !snapshot.menu.open && !updating && !opening && !voice) home.options();
   }
@@ -963,6 +976,7 @@
     else if (snapshot.screen === "weather") weatherDay = index;
     else if (snapshot.screen === "city") town = index;
     else if (snapshot.screen === "news") newsPage.point(index, line);
+    else if (snapshot.screen === "radio") radio.point(index);
     else if (snapshot.screen === "feeds") feedsPage.point(index, line);
     else if (snapshot.screen === "photos") photosPage.point(index);
     else if (snapshot.screen === "browser") browserPage.point(index, line);
@@ -1061,6 +1075,7 @@
   <Keyboard view={{ ...city, path }} open={snapshot.screen === "city" && Boolean(entry)} clock={view.clock} />
   <News view={newsView} open={snapshot.screen === "news"} clock={view.clock} labels={newsTextsFor(snapshot.ui.language)} />
   <Photos view={photosView} open={snapshot.screen === "photos"} clock={view.clock} />
+  <Radio view={radio.view()} open={snapshot.screen === "radio"} clock={view.clock} />
   <Feeds view={{ ...feedsView, path }} open={snapshot.screen === "feeds" && !entry} clock={view.clock} />
   <Keyboard view={{ ...feedsKeyboard, path }} open={snapshot.screen === "feeds" && Boolean(entry)} clock={view.clock} />
   <Browser view={browserView} open={snapshot.screen === "browser" && !entry} beneath={beneath === "browser"} clock={view.clock} />
@@ -1075,6 +1090,7 @@
 <Screen view={{ ...phone, path }} open={panels && snapshot.screen === "phone"} clock={view.clock} floating />
 <Stats view={stats.view} {path} open={statsOpen} />
 <Switcher view={switcher.view} open={switcher.open} preview={(pictures) => void backend.preview(pictures)} />
+<RadioLine text={panels && snapshot.screen !== "radio" && !voice ? radio.line() : ""} />
 <VoicePanel view={voice ?? sleepNotice ?? card.view} />
 <TileMenu menu={tileOptions} open={tileMenu} />
 <TileMenu menu={browserPage.menu(t)} open={browserPage.menuOpen && atHome && snapshot.screen === "browser"} />

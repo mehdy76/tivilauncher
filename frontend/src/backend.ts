@@ -29,6 +29,10 @@ export interface Backend {
   /** The photos of an album. */
   photoList(album: string): Promise<Photo[] | null>;
   refreshPhotos(): Promise<void>;
+  /** "" plays the last station. */
+  playRadio(id: string): Promise<void>;
+  stopRadio(): Promise<void>;
+  setRadioFavourite(id: string, favourite: boolean): Promise<void>;
   setFeed(id: string, enabled: boolean): Promise<void>;
   /** Adds the feed of an address, which may be that of a site. */
   addFeed(address: string): Promise<"" | "invalid" | "unreachable" | "none" | "known">;
@@ -148,6 +152,9 @@ const wails: Backend = {
   photoAlbums: () => Call.ByName("main.Launcher.PhotoAlbums"),
   photoList: (album) => Call.ByName("main.Launcher.PhotoList", album),
   refreshPhotos: () => Call.ByName("main.Launcher.RefreshPhotos"),
+  playRadio: (id) => Call.ByName("main.Launcher.PlayRadio", id),
+  stopRadio: () => Call.ByName("main.Launcher.StopRadio"),
+  setRadioFavourite: (id, favourite) => Call.ByName("main.Launcher.SetRadioFavourite", id, favourite),
   setFeed: (id, enabled) => Call.ByName("main.Launcher.SetFeed", id, enabled),
   addFeed: (address) => Call.ByName("main.Launcher.AddFeed", address),
   removeFeed: (id) => Call.ByName("main.Launcher.RemoveFeed", id),

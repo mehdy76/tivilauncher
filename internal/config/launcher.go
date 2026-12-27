@@ -30,6 +30,7 @@ type Launcher struct {
 	News    News    `json:"news,omitzero"`
 	Browser Browser `json:"browser,omitzero"`
 	Photos  Photos  `json:"photos,omitzero"`
+	Radio   Radio   `json:"radio,omitzero"`
 }
 
 // Photos tells where the photos of the TV are.
@@ -55,6 +56,17 @@ type Feed struct {
 	Off  bool   `json:"off,omitempty"`
 	// Local: on the home network, which the other feeds may not reach.
 	Local bool `json:"local,omitempty"`
+}
+
+// Radio holds the settings of the Internet radio.
+type Radio struct {
+	Stations []RadioStation `json:"stations,omitempty"` // added to the built-in ones
+}
+
+// RadioStation is a stream added by the user.
+type RadioStation struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
 }
 
 // Browser holds the settings of the browser of the TV.
@@ -174,12 +186,13 @@ const (
 	ViewBrowser   = "browser"
 	ViewNews      = "news"
 	ViewPhotos    = "photos"
+	ViewRadio     = "radio"
 )
 
-var views = []string{ViewTwitch, ViewWeather, ViewAssistant, ViewBrowser, ViewNews, ViewPhotos}
+var views = []string{ViewTwitch, ViewWeather, ViewAssistant, ViewBrowser, ViewNews, ViewPhotos, ViewRadio}
 
 // newViews came after people had saved their list of applications.
-var newViews = []string{ViewWeather, ViewAssistant, ViewBrowser, ViewNews, ViewPhotos}
+var newViews = []string{ViewWeather, ViewAssistant, ViewBrowser, ViewNews, ViewPhotos, ViewRadio}
 
 // addNewViews puts the built-in screens that a saved list does not know about at
 // its end. Those that nobody wants are hidden, not removed.
@@ -292,6 +305,7 @@ func DefaultLauncher() Launcher {
 			{ID: "news", Name: "Actualités", Icon: "news", Hue: 100, View: ViewNews},
 			{ID: "browser", Name: "Navigateur", Icon: "browser", Hue: 200, View: ViewBrowser},
 			{ID: "photos", Name: "Photos", Icon: "photos", Hue: 60, View: ViewPhotos},
+			{ID: "radio", Name: "Radio", Icon: "radio", Hue: 50, View: ViewRadio},
 		},
 		Twitch:    Twitch{Language: "fr"},
 		Assistant: Assistant{Engine: EngineOllama},
@@ -427,6 +441,11 @@ func (l Launcher) validate() error {
 	for i, folder := range l.Photos.Folders {
 		if !filepath.IsAbs(folder) {
 			errs = append(errs, fmt.Errorf("photos.folders[%d]: %q is not the whole path of a folder", i, folder))
+		}
+	}
+	for i, station := range l.Radio.Stations {
+		if station.Name == "" || !ValidSite(station.URL) {
+			errs = append(errs, fmt.Errorf("radio.stations[%d]: expected a name and an address", i))
 		}
 	}
 	if err := l.Assistant.validate(); err != nil {

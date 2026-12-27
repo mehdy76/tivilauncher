@@ -27,6 +27,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   revision: 0,
   stage: { layer: "", open: [], place: "bottom-right", pending: null, undo: null },
   photos: { status: "unconfigured", revision: 0, count: 0, skipped: 0, busy: false, sample: null },
+  radio: { stations: [], playing: "", last: "" },
   news: { status: "empty", articles: null, feeds: null, updated: "" },
   browser: { sites: null, recent: null, blocker: true, search: "duckduckgo" },
   weather: { place: null, forecast: null, failed: false },

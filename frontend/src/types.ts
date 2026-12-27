@@ -20,6 +20,7 @@ export interface Snapshot {
   stage: Stage;
   news: NewsSnapshot;
   photos: PhotosSnapshot;
+  radio: RadioSnapshot;
   browser: BrowserSnapshot;
   screen: "" | Screen;
   twitch: TwitchSnapshot;
@@ -107,7 +108,7 @@ export interface LivePicture {
   height: number;
 }
 
-export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "weather" | "city" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats" | "photos";
+export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "weather" | "city" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats" | "photos" | "radio";
 
 /** Services shown as rows of videos, that another application plays. */
 export type Shelf = "jellyfin" | "youtube";
@@ -157,6 +158,23 @@ export interface TwitchSnapshot extends SourceSnapshot<LiveStream[] | null> {
   adding: boolean;
   /** While adding: it takes the place of what plays, that nothing can go next to. */
   replacing: boolean;
+}
+
+/** Mirrors radio.State: favourites first. */
+export interface RadioSnapshot {
+  stations: Station[];
+  /** The ID of the station to hear, or "". */
+  playing: string;
+  last: string;
+}
+
+/** Mirrors radio.Station. */
+export interface Station {
+  id: string;
+  name: string;
+  url: string;
+  hue: number;
+  favourite: boolean;
 }
 
 /** Mirrors news.State. */
@@ -227,7 +245,7 @@ export type VoiceCode = "" | "not_installed" | "no_microphone" | "microphone_blo
 /** What a spoken command asks for; mirrors voice.Intent. */
 export interface Intent {
   kind: "" | "open" | "volume_up" | "volume_down" | "mute" | "home" | "back" | "weather" | "twitch_search" | "corner" | "close" | "ask"
-    | "volume_set" | "pause" | "play" | "next" | "previous" | "news" | "stats" | "discover" | "site" | "browse" | "sleep_timer" | "sleep_cancel";
+    | "volume_set" | "pause" | "play" | "next" | "previous" | "news" | "stats" | "discover" | "site" | "browse" | "sleep_timer" | "sleep_cancel" | "radio" | "radio_stop";
   app: string;
   text: string;
   /** The volume in percent, or how many days from today the weather is asked for. */

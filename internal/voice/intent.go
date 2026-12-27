@@ -38,6 +38,8 @@ const (
 	Browse       Kind = "browse"      // Text is what to look for on the web
 	SleepTimer   Kind = "sleep_timer" // Number is in how many minutes
 	SleepCancel  Kind = "sleep_cancel"
+	Radio        Kind = "radio" // Text is the station, "" for the last one
+	RadioStop    Kind = "radio_stop"
 )
 
 // App is an application that can be named.

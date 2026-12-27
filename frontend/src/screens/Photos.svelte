@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { motionReduced } from "../motion.svelte";
   import { fade } from "svelte/transition";
   import type { PhotosView } from "./photos";
   import Screen from "./Screen.svelte";
 
   let { view, open, clock }: { view: PhotosView; open: boolean; clock: string } = $props();
 
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = $derived(motionReduced());
   const albums = $derived(view.id === "albums");
   // In units of --u. Only the rows around the focus are drawn: an album may hold 20 000.
   const step = $derived(albums ? 392 : 224);
