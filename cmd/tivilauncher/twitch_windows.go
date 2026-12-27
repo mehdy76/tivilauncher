@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"sync"
 
@@ -161,8 +162,8 @@ func (l *Launcher) play(kind, id string, beside bool) error {
 	return err
 }
 
-// addStream is what the player asks for: the Twitch screens, to choose one more
-// channel. What plays goes on in the corner meanwhile.
+// addStream is what the player asks for: the Twitch screens, to choose a channel. What
+// plays goes on in the corner meanwhile.
 func (l *Launcher) addStream() {
 	l.mu.Lock()
 	ready := l.multi.stage.Main() == playerID && l.multi.stage.Layer() != stage.Page
@@ -177,8 +178,10 @@ func (l *Launcher) addStream() {
 	l.CancelPending()
 	l.Cancel()
 	l.setScreen(screenTwitch)
+	// Once for all: what the page says is what happens.
+	replacing := !twitch.HasRoom(filepath.Dir(l.livesFile))
 	l.mu.Lock()
-	l.multi.adding = &adding{corner}
+	l.multi.adding = &adding{corner, replacing}
 	l.mu.Unlock()
 	l.arrange(func(s *stage.Stage) {
 		s.Leave() // for no other application to take its place

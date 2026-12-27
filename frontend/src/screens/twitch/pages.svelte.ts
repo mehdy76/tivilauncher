@@ -192,8 +192,10 @@ export interface TwitchOptions {
   api: TwitchApi;
   /** Whether a live channel shows already, for another one to go beside. */
   playing?: () => boolean;
-  /** Whether what is chosen goes next to what plays. */
+  /** Whether a channel is being chosen for the player, to go next to what plays. */
   adding?: () => boolean;
+  /** While adding: nothing can go next to what plays, so it is replaced. */
+  replacing?: () => boolean;
   /** Name of the arrangement of the letters. */
   keyboard: () => string;
   /** Listens to the user, when there is a microphone. */
@@ -225,6 +227,10 @@ export class TwitchPages {
 
   get adding(): boolean {
     return this.options.adding?.() ?? false;
+  }
+
+  get replacing(): boolean {
+    return this.adding && (this.options.replacing?.() ?? false);
   }
 
   get page(): TwitchPage | undefined {
@@ -448,7 +454,7 @@ export class TwitchPages {
   }
 
   private choose(channel?: { login: string }): void {
-    if (this.adding) this.beside(channel);
+    if (this.adding && !this.replacing) this.beside(channel);
     else this.watch(channel);
   }
 
@@ -470,7 +476,8 @@ export class TwitchPages {
 
   private openChannel(known?: KnownChannel): void {
     if (!known) return;
-    const page = new ChannelPage(this.options.api, known, this.options.playing, this.options.adding);
+    const { api, playing, adding } = this.options;
+    const page = new ChannelPage(api, known, () => !this.replacing && (playing?.() ?? false), adding);
     // The videos may have to wait for the identifier that this gives.
     void page.load().then(() => this.fill());
     this.push(page);

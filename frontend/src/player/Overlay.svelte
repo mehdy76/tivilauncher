@@ -308,7 +308,7 @@
       {:else}
         {#if session.choices.every(({ stream }) => stream)}<p>{words.nobody}</p>{/if}
         {#if session.choices.length > 0}<ActionHint action={{ button: t.ok, label: words.choose }} />{/if}
-        {#if main?.kind === "channel"}<ActionHint action={{ button: words.down, label: words.all }} />{/if}
+        <ActionHint action={{ button: words.up, label: words.all }} />
         <ActionHint action={{ button: t.back, label: words.close }} />
       {/if}
     </div>

@@ -61,7 +61,7 @@ export interface SessionOptions {
   save: (settings: PlayerSettings) => void;
   /** Reads again who is live. */
   refresh: () => void;
-  /** Lets the user choose one more channel, among all of them. */
+  /** Lets the user choose a channel among all of them, while what plays goes on in a corner. */
   add: () => void;
   close: () => void;
 }
@@ -409,9 +409,12 @@ export class Session {
   private pressLives(key: string, repeat: boolean): void {
     if (key === "ArrowLeft" || key === "ArrowRight") {
       this.focus.lives = within(this.focus.lives + (key === "ArrowLeft" ? -1 : 1), this.choices.length);
-    } else if (repeat || key === "ArrowUp") return;
-    else if (key === "ArrowDown" && this.current?.kind === "channel") this.add();
-    else if (key !== "Enter") this.panel = "";
+    } else if (repeat) return; // holding Up from the video stops here
+    else if (key === "ArrowUp") {
+      // Whatever plays: the launcher says whether the choice joins it or replaces it.
+      this.panel = "";
+      this.options.add();
+    } else if (key !== "Enter") this.panel = "";
     else if (this.offers.length > 0) {
       this.focus.choice = 0;
       this.open("choice");

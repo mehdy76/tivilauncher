@@ -140,8 +140,10 @@ const (
 type TwitchView struct {
 	source.State[[]twitch.Stream]
 	Player Player `json:"player"`
-	// Adding: what is chosen goes next to what the player shows, in the corner meanwhile.
+	// Adding: a channel is being chosen for the player, in the corner meanwhile.
 	Adding bool `json:"adding"`
+	// Replacing: while adding, it takes the place of what plays, that nothing can go next to.
+	Replacing bool `json:"replacing"`
 }
 
 // Player is the state of the window that plays a stream.
@@ -317,6 +319,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s := Snapshot{UI: l.cfg.UI, Online: l.online.good, Bridge: l.bridge.good, ConfigError: l.configError, Menu: l.menu, Screen: l.screen}
 	s.Twitch.Player.Channel = l.channel
 	s.Twitch.Adding = l.isAdding()
+	s.Twitch.Replacing = s.Twitch.Adding && l.multi.adding.replacing
 	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
 	s.Voice, s.Reading = l.heard, l.multi.voices > 0
 	list, images, shown := l.cfg.Apps, l.siteImages(), l.siteTile()

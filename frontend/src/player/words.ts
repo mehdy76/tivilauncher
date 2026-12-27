@@ -9,7 +9,6 @@ const fr = {
   others: "Autres directs",
   switch: "Direct suivant",
   up: "Haut",
-  down: "Bas",
   left: "Gauche",
   bar: {
     pause: "Pause", add: "Ajouter un direct", lives: "Autres directs", next: "Direct suivant", layout: "Disposition", corner: "Déplacer les vignettes",
@@ -44,7 +43,6 @@ const en: typeof fr = {
   others: "Other streams",
   switch: "Next stream",
   up: "Up",
-  down: "Down",
   left: "Left",
   bar: {
     pause: "Pause", add: "Add a stream", lives: "Other streams", next: "Next stream", layout: "Layout", corner: "Move the small pictures",

@@ -126,6 +126,7 @@
     api: backend.twitch,
     playing: () => snapshot.stage.open.some(({ id }) => id === "twitch-player"),
     adding: () => snapshot.twitch.adding,
+    replacing: () => snapshot.twitch.replacing,
     keyboard: () => snapshot.ui.keyboard,
     dictate,
     home: () => void (snapshot.twitch.adding ? backend.returnToApp() : backend.closeScreen()),

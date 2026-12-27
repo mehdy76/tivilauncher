@@ -81,15 +81,32 @@ func (s *Service) lookAtPlaying(ctx context.Context, dir string, p *playing) {
 	}
 }
 
+// shownIn returns the channels that PlayingFile, at path, tells about.
+func shownIn(path string) (logins []string, err error) {
+	data, err := os.ReadFile(path)
+	if err == nil {
+		err = json.Unmarshal(data, &logins)
+	}
+	return logins, err
+}
+
+// HasRoom reports whether a channel can go next to what the player shows, given the
+// folder of PlayingFile: not next to a video or a clip, which leave the list empty, nor
+// to as many channels as it can show.
+func HasRoom(dir string) bool {
+	logins, err := shownIn(filepath.Join(dir, PlayingFile))
+	// A player that does not tell checks by itself.
+	return err != nil || len(logins) > 0 && len(logins) < maxPlaying
+}
+
 // unfollowed returns the channels of PlayingFile that State does not tell about:
 // none without an account, for nothing to be asked.
 func (s *Service) unfollowed(path string) []string {
 	if _, signedIn := s.Account(); !signedIn {
 		return nil
 	}
-	var shown []string
-	data, err := os.ReadFile(path)
-	if err != nil || json.Unmarshal(data, &shown) != nil {
+	shown, err := shownIn(path)
+	if err != nil {
 		return nil
 	}
 	followed := s.State().Items

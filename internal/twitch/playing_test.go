@@ -11,6 +11,30 @@ import (
 	"time"
 )
 
+func TestHasRoom(t *testing.T) {
+	dir := t.TempDir()
+	if !HasRoom(dir) {
+		t.Error("a player that does not tell checks by itself")
+	}
+	for _, test := range []struct {
+		playing string
+		want    bool
+	}{
+		{`[]`, false}, // a video or a clip
+		{`["a"]`, true},
+		{`["a","b","c"]`, true},
+		{`["a","b","c","d"]`, false},
+		{`?`, true},
+	} {
+		if err := os.WriteFile(filepath.Join(dir, PlayingFile), []byte(test.playing), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := HasRoom(dir); got != test.want {
+			t.Errorf("%s: room %v", test.playing, got)
+		}
+	}
+}
+
 func TestFollowPlaying(t *testing.T) {
 	// "kodi" is followed and live, the others are not followed.
 	body := `{"data":[{"user_id":"7","user_login":"stranger","user_name":"Stranger","title":"Hi","game_name":"Chess","viewer_count":3}]}`
