@@ -142,7 +142,7 @@ function emptyMessage({ items, status }: Pick<Feed<unknown>, "items" | "status">
 export function buildPages(pages: TwitchPages, hue: number, note: string, t: Messages, text: TwitchTexts): TwitchPagesView {
   const view = buildPage(pages, hue, note, t, text);
   if (!pages.adding) return view;
-  const { title, ok, back } = pages.replacing ? text.replacing : text.adding;
+  const { title, ok, back } = pages.leaving ? text.leaving : pages.replacing ? text.replacing : text.adding;
   const hints = [
     ...(pages.stream ? [{ button: t.ok, label: ok }] : []),
     { button: t.back, label: pages.page ? text.goBack : back },

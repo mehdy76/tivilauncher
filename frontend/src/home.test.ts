@@ -39,7 +39,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   phone: { status: "ready", enabled: false, url: "https://192.168.1.2:8443/#123456", site: "https://192.168.1.2:8443", code: "123456", paired: false, addresses: null },
   settings: { chat: false, streams: "fr", engine: "ollama", models: null, voices: ["estelle"], voice: "estelle", recognitions: null, recognition: "auto", unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
   update: { status: "current", current: "1.2.0", available: "" },
-  twitch: { status: "signed-out", code: "", url: "", items: null, player: { channel: "", status: "idle", reason: "" }, adding: false, replacing: false },
+  twitch: { status: "signed-out", code: "", url: "", items: null, player: { channel: "", status: "idle", reason: "" }, adding: false, replacing: false, leaving: false },
 });
 
 describe("registry", () => {

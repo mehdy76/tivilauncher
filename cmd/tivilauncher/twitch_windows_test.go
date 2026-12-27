@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"tivilauncher/internal/apps"
@@ -117,4 +118,26 @@ func TestAddStream(t *testing.T) {
 	expect("Home", ":/"+playerID, false)
 	l.ReturnToApp()
 	expect("nothing to go back to", ":/"+playerID, false)
+}
+
+func TestLeavePlayer(t *testing.T) {
+	l := testLauncher(t)
+	l.arrange(func(s *stage.Stage) { s.Full("youtube"); s.Full(playerID); s.ToCorner("youtube") })
+	l.leavePlayer()
+	view, open := l.Snapshot().Twitch, l.Snapshot().Stage.Open
+	if !view.Leaving || !view.Replacing || l.Snapshot().Screen != screenTwitch {
+		t.Errorf("not in the list: %+v", view)
+	}
+	if i := slices.IndexFunc(open, func(o OpenApp) bool { return o.ID == playerID }); i < 0 || open[i].Mode != stage.Corner || !open[i].Heard {
+		t.Errorf("the player does not go on in the corner: %+v", open)
+	}
+	// Closed there: what was in the corner before is back.
+	l.arrange(func(s *stage.Stage) { s.Closed(playerID) })
+	l.left()
+	l.mu.Lock()
+	corner := l.multi.stage.Corner()
+	l.mu.Unlock()
+	if corner != "youtube" || l.Snapshot().Twitch.Leaving {
+		t.Errorf("corner %q, leaving %v", corner, l.Snapshot().Twitch.Leaving)
+	}
 }

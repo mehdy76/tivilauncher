@@ -23,7 +23,7 @@ func testServer(t *testing.T) *server {
 		files:    http.FileServerFS(fstest.MapFS{"player.html": {Data: []byte("page")}}),
 		settings: filepath.Join(dir, "settings.json"), lives: filepath.Join(dir, "lives.json"),
 		others: filepath.Join(dir, "others.json"), playing: filepath.Join(dir, "playing.json"),
-		close: func() {}, focus: func() {}, click: func(int, float64, float64) {}, confirm: func(int) {}, add: func() error { return nil }, arrange: func([]part) {},
+		close: func() {}, focus: func() {}, click: func(int, float64, float64) {}, confirm: func(int) {}, add: func() error { return nil }, leave: func() error { return errors.New("no launcher") }, arrange: func([]part) {},
 	}
 }
 
@@ -45,6 +45,7 @@ func TestSecurity(t *testing.T) {
 	s.arrange = func([]part) { called++ }
 	s.confirm = func(int) { called++ }
 	s.add = func() error { called++; return nil }
+	s.leave = func() error { return errors.New("no launcher") }
 	s.orders <- order{Kind: "channel", Value: "kodi"}
 	type call struct {
 		method, host, path, token string
@@ -55,7 +56,7 @@ func TestSecurity(t *testing.T) {
 		{"GET", "evil.example", "/player.html", "", 403},
 		{"GET", "127.0.0.1:1", "/player.html", "", 403},
 	}
-	for _, path := range []string{"/close", "/focus", "/click?id=1&x=0&y=0", "/confirm?id=1", "/add", "/arrange", "/order", "/state", "/settings"} {
+	for _, path := range []string{"/close", "/focus", "/click?id=1&x=0&y=0", "/confirm?id=1", "/add", "/leave", "/arrange", "/order", "/state", "/settings"} {
 		tests = append(tests,
 			call{"POST", "localhost:1", path, "", 403},
 			call{"POST", "localhost:1", path, "wrong", 403},
@@ -125,6 +126,9 @@ func TestConfirmAndAdd(t *testing.T) {
 	}
 	if w := post(s, "/add", ""); w.Code != 204 {
 		t.Errorf("add: status %d", w.Code)
+	}
+	if w := post(s, "/leave", ""); w.Code != 503 {
+		t.Errorf("leave without a launcher: status %d", w.Code)
 	}
 	s.add = func() error { return errors.New("no launcher") }
 	if w := post(s, "/add", ""); w.Code != 503 {

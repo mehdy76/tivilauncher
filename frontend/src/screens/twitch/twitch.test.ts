@@ -46,6 +46,7 @@ let playing = false;
 let adding = false;
 /** Whether it replaces what plays instead. */
 let replacing = false;
+let leaving = false;
 const settle = () => new Promise((done) => setTimeout(done));
 
 function start(more: Partial<TwitchApi> = {}, following = range(1, 8)) {
@@ -53,7 +54,7 @@ function start(more: Partial<TwitchApi> = {}, following = range(1, 8)) {
   const home = vi.fn();
   const signIn = vi.fn();
   const above = vi.fn();
-  const pages = new TwitchPages({ api, playing: () => playing, adding: () => adding, replacing: () => replacing, home, above, signIn, keyboard: () => "azerty", dictate: (write) => write("salut") });
+  const pages = new TwitchPages({ api, playing: () => playing, adding: () => adding, replacing: () => replacing, leaving: () => leaving, home, above, signIn, keyboard: () => "azerty", dictate: (write) => write("salut") });
   pages.follow(following);
   pages.reset();
   const press = async (letters: string, repeat = false) => {
@@ -148,6 +149,19 @@ describe("navigation", () => {
     adding = playing = replacing = false;
     expect(vi.mocked(api.play).mock.calls).toEqual([["channel", "c1"], ["channel", "c1"]]);
     expect(api.playBeside).not.toHaveBeenCalled();
+    expect(home).toHaveBeenCalledOnce();
+  });
+
+  test("after Back in the player, OK watches instead and Back closes it", async () => {
+    adding = playing = replacing = leaving = true;
+    const { api, home, press, view } = start();
+    expect(view().adding!.hints.map(({ label }) => label)).toEqual(["Regarder à la place", "Fermer le direct"]);
+    await press("o");
+    await press("h"); // its page still offers to put it beside, after
+    expect(view().channel!.actions.slice(0, 2).map(({ id }) => id)).toEqual(["watch", "beside"]);
+    await press("bb");
+    adding = playing = replacing = leaving = false;
+    expect(vi.mocked(api.play).mock.calls).toEqual([["channel", "c1"]]);
     expect(home).toHaveBeenCalledOnce();
   });
 

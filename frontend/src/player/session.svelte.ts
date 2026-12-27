@@ -1,4 +1,5 @@
 import { arrange, chatColumn, overlap, type Rect } from "./geometry";
+import type { Quality, QualityOffer } from "./quality";
 import { adSounds, corners, fitChat, layouts, type PlayerSettings } from "./settings";
 
 export type Kind = "channel" | "video" | "clip";
@@ -15,6 +16,8 @@ export interface Stream {
   /** Of a video, in seconds. */
   position: number;
   duration: number;
+  /** What Twitch has for it, once it plays. */
+  qualities?: QualityOffer[];
 }
 
 /** A live channel, as the launcher tells. */
@@ -33,9 +36,9 @@ export interface Order {
   beside: boolean;
 }
 
-export type Command = { do: "play" | "pause" | "retry" } | { do: "seek"; to: number } | { do: "sound"; muted: boolean; low: boolean };
+export type Command = { do: "play" | "pause" | "retry" } | { do: "seek"; to: number } | { do: "sound"; muted: boolean; low: boolean } | { do: "quality"; quality: Quality };
 
-export type BarAction = "pause" | "add" | "lives" | "next" | "layout" | "corner" | "chat" | "tune" | "ads" | "close";
+export type BarAction = "pause" | "add" | "lives" | "next" | "layout" | "corner" | "chat" | "tune" | "ads" | "quality" | "close";
 export type LiveAction = "watch" | "beside" | "front" | "close";
 /** What a break for advertisements offers. */
 export type BreakAction = "switch" | "next" | "ads" | "stay";
@@ -68,6 +71,8 @@ export interface SessionOptions {
   refresh: () => void;
   /** Lets the user choose a channel among all of them, while what plays goes on in a corner. */
   add: () => void;
+  /** Goes to the list of channels, while what plays goes on in a corner. */
+  leave: () => void;
   close: () => void;
 }
 
@@ -141,8 +146,21 @@ export class Session {
     if (live) actions.push("chat");
     if (live && this.chatShown && this.settings.chat.mode === "over") actions.push("tune");
     if (live) actions.push("ads");
+    if (this.qualities.length > 2) actions.push("quality");
     if (several) actions.push("close");
     return actions;
+  }
+
+  get qualities(): QualityOffer[] {
+    return this.current?.qualities ?? [];
+  }
+
+  /** The one chosen, or what stands for it on this channel. */
+  get quality(): QualityOffer | undefined {
+    const { quality } = this.settings;
+    const { qualities } = this;
+    const lower = typeof quality === "number" ? qualities.find((offer) => parseInt(offer.name) <= quality) ?? qualities.at(-1) : undefined;
+    return qualities.find((offer) => offer.quality === quality) ?? lower ?? qualities[0];
   }
 
   get breakActions(): BreakAction[] {
@@ -202,7 +220,7 @@ export class Session {
   }
 
   /** News of a stream, from its own page. */
-  report(id: number, news: Partial<Pick<Stream, "status" | "position" | "duration">>): void {
+  report(id: number, news: Partial<Pick<Stream, "status" | "position" | "duration" | "qualities">>): void {
     const before = this.streams.find((stream) => stream.id === id);
     if (!before) return;
     // The page moves the place of the video before the player does.
@@ -351,7 +369,11 @@ export class Session {
     const seeks = current.kind === "video" && (key === "ArrowLeft" || key === "ArrowRight");
     if (seeks) return this.seek(key === "ArrowLeft" ? -seekStep : seekStep);
     if (repeat) return;
-    if (key === "Escape") return this.options.close();
+    if (key === "Escape") {
+      // Nothing goes on with a stream that is over.
+      const goesOn = current.kind === "channel" && current.status !== "ended" && current.status !== "blocked";
+      return goesOn ? this.options.leave() : this.options.close();
+    }
     if (key === "Enter" && current.status === "blocked") return this.options.tell(current.id, { do: "retry" });
     if (key === "Enter" && current.status === "ended") return this.browse();
     // Pausing a video is common, pausing a live stream is not.
@@ -431,6 +453,10 @@ export class Session {
         return this.change({ corner: after(corners, corner) });
       case "ads":
         return this.change({ ads: after(adSounds, ads) });
+      case "quality": {
+        const next = this.quality && after(this.qualities, this.quality);
+        return next && this.change({ quality: next.quality });
+      }
       case "chat":
         // Hidden, over the video, next to it.
         if (this.chatShown && chat.mode === "beside") this.chatShown = false;

@@ -9,7 +9,7 @@ official player.
 | Up | The followed channels that are live; Up again, all the channels, while what plays goes on in the corner |
 | Left | The next stream; with one stream, the list |
 | Right | The chat, shown or hidden |
-| Back | Closes what is open, else the player |
+| Back | Closes what is open, else goes to the Twitch screens, while the stream goes on in the corner |
 
 On a video, Left and Right move 30 s and OK pauses. Up does the same as on a live
 stream, twice too.
@@ -23,6 +23,11 @@ Twitch opens the Twitch screens, to choose another channel or add one beside.
 "Ajouter un direct" opens these screens too, on all the channels. The player goes on
 in the corner meanwhile. OK adds the channel beside, OK held opens its page, and Back
 from the tabs returns to the player without a change.
+
+Back on a live stream opens them as well, where the user left them. OK then watches the
+channel instead, or fills the screen again with the one that plays. Back again closes
+the stream; Up from the tabs, or Home, leaves it in the corner. Back on a video, a clip or
+a stream that is over closes the player at once.
 
 Up, twice, opens them whatever plays. Nothing can go next to a video, a clip or four
 streams: OK then plays the channel instead, in the place of the main stream if there are
@@ -61,6 +66,9 @@ four. The line under the tabs says which of the two OK does.
 - Twitch asks that embedded players be at least 400 x 300 and not obscured. The chat
   and the small pictures over a video do not respect the second point. They are your
   choice, at your own judgement. The chat can go next to the video instead.
+- "Qualité" goes through what Twitch has for the channel, for the main stream; the small
+  ones stay automatic. It is kept as a number of lines: a channel without it gets the
+  nearest one below. Seen in tests: Twitch keeps to it, in a small window too.
 - The settings of the player are in `%LOCALAPPDATA%\TiviLauncher\twitch-player.json`.
   The launcher tells who is live in `twitch-lives.json`, in the same folder.
 - The player says which channels are on its screen in `twitch-playing.json`, and the
@@ -84,7 +92,7 @@ Automatic tests cannot check the real player, the remote or the TV.
 | --- | --- | --- |
 | 1 | OK on a live channel | It plays at once, after the advertisement |
 | 2 | OK held on a live channel | Its page: videos, clips, chat |
-| 3 | In the player: OK, Back, Back | The buttons show, they close, the player closes |
+| 3 | On a live stream: OK, Back, Back, Back | The buttons show, they close, the stream goes on in the corner over the list, it closes |
 | 4 | Up, choose a live channel, "Regarder" | The present one stays until the advertisement ends |
 | 5 | Up, "Ajouter à côté", until four streams | Four streams, only the main one heard |
 | 6 | "Disposition": small pictures, column, mosaic | No stream starts again |

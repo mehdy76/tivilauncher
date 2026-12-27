@@ -9,6 +9,8 @@ const fr = {
   adding: { title: "Ajouter un direct", ok: "Ajouter à côté", back: "Revenir au direct" },
   /** The same when nothing can go next to it. */
   replacing: { title: "Choisir un direct", ok: "Regarder à la place", back: "Revenir à la lecture" },
+  /** After Back in the player. */
+  leaving: { title: "Le direct continue", ok: "Regarder à la place", back: "Fermer le direct" },
   failedText: "Ce contenu n’a pas pu être chargé.",
   moreFailed: "La suite de la liste n’a pas pu être chargée. Descendez encore pour réessayer.",
   playFailed: "La lecture n’a pas pu commencer. Réessayez.",

@@ -1,4 +1,5 @@
 import type { Rect } from "./geometry";
+import { readQuality, type Quality } from "./quality";
 
 export const layouts = ["corner", "side", "grid"] as const;
 export type Layout = (typeof layouts)[number];
@@ -25,6 +26,8 @@ export interface PlayerSettings {
   corner: Corner;
   chat: ChatSettings;
   ads: AdSound;
+  /** Of the main stream. Twitch chooses for the small ones. */
+  quality: Quality;
 }
 
 export const limits = {
@@ -42,6 +45,7 @@ export const defaults: PlayerSettings = {
   // Above the small picture, at its usual place.
   chat: { mode: "over", x: 0.7, y: 0.05, width: 0.27, height: 0.58, text: 20, ground: 0.5 },
   ads: "low",
+  quality: "auto",
 };
 
 const clamp = (value: number, from: number, to: number): number => Math.min(Math.max(value, from), to);
@@ -78,6 +82,7 @@ export function readSettings(value: unknown): PlayerSettings {
     layout: one(layouts, given["layout"], defaults.layout),
     corner: one(corners, given["corner"], defaults.corner),
     ads: one(adSounds, given["ads"], defaults.ads),
+    quality: readQuality(given["quality"]),
     chat: fitChat({
       mode: one(["over", "beside"] as const, chat["mode"], defaults.chat.mode),
       x: number("x"), y: number("y"), width: number("width"), height: number("height"), text: oldText ? defaults.chat.text : number("text"), ground: number("ground"),

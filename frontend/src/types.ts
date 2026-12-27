@@ -166,6 +166,8 @@ export interface TwitchSnapshot extends SourceSnapshot<LiveStream[] | null> {
   adding: boolean;
   /** While adding: it takes the place of what plays, that nothing can go next to. */
   replacing: boolean;
+  /** Back was pressed in the player: it goes on, and Back again closes it. */
+  leaving: boolean;
 }
 
 /** Mirrors radio.State: favourites first. */

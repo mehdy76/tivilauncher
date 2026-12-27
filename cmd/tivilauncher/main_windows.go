@@ -204,6 +204,11 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 			log.Warn("the player cannot ask for one more channel", "error", err)
 		}
 	}()
+	go func() {
+		if err := twitch.OnLeave(ctx, launcher.leavePlayer); err != nil {
+			log.Warn("the player cannot go to the corner", "error", err)
+		}
+	}()
 	go launcher.followBrowser(ctx)
 	go launcher.twitch.FollowPlaying(ctx, filepath.Dir(launcher.livesFile), func() bool { return launcher.isOpen(playerID) })
 	go launcher.update.Run(ctx)

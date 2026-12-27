@@ -150,6 +150,8 @@ type TwitchView struct {
 	Adding bool `json:"adding"`
 	// Replacing: while adding, it takes the place of what plays, that nothing can go next to.
 	Replacing bool `json:"replacing"`
+	// Leaving: Back was pressed in the player. It goes on, and Back again closes it.
+	Leaving bool `json:"leaving"`
 }
 
 // Player is the state of the window that plays a stream.
@@ -322,6 +324,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.Player.Channel = l.channel
 	s.Twitch.Adding = l.isAdding()
 	s.Twitch.Replacing = s.Twitch.Adding && l.multi.adding.replacing
+	s.Twitch.Leaving = s.Twitch.Adding && l.multi.adding.leaving
 	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
 	s.Voice, s.Reading, s.Sleep = l.heard, l.multi.voices > 0, l.sleeper.State()
 	list, images, shown := l.cfg.Apps, l.siteImages(), l.siteTile()

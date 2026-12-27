@@ -12,6 +12,11 @@ export interface TwitchPlayer {
   setMuted(muted: boolean): void;
   /** From 0 to 1. Twitch remembers it for the next times. */
   setVolume(volume: number): void;
+  /** Empty until it plays. See quality.ts. */
+  getQualities(): unknown;
+  getQuality(): string;
+  /** By its group. Twitch keeps to it, in a small window too. */
+  setQuality(group: string): void;
   addEventListener(event: string, listener: () => void): void;
 }
 

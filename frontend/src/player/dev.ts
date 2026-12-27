@@ -1,3 +1,4 @@
+import { offers } from "./quality";
 import type { ChatMessage, followChat } from "./irc";
 import type { Link, Part, Word } from "./link";
 import type { Order, Status } from "./session.svelte";
@@ -29,6 +30,8 @@ function become(id: number, status: Status): void {
   hear({ from: "stream", id, status });
 }
 
+const simulatedQualities = offers([["chunked", 1080, 60], ["720p60", 720, 60], ["480p30", 480, 30], ["160p30", 160, 30]].map(([group, height, framerate]) => ({ name: "", group, height, framerate })));
+
 function open({ id, value }: Part): void {
   const element = document.createElement("div");
   const image = simulatedFollowing.find(({ login }) => login === value)?.thumbnail ?? simulatedFollowing[id % 5]!.thumbnail;
@@ -39,6 +42,7 @@ function open({ id, value }: Part): void {
   ground.append(element);
   shown.set(id, { element, status: "opening", position: 600 });
   setTimeout(() => become(id, "loading"), 200);
+  setTimeout(() => hear({ from: "stream", id, qualities: simulatedQualities }), 900);
   setTimeout(() => become(id, value === "etoiles" ? "ended" : video ? "playing" : "ad"), 700);
   setTimeout(() => shown.get(id)?.status === "ad" && become(id, "playing"), 700 + adTime);
   if (breakAt > 0) {
@@ -82,6 +86,7 @@ export const simulated: Link = {
   },
   save: (settings) => console.info("save", JSON.stringify(settings)),
   close: () => console.info("close"),
+  leave: async () => false,
   add: async () => {
     console.info("add");
     return !query.has("alone");

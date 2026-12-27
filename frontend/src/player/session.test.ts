@@ -10,7 +10,7 @@ const live = (login: string): Live => ({ login, name: login.toUpperCase(), title
 const keys: Record<string, string> = { l: "ArrowLeft", r: "ArrowRight", u: "ArrowUp", d: "ArrowDown", o: "Enter", b: "Escape" };
 
 function start(settings: Partial<PlayerSettings> = {}, chat = false) {
-  const calls = { tell: vi.fn(), save: vi.fn(), refresh: vi.fn(), add: vi.fn(), close: vi.fn() };
+  const calls = { tell: vi.fn(), save: vi.fn(), refresh: vi.fn(), add: vi.fn(), leave: vi.fn(), close: vi.fn() };
   const session = new Session({ settings: { ...defaults, ...settings }, chat, ...calls });
   session.lives = ["a", "b", "c", "d", "e"].map(live);
   const play = (value: string, beside = false, kind: Kind = "channel") => session.obey({ kind, value, beside });
@@ -137,7 +137,7 @@ describe("orders", () => {
   });
 
   test("closing the last one closes the player", () => {
-    const { session, watch, press, names, close } = start();
+    const { session, watch, report, press, names, close } = start();
     watch("a", "b");
     press("o");
     session.focus.bar = session.bar.indexOf("close");
@@ -145,6 +145,7 @@ describe("orders", () => {
     expect(names()).toEqual(["b"]);
     expect(session.panel).toBe("");
     expect(close).not.toHaveBeenCalled();
+    report("b", "ended");
     press("b");
     expect(close).toHaveBeenCalledOnce();
   });
@@ -207,17 +208,6 @@ describe("keys", () => {
     expect(session.chatShown).toBe(true);
     press("r");
     expect(session.chatShown).toBe(false);
-  });
-
-  test("back closes the panel, then the player", () => {
-    const { session, watch, press, close } = start();
-    watch("a");
-    press("o");
-    press("b");
-    expect(session.panel).toBe("");
-    expect(close).not.toHaveBeenCalled();
-    press("b");
-    expect(close).toHaveBeenCalledOnce();
   });
 
   test("held OK and back do nothing", () => {
@@ -430,5 +420,53 @@ describe("a break for advertisements", () => {
     press("ro");
     expect(session.main).toBe(of("b").id);
     expect(session.panel).toBe("");
+  });
+});
+
+describe("Back", () => {
+  test("leaves a live stream playing, and closes what is over", () => {
+    const { watch, report, press, leave, close } = start();
+    watch("a");
+    press("db"); // the buttons first
+    expect(leave).not.toHaveBeenCalled();
+    press("b");
+    expect(leave).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
+    report("a", "ended");
+    press("b");
+    expect(leave).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  test("closes a video", () => {
+    const { session, press, leave, close } = start();
+    session.obey({ kind: "video", value: "1", beside: false });
+    press("b");
+    expect(leave).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledOnce();
+  });
+});
+
+describe("quality", () => {
+  const qualities = [{ quality: "auto" as const, name: "" }, { quality: "best" as const, name: "1080p60" }, { quality: 720, name: "720p60" }, { quality: 480, name: "480p" }];
+
+  test("is offered once Twitch tells what it has, and OK goes through it", () => {
+    const { session, watch, of, press, save } = start();
+    watch("a");
+    expect(session.bar).not.toContain("quality");
+    session.report(of("a").id, { qualities });
+    press("d");
+    session.focus.bar = session.bar.indexOf("quality");
+    const seen = [...qualities].map(() => (press("o"), session.settings.quality));
+    expect(seen).toEqual(["best", 720, 480, "auto"]);
+    expect(save).toHaveBeenCalledTimes(4);
+    expect(session.panel).toBe("bar");
+  });
+
+  test("shows the nearest one when the channel has not the one chosen", () => {
+    const { session, watch, of } = start({ quality: 900 });
+    watch("a");
+    session.report(of("a").id, { qualities });
+    expect(session.quality!.name).toBe("720p60");
   });
 });

@@ -198,6 +198,8 @@ export interface TwitchOptions {
   adding?: () => boolean;
   /** While adding: nothing can go next to what plays, so it is replaced. */
   replacing?: () => boolean;
+  /** While adding: Back closes what plays, rather than going back to it. */
+  leaving?: () => boolean;
   /** Name of the arrangement of the letters. */
   keyboard: () => string;
   /** Listens to the user, when there is a microphone. */
@@ -233,6 +235,10 @@ export class TwitchPages {
 
   get replacing(): boolean {
     return this.adding && (this.options.replacing?.() ?? false);
+  }
+
+  get leaving(): boolean {
+    return this.adding && (this.options.leaving?.() ?? false);
   }
 
   get page(): TwitchPage | undefined {
@@ -478,8 +484,8 @@ export class TwitchPages {
 
   private openChannel(known?: KnownChannel): void {
     if (!known) return;
-    const { api, playing, adding } = this.options;
-    const page = new ChannelPage(api, known, () => !this.replacing && (playing?.() ?? false), adding);
+    const { api, playing } = this.options;
+    const page = new ChannelPage(api, known, () => (!this.replacing || this.leaving) && (playing?.() ?? false), () => this.adding && !this.leaving);
     // The videos may have to wait for the identifier that this gives.
     void page.load().then(() => this.fill());
     this.push(page);

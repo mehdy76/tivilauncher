@@ -13,7 +13,7 @@ import type { AppSnapshot, Intent, Item, ModuleId, Modules, Site, Snapshot, Twit
 // Development only. The query string selects a state to look at, for example
 // ?theme=graphite&layout=shelf&language=en&youtube=error:timeout&alerts&apps=4&menu=failed
 // ?screen=twitch&twitch=code (or any status, "empty", or a number of channels)
-// ?screen=twitch&adding (or adding=replacing) chooses a channel for the player
+// ?screen=twitch&adding (or adding=replacing, adding=leaving) chooses a channel for the player
 // ?screen=jellyfin&jellyfin=code (or any status, or "resume,latest" as two numbers)
 // ?screen=youtube&subscriptions=code (or any status, or "recent,earlier" as two numbers)
 // ?screen=apps, ?screen=server
@@ -48,7 +48,8 @@ const all: AppSnapshot[] = [
 const wanted = query.get("twitch") ?? "8";
 const twitch: TwitchSnapshot = {
   adding: query.has("adding"),
-  replacing: query.get("adding") === "replacing",
+  replacing: ["replacing", "leaving"].includes(query.get("adding") ?? ""),
+  leaving: query.get("adding") === "leaving",
   status: (wanted === "empty" || Number(wanted) ? "ready" : wanted) as TwitchSnapshot["status"],
   code: "ABCDEFGH",
   url: "https://www.twitch.tv/activate?public=true&device-code=ABCDEFGH",

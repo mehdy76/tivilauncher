@@ -39,6 +39,7 @@
     refresh: () => void refresh(),
     // Without a launcher, there are only the followed channels to choose from.
     add: () => void link.add().then((shown) => !shown && session.browse()),
+    leave: () => void link.leave().then((shown) => !shown && link.close()),
     close: () => link.close(),
   });
 
@@ -70,7 +71,10 @@
       if (word.from === "host") session.press(word.key, word.repeat);
       if (word.from !== "stream") return;
       const { from: _, id, ...news } = word;
-      if (news.status === "opening") sayLoudness(id);
+      if (news.status === "opening") {
+        sayLoudness(id);
+        sayQuality(id);
+      }
       session.report(id, news);
     });
     link.onOrder((order) => {
@@ -96,6 +100,16 @@
     const muted = !heard || (ads === "off" && session.current?.status === "ad");
     link.tell(id, { do: "sound", muted, low: ads === "low" });
   }
+
+  function sayQuality(id: number): void {
+    link.tell(id, { do: "quality", quality: id === session.main ? session.settings.quality : "auto" });
+  }
+
+  const wanted = $derived([session.main, session.settings.quality].join());
+  $effect(() => {
+    void wanted;
+    untrack(() => session.streams.forEach(({ id }) => sayQuality(id)));
+  });
 
   const loudness = $derived([session.main, main?.status === "ad", session.settings.ads].join());
   $effect(() => {
@@ -139,11 +153,18 @@
     chat: "M4 5h16v11H11l-4.5 3.5V16H4Z",
     tune: "M4 7h9 M19 7h1 M4 17h1 M11 17h9 M16 4.5v5 M8 14.5v5",
     ads: "M4 10v4h3l8 4.5v-13L7 10Z M18.5 9.5a4 4 0 0 1 0 5",
+    quality: "M3 5h18v14H3Z M7 9v6 M7 12h3.5 M10.5 9v6 M14 9v6h1a2.5 3 0 0 0 0-6Z",
     close: "M6 6l12 12 M18 6 6 18",
   };
 
   const stopped = $derived(main?.status === "paused");
   const barIcon = (action: BarAction): string => icons[action === "pause" && stopped ? "play" : action];
+
+  function qualityName(): string {
+    const { quality } = session;
+    if (!quality || quality.quality === "auto") return words.quality.auto;
+    return quality.quality === "best" ? words.quality.best(quality.name) : quality.name;
+  }
 
   function barLabel(action: BarAction): string {
     const { layout, chat, ads } = session.settings;
@@ -152,6 +173,7 @@
       layout: words.layouts[layout],
       chat: words.chat[session.chatShown ? chat.mode : "off"],
       ads: words.ads[ads],
+      quality: qualityName(),
     }[action as string];
     return state ? `${words.bar[action]} : ${state}` : words.bar[action];
   }

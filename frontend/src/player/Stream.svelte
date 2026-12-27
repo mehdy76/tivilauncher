@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { ask, onWord, post, reload, tell } from "./link";
   import { loadSdk, type TwitchPlayer } from "./sdk";
+  import { groupFor, offers, type Quality } from "./quality";
   import type { Command, Kind, Status } from "./session.svelte";
 
   // One stream, alone in its window: Twitch stops a player that anything of its page
@@ -28,6 +29,8 @@
   /** The longest advertisements last 3 minutes. After that, the sign no longer holds. */
   const longestAd = 200_000;
   const soundWait = 1_000;
+  /** The button goes through the qualities: only the last one is asked for. */
+  const qualityWait = 900;
   const volume = 0.5; // what Twitch starts with
   const lowVolume = 0.08;
 
@@ -38,6 +41,12 @@
   const soundAsked = new Promise<void>((resolve) => (soundKnown = resolve));
   /** Since when the stream has no length, 0 while it has one. */
   let adSince = 0;
+  let quality: Quality = "auto";
+  let qualityLater: ReturnType<typeof setTimeout> | undefined;
+  /** The ones told, to tell others only. */
+  let told = "";
+  /** Once is enough: asking again would stop the picture. */
+  let asked = "auto";
   let waited = 0;
   let clicks = 0;
   let confirms = 0;
@@ -67,6 +76,7 @@
     const waiting = setInterval(() => {
       checkWaiting();
       void checkWarning();
+      applyQuality();
     }, waitCheck);
     const checking = setInterval(check, statusCheck);
     void start();
@@ -79,6 +89,7 @@
 
   function become(next: Status): void {
     if (status === next) return;
+    if (next === "ad") asked = "";
     status = next;
     tell({ from: "stream", id, status });
   }
@@ -176,11 +187,35 @@
     player?.setVolume(status === "ad" && sound.low ? lowVolume : volume);
   }
 
+  /** Twitch does not know them before the stream itself, and forgets what was asked during an advertisement. */
+  function applyQuality(): void {
+    if (!player || status !== "playing") return;
+    const list = player.getQualities();
+    const known = offers(list);
+    if (known.length === 0) return;
+    if (JSON.stringify(known) !== told) {
+      told = JSON.stringify(known);
+      tell({ from: "stream", id, qualities: known });
+    }
+    const group = groupFor(list, quality);
+    if (qualityLater || asked === group) return;
+    asked = group;
+    if (player.getQuality() !== group) player.setQuality(group);
+  }
+
   function obey(command: Command): void {
     if (command.do === "sound") {
       sound = command;
       soundKnown();
       applySound();
+    } else if (command.do === "quality") {
+      if (command.quality === quality) return;
+      quality = command.quality;
+      clearTimeout(qualityLater);
+      qualityLater = setTimeout(() => {
+        qualityLater = undefined;
+        applyQuality();
+      }, qualityWait);
     } else if (command.do === "retry") reload();
     else if (command.do === "pause") {
       resting = true;

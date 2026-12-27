@@ -128,6 +128,7 @@ type server struct {
 	click   func(id int, x, y float64) // parts of the window
 	confirm func(id int)               // that the content is for the user
 	add     func() error               // lets the user choose one more channel, in the launcher
+	leave   func() error               // goes to the list of channels there, while the stream goes on
 	arrange func([]part)
 }
 
@@ -167,7 +168,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer := map[string]http.HandlerFunc{
-		"/close": s.onClose, "/focus": s.onFocus, "/click": s.onClick, "/confirm": s.onConfirm, "/add": s.onAdd, "/arrange": s.onArrange,
+		"/close": s.onClose, "/focus": s.onFocus, "/click": s.onClick, "/confirm": s.onConfirm, "/add": s.onAsk(func() error { return s.add() }), "/leave": s.onAsk(func() error { return s.leave() }), "/arrange": s.onArrange,
 		"/order": s.onOrder, "/state": s.onState, "/settings": s.onSettings,
 	}[r.URL.Path]
 	if answer != nil {
@@ -219,13 +220,16 @@ func (s *server) onConfirm(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *server) onAdd(w http.ResponseWriter, _ *http.Request) {
-	if err := s.add(); err != nil {
-		s.log.Warn("no launcher to choose a channel in", "error", err)
-		http.Error(w, "no launcher", http.StatusServiceUnavailable)
-		return
+// onAsk is for what the launcher does.
+func (s *server) onAsk(ask func() error) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		if err := ask(); err != nil {
+			s.log.Warn("no launcher to choose a channel in", "error", err)
+			http.Error(w, "no launcher", http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}
-	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *server) onArrange(w http.ResponseWriter, r *http.Request) {

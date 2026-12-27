@@ -27,7 +27,7 @@ export interface Part {
 /** From one page to another. */
 export type Word =
   | { from: "host"; key: string; repeat: boolean }
-  | ({ from: "stream"; id: number } & Partial<Pick<Stream, "status" | "position" | "duration">>)
+  | ({ from: "stream"; id: number } & Partial<Pick<Stream, "status" | "position" | "duration" | "qualities">>)
   | { from: "overlay"; id: number; command: Command };
 
 export function post(path: string, body?: unknown): Promise<Response> {
@@ -49,6 +49,8 @@ export interface Link {
   close(): void;
   /** Shows the Twitch screens of the launcher, to choose a channel. False without a launcher. */
   add(): Promise<boolean>;
+  /** The same for Back: the user need not return. */
+  leave(): Promise<boolean>;
   /** Lives are the followed channels; others, those on the screen that are not. */
   state(): Promise<{ settings: unknown; lives: Live[]; others: Live[] }>;
   onWord(listener: (word: Word) => void): void;
@@ -80,6 +82,7 @@ export const link: Link = {
   save: latest((settings) => post("/settings", settings)),
   close: () => ask("/close"),
   add: () => post("/add").then(({ ok }) => ok, () => false),
+  leave: () => post("/leave").then(({ ok }) => ok, () => false),
   state: async () => {
     const { settings, lives, others } = await post("/state").then((answer) => answer.json());
     const list = (value: unknown): Live[] => (Array.isArray(value) ? value : []);

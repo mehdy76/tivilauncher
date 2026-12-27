@@ -129,9 +129,10 @@
     playing: () => snapshot.stage.open.some(({ id }) => id === "twitch-player"),
     adding: () => snapshot.twitch.adding,
     replacing: () => snapshot.twitch.replacing,
+    leaving: () => snapshot.twitch.leaving,
     keyboard: () => snapshot.ui.keyboard,
     dictate,
-    home: () => void (snapshot.twitch.adding ? backend.returnToApp() : backend.closeScreen()),
+    home: () => void (snapshot.twitch.leaving ? backend.closeApp("twitch-player") : snapshot.twitch.adding ? backend.returnToApp() : backend.closeScreen()),
     above: ascend,
     // Opening the screen again asks for a code.
     signIn: () => void backend.closeScreen().then(() => backend.signOut("twitch")).then(() => backend.show("twitch")),
@@ -395,7 +396,7 @@
     }
     // Something else needs the screen.
     if (next.menu.open || next.screen || updating || starting) leaveTile();
-    if (opened || signedIn || (next.twitch.adding && !before.twitch.adding)) pages.reset();
+    if (opened || signedIn || (next.twitch.adding && !next.twitch.leaving && !before.twitch.adding)) pages.reset();
     pages.follow(next.twitch.items);
     if (opened) searchSpoken();
   }
@@ -409,7 +410,7 @@
   /** Up from the top of a screen: back to its application, wherever it was opened from.
       Holding the arrow stops at the top first. */
   function ascend(event: Press): void {
-    if (event.repeat || starting || snapshot.twitch.adding || snapshot.twitch.player.status === "starting") return;
+    if (event.repeat || starting || (snapshot.twitch.adding && !snapshot.twitch.leaving) || snapshot.twitch.player.status === "starting") return;
     const index = apps.findIndex((app) => screenUnder(app) === snapshot.screen);
     if (index >= 0) {
       homeFocused = index;

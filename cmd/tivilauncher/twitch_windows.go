@@ -164,7 +164,12 @@ func (l *Launcher) play(kind, id string, beside bool) error {
 
 // addStream is what the player asks for: the Twitch screens, to choose a channel. What
 // plays goes on in the corner meanwhile.
-func (l *Launcher) addStream() {
+func (l *Launcher) addStream() { l.toList(false) }
+
+// leavePlayer is Back in the player: the same screens, to watch something else instead.
+func (l *Launcher) leavePlayer() { l.toList(true) }
+
+func (l *Launcher) toList(leaving bool) {
 	l.mu.Lock()
 	ready := l.multi.stage.Main() == playerID && l.multi.stage.Layer() != stage.Page
 	corner := l.multi.stage.Corner()
@@ -179,9 +184,9 @@ func (l *Launcher) addStream() {
 	l.Cancel()
 	l.setScreen(screenTwitch)
 	// Once for all: what the page says is what happens.
-	replacing := !twitch.HasRoom(filepath.Dir(l.livesFile))
+	replacing := leaving || !twitch.HasRoom(filepath.Dir(l.livesFile))
 	l.mu.Lock()
-	l.multi.adding = &adding{corner, replacing}
+	l.multi.adding = &adding{corner, replacing, leaving}
 	l.mu.Unlock()
 	l.arrange(func(s *stage.Stage) {
 		s.Leave() // for no other application to take its place
@@ -205,6 +210,21 @@ func (l *Launcher) added() {
 	if last != nil && last.corner != "" && l.isOpen(last.corner) {
 		l.arrange(func(s *stage.Stage) {
 			if s.Main() == playerID && s.Corner() == "" {
+				s.ToCorner(last.corner)
+			}
+		})
+	}
+}
+
+// left puts back in the corner what the player took the place of, now that it is closed.
+func (l *Launcher) left() {
+	l.mu.Lock()
+	last := l.multi.adding
+	l.multi.adding = nil
+	l.mu.Unlock()
+	if last != nil && last.corner != "" && l.isOpen(last.corner) {
+		l.arrange(func(s *stage.Stage) {
+			if s.Corner() == "" && s.Main() != last.corner {
 				s.ToCorner(last.corner)
 			}
 		})

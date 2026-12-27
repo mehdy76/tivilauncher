@@ -95,6 +95,7 @@ type pending struct {
 type adding struct {
 	corner    string // what was in the corner before the player
 	replacing bool   // nothing can go next to what plays
+	leaving   bool   // the user goes back to the list, and need not return
 }
 
 type undo struct {
@@ -387,6 +388,9 @@ func (l *Launcher) CloseApp(id string) error {
 		// Jellyfin tells its server how far the user got when it stops.
 		l.pauseApp(id)
 		l.end(id)
+		if id == playerID {
+			l.left()
+		}
 	}()
 	return nil
 }
