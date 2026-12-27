@@ -1,0 +1,424 @@
+import { pick } from "../registry";
+import en from "./stats.en";
+import fr, { type StatsText } from "./stats.fr";
+
+/** Mirrors stats.Sample in internal/stats. null is a value that cannot be read. */
+export interface Sample {
+  host: string;
+  /** In seconds. */
+  uptime: number;
+  cpu: { name: string; total: number | null; cores: number[] | null; mhz: number | null; physical: number; logical: number };
+  memory: { total: number; used: number; committed: number | null; commitLimit: number | null; cached: number | null } | null;
+  gpu: { name: string; load: number | null; dedicated: number | null; dedicatedTotal: number | null; shared: number | null; sharedTotal: number | null } | null;
+  /** Rates in bytes a second, the speed of the link in bits. */
+  network: { name: string; model: string; type: string; ip: string; link: number | null; down: number | null; up: number | null } | null;
+  disk: { drive: string; read: number | null; write: number | null; active: number | null; free: number | null; total: number | null };
+  own: { cpu: number | null; memory: number; processes: number } | null;
+  programs: Program[] | null;
+}
+
+/** Windows gives the number of a process to another one later: its start tells them apart. */
+export interface ProcessID {
+  id: number;
+  created: string;
+}
+
+export interface Program {
+  id: string;
+  name: string;
+  path: string;
+  cpu: number | null;
+  memory: number;
+  gpu: number | null;
+  threads: number;
+  handles: number;
+  /** In seconds. */
+  age: number;
+  processes: ProcessID[];
+  /** Why it cannot be ended, empty when it can. */
+  refused: "" | "own" | "system" | "elevated" | "user";
+}
+
+export type EndResult = "" | "refused" | "gone" | "failed";
+
+export const statsTexts: Record<string, StatsText> = { fr, en };
+export const statsTextFor = (language: string): StatsText => pick("language", statsTexts, language, "fr");
+
+export const tabs = ["overview", "cpu", "memory", "network", "disk", "processes"] as const;
+export type Tab = (typeof tabs)[number];
+
+export const sorts = ["cpu", "memory", "gpu", "name"] as const;
+export type Sort = (typeof sorts)[number];
+
+/** Two minutes, one point a second. */
+export const points = 120;
+/** Rows of programs that fit. */
+export const visibleRows = 9;
+
+type Line = (number | null)[];
+
+export interface History {
+  /** Grows with every sample. */
+  tick: number;
+  cpu: Line;
+  cores: Line[];
+  memory: Line;
+  gpu: Line;
+  down: Line;
+  up: Line;
+  read: Line;
+  write: Line;
+  /** Load of each program, evened out for the list not to jump around. */
+  steady: Record<string, number>;
+}
+
+export const emptyHistory = (): History => ({ tick: 0, cpu: [], cores: [], memory: [], gpu: [], down: [], up: [], read: [], write: [], steady: {} });
+
+export function record(history: History, sample: Sample): History {
+  const push = (line: Line, value: number | null | undefined): Line => [...line.slice(1 - points), value ?? null];
+  const cores = sample.cpu.cores ?? [];
+  return {
+    tick: history.tick + 1,
+    cpu: push(history.cpu, sample.cpu.total),
+    cores: cores.map((load, i) => push(history.cores[i] ?? [], load)),
+    memory: push(history.memory, sample.memory?.used),
+    gpu: push(history.gpu, sample.gpu?.load),
+    down: push(history.down, sample.network?.down),
+    up: push(history.up, sample.network?.up),
+    read: push(history.read, sample.disk.read),
+    write: push(history.write, sample.disk.write),
+    steady: Object.fromEntries((sample.programs ?? []).map(({ id, cpu }) => [id, ((history.steady[id] ?? cpu ?? 0) + (cpu ?? 0)) / 2])),
+  };
+}
+
+export function sortPrograms(programs: Program[], sort: Sort, steady: Record<string, number>, locale: string): Program[] {
+  const byName = (a: Program, b: Program) => a.name.localeCompare(b.name, locale);
+  const weight = (p: Program) => (sort === "cpu" ? (steady[p.id] ?? 0) : sort === "gpu" ? (p.gpu ?? 0) : sort === "memory" ? p.memory : 0);
+  // Ties by memory: most programs do nothing.
+  return [...programs].sort((a, b) => weight(b) - weight(a) || (sort === "name" ? 0 : b.memory - a.memory) || byName(a, b));
+}
+
+/** A round top for an axis: 1, 2 or 5 times a power of ten. */
+export function ceiling(max: number, floor = 1): number {
+  const value = Math.max(max, floor);
+  const power = 10 ** Math.floor(Math.log10(value));
+  return [1, 2, 5, 10].map((n) => n * power).find((n) => n >= value)!;
+}
+
+/** The line and the filled shape of a series, in a box of 119 by 100, the newest at the right. */
+export function paths(line: Line, max: number): { line: string; area: string } {
+  let stroke = "";
+  let area = "";
+  let run: [number, number][] = [];
+  const close = () => {
+    if (run.length === 0) return;
+    // One point alone still shows.
+    if (run.length === 1) run.unshift([Math.max(0, run[0]![0] - 1), run[0]![1]]);
+    const through = run.map(([x, y]) => `${x} ${y}`).join(" L ");
+    stroke += `M ${through} `;
+    area += `M ${run[0]![0]} 100 L ${through} L ${run[run.length - 1]![0]} 100 Z `;
+    run = [];
+  };
+  line.slice(-points).forEach((value, i, all) => {
+    if (value === null) return close();
+    const x = points - all.length + i;
+    run.push([x, Math.round((100 - Math.min(1, value / max) * 100) * 100) / 100]);
+  });
+  close();
+  return { line: stroke.trim(), area: area.trim() };
+}
+
+export interface Formats {
+  percent: (value: number | null | undefined) => string;
+  bytes: (value: number | null | undefined) => string;
+  /** Of a network, in bits. */
+  bits: (value: number | null | undefined) => string;
+  /** Of a disk, in bytes. */
+  rate: (value: number | null | undefined) => string;
+  age: (seconds: number) => string;
+  number: (value: number, digits?: number) => string;
+}
+
+const absent = "—";
+
+export function formatsFor(locale: string, text: StatsText): Formats {
+  const french = locale.startsWith("fr");
+  const number = (value: number, digits = 0) => new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
+  // One decimal only where it says something.
+  const short = (value: number) => number(value, value < 10 ? 1 : 0);
+  const sizes = french ? ["o", "Ko", "Mo", "Go", "To"] : ["B", "KB", "MB", "GB", "TB"];
+  const scaled = (value: number, step: number, units: string[]) => {
+    let unit = 0;
+    while (value >= step * 0.999 && unit < units.length - 1) [value, unit] = [value / step, unit + 1];
+    return `${number(value, value < 100 && unit > 1 ? 1 : 0)}\u00a0${units[unit]}`;
+  };
+  const of = (format: (value: number) => string) => (value: number | null | undefined) => (value === null || value === undefined ? absent : format(value));
+  return {
+    number,
+    percent: of((value) => `${short(value)}${french ? "\u00a0" : ""}%`),
+    bytes: of((value) => scaled(value, 1024, sizes)),
+    bits: of((value) => scaled(value * 8, 1000, ["bit/s", "kbit/s", "Mbit/s", "Gbit/s"])),
+    rate: of((value) => scaled(value, 1000, sizes.map((unit) => `${unit}/s`))),
+    age: (seconds) => {
+      const minutes = Math.floor(seconds / 60);
+      const [days, hours] = [Math.floor(minutes / 1440), Math.floor(minutes / 60) % 24];
+      if (days) return `${days}\u00a0${text.days} ${hours}\u00a0h`;
+      return hours ? `${hours}\u00a0h ${minutes % 60}\u00a0min` : `${minutes}\u00a0min`;
+    },
+  };
+}
+
+export interface Series {
+  label: string;
+  value: string;
+  line: string;
+  area: string;
+  /** A second series is dashed: colour alone tells nothing. */
+  dashed: boolean;
+}
+
+export interface Chart {
+  id: string;
+  /** Of the theme variable --metric-… */
+  metric: string;
+  label: string;
+  /** Large, next to the label. Empty with two series, which each have their own. */
+  value: string;
+  detail: string;
+  top: string;
+  series: Series[];
+}
+
+export interface Fact {
+  label: string;
+  value: string;
+}
+
+export interface Meter {
+  metric: string;
+  label: string;
+  value: string;
+  /** From 0 to 1, null when unknown. */
+  share: number | null;
+}
+
+export interface Row {
+  id: string;
+  name: string;
+  cpu: string;
+  memory: string;
+  gpu: string;
+  focused: boolean;
+  /** Its place in the whole list. */
+  index: number;
+}
+
+export interface Table {
+  columns: { id: Sort; label: string; sorted: boolean }[];
+  rows: Row[];
+  hint: string;
+  count: string;
+  detail?: { name: string; path: string; facts: string; refused: string; action: string };
+}
+
+export interface StatsView {
+  title: string;
+  subtitle: string;
+  tabs: { id: Tab; label: string; selected: boolean; focused: boolean }[];
+  tab: Tab;
+  tick: number;
+  /** Before the first sample. */
+  waiting: string;
+  span: string;
+  now: string;
+  charts: Chart[];
+  cores: Chart[];
+  meters: Meter[];
+  facts: Fact[];
+  /** What TiviLauncher takes, on the overview. */
+  own: string;
+  table?: Table;
+  dialog?: { title: string; text: string; answers: { label: string; focused: boolean }[] };
+  message: string;
+}
+
+export interface StatsState {
+  sample: Sample | null;
+  history: History;
+  tab: number;
+  /** The list of programs has the focus, not the tabs. */
+  inList: boolean;
+  sort: Sort;
+  /** A program stays focused when the list changes. */
+  focus: { id: string; index: number };
+  asking: Program | null;
+  /** 0 is "Cancel". */
+  answer: number;
+  result: { code: EndResult; name: string } | null;
+}
+
+export const freshStats = (): StatsState => ({
+  sample: null, history: emptyHistory(), tab: 0, inList: false, sort: "cpu", focus: { id: "", index: 0 }, asking: null, answer: 0, result: null,
+});
+
+/** The programs in the order of the screen, and which one has the focus. */
+export function programList({ sample, sort, history, focus }: StatsState, locale: string): { programs: Program[]; index: number } {
+  const programs = sortPrograms(sample?.programs ?? [], sort, history.steady, locale);
+  const found = programs.findIndex(({ id }) => id === focus.id);
+  return { programs, index: found >= 0 ? found : Math.max(0, Math.min(focus.index, programs.length - 1)) };
+}
+
+export function buildStats(state: StatsState, language: string): StatsView {
+  const text = statsTextFor(language);
+  const locale = language === "en" ? "en-GB" : "fr-FR";
+  const f = formatsFor(locale, text);
+  const { sample, history } = state;
+  const tab = tabs[state.tab] ?? "overview";
+  const view: StatsView = {
+    title: text.title,
+    subtitle: sample ? `${sample.host} · ${text.on} ${f.age(sample.uptime)}` : "",
+    tabs: tabs.map((id, i) => ({ id, label: text.tabs[id], selected: i === state.tab, focused: i === state.tab && !state.inList && !state.asking })),
+    tab,
+    tick: history.tick,
+    waiting: sample ? "" : text.reading,
+    span: text.span,
+    now: text.now,
+    charts: [],
+    cores: [],
+    meters: [],
+    facts: [],
+    own: "",
+    message: state.result ? text.results[state.result.code]!(state.result.name) : "",
+  };
+  if (!sample) return view;
+
+  const series = (label: string, line: Line, max: number, value: string, dashed = false): Series => ({ label, value, dashed, ...paths(line, max) });
+  const { cpu, memory, gpu, network, disk } = sample;
+  const known = (value: string) => (value === absent ? text.unavailable : value);
+
+  const percentChart = (id: string, label: string, line: Line, load: number | null, detail: string): Chart => ({
+    id, metric: id, label, value: f.percent(load), detail: load === null && history.tick > 1 ? text.unavailable : detail,
+    top: f.percent(100), series: [series(label, line, 100, f.percent(load))],
+  });
+  const cpuChart = () => {
+    const speed = cpu.mhz === null ? "" : `${f.number(cpu.mhz / 1000, 2)}\u00a0GHz`;
+    return percentChart("cpu", text.cpu, history.cpu, cpu.total, [speed, text.cores(cpu.physical, cpu.logical)].filter(Boolean).join(" · "));
+  };
+  const memoryChart = (): Chart => {
+    const total = memory?.total ?? 0;
+    return {
+      id: "memory", metric: "memory", label: text.memory,
+      value: memory ? f.percent((100 * memory.used) / total) : absent,
+      detail: memory ? text.of(f.bytes(memory.used), f.bytes(total)) : text.unavailable,
+      top: f.bytes(total || null),
+      series: [series(text.used, history.memory, total || 1, f.bytes(memory?.used))],
+    };
+  };
+  // A card built into the processor mostly uses the memory of the PC.
+  const video = [[text.video, gpu?.dedicated], [text.shared, gpu?.shared]]
+    .flatMap(([label, used]) => (typeof used === "number" ? [`${label} ${f.bytes(used)}`] : []))
+    .join(" · ");
+  const gpuChart = () => percentChart("gpu", text.gpu, history.gpu, gpu?.load ?? null, video || (gpu?.name ?? text.unavailable));
+  const used = (now: number | null | undefined, total: number | null | undefined) =>
+    typeof now !== "number" ? text.unavailable : typeof total !== "number" ? f.bytes(now) : text.of(f.bytes(now), f.bytes(total));
+  const pair = (id: string, label: string, detail: string, a: [string, Line, number | null | undefined], b: [string, Line, number | null | undefined], format: Formats["bits"], per: number): Chart => {
+    const max = ceiling(Math.max(0, ...a[1].map((v) => v ?? 0), ...b[1].map((v) => v ?? 0)) * per, 1e6) / per;
+    return {
+      id, metric: id, label, value: "", detail, top: format(max),
+      series: [series(a[0], a[1], max, format(a[2])), series(b[0], b[1], max, format(b[2]), true)],
+    };
+  };
+  const networkChart = () => pair("network", text.network, network ? network.name : text.noNetwork,
+    [text.down, history.down, network?.down], [text.up, history.up, network?.up], f.bits, 8);
+  const diskChart = () => pair("disk", text.drive(disk.drive), disk.active === null ? "" : `${text.active} ${f.percent(disk.active)}`,
+    [text.read, history.read, disk.read], [text.write, history.write, disk.write], f.rate, 1);
+  const share = (used: number | null, total: number | null) => (used === null || !total ? null : used / total);
+
+  switch (tab) {
+    case "overview":
+      view.charts = [cpuChart(), memoryChart(), gpuChart(), networkChart()];
+      if (sample.own) view.own = text.own(f.bytes(sample.own.memory), f.percent(sample.own.cpu), sample.own.processes);
+      break;
+    case "cpu":
+      view.charts = [{ ...cpuChart(), detail: [cpu.name, cpuChart().detail].filter(Boolean).join(" · ") }];
+      view.cores = history.cores.map((line, i) => ({
+        id: `core${i}`, metric: "cpu", label: text.core(i + 1), value: f.percent(cpu.cores?.[i]), detail: "", top: "",
+        series: [series(text.core(i + 1), line, 100, "")],
+      }));
+      break;
+    case "memory":
+      view.charts = [memoryChart()];
+      view.meters = [{ metric: "memory", label: text.used, value: memory ? text.of(f.bytes(memory.used), f.bytes(memory.total)) : text.unavailable, share: memory ? share(memory.used, memory.total) : null }];
+      view.facts = [
+        { label: text.free, value: known(f.bytes(memory && memory.total - memory.used)) },
+        { label: text.cached, value: known(f.bytes(memory?.cached)) },
+        { label: text.committed, value: memory?.committed != null && memory.commitLimit != null ? text.of(f.bytes(memory.committed), f.bytes(memory.commitLimit)) : text.unavailable },
+        { label: "TiviLauncher", value: known(f.bytes(sample.own?.memory)) },
+        { label: text.dedicated, value: used(gpu?.dedicated, gpu?.dedicatedTotal) },
+        { label: text.gpuShared, value: used(gpu?.shared, gpu?.sharedTotal) },
+      ];
+      break;
+    case "network":
+      view.charts = [networkChart()];
+      view.facts = network
+        ? [
+            { label: text.card, value: network.model || network.name },
+            { label: text.kind, value: text.kinds[network.type] ?? network.type },
+            { label: text.speed, value: known(f.bits(network.link === null ? null : network.link / 8)) },
+            { label: text.ip, value: network.ip || text.unavailable },
+            { label: text.host, value: sample.host },
+          ]
+        : [{ label: text.host, value: sample.host }];
+      break;
+    case "disk":
+      view.charts = [diskChart()];
+      view.meters = [{
+        metric: "disk", label: text.drive(disk.drive),
+        value: disk.free !== null && disk.total !== null ? text.freeOf(f.bytes(disk.free), f.bytes(disk.total)) : text.unavailable,
+        share: disk.free !== null && disk.total ? share(disk.total - disk.free, disk.total) : null,
+      }];
+      break;
+    case "processes":
+      view.table = table(state, text, f, locale);
+      break;
+  }
+  if (state.asking) {
+    view.dialog = {
+      title: text.ask(state.asking.name),
+      text: text.askText,
+      answers: [text.cancel, text.stop].map((label, i) => ({ label, focused: i === state.answer })),
+    };
+  }
+  return view;
+}
+
+function table(state: StatsState, text: StatsText, f: Formats, locale: string): Table {
+  const { programs, index } = programList(state, locale);
+  const first = Math.max(0, Math.min(index - 3, programs.length - visibleRows));
+  const labels: Record<Sort, string> = { cpu: text.cpu, memory: text.memory, gpu: text.gpu, name: text.name };
+  const column = (id: Sort) => ({ id, label: id === "name" ? text.program : labels[id], sorted: id === state.sort });
+  const focused = state.inList ? programs[index] : undefined;
+  return {
+    columns: (["name", "cpu", "memory", "gpu"] as const).map(column),
+    rows: programs.slice(first, first + visibleRows).map((p, i) => ({
+      id: p.id,
+      name: p.name,
+      // The value that sorts it, for the order to make sense.
+      cpu: f.percent(p.cpu === null ? null : state.history.steady[p.id]),
+      memory: f.bytes(p.memory),
+      // Nothing to add up: it does not use the card.
+      gpu: f.percent(p.gpu ?? (state.sample?.gpu?.load == null ? null : 0)),
+      focused: state.inList && !state.asking && first + i === index,
+      index: first + i,
+    })),
+    hint: state.inList ? text.sortedBy(labels[state.sort]) : text.enter,
+    count: programs.length ? `${index + 1} / ${programs.length}` : "",
+    detail: focused && {
+      name: focused.name,
+      path: focused.path,
+      facts: [text.processes(focused.processes.length), text.threads(f.number(focused.threads)), text.since(f.age(focused.age))].join(" · "),
+      refused: focused.refused ? text.refused[focused.refused]! : "",
+      action: focused.refused ? "" : text.end,
+    },
+  };
+}

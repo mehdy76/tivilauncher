@@ -56,7 +56,7 @@
     top: calc(213 * var(--u));
     margin: 0;
     padding: 0 calc(20 * var(--u));
-    border-radius: calc(26 * var(--u));
+    border-radius: var(--round-row);
     background: color-mix(in oklch, var(--ground) 88%, transparent);
     font-size: calc(28 * var(--u));
     font-weight: 600;

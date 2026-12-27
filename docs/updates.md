@@ -50,7 +50,7 @@ the key it was built with.
 
 - The launcher looks for a release once a day and downloads it.
 - It installs it when the home screen is shown, nothing plays and no key was
-  pressed for 30 minutes, or at once from Settings > "Mise à jour". It delays
+  pressed for 30 minutes, or at once from Settings > "Système" > "Mise à jour". It delays
   sleep for that half hour. A PC put to sleep before that waits for the next time.
 - The elevated `TiviLauncherUpdate` task checks the signature and the version, and
   replaces the programs. If the bridge or the home screen of the new version does
@@ -66,8 +66,8 @@ the key it was built with.
 
 | # | Action | Expected |
 |---|---|---|
-| 1 | Install 1.0.0 with its installer, open Settings | "1.0.0, à jour" |
-| 2 | Publish 1.0.1, then Settings > "Vérifier maintenant" | "Installer la 1.0.1" after the download |
+| 1 | Install 1.0.0 with its installer, open Settings > "Système" | "1.0.0, à jour" |
+| 2 | Publish 1.0.1, then Settings > "Système" > "Vérifier maintenant" | "Installer la 1.0.1" after the download |
 | 3 | OK | The home screen comes back within a minute, on 1.0.1; the remote works |
 | 4 | Publish 1.0.2 and leave the TV on the home screen | Installed after about half an hour |
 | 5 | The same with a video playing | Nothing is installed |

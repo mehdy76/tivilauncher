@@ -137,6 +137,7 @@ export class CardPage {
     ask(text: string): Promise<void>;
     searchTwitch(text: string): Promise<void>;
     showWeather(day: number): Promise<void>;
+    discover(): Promise<void>;
   }) {
     // Not the view itself, that every snapshot makes again.
     const key = $derived(this.view?.key);
@@ -202,6 +203,8 @@ export class CardPage {
     switch (kind) {
       case "back":
         return this.leave();
+      case "discover":
+        return this.context.discover();
       case "home":
         return backend.goHome();
       case "open":

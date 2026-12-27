@@ -9,14 +9,15 @@
   } = $props();
 
   let broken = $state("");
+  let loaded = $state("");
 </script>
 
 <!-- As wide as its parent. -->
 <div class={["tile", shape, { focused }]}>
   <div class="picture">
-    <span>{tile.name.slice(0, 1)}</span>
+    {#if !tile.image || tile.image !== loaded}<span>{tile.name.slice(0, 1)}</span>{/if}
     {#if tile.image && tile.image !== broken}
-      <img src={tile.image} alt="" decoding="async" onerror={() => (broken = tile.image)} />
+      <img src={tile.image} alt="" loading="lazy" decoding="async" onload={() => (loaded = tile.image)} onerror={() => (broken = tile.image)} />
     {/if}
     {#if tile.progress > 0}<div class="watched"><i style:--done={tile.progress}></i></div>{/if}
   </div>
@@ -36,10 +37,11 @@
     display: grid;
     place-items: center;
     aspect-ratio: 16 / 9;
-    border-radius: calc(16 * var(--u));
+    border-radius: var(--round-tile);
     background: oklch(var(--lit-l) calc(var(--lit-c) * 0.6) var(--hue));
-    outline: calc(7 * var(--u)) solid transparent;
-    outline-offset: calc(6 * var(--u));
+    outline: var(--ring-width) solid transparent;
+    outline-offset: var(--ring-gap);
+    box-shadow: 0 0 0 calc(2 * var(--u)) var(--line);
     font-size: calc(90 * var(--u));
     font-weight: 700;
     transition: transform var(--move);

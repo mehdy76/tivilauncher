@@ -66,9 +66,9 @@ const (
 
 type mediaTools struct {
 	Media
-	question  string
-	french    bool
-	looked    bool // a search or a list was asked for
+	question string
+	french   bool
+	looked   bool // a search or a list was asked for
 	// strangers is set once the model has read what anybody can write.
 	strangers bool
 	found     []Choice // the model names them by their place, from 1

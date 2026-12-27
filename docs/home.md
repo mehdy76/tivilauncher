@@ -1,0 +1,61 @@
+# The home screen: Discover and Apps
+
+Two tabs at the top. **Discover** shows first when the launcher starts: what to watch
+now, all services together. **Apps** is the layout chosen in the settings.
+
+| Press | In Discover | In Apps | On the tabs |
+| --- | --- | --- | --- |
+| Up | The row above, then the tabs | The tabs | |
+| Down | The row below | The screen of the service | Enters the tab |
+| Left, Right | In the row | As before | Switches at once |
+| OK | Plays, or opens the article | Opens the application | Enters the tab |
+| Hold OK | The screen of the service | The options of the application | |
+| Back | The top of the page | | Enters the tab |
+| Home | Discover, at the top | The same | The same |
+
+Over a video, Back returns to it. A tab and its focus stay as they were while an
+application, a screen or a menu shows.
+
+## How it works
+
+- `frontend/src/screens/discover.ts` turns the snapshot into rows and moves the focus:
+  plain functions. The focus is the identifier of an entry, so new data never moves it.
+  Until it is moved, it stays on the best thing: a film to resume, then who is live, then
+  a new video.
+- `frontend/src/home.svelte.ts` holds the tab and the focus. `Discover.svelte` only draws
+  the rows and the pictures near the screen.
+- A service that is signed out or silent hides nothing else: it gets one entry in a last
+  row, unless its application is hidden. One that was only cut off keeps its last rows.
+- Jellyfin suggestions come from the server (`/Movies/Recommendations` and
+  `/Items/Suggestions`), without what was watched, and change every 3 hours.
+- YouTube gives its recommendations to no program. `internal/youtube/suggest.go` ranks the
+  popular videos of the country of Windows, and those of the subscriptions that found no
+  room; its comment gives the points. It costs about 36 of the 7,000 units spent a day, and
+  no search. The last 30 videos started are kept in
+  `%LOCALAPPDATA%\TiviLauncher\youtube.launched`, encrypted, and erased when signing out.
+
+To see it without an account: `npm run dev` in `frontend`, then for example
+`?jellyfin=0,0`, `?subscriptions=signed-out`, `?twitch=empty`, `?news=empty`,
+`?layer=home`, `?corner=twitch&place=top-left`.
+
+## Settings
+
+The lines are in `settingsOf` (`screens/build.ts`), and `screens/sections.ts` says in
+which section each one shows. One that is not listed there shows in the last section.
+
+## Checklist
+
+| # | Do | Expect |
+| --- | --- | --- |
+| 1 | Start the launcher | Discover, with the large picture and the first row |
+| 2 | Up, Right, Down | The tabs, then Apps at once, then the focus on an application |
+| 3 | Down several times, OK on a video, then Home | It plays; back on the same video |
+| 4 | Home again, after a second | The top of Discover |
+| 5 | Home over a video | The video shows behind the large title, not behind the rows |
+| 6 | Hold OK on a stream | The Twitch screen |
+| 7 | OK on a headline | The article in the browser |
+| 8 | Sign out of YouTube | Its rows go; "Connecter YouTube" at the end of the page |
+| 9 | A video in each corner in turn | It covers neither the tabs nor the clock |
+| 10 | Settings > Apparence > Thème, try each | The whole screen changes at once; every text is readable |
+| 11 | Leave the TV asleep a night, then wake it | The rows are those of the morning within a minute |
+| 12 | Walk down and up all the rows on the mini PC | It stays smooth |

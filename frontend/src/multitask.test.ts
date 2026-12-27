@@ -76,10 +76,10 @@ describe("home screen", () => {
 
   test("the names leave room for what plays", () => {
     const place = (more: Partial<Stage>) => { const { over, place, aside } = view(more); return [over, place, aside]; };
-    expect(place({ layer: "", open: [] })).toEqual([false, "", false]);
-    expect(place({ layer: "home", open: [] })).toEqual([true, "low", false]);
-    expect(place({ layer: "home" })).toEqual([true, "raised", false]);
-    expect(place({ layer: "", place: "top-right" })).toEqual([false, "low", true]);
+    expect(place({ layer: "", open: [] })).toEqual([false, "", ""]);
+    expect(place({ layer: "home", open: [] })).toEqual([true, "low", ""]);
+    expect(place({ layer: "home" })).toEqual([true, "raised", ""]);
+    expect(place({ layer: "", place: "top-right" })).toEqual([false, "low", "right"]);
   });
 
   test("an open application has more options, even alone", () => {

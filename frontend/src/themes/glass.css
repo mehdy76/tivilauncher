@@ -3,7 +3,12 @@
 [data-theme="glass"] {
   /* The font of Apple may not be shipped: its nearest relative on Windows. */
   --font: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --display: var(--font);
+  --display-weight: 700;
+  --display-space: -0.03em;
+  --display-case: none;
   --ground: oklch(0.12 0.004 265);
+  --page: none;
   --ink: oklch(0.98 0 0);
   --ink-soft: oklch(0.78 0.006 265);
   --alert: oklch(0.85 0.14 80);
@@ -12,15 +17,33 @@
   --rest-c: 0.025;
   --lit-l: 0.46;
   --lit-c: 0.14;
+  --deep: 0.6;
+  --line: transparent;
   --key: var(--ink);
   --key-ink: oklch(0.2 0.005 265);
 
   --rest-opacity: 0.85;
   --ring: transparent;
+  --ring-width: calc(7 * var(--u));
+  --ring-gap: calc(6 * var(--u));
   --tile-scale: 1.09;
   --row-scale: 1.02;
   --focus-shadow: 0 calc(18 * var(--u)) calc(44 * var(--u)) oklch(0 0 0 / 0.6);
   --glow: 0.6;
+
+  --round-tile: calc(16 * var(--u));
+  --round-row: calc(20 * var(--u));
+  --round-panel: calc(48 * var(--u));
+  --round-pill: calc(999 * var(--u));
+
   --panel: oklch(0.26 0.008 265 / 0.72);
+  --panel-edge: oklch(1 0 0 / 0.16);
   --panel-filter: blur(calc(40 * var(--u))) saturate(1.6);
+  --metric-cpu: #338ced;
+  --metric-memory: #e76624;
+  --metric-gpu: #00a888;
+  --metric-network: #d28e05;
+  --metric-network-second: #e24d8b;
+  --metric-disk: #9887ef;
+  --metric-disk-second: #d28e05;
 }

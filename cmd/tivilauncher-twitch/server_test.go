@@ -22,6 +22,7 @@ func testServer(t *testing.T) *server {
 		host: "localhost:1", token: "secret", log: slog.New(slog.DiscardHandler), orders: make(chan order, 8),
 		files:    http.FileServerFS(fstest.MapFS{"player.html": {Data: []byte("page")}}),
 		settings: filepath.Join(dir, "settings.json"), lives: filepath.Join(dir, "lives.json"),
+		others: filepath.Join(dir, "others.json"), playing: filepath.Join(dir, "playing.json"),
 		close: func() {}, focus: func() {}, click: func(int, float64, float64) {}, confirm: func(int) {}, add: func() error { return nil }, arrange: func([]part) {},
 	}
 }
@@ -207,14 +208,14 @@ func TestState(t *testing.T) {
 	} {
 		s := testServer(t)
 		if test.file != "" {
-			for _, path := range []string{s.settings, s.lives} {
+			for _, path := range []string{s.settings, s.lives, s.others} {
 				if err := os.WriteFile(path, []byte(test.file), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}
 		}
 		w := post(s, "/state", "")
-		if want := `{"lives":` + test.want + `,"settings":` + test.want + "}\n"; w.Code != 200 || w.Body.String() != want {
+		if want := `{"lives":` + test.want + `,"others":` + test.want + `,"settings":` + test.want + "}\n"; w.Code != 200 || w.Body.String() != want {
 			t.Errorf("%q: status %d, %q", test.file, w.Code, w.Body)
 		}
 	}
@@ -298,5 +299,18 @@ func TestReceive(t *testing.T) {
 	got := []order{<-s.orders}
 	if want := []order{{Kind: "channel", Value: "kodi", Beside: true}}; !slices.Equal(got, want) || len(s.orders) != 0 {
 		t.Errorf("%+v", got)
+	}
+}
+
+func TestTellsWhatPlays(t *testing.T) {
+	s := testServer(t)
+	arranged := `[{"id":1,"kind":"channel","value":"zed","width":1,"height":1},
+		{"id":2,"kind":"channel","value":"kodi","width":0.5,"height":0.5},
+		{"id":3,"kind":"video","value":"12","width":0.5,"height":0.5}]`
+	if w := post(s, "/arrange", arranged); w.Code != 204 {
+		t.Fatalf("status %d", w.Code)
+	}
+	if data, err := os.ReadFile(s.playing); err != nil || string(data) != `["kodi","zed"]` {
+		t.Errorf("playing = %s, %v", data, err)
 	}
 }

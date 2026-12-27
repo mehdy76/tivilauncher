@@ -59,7 +59,7 @@ func Reachable(ctx context.Context, server string) bool {
 // Find returns a known item: one of the rows, or one that a search returned.
 func (s *Service) Find(id string) (Item, bool) {
 	items := s.State().Items
-	for _, row := range [][]Item{items.Resume, items.Latest} {
+	for _, row := range [][]Item{items.Resume, items.Latest, items.Suggested} {
 		for _, item := range row {
 			if item.ID == id {
 				return item, true
@@ -144,6 +144,8 @@ type provider struct {
 	client   *client
 	deviceID string // of the sign-in in progress
 
+	ideas ideas // only used by Fetch
+
 	mu   sync.Mutex
 	last session
 }
@@ -200,11 +202,15 @@ func (p *provider) Fetch(ctx context.Context, data []byte, renewed func([]byte))
 	p.mu.Lock()
 	p.last = s
 	p.mu.Unlock()
+	// At the same time as the rest, to wait only once for a slow server.
+	suggested := make(chan []Item, 1)
+	go func() { suggested <- p.suggested(ctx, s) }()
 	resume, err := p.client.resume(ctx, s)
 	var latest []Item
 	if err == nil {
 		latest, err = p.client.latest(ctx, s)
 	}
+	advised := <-suggested
 	if hasStatus(err, http.StatusUnauthorized) && p.client.isServer(ctx) {
 		return Items{}, fmt.Errorf("%w: %w", source.ErrSessionOver, err)
 	}
@@ -213,7 +219,7 @@ func (p *provider) Fetch(ctx context.Context, data []byte, renewed func([]byte))
 			renewed(data)
 		}
 	}
-	return Items{Resume: resume, Latest: latest}, err
+	return Items{Resume: resume, Latest: latest, Suggested: without(advised, resume)}, err
 }
 
 func (p *provider) Revoke(ctx context.Context, data []byte) error {

@@ -36,6 +36,8 @@ func TestParseOrders(t *testing.T) {
 		"Quelles sont les infos ?":                   only(News),
 		"montre-moi les actualités du jour":          only(News),
 		"show me the news":                           only(News),
+		"Ouvre Découvrir.":                           only(Discover),
+		"montre l'onglet découvrir":                  only(Discover),
 		"Affiche les statistiques du PC.":            only(Stats),
 		"Quelle est la météo de samedi ?":            day(6),
 		"quel temps fera-t-il après-demain":          day(2),

@@ -28,10 +28,14 @@
 
   const canvas = document.createElement("canvas").getContext("2d")!;
 
-  /** Full width of a name in 1080p pixels, letter spacing ignored to stay on the safe side. */
+  /** Full width of a name in 1080p pixels, never less than the real one. */
   function nameWidth(name: string): number {
-    canvas.font = `700 148px ${getComputedStyle(document.documentElement).getPropertyValue("--font")}`;
-    return canvas.measureText(name).width;
+    const theme = getComputedStyle(document.documentElement);
+    canvas.font = `${theme.getPropertyValue("--display-weight")} 148px ${theme.getPropertyValue("--display")}`;
+    const upper = theme.getPropertyValue("--display-case") === "uppercase";
+    // Letters that are spaced out take more room; those that are closer are ignored.
+    const space = Math.max(0, parseFloat(theme.getPropertyValue("--display-space")) || 0) * 148;
+    return canvas.measureText(upper ? name.toUpperCase() : name).width + space * name.length;
   }
 </script>
 
@@ -91,6 +95,7 @@
     background: oklch(var(--rest-l) var(--rest-c) var(--hue));
     box-shadow: calc(-18 * var(--u)) 0 calc(50 * var(--u)) oklch(0 0 0 / 0.45);
     transform: translateX(calc(var(--x) * 100%));
+    outline: calc(3 * var(--u)) solid var(--line);
     transition: transform var(--move);
   }
 
@@ -100,7 +105,7 @@
     background: linear-gradient(
       165deg,
       oklch(var(--lit-l) var(--lit-c) var(--hue)),
-      oklch(calc(var(--lit-l) * 0.72) var(--lit-c) var(--hue)) 85%
+      oklch(calc(var(--lit-l) * (0.3 + var(--deep) * 0.7)) var(--lit-c) var(--hue)) 85%
     );
     opacity: 0;
     transition: opacity var(--move);
@@ -162,9 +167,9 @@
 
   .over section::before,
   .over .light {
-    --dense: oklch(calc(var(--l) * 0.72) var(--c) var(--hue) / 0.96);
+    --dense: oklch(calc(var(--l) * (0.3 + var(--deep) * 0.7)) var(--c) var(--hue) / 0.96);
     --thin: oklch(var(--l) var(--c) var(--hue) / 0.5);
-    background: linear-gradient(oklch(calc(var(--l) * 0.6) var(--c) var(--hue) / 0.86) 9%, var(--thin) 24%, var(--thin) 38%, var(--dense) 60%);
+    background: linear-gradient(oklch(calc(var(--l) * var(--deep)) var(--c) var(--hue) / 0.86) 9%, var(--thin) 24%, var(--thin) 38%, var(--dense) 60%);
   }
 
   .over section::before {
@@ -230,15 +235,17 @@
   h2 {
     margin: calc(34 * var(--u)) 0 0;
     color: var(--ink-soft);
+    font-family: var(--display);
     font-size: calc(148 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.035em;
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-space);
     line-height: 1;
     max-width: calc(var(--name-room) * var(--u));
     padding-bottom: 0.2em; /* or the ellipsis would clip descenders */
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    text-transform: var(--display-case);
     transform: scale(var(--name-scale));
     transform-origin: left top;
     transition: transform var(--move);
@@ -302,7 +309,7 @@
     width: calc(420 * var(--u));
     height: calc(6 * var(--u));
     border-radius: calc(3 * var(--u));
-    background: oklch(1 0 0 / 0.18);
+    background: color-mix(in oklab, var(--ink) 18%, transparent);
     overflow: hidden;
   }
 

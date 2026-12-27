@@ -4,7 +4,7 @@ import { pick } from "../registry";
 import { assistantLanguages } from "./assistant";
 import { boardFor, firstKey } from "./keyboard";
 import { skyOf } from "./weather";
-import type { Facts, Hint, Channel, Item, KeyboardView, Panel, ScreenView, SettingsView, Shelf, ShelfRow, ShelfView, Snapshot, Tile, Video } from "../types";
+import type { Facts, Hint, Channel, Item, KeyboardView, Panel, Question, ScreenView, Shelf, ShelfRow, ShelfView, Snapshot, Tile, Video } from "../types";
 import type { LiveStream } from "./twitch/api";
 
 export function streamTile({ login, name, title, game, viewers, thumbnail }: LiveStream, t: Messages): Tile {
@@ -68,6 +68,11 @@ function statusPanel(source: { status: string; code: string; url: string }, site
     default:
       return { title: text.loading, text: "", busy: true, action: back };
   }
+}
+
+/** Asked before what cannot be taken back. The first answer changes nothing. */
+export function confirmation({ title, text, yes }: { title: string; text: string; yes: string }, focused: number, t: Messages): Question {
+  return { title, text, answers: [t.cancel, yes], focused };
 }
 
 const toHome = (t: Messages): Hint => ({ button: t.back, label: t.home });
@@ -144,21 +149,6 @@ function buildShelf(
   return { ...view, note: failed || old };
 }
 
-/** Which applications the home screen shows. */
-export function buildApps({ settings }: Snapshot, focused: number, t: Messages): SettingsView {
-  const text = t.settings;
-  return {
-    title: text.apps,
-    hue: 250,
-    note: settings.unsaved ? text.unsaved : "",
-    items: settings.apps.map(({ id, name, hidden, installed }) => {
-      const state = hidden ? text.hidden : text.shown;
-      return { id, label: name, value: installed ? state : `${state}, ${text.missing}`, choice: true };
-    }),
-    focused,
-  };
-}
-
 export type ServerState = keyof Messages["keyboard"]["states"];
 
 /** What every line to type has in common. Without an entry, the screen is closed. */
@@ -218,10 +208,10 @@ export function otherAddress(snapshot: Snapshot, card: string) {
 const shownAddresses = 5;
 
 /**
- * How to add a phone. OK disconnects them all, once confirmed, or changes to the
+ * How to add a phone. OK disconnects them all, once answered, or changes to the
  * address of the focused network card. Back needs no reminder.
  */
-export function buildPhone(snapshot: Snapshot, confirming: boolean, t: Messages, card = ""): ScreenView {
+export function buildPhone(snapshot: Snapshot, answer: number | undefined, t: Messages, card = ""): ScreenView {
   const { phone, settings } = snapshot;
   const text = t.phone;
   const all = phoneAddresses(snapshot);
@@ -245,9 +235,10 @@ export function buildPhone(snapshot: Snapshot, confirming: boolean, t: Messages,
       title: phone.paired ? text.paired : text.scan,
       text: phone.paired ? text.pairedText : text.scanText,
       code: { value: phone.code, url: phone.url, site: phone.site },
-      action: change ?? { button: t.ok, label: confirming ? text.confirm : text.forget },
+      action: change ?? { button: t.ok, label: text.forget },
       list,
     },
+    asks: answer === undefined ? undefined : confirmation(t.settings.menu.forgetPhones, answer, t),
   };
 }
 
@@ -268,13 +259,28 @@ export interface Choices {
 /** Of the Twitch channels to discover. */
 const streamLanguages = ["fr", "en", "es", "de", "it", "pt", "all"];
 
-/** An "account" setting signs in or out; the others go through a list of values. */
-export type Setting =
+export type MenuId = keyof Messages["settings"]["menu"]["names"];
+export type GroupId = keyof Messages["settings"]["menu"]["groups"];
+
+/**
+ * Where it shows, and what it is. An "account" setting signs in or out, a "screen"
+ * one opens it, the others have values; "false" and "true" make a switch.
+ */
+export type Setting = {
+  menu: MenuId;
+  /** Heading above it, in a menu that has several. */
+  group?: GroupId;
+} & (
   | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
-  | { id: "apps" | "server" | "city" | "phone"; screen: "apps" | "server" | "city" | "phone" };
+  | { id: "apps" | "server" | "city" | "phone" | "feeds" | "stats"; screen: "apps" | "server" | "city" | "phone" | "feeds" | "stats" }
+);
 
+/**
+ * Every option, in the order of the TV. To add one: a line here, its name in
+ * settings of i18n, and what it does in help of screens/settings.*.ts.
+ */
 export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube, update }: Snapshot, choices: Choices): Setting[] {
   const account = (status: string) =>
     status === "unconfigured" ? status : ["ready", "offline", "loading"].includes(status) ? "in" : "out";
@@ -282,81 +288,35 @@ export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube,
   const installable = update.status === "ready" || update.status === "failed";
   const checkable = update.status === "current" || update.status === "offline";
   return [
-    { id: "language", values: Object.keys(choices.language), value: ui.language },
-    { id: "theme", values: choices.theme, value: ui.theme },
-    { id: "layout", values: choices.layout, value: ui.layout },
-    { id: "keyboard", values: choices.keyboard, value: ui.keyboard },
-    { id: "apps", screen: "apps" },
-    { id: "youtube", account: account(youtube.status) },
-    { id: "twitch", account: account(twitch.status) },
-    { id: "chat", values: ["false", "true"], value: String(settings.chat) },
-    { id: "streams", values: streamLanguages, value: settings.streams },
-    { id: "server", screen: "server" },
-    { id: "jellyfin", account: account(jellyfin.status) },
-    { id: "city", screen: "city" },
-    { id: "engine", values: ["ollama", "claude"], value: settings.engine },
+    { menu: "look", id: "theme", values: choices.theme, value: ui.theme },
+    { menu: "look", id: "layout", values: choices.layout, value: ui.layout },
+    { menu: "look", id: "language", values: Object.keys(choices.language), value: ui.language },
+    // Those of the screensaver go after, in the group "saver".
+
+    { menu: "home", id: "apps", screen: "apps" },
+    { menu: "home", id: "city", screen: "city" },
+
+    { menu: "services", group: "youtube", id: "youtube", account: account(youtube.status) },
+    { menu: "services", group: "twitch", id: "twitch", account: account(twitch.status) },
+    { menu: "services", group: "twitch", id: "chat", values: ["false", "true"], value: String(settings.chat) },
+    { menu: "services", group: "twitch", id: "streams", values: streamLanguages, value: settings.streams },
+    { menu: "services", group: "jellyfin", id: "server", screen: "server" },
+    { menu: "services", group: "jellyfin", id: "jellyfin", account: account(jellyfin.status) },
+
+    { menu: "voice", group: "assistant", id: "engine", values: ["ollama", "claude"], value: settings.engine },
     // The one in use may be one that is not downloaded.
-    { id: "model", values: models.includes(assistant.model) ? models : [assistant.model, ...models], value: assistant.model },
-    // The voices only speak French.
-    { id: "voice", values: ui.language === "fr" ? [...(settings.voices ?? []), "off"] : ["off"], value: settings.voice },
-    ...(settings.recognitions ? [{ id: "recognition" as const, values: settings.recognitions, value: settings.recognition }] : []),
-    { id: "phone", screen: "phone" },
-    { id: "update", next: installable ? "install" : checkable ? "check" : "" },
+    { menu: "voice", group: "assistant", id: "model", values: models.includes(assistant.model) ? models : [assistant.model, ...models], value: assistant.model },
+    // Speaking and listening. The voices only speak French.
+    { menu: "voice", group: "voice", id: "voice", values: ui.language === "fr" ? [...(settings.voices ?? []), "off"] : ["off"], value: settings.voice },
+    ...(settings.recognitions ? [{ menu: "voice" as const, group: "voice" as const, id: "recognition" as const, values: settings.recognitions, value: settings.recognition }] : []),
+
+    // Those of the web browser go after, in the group "browser".
+    { menu: "web", group: "news", id: "feeds", screen: "feeds" },
+
+    { menu: "remote", id: "phone", screen: "phone" },
+    { menu: "remote", id: "keyboard", values: choices.keyboard, value: ui.keyboard },
+
+    { menu: "system", id: "update", next: installable ? "install" : checkable ? "check" : "" },
+    { menu: "system", id: "stats", screen: "stats" },
   ];
-}
-
-/** The value after or before the current one. An unknown one gives the first. */
-export function step(values: string[], value: string, by: 1 | -1): string {
-  const index = values.indexOf(value);
-  return values[index < 0 ? 0 : (index + by + values.length) % values.length]!;
-}
-
-export function buildSettings(snapshot: Snapshot, choices: Choices, focused: number, confirming: boolean, t: Messages): SettingsView {
-  const text = t.settings;
-  const { update } = snapshot;
-  const { apps, server } = snapshot.settings;
-  const word = (setting: Setting): string => {
-    if (setting.id === "apps") return text.appCount(apps.filter(({ hidden }) => !hidden).length, apps.length);
-    if (setting.id === "city") return snapshot.weather.place?.name ?? text.noCity;
-    if (setting.id === "phone") return snapshot.phone.enabled ? text.on : text.off;
-    if (setting.id === "server") return server.replace(/^https:\/\//, "") || text.noServer;
-    if ("next" in setting) return text.updateState[update.status](update.current, update.available);
-    if ("screen" in setting) return "";
-    if ("account" in setting) {
-      if (setting.account === "in") return text.signedIn;
-      return setting.account === "out" ? text.signedOut : text.unconfigured;
-    }
-    if (setting.id === "language") return choices.language[setting.value] ?? setting.value;
-    if (setting.id === "streams") return text.streamLanguages[setting.value] ?? setting.value;
-    if (setting.id === "voice") {
-      if (snapshot.ui.language !== "fr") return text.voiceLanguage;
-      if (!snapshot.settings.voices?.length) return text.voiceMissing;
-    }
-    if (setting.id === "chat") return setting.value === "true" ? text.yes : text.no;
-    return text.names[setting.value] ?? setting.value;
-  };
-  const action = (setting: Setting): Hint | undefined => {
-    if ("screen" in setting) return { button: t.ok, label: text.change };
-    // A failure must be read before it is tried again.
-    if ("next" in setting) {
-      if (!setting.next) return undefined;
-      return { button: t.ok, label: setting.next === "install" ? text.install(update.available) : text.check };
-    }
-    if (!("account" in setting) || setting.account === "unconfigured") return undefined;
-    const label = setting.account === "out" ? text.signIn : confirming ? text.confirm : text.signOut;
-    return { button: t.ok, label };
-  };
-  return {
-    title: text.title,
-    hue: 250, // of no application, and not the red of an error
-    note: snapshot.settings.unsaved ? text.unsaved : "",
-    items: settingsOf(snapshot, choices).map((setting, i) => ({
-      id: setting.id,
-      label: text[setting.id],
-      value: word(setting),
-      choice: "values" in setting,
-      action: i === focused ? action(setting) : undefined,
-    })),
-    focused,
-  };
 }

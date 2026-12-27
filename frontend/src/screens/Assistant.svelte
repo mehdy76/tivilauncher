@@ -170,9 +170,11 @@
   }
 
   .empty h2 {
+    font-family: var(--display);
     font-size: calc(80 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.03em;
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-space);
+    text-transform: var(--display-case);
   }
 
   .empty p {
@@ -200,14 +202,16 @@
   }
 
   .notice {
-    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   footer div {
     display: flex;
     flex: none;
     white-space: nowrap;
-    gap: calc(56 * var(--u));
+    gap: calc(44 * var(--u));
     color: var(--ink);
   }
 </style>

@@ -1,4 +1,5 @@
 import { Call, Events } from "@wailsio/runtime";
+import type { EndResult, ProcessID, Sample } from "./screens/stats";
 import type { TwitchApi } from "./screens/twitch/api";
 import type { Corner, Facts, Intent, LivePicture, Place, PowerAction, Screen, Shelf, Snapshot, Video } from "./types";
 
@@ -29,6 +30,10 @@ export interface Backend {
   addFeed(address: string): Promise<"" | "invalid" | "unreachable" | "none" | "known">;
   removeFeed(id: string): Promise<void>;
   show(screen: Screen): Promise<void>;
+  /** What the PC is doing, null when the panel is not open. */
+  stats(): Promise<Sample | null>;
+  /** Stops the processes of a program, if it may be. */
+  endProgram(processes: ProcessID[]): Promise<EndResult>;
   setOption(name: string, value: string): Promise<void>;
   signOut(service: "twitch" | Shelf): Promise<void>;
   setAppHidden(id: string, hidden: boolean): Promise<void>;
@@ -137,6 +142,8 @@ const wails: Backend = {
   removeFeed: (id) => Call.ByName("main.Launcher.RemoveFeed", id),
   playVideo: (id) => Call.ByName("main.Launcher.PlayVideo", id),
   show: (screen) => Call.ByName("main.Launcher.Show", screen),
+  stats: () => Call.ByName("main.Launcher.Stats"),
+  endProgram: (processes) => Call.ByName("main.Launcher.EndProgram", processes),
   setOption: (name, value) => Call.ByName("main.Launcher.SetOption", name, value),
   signOut: (service) => Call.ByName("main.Launcher.SignOut", service),
   setAppHidden: (id, hidden) => Call.ByName("main.Launcher.SetAppHidden", id, hidden),

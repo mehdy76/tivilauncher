@@ -215,7 +215,7 @@ export type VoiceCode = "" | "not_installed" | "no_microphone" | "microphone_blo
 /** What a spoken command asks for; mirrors voice.Intent. */
 export interface Intent {
   kind: "" | "open" | "volume_up" | "volume_down" | "mute" | "home" | "back" | "weather" | "twitch_search" | "corner" | "close" | "ask"
-    | "volume_set" | "pause" | "play" | "next" | "previous" | "news" | "stats" | "site" | "browse";
+    | "volume_set" | "pause" | "play" | "next" | "previous" | "news" | "stats" | "discover" | "site" | "browse";
   app: string;
   text: string;
   /** The volume in percent, or how many days from today the weather is asked for. */
@@ -351,6 +351,15 @@ export interface AppSnapshot {
   reason: Reason;
 }
 
+export type HomeTab = "discover" | "apps";
+
+/** At the top of the home screen, over any layout. */
+export interface TabsView {
+  items: { id: HomeTab; label: string }[];
+  selected: HomeTab;
+  focused: boolean;
+}
+
 /**
  * Everything a layout needs, already worded and decided. A layout only draws:
  * it holds no state, calls no backend and contains no text of its own.
@@ -368,8 +377,8 @@ export interface HomeView {
   over: boolean;
   /** Where the names go, away from the application in a corner. */
   place: "" | "low" | "raised";
-  /** The corner of the clock is taken. */
-  aside: boolean;
+  /** The side of the top that an application in a corner covers. */
+  aside: "" | "left" | "right";
 }
 
 /** The weather in a glance. */
@@ -442,8 +451,21 @@ export interface ScreenView {
   hue: number;
   /** Something to know that does not prevent from using the screen. */
   note: string;
+  /** Where the screen is in the settings, above its title. */
+  path?: string;
   /** Shown instead of the content. */
   panel?: Panel;
+  /** Over the rest, until it is answered. */
+  asks?: Question | undefined;
+}
+
+/** Asked before what cannot be taken back. */
+export interface Question {
+  title: string;
+  /** What will happen. */
+  text: string;
+  answers: string[];
+  focused: number;
 }
 
 export interface Panel {
@@ -479,9 +501,36 @@ export interface ShelfView extends ScreenView {
   row: number;
 }
 
-export interface SettingsView extends ScreenView {
-  items: { id: string; label: string; value: string; choice: boolean; /** Replaces the value while focused. */ action?: Hint }[];
+/** A list to go through with up and down. */
+export interface ListView extends ScreenView {
+  rows: Row[];
   focused: number;
+  /** About the focused row, or why it cannot be used. */
+  help: string;
+  /** The help tells of a problem. */
+  alert: boolean;
+}
+
+export interface Row {
+  id: string;
+  label: string;
+  value: string;
+  /** Title of the group that starts here. */
+  heading?: string;
+  /** What it means, below its name. */
+  note?: string;
+  /** Set for a switch. */
+  on?: boolean;
+  /** Set for the value in use. */
+  used?: boolean;
+  /** OK shows something more. */
+  opens?: boolean;
+  /** What OK does, when it opens nothing. */
+  action?: string;
+  /** OK does nothing. */
+  disabled?: boolean;
+  /** Its value tells of a problem. */
+  problem?: boolean;
 }
 
 /** Types a line of text with the remote. */

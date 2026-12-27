@@ -30,9 +30,10 @@ const (
 	Next         Kind = "next"
 	Previous     Kind = "previous"
 	News         Kind = "news"
-	Stats        Kind = "stats"  // how the PC is doing
-	Site         Kind = "site"   // Text is its address
-	Browse       Kind = "browse" // Text is what to look for on the web
+	Stats        Kind = "stats"    // how the PC is doing
+	Discover     Kind = "discover" // the first tab of the home screen
+	Site         Kind = "site"     // Text is its address
+	Browse       Kind = "browse"   // Text is what to look for on the web
 )
 
 // App is an application that can be named.
@@ -105,6 +106,7 @@ var (
 
 		{News, [][]string{set("infos info informations actualites actualite actus actu nouvelles news headlines")}, set("quelles quelle quels sont est les l la le des de du d moi montre montrer affiche donne ouvre voir " +
 			"regarder jour aujourd hui matin soir dernieres derniere en ce the show me today latest what are open")},
+		{Discover, [][]string{set("decouvrir decouverte decouvertes discover")}, set("ouvre ouvrir montre affiche va moi voir a la le l les onglet page des de du d open show me the tab")},
 		{Stats, [][]string{set("statistiques statistique stats statistics")}, set("affiche montre ouvre moi voir les la le l des de du d pc ordinateur systeme show me the open of system")},
 
 		{Weather, [][]string{set("meteo weather forecast pleuvoir pleut pluie temperature temperatures rain")}, weatherFiller},

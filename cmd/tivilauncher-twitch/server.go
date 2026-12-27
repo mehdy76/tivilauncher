@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"time"
 
@@ -113,6 +115,9 @@ type server struct {
 	orders   chan order
 	settings string // file of what the user chose in the player
 	lives    string // file in which the launcher tells who is live
+	others   string // and the one for the channels that are not followed
+	playing  string // file in which the launcher is told which channels are on the screen
+	shown    []byte // as last written there
 
 	// What the pages may ask of the windows.
 	close   func()
@@ -227,7 +232,28 @@ func (s *server) onArrange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.arrange(parts) // before the answer: the page sends one at a time
+	s.tellPlaying(parts)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// tellPlaying lets the launcher ask about the channels, which may not be followed.
+func (s *server) tellPlaying(parts []part) {
+	logins := []string{}
+	for _, p := range parts {
+		if p.Kind == "channel" {
+			logins = append(logins, p.Value)
+		}
+	}
+	slices.Sort(logins)
+	data, err := json.Marshal(logins)
+	if err != nil || bytes.Equal(data, s.shown) {
+		return
+	}
+	if err := atomicfile.Write(s.playing, data); err != nil {
+		s.log.Warn("the launcher does not know what plays", "error", err)
+		return
+	}
+	s.shown = data
 }
 
 // onOrder answers once the launcher asks for something else to play, or with nothing
@@ -244,7 +270,7 @@ func (s *server) onOrder(w http.ResponseWriter, r *http.Request) {
 
 // onState gives the files as they are: the page checks what they hold.
 func (s *server) onState(w http.ResponseWriter, _ *http.Request) {
-	s.answer(w, map[string]json.RawMessage{"settings": readJSON(s.settings), "lives": readJSON(s.lives)})
+	s.answer(w, map[string]json.RawMessage{"settings": readJSON(s.settings), "lives": readJSON(s.lives), "others": readJSON(s.others)})
 }
 
 func readJSON(path string) json.RawMessage {
