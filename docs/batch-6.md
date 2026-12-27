@@ -7,7 +7,7 @@ the launcher. Follow [voice](voice.md) before the microphone.
 
 | # | Action | Expected |
 |---|---|---|
-| 1 | Settings > "Clavier", then "Serveur Jellyfin" | AZERTY by default; QWERTY and ABC on request |
+| 1 | Settings > "Télécommande et clavier", then "Comptes et services" > "Adresse du serveur Jellyfin" | AZERTY by default; QWERTY and ABC on request |
 | 2 | Type with a real keyboard, then paste | The text appears, Enter confirms |
 | 3 | Move the mouse, click, right-click | The focus follows, the menu opens |
 | 4 | Xbox controller: stick, A, B, X, Y, Menu | Move, OK, Back, erase, microphone, power menu |
@@ -20,7 +20,7 @@ the launcher. Follow [voice](voice.md) before the microphone.
 |---|---|---|
 | 7 | Sign out, then sign in again | The phone asks for the chat too |
 | 8 | Open Twitch | Followed channels, live channels in French, categories |
-| 9 | Settings > "Langue des directs à découvrir" | The list changes |
+| 9 | Settings > "Comptes et services" > "Langue des directs à découvrir" | The list changes |
 | 10 | Search a channel, open it | Its page, with its videos and clips |
 | 11 | Play a live channel, a video, a clip | Each one plays; Back returns to the page |
 | 12 | Write in the chat of a channel | The message shows, or the screen says why not |

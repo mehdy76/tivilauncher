@@ -445,8 +445,21 @@ export interface ScreenView {
   hue: number;
   /** Something to know that does not prevent from using the screen. */
   note: string;
+  /** Where the screen is in the settings, above its title. */
+  path?: string;
   /** Shown instead of the content. */
   panel?: Panel;
+  /** Over the rest, until it is answered. */
+  asks?: Question | undefined;
+}
+
+/** Asked before what cannot be taken back. */
+export interface Question {
+  title: string;
+  /** What will happen. */
+  text: string;
+  answers: string[];
+  focused: number;
 }
 
 export interface Panel {
@@ -482,9 +495,36 @@ export interface ShelfView extends ScreenView {
   row: number;
 }
 
-export interface SettingsView extends ScreenView {
-  items: { id: string; label: string; value: string; choice: boolean; /** Replaces the value while focused. */ action?: Hint }[];
+/** A list to go through with up and down. */
+export interface ListView extends ScreenView {
+  rows: Row[];
   focused: number;
+  /** About the focused row, or why it cannot be used. */
+  help: string;
+  /** The help tells of a problem. */
+  alert: boolean;
+}
+
+export interface Row {
+  id: string;
+  label: string;
+  value: string;
+  /** Title of the group that starts here. */
+  heading?: string;
+  /** What it means, below its name. */
+  note?: string;
+  /** Set for a switch. */
+  on?: boolean;
+  /** Set for the value in use. */
+  used?: boolean;
+  /** OK shows something more. */
+  opens?: boolean;
+  /** What OK does, when it opens nothing. */
+  action?: string;
+  /** OK does nothing. */
+  disabled?: boolean;
+  /** Its value tells of a problem. */
+  problem?: boolean;
 }
 
 /** Types a line of text with the remote. */

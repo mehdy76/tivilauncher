@@ -1,6 +1,7 @@
 import type { Messages } from "../i18n";
 import type { Direction } from "../layouts";
 import type { Feed, ScreenView, Snapshot } from "../types";
+import { confirmation } from "./build";
 import { topicHue, topics } from "./news";
 import type { NewsTexts } from "./news.fr";
 
@@ -25,7 +26,8 @@ export interface FeedsChoice {
   feed: number;
   /** The button that removes has it. */
   removing: boolean;
-  confirming: boolean;
+  /** Answer that has the focus, while removing waits for one. */
+  asking?: number | undefined;
 }
 
 /** "Mes sources" is always there: it is where those added go. */
@@ -50,6 +52,8 @@ export function buildFeeds(snapshot: Snapshot, choice: FeedsChoice, t: Messages,
   const topic = shownTopic(snapshot, choice.row);
   const shown = feedsOf(snapshot, topic);
   const focused = Math.max(0, Math.min(choice.feed, shown.length - 1));
+  const removed = choice.removing && choice.asking !== undefined ? shown[focused] : undefined;
+  const { removeFeed } = t.settings.menu;
   const enabled = all.filter((f) => f.enabled).length;
   return {
     title: text.feeds,
@@ -69,11 +73,12 @@ export function buildFeeds(snapshot: Snapshot, choice: FeedsChoice, t: Messages,
       return {
         id: f.id, name: f.name, note: text.languages[f.language] ?? "", on: f.enabled,
         state: f.enabled ? text.on : text.off,
-        remove: f.custom ? (here && choice.confirming ? text.confirm : text.remove) : "",
+        remove: f.custom ? text.remove : "",
         focused: here && !choice.removing, removing: here && choice.removing,
       };
     }),
     empty: shown.length === 0 ? text.noCustom : "",
+    asks: removed && confirmation({ ...removeFeed, title: removeFeed.title(removed.name) }, choice.asking!, t),
     total: enabled ? text.count(enabled) : text.noneChosen,
   };
 }

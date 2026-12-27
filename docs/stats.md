@@ -1,6 +1,6 @@
 # Stats for nerds
 
-Menu > Settings > Stats for nerds: what the PC is doing, in a panel over the home
+Menu > Settings > System > Stats for nerds: what the PC is doing, in a panel over the home
 screen or the application. Arrows alone use it:
 
 - up and down change the page: overview, processor, memory, network, disk,

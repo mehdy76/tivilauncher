@@ -29,7 +29,6 @@ const fr = {
   on: "Affichée",
   off: "Masquée",
   remove: "Supprimer",
-  confirm: "Confirmer",
   noCustom: "Vous n’avez encore ajouté aucune source. Saisissez l’adresse d’un site ou de son flux RSS.",
   noneChosen: "Aucune source choisie",
   count: (on: number) => (on > 1 ? `${on} sources affichées` : `${on} source affichée`),
