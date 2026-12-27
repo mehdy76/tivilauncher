@@ -39,6 +39,15 @@ func (s *service) isPrivate(path string) bool {
 	return slices.ContainsFunc(s.system.private(), func(folder string) bool { return under(path, folder) })
 }
 
+// leadsToPrivate is isPrivate for what finalPath gives: Windows may name a private folder
+// by a link or by a short name. It may wait for the disk.
+func (s *service) leadsToPrivate(final string) bool {
+	return slices.ContainsFunc(s.system.private(), func(folder string) bool {
+		real, err := finalPath(folder)
+		return err == nil && under(final, real)
+	})
+}
+
 // mustStay only looks at the path, never at the disk.
 func (s *service) mustStay(path string) bool {
 	fixed := append(s.system.private(), s.system.anchors()...)
@@ -58,7 +67,7 @@ func (s *service) changeable(path string) error {
 	if err != nil {
 		return err
 	}
-	if s.mustStay(filepath.Join(parent, filepath.Base(path))) {
+	if final := filepath.Join(parent, filepath.Base(path)); s.mustStay(final) || s.leadsToPrivate(final) {
 		return errProtected
 	}
 	attributes, err := s.system.attributes(path)

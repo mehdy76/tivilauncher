@@ -43,8 +43,12 @@ func (s *service) visible(path string) error {
 	return s.shown(path, final)
 }
 
-func (s *service) shown(paths ...string) error {
-	for _, path := range paths {
+// shown also needs what finalPath gives for the path.
+func (s *service) shown(path, final string) error {
+	if s.leadsToPrivate(final) {
+		return errProtected
+	}
+	for _, path := range []string{path, final} {
 		if s.isPrivate(path) {
 			return errProtected
 		}
