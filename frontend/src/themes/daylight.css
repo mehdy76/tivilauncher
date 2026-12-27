@@ -48,10 +48,13 @@
   --metric-disk-second: #8a5b00;
 }
 
-/* Over a video, words stay light whatever the theme: see player/main.ts. */
-[data-theme="daylight"][data-over] {
+/* Over a video (see player/main.ts) or a dark part of a page, words stay light. */
+[data-theme="daylight"][data-over],
+[data-theme="daylight"] [data-over] {
   --ground: oklch(0.16 0.02 260);
   --ink: oklch(0.97 0.004 240);
   --ink-soft: oklch(0.82 0.012 250);
+  --key: var(--ink);
   --key-ink: oklch(0.2 0.025 260);
+  color: var(--ink);
 }

@@ -163,9 +163,11 @@
   }
 
   h1 {
+    font-family: var(--display);
     font-size: calc(52 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.025em;
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-space);
+    text-transform: var(--display-case);
     line-height: 1.1;
     white-space: nowrap;
   }

@@ -88,7 +88,7 @@
   nav .add {
     justify-content: center;
     margin-top: calc(20 * var(--u));
-    box-shadow: inset 0 0 0 calc(3 * var(--u)) oklch(1 0 0 / 0.25);
+    box-shadow: inset 0 0 0 calc(3 * var(--u)) color-mix(in oklab, var(--ink) 24%, transparent);
     color: var(--ink);
   }
 

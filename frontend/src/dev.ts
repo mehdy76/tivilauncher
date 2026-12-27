@@ -491,6 +491,6 @@ export const simulated: Backend = {
   toggleMenu: async () => setMenu(!state.menu.open),
   closeMenu: async () => setMenu(false),
   power: async () => setMenu(true, true),
-  onHome: () => {},
+  onHome: (listener) => addEventListener("keydown", ({ key }) => key === "F7" && listener()),
   onChange: (listener) => (notify = listener),
 };
