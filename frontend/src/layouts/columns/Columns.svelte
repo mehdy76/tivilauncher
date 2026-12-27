@@ -6,7 +6,7 @@
   import StatusBar from "../../StatusBar.svelte";
   import StateIcon from "../../StateIcon.svelte";
   import type { HomeView } from "../../types";
-  import { edges, nameSizes, padding } from "./geometry";
+  import { edges, inset, margin, nameSizes, padding, range } from "./geometry";
 
   let { view }: { view: HomeView } = $props();
 
@@ -19,6 +19,10 @@
 
   /** What the next doors cover, for those that let the video show. */
   const covered = $derived(lefts.map((left, i) => 1 - ((lefts[i + 1] ?? 1) - left)));
+
+  /** Those next to the others only show an edge. The rest is not drawn. */
+  const near = $derived(range(count, view.focused));
+  const inside = (i: number) => i >= near.start && i < near.end;
 
   // Never in another order in the page: a column that moves would jump.
   const placed = $derived(view.cards.map((card, i) => ({ card, i })).sort((a, b) => (a.card.id < b.card.id ? -1 : 1)));
@@ -42,15 +46,16 @@
 <main class={[view.place || { rich }, { over: view.over, alerted: view.cards.some((card) => card.status === "error") }]}>
   {#each placed as { card, i } (card.id)}
     <section
-      class={{ focused: i === view.focused }}
+      class={{ focused: i === view.focused, edge: !inside(i), gone: i < near.start - 1 || i > near.end }}
       aria-current={i === view.focused}
       data-i={i}
+      data-pick={inside(i) ? undefined : ""}
       style:--hue={card.hue}
       style:z-index={i}
       style:--x={lefts[i]}
       style:--covered={covered[i]}
       style:--pad={padding(count, i)}
-      style:--dx={opening && i === view.focused ? padding(count, 0) - padding(count, i) : 0}
+      style:--dx={i !== view.focused ? 0 : opening ? margin - padding(count, i) : inset(count, i)}
       style:--name-scale={names[i]?.scale}
       style:--name-room={names[i]?.room}
     >
@@ -77,6 +82,11 @@
       {/if}
     </section>
   {/each}
+  <div class="ground"></div>
+  {#if !opening}
+    {#if near.start > 0}<p class="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>{near.start}</p>{/if}
+    {#if near.end < count}<p class="more right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>{count - near.end}</p>{/if}
+  {/if}
   <StatusBar {view} />
 </main>
 
@@ -99,6 +109,62 @@
     transition: transform var(--move);
   }
 
+  /* Hidden once it has left, not before. */
+  .gone {
+    visibility: hidden;
+    transition:
+      transform var(--move),
+      visibility 0s 240ms;
+  }
+
+  .edge > :is(.content, .badge) {
+    opacity: 0;
+  }
+
+  /* How many more there are on that side, over the edge of the next one. */
+  .more {
+    position: absolute;
+    left: 0;
+    top: calc(494 * var(--u));
+    z-index: 50;
+    display: grid;
+    justify-items: center;
+    gap: calc(6 * var(--u));
+    width: calc(48 * var(--u));
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: calc(30 * var(--u));
+    font-weight: 650;
+    line-height: 1.2;
+    pointer-events: none;
+    transform: translateY(var(--lift, 0px));
+  }
+
+  .more.right {
+    right: 0;
+    left: auto;
+  }
+
+  .more svg {
+    width: calc(36 * var(--u));
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* The tabs and the clock run over several doors: no seam may cross their words. */
+  .ground {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 50;
+    height: calc(var(--band, 200) * var(--u));
+    background: linear-gradient(var(--ground) 62%, transparent);
+    opacity: 0.94;
+    pointer-events: none;
+  }
+
   .light {
     position: absolute;
     inset: 0;
@@ -119,7 +185,7 @@
     position: absolute;
     left: calc(var(--pad) * var(--u));
     top: calc(300 * var(--u));
-    width: calc(1060 * var(--u));
+    width: calc(1760 * var(--u));
   }
 
   .content,
@@ -137,6 +203,7 @@
   /* Away from the application in a corner, or low to let the video show. */
   .low {
     --lift: calc(205 * var(--u));
+    --band: 330;
   }
 
   /* Its message may take three lines. */
@@ -145,7 +212,8 @@
   }
 
   .raised {
-    --lift: calc(-165 * var(--u));
+    --lift: calc(-145 * var(--u));
+    --band: 170;
   }
 
   :is(.low, .raised) .preview {
@@ -190,6 +258,8 @@
 
   .hints {
     display: flex;
+    flex-wrap: wrap;
+    max-width: calc(var(--name-room) * var(--name-scale) * var(--u));
     gap: calc(48 * var(--u));
   }
 
@@ -199,6 +269,7 @@
     bottom: calc(54 * var(--u));
     width: calc(var(--name-room) * var(--name-scale) * var(--u));
     opacity: 0;
+    transform: translateX(calc(var(--dx) * var(--u)));
     transition: opacity var(--move);
   }
 
@@ -233,7 +304,7 @@
   }
 
   h2 {
-    margin: calc(34 * var(--u)) 0 0;
+    margin: calc(34 * var(--u) - 0.2em) 0 0;
     color: var(--ink-soft);
     font-family: var(--display);
     font-size: calc(148 * var(--u));
@@ -241,13 +312,13 @@
     letter-spacing: var(--display-space);
     line-height: 1;
     max-width: calc(var(--name-room) * var(--u));
-    padding-bottom: 0.2em; /* or the ellipsis would clip descenders */
+    padding: 0.2em 0; /* or the ellipsis would clip accents and descenders */
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     text-transform: var(--display-case);
     transform: scale(var(--name-scale));
-    transform-origin: left top;
+    transform-origin: left 0.2em;
     transition: transform var(--move);
   }
 
@@ -274,7 +345,7 @@
   }
 
   .details p {
-    max-width: 30ch;
+    max-width: min(30ch, calc(var(--name-room) * var(--name-scale) * var(--u)));
     margin: 0;
     font-size: calc(40 * var(--u));
     font-weight: 500;

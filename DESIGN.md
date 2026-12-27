@@ -12,7 +12,9 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   the end, never an error in the middle. Over a video there is no large picture.
 - **Columns.** Each source is a full-height field of its own colour. The focused
   one slides open like a door: size, position, brightness and the "OK" key cap
-  all change, so the focus never depends on colour alone.
+  all change, so the focus never depends on colour alone. Five at most show, or the
+  names would be cut: the others wait behind an edge and a number on each side. The top
+  is quiet, for no seam to cross the tabs and the clock.
 - **Colour.** Deep and saturated when focused, close to black at rest. Every
   field comes from one hue per source; a theme sets lightness and chroma.
   White is kept for text and the key cap. Amber means something needs attention.
