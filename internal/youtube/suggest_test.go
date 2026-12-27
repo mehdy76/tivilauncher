@@ -98,7 +98,7 @@ func TestSuggested(t *testing.T) {
 		if got := fmt.Sprint(ids(s.State().Items.Suggested)); got != "[popular-1-- popular-2--]" {
 			t.Fatalf("suggested %s", got)
 		}
-		if got := fmt.Sprint(g.charts); got != "[FR FR10]" { // the second one does not exist
+		if got := fmt.Sprint(g.popular()); got != "[FR FR10]" { // the second one does not exist
 			t.Errorf("popular lists %s", got)
 		}
 		v, ok := s.Find("popular-1--")
@@ -113,13 +113,13 @@ func TestSuggested(t *testing.T) {
 		if got := fmt.Sprint(ids(s.State().Items.Suggested)); got != "[popular-2--]" {
 			t.Errorf("suggested %s after watching the other", got)
 		}
-		if len(g.charts) != 2 {
-			t.Errorf("asked again for the popular lists: %v", g.charts)
+		if charts := g.popular(); len(charts) != 2 {
+			t.Errorf("asked again for the popular lists: %v", charts)
 		}
 		time.Sleep(popularTime)
 		synctest.Wait()
-		if len(g.charts) == 2 || g.charts[len(g.charts)-1] != "FR20" { // now also what was watched
-			t.Errorf("popular lists %v", g.charts)
+		if charts := g.popular(); len(charts) == 2 || charts[len(charts)-1] != "FR20" { // now also what was watched
+			t.Errorf("popular lists %v", charts)
 		}
 		if n := g.count("/search"); n != 0 {
 			t.Errorf("spent %d searches", n)

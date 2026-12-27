@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -162,6 +163,13 @@ func (g *fakeGoogle) count(path string) int {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.asked[path]
+}
+
+// popular is the lists of popular videos asked for.
+func (g *fakeGoogle) popular() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return slices.Clone(g.charts)
 }
 
 func (g *fakeGoogle) change(f func()) { g.mu.Lock(); defer g.mu.Unlock(); f() }
