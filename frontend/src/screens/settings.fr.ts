@@ -8,6 +8,7 @@ const fr = {
     voice: "Voix et assistant",
     web: "Actualités et navigateur",
     remote: "Télécommande et clavier",
+    network: "Réseau et Bluetooth",
     system: "Système",
   },
   /** Headings, in the menus that have several. */
@@ -60,6 +61,9 @@ const fr = {
     search: "Le site qui cherche quand vous n’écrivez pas une adresse. Tous les quatre annoncent ne pas suivre leurs visiteurs.",
     phone: "Votre téléphone sert de télécommande, de clavier et de micro.",
     keyboard: "L’ordre des lettres du clavier qui s’affiche pour écrire avec la télécommande.",
+    wifi: "Activer ou couper le Wi-Fi, voir les réseaux, s’y connecter ou les oublier.",
+    ethernet: "Si le câble est branché, à quelle vitesse, et l’adresse du PC.",
+    bluetooth: "Activer ou couper le Bluetooth, associer ou oublier une télécommande, une manette, un casque.",
     update: "TiviLauncher cherche seul les nouvelles versions, et les installe quand la TV ne sert pas.",
     stats: "Ce que fait le PC : processeur, mémoire, réseau, disques et programmes ouverts.",
   },

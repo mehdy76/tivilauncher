@@ -29,6 +29,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   photos: { status: "unconfigured", revision: 0, count: 0, skipped: 0, busy: false, sample: null },
   radio: { stations: [], playing: "", last: "" },
   news: { status: "empty", articles: null, feeds: null, updated: "" },
+  connections: { wifi: { status: "", hidden: false, connected: false, address: "", networks: null, joining: "" }, ethernet: null, bluetooth: { status: "", devices: null, found: null, searching: false, pairing: { id: "", name: "", ask: "", code: "" } } },
   browser: { sites: null, recent: null, blocker: true, search: "duckduckgo", cookies: "" },
   weather: { place: null, forecast: null, failed: false },
   qbittorrent: { url: "", user: "", status: "", updated: null, down: 0, up: 0, total: 0, torrents: [] },

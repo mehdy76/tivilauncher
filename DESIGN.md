@@ -88,7 +88,7 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   each with the picture of its site. Over a page, only a thick double ring shows where
   one is, readable on light and dark pages, and a small line with the address while it
   loads. The menu is a panel on the right, the page stays visible beside it.
-- **Settings.** Three levels at most: seven menus with their present state, the options
+- **Settings.** Three levels at most: eight menus with their present state, the options
   of one, the values of an option. The path is above the title, and a line at the
   bottom says what the focused option does, or why it cannot be used and what to do.
   Values are listed and applied by OK only, never gone through blindly; a switch is

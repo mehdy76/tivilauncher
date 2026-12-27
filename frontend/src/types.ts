@@ -1,4 +1,5 @@
 import type { AssistantSnapshot } from "./screens/assistant";
+import type { ConnectionScreen, ConnectionsSnapshot } from "./screens/connections";
 import type { LiveStream } from "./screens/twitch/api";
 import type { Board, KeyAction, KeyPlace } from "./screens/keyboard";
 
@@ -31,6 +32,7 @@ export interface Snapshot extends ModuleStates {
   photos: PhotosSnapshot;
   radio: RadioSnapshot;
   browser: BrowserSnapshot;
+  connections: ConnectionsSnapshot;
   screen: "" | Screen;
   twitch: TwitchSnapshot;
   jellyfin: SourceSnapshot<{ resume: Item[] | null; latest: Item[] | null; /** What the server advises. */ suggested: Item[] | null }>;
@@ -129,7 +131,7 @@ export interface LivePicture {
   height: number;
 }
 
-export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats" | "photos" | "radio" | ModuleScreen;
+export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats" | "photos" | "radio" | ConnectionScreen | ModuleScreen;
 
 /** Services shown as rows of videos, that another application plays. */
 export type Shelf = "jellyfin" | "youtube";
