@@ -70,15 +70,6 @@ func newScreen(app *application.App, d *driver, dataDir string) *screen {
 		options.StartState = application.WindowStateFullscreen
 	}
 	s.host = app.Window.NewWithOptions(options)
-	var once sync.Once
-	s.host.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) {
-		application.InvokeSync(func() {})
-		if !d.request.windowed && !apps.Topmost(s.handle()) { // else the launcher has put it in a corner
-			d.warn("fill the screen", apps.Cover(s.handle()))
-		}
-		once.Do(s.open)
-		s.lay()
-	})
 	follow := func(*application.WindowEvent) { s.lay() }
 	s.host.OnWindowEvent(events.Common.WindowDidMove, follow)
 	s.host.OnWindowEvent(events.Common.WindowDidResize, follow)
@@ -91,8 +82,14 @@ func (s *screen) handle() uintptr { return uintptr(s.host.NativeWindow()) }
 // inFront tells whether the user is here, rather than on another application.
 func (s *screen) inFront() bool { return apps.InFront() }
 
-// open adds the window over the page. The thread of the windows must not wait for it.
+// open fills the screen and adds the window over the page. The thread of the windows must
+// not wait for it.
 func (s *screen) open() {
+	application.InvokeSync(func() {
+		if !s.driver.request.windowed && !apps.Topmost(s.handle()) { // else the launcher has put it in a corner
+			s.driver.warn("fill the screen", apps.Cover(s.handle()))
+		}
+	})
 	r := s.driver.request
 	query := url.Values{"language": {r.language}, "theme": {r.theme}, "keyboard": {r.keyboard}}
 	over := s.app.Window.NewWithOptions(application.WebviewWindowOptions{
@@ -157,6 +154,8 @@ func (s *screen) show(options webview.Options, until time.Time) error {
 		s.place()
 		s.driver.warn("show the page", view.Show(true))
 		s.driver.warn("follow the frames", s.followFrames())
+		// A window that starts full screen, without a page of Wails, never says that it shows.
+		go s.open()
 		s.driver.post(func() {
 			s.driver.start()
 			s.driver.warn("prepare the page", s.driver.tools.prepare(""))
