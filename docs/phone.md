@@ -33,6 +33,10 @@ stays on that phone.
   of a channel has its videos and its clips, followed or not.
 - **Request**: the lists of [Seerr](seerr.md), a search, the quality and the seasons.
 - **Downloads**: [qBittorrent](qbittorrent.md), with pause, resume and try again.
+- **PC**: the processor, memory and graphics card, then every network card and disk
+  with two minutes of what goes through each, as in [stats](stats.md). A tab, a
+  button at the foot of the drawer, or next to the applications of the doors. It
+  is read only, and nothing is told of the programs.
 
 **Every paired phone can do all this**, requests included, as whoever holds the remote
 can. None can change a server, read a key, or delete a download: a module lists what

@@ -12,6 +12,7 @@ import (
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/jellyfin"
 	"tivilauncher/internal/source"
+	"tivilauncher/internal/stats"
 	"tivilauncher/internal/twitch"
 	"tivilauncher/internal/youtube"
 )
@@ -46,6 +47,24 @@ type PhoneFound struct {
 	Twitch   []twitch.FoundChannel `json:"twitch"`
 	Jellyfin []jellyfin.Item       `json:"jellyfin"`
 	YouTube  []youtube.Video       `json:"youtube"`
+}
+
+// PhoneStats is what a phone shows of the PC: nothing of its programs.
+type PhoneStats struct {
+	Host     string          `json:"host"`
+	Uptime   int64           `json:"uptime"` // in seconds
+	CPU      *float64        `json:"cpu"`    // load, in percent
+	Memory   *stats.Memory   `json:"memory"`
+	GPU      *stats.GPU      `json:"gpu"`
+	Networks []stats.Network `json:"networks"`
+	Disks    []stats.Disk    `json:"disks"`
+}
+
+// phoneStats looks at the PC, apart from the panel of the TV: each compares a look
+// with its own one before. It releases itself when no phone asks any more.
+func (l *Launcher) phoneStats() PhoneStats {
+	s := l.phoneLooks.Sample()
+	return PhoneStats{s.Host, s.Uptime, s.CPU.Total, s.Memory, s.GPU, s.Networks, s.Disks}
 }
 
 // phoneShow is what a phone shows. module is the one it looks at, or "".
@@ -115,6 +134,8 @@ func (l *Launcher) phoneDo(ctx context.Context, name string, argument json.RawMe
 			}
 		}
 		return nil, errNotForPhones
+	case "stats":
+		return l.phoneStats(), nil
 	case "search":
 		return l.phoneSearch(ctx, a.Text), nil
 	case "twitch":

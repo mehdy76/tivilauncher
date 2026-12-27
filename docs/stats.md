@@ -30,6 +30,9 @@ The choice lasts until TiviLauncher closes. A disk or card that goes away gives
 its place back to the usual one; one that arrives joins the list at the next
 look.
 
+A paired phone shows the same disks and cards, without the programs: see
+[phone](phone.md).
+
 `internal/stats` asks Windows directly (`NtQuerySystemInformation`, the
 performance counters by their English names, DXGI): no PowerShell, no WMI, no
 administrator rights, no driver. It looks once a second while the panel asks, and

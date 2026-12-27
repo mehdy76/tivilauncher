@@ -257,6 +257,7 @@ export function everything(state, act) {
       ...rows.slice(2),
       row(text.seerrMovies, titles(seerr?.ideas?.movies, act)), row(text.seerrSeries, titles(seerr?.ideas?.series, act)),
       applications(state, act),
+      el("div", { class: "links" }, button("link", { onclick: () => act.go("pc") }, icon("pc"), text.pc.title)),
     );
   }
   return el("div", { class: "page", "data-at": "all" }, parts.filter(Boolean));

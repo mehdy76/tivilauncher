@@ -75,7 +75,7 @@ func TestOnlyPairedPhonesGiveOrders(t *testing.T) {
 	f := &fakeHost{}
 	s := testService(t, f)
 	h := s.handler(address)
-	for _, path := range []string{"/", "/phone.js", "/words.js", "/worklet.js", "/phone.css", "/icon.png"} {
+	for _, path := range []string{"/", "/phone.js", "/pc.js", "/words.js", "/worklet.js", "/phone.css", "/icon.png"} {
 		if got := send(h, "GET", path, "", nil).Code; got != 200 {
 			t.Errorf("%s: %d", path, got)
 		}

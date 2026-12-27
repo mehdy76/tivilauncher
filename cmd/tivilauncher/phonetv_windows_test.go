@@ -39,6 +39,24 @@ func TestTVForPhones(t *testing.T) {
 	}
 }
 
+// Looks at this PC, as a phone does.
+func TestStatsForPhones(t *testing.T) {
+	l := newLauncher(config.DefaultLauncher(), false, testPaths(t), slog.New(slog.DiscardHandler))
+	l.emit, l.showHome = func(Snapshot) {}, func() {}
+	defer l.phoneLooks.Close()
+	got, err := l.phoneDo(t.Context(), "stats", json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	said, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(said), `"disks":[{`) || strings.Contains(string(said), "programs") || strings.Contains(string(said), "processes") {
+		t.Errorf("told = %s", said)
+	}
+}
+
 func TestPicturesForPhones(t *testing.T) {
 	items := []jellyfin.Item{{ID: "a", Image: "http://nas/a"}, {ID: "b"}}
 	got := forPhone(items)

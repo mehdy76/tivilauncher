@@ -240,6 +240,8 @@ type Launcher struct {
 	screenOff func() error
 	pauseAll  func()
 	stats     stats.Session // releases itself when not asked any more
+	// phoneLooks is the same for the phones.
+	phoneLooks stats.Session
 
 	livesMu   sync.Mutex // not with mu
 	livesFile string     // for the player of Twitch
