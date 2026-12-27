@@ -13,6 +13,8 @@ interface Context {
   snapshot(): Snapshot;
   t(): Messages;
   now(): Date;
+  /** The focus on the leftmost application. */
+  firstApplication(): void;
 }
 
 const tabs = ["discover", "apps"] as const satisfies HomeTab[];
@@ -26,6 +28,8 @@ const arrival = 1000;
  */
 export class HomePage {
   tab = $state<HomeTab>("discover");
+  /** The last change of tab is one to see: the pages slide. */
+  slides = $state(false);
   /** The tabs have the focus. */
   private above = $state(false);
   private focus = $state.raw<Focus>(startFocus());
@@ -70,6 +74,16 @@ export class HomePage {
     if (!event.repeat) this.above = true;
   }
 
+  /** Left of the first application. Holding the arrow stops there first. */
+  toDiscover(event: Press): void {
+    if (!event.repeat) this.show("discover");
+  }
+
+  private show(tab: HomeTab, slides = true): void {
+    this.tab = tab;
+    this.slides = slides;
+  }
+
   /** The focus goes back into the page. */
   enter(): void {
     this.above = false;
@@ -84,19 +98,20 @@ export class HomePage {
   /** The Home button. On the home screen already, it goes back to where everything starts. */
   home(shows: boolean): void {
     if (!shows || Date.now() - this.since < arrival) return;
-    this.discover();
+    this.discover(true);
   }
 
   /** Asked for by voice, from anywhere. */
-  discover(): void {
-    this.tab = "discover";
+  discover(slides = false): void {
+    this.show("discover", slides);
     this.above = false;
     this.focus = startFocus();
   }
 
   /** Back to the applications, from the screen of one of them. */
   applications(): void {
-    this.tab = "apps";
+    // The screen already leaves by the bottom.
+    this.show("apps", false);
     this.above = false;
   }
 
@@ -110,7 +125,7 @@ export class HomePage {
   /** Whether the press was for the tabs or for Discover, rather than for the applications. */
   press(event: Press, direction: Direction | undefined, hold: (tap: () => void, long: () => void) => void): boolean {
     if (this.onTabs) {
-      if (direction === "left" || direction === "right") this.tab = tabs[direction === "left" ? 0 : 1];
+      if (direction === "left" || direction === "right") this.show(tabs[direction === "left" ? 0 : 1]);
       else if (direction !== "up" && !event.repeat) this.above = false;
       return true;
     }
@@ -118,7 +133,11 @@ export class HomePage {
     if (direction) {
       const next = moveFocus(this.rows, this.focus, direction);
       if (next === "tabs") this.toTabs(event);
-      else this.focus = next;
+      else if (next !== "apps") this.focus = next;
+      else if (!event.repeat) {
+        this.context.firstApplication();
+        this.show("apps");
+      }
     } else if (!event.repeat) {
       const { choice } = this;
       if (!choice) return true;
@@ -138,7 +157,7 @@ export class HomePage {
   /** With the mouse. */
   point(index: number, row: number): void {
     this.above = row < 0;
-    if (row < 0) this.tab = tabs[index] ?? this.tab;
+    if (row < 0) this.show(tabs[index] ?? this.tab);
     else if (this.tab === "discover" && this.rows[row]) this.focus = focusOn(this.rows, this.focus, row, index);
   }
 

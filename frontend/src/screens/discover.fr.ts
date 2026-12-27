@@ -1,6 +1,6 @@
 /** Words of the Discover tab, and of the tabs themselves. The shape every language must have. */
 const fr = {
-  tabs: { discover: "Découvrir", apps: "Applis" },
+  tabs: { discover: "Discover", apps: "Applis" },
   rows: {
     hero: "À la une",
     resume: "Reprendre",

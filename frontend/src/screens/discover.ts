@@ -207,14 +207,15 @@ export function focusOn(rows: Row[], focus: Focus, row: number, index: number): 
   return { row: id, places: { ...focus.places, [id]: { id: choices[index]?.id ?? "", index } } };
 }
 
-/** Where an arrow leads, or "tabs" above the first row. */
-export function moveFocus(rows: Row[], focus: Focus, direction: Direction): Focus | "tabs" {
+/** Where an arrow leads: "tabs" above the first row, "apps" past the right end of one. */
+export function moveFocus(rows: Row[], focus: Focus, direction: Direction): Focus | "tabs" | "apps" {
   const at = rowAt(rows, focus);
   const row = rows[at];
   if (!row) return "tabs";
   const index = choiceAt(row, focus);
   const columns = row.shape === "lines" ? lineColumns : row.choices.length;
   const next = moveInGrid(index, row.choices.length, columns, direction);
+  if (next === index && direction === "right") return "apps";
   if (next !== index || direction === "left" || direction === "right") return focusOn(rows, focus, at, next);
   const to = at + (direction === "up" ? -1 : 1);
   if (to < 0) return "tabs";

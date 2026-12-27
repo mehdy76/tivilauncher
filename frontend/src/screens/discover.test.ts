@@ -144,7 +144,7 @@ describe("focus", () => {
   const walk = (rows: Row[], ...directions: ("up" | "down" | "left" | "right")[]) =>
     directions.reduce((focus, direction) => {
       const next = moveFocus(rows, focus, direction);
-      return next === "tabs" ? focus : next;
+      return typeof next === "string" ? focus : next;
     }, startFocus());
 
   test("moves between rows and comes back to the same entry", () => {
@@ -154,6 +154,17 @@ describe("focus", () => {
     expect(at(rows, walk(rows, "down", "right", "down", "up"))).toBe("resume/r2");
     expect(at(rows, walk(rows, "down", "left"))).toBe("resume/r1");
     expect(at(rows, walk(rows, ...Array<"down">(20).fill("down")))).toBe("latest/l1");
+  });
+
+  test("Right past the end of any row leads to the applications", () => {
+    const rows = rowsOf(full());
+    rows.forEach(({ shape, choices }, row) => {
+      const last = focusOn(rows, startFocus(), row, choices.length - 1);
+      expect(moveFocus(rows, last, "right")).toBe("apps");
+      if (shape !== "lines" && choices.length > 1) expect(moveFocus(rows, focusOn(rows, startFocus(), row, 0), "right")).not.toBe("apps");
+    });
+    // Among the headlines, the end of each line.
+    expect(moveFocus(rows, focusOn(rows, startFocus(), 5, 1), "right")).toBe("apps");
   });
 
   test("walks the headlines as two columns", () => {
@@ -222,7 +233,7 @@ describe("home", () => {
       playItem: log("item"), playVideo: log("video"), show: log("show"), twitch: { play: log("twitch") },
       openSite: (url: string) => (calls.push(`site ${url}`), Promise.reject(new Error("no browser"))),
     } as unknown as Backend;
-    page = new HomePage({ backend, snapshot: () => snapshot, t: () => fr, now: () => now });
+    page = new HomePage({ backend, snapshot: () => snapshot, t: () => fr, now: () => now, firstApplication: () => void calls.push("first") });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -239,6 +250,28 @@ describe("home", () => {
     // From there, the layout has the arrows and OK.
     expect(page.press(press, "left", hold)).toBe(false);
     expect(page.press(press, undefined, hold)).toBe(false);
+  });
+
+  test("Right at the end of a row goes to the applications, Left comes back", () => {
+    page.press(press, "down", hold);
+    for (let i = 0; i < 20; i++) page.press(held, "right", hold);
+    expect(page.tab).toBe("discover");
+    const end = focused();
+    page.press(press, "right", hold);
+    expect(page.tab).toBe("apps");
+    expect(page.onTabs).toBe(false);
+    expect(calls).toEqual(["first"]);
+    page.toDiscover(held);
+    expect(page.tab).toBe("apps");
+    page.toDiscover(press);
+    expect(page.tab).toBe("discover");
+    expect(page.slides).toBe(true);
+    expect(focused()).toBe(end);
+    // From the screen of an application, the pages are already in place.
+    page.applications();
+    expect(page.slides).toBe(false);
+    page.discover();
+    expect(page.slides).toBe(false);
   });
 
   test("OK enters a tab, and a held arrow stops before them", () => {
@@ -318,7 +351,7 @@ describe("home", () => {
   test("with nothing to show, the tabs have the focus", () => {
     snapshot = nothing("signed-out");
     snapshot.apps = [];
-    page = new HomePage({ backend: {} as Backend, snapshot: () => snapshot, t: () => fr, now: () => now });
+    page = new HomePage({ backend: {} as Backend, snapshot: () => snapshot, t: () => fr, now: () => now, firstApplication: () => {} });
     expect(page.onTabs).toBe(true);
     page.press(press, "down", hold);
     expect(page.onTabs).toBe(true);

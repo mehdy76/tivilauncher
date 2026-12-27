@@ -31,7 +31,7 @@ An installation made before this version keeps working, a little slower: it lack
 | Applications | "ouvre YouTube", "mets Twitch dans un coin", "ferme Jellyfin" |
 | Volume | "monte le son", "coupe le son", "mets le son à 30" |
 | What plays | "mets en pause", "reprends", "vidéo suivante", if the application tells Windows what it plays |
-| Screens | "accueil", "retour", "ouvre Découvrir", "quelles sont les infos", "affiche les statistiques", "la météo de samedi" |
+| Screens | "accueil", "retour", "ouvre Discover", "quelles sont les infos", "affiche les statistiques", "la météo de samedi" |
 | Web | "va sur arte.tv", "ouvre Wikipédia", "ouvre" and the name of a favourite, "cherche sur Internet la recette de la tarte Tatin" |
 | Twitch | "cherche ZeratoR sur Twitch" |
 
