@@ -40,3 +40,4 @@ desktop.ini
 *.swp
 *.bak
 npm-debug.log*
+!/internal/cookies/autoconsent.zip
