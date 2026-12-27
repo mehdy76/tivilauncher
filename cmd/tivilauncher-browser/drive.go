@@ -376,6 +376,9 @@ func (d *driver) do(a answer, direction string) {
 			d.typeIn(a)
 		case "list":
 			d.show(scene{Show: showList, Purpose: "select", Label: a.Label, Options: a.Options, Selected: a.Selected})
+		case "play":
+			d.warn("press a key", d.tools.key(d.leaf().session, unusedKey))
+			d.tell("tv.watch()")
 		case "video":
 			d.note(bar{Video: &video{a.Playing, a.Time, a.Length}})
 		}
@@ -543,7 +546,7 @@ func (d *driver) chosen(o order) {
 			value, _ := json.Marshal(o.Value)
 			d.tell("tv.fill(" + string(value) + ")")
 			if was.Purpose == "search" {
-				d.warn("send the field", d.tools.returnKey(f.session))
+				d.warn("send the field", d.tools.key(f.session, returnKey))
 			}
 		}
 		d.leaveField()

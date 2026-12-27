@@ -17,6 +17,8 @@ export type Answer =
   | { did: "list"; label: string; options: string[]; selected: number }
   /** Moves the mouse there, for the player to show its buttons. */
   | { did: "wake"; x: number; y: number }
+  /** The program presses a key, without which the browser refuses the whole screen, then calls watch. */
+  | { did: "play" }
   | { did: "video"; playing: boolean; time: number; length: number };
 
 interface Candidate {
@@ -35,7 +37,8 @@ const fields = /^(text|search|url|email|tel|password|number|date|time|month|week
 /** Keeps the page readable on the way: one goes no further at once. */
 const stride = 0.6;
 const attempts = 24;
-const layerSize = 0.14;
+/** How much of the page a layer covers at least. A bar as wide as the page has to be higher: most pages have one. */
+const layerSize = { box: 0.06, bar: 0.14 };
 const seekStep = 10;
 const controlsTime = 6000;
 
@@ -45,6 +48,8 @@ let last: Box | undefined;
 let offered: HTMLIFrameElement | undefined;
 let grabbed: HTMLInputElement | undefined;
 let controlsUntil = 0;
+/** The layer that keeps the focus, looked for at each press. */
+let walls: Element | undefined;
 const seen = new WeakSet<Element>();
 /** Frames with nothing to use, and until when. */
 const empty = new WeakMap<Element, number>();
@@ -148,7 +153,19 @@ function hit(x: number, y: number): Element | null {
   return element;
 }
 
-/** A video lies under the buttons of its player. */
+const levels = 8;
+
+/** Whether what covers a video is a part of its player, rather than something in front. */
+function plays(video: Element, cover: Element): boolean {
+  let level = 0;
+  for (const outer of ancestors(video)) {
+    if (level++ === levels || outer.matches("body, main, article")) return false;
+    if (contains(outer, cover)) return !cover.closest("a, button");
+  }
+  return false;
+}
+
+/** The part of the page to show full screen with a video: its player, with its buttons. */
 function player(video: Element): Element {
   const { width, height } = video.getBoundingClientRect();
   let best = video;
@@ -163,13 +180,14 @@ function player(video: Element): Element {
 /** A place where a click reaches an element, if any. */
 function aim(element: Element): { x: number; y: number } | undefined {
   const box = clip(boxOf(element), viewport());
-  const whole = element instanceof HTMLVideoElement ? player(element) : element;
   if (box.width < 2 || box.height < 2) return undefined;
   for (const [across, down] of [[0.5, 0.5], [0.2, 0.5], [0.8, 0.5], [0.5, 0.2], [0.5, 0.8]] as const) {
     const x = box.x + box.width * across;
     const y = box.y + box.height * down;
     const found = hit(x, y);
-    if (found && (contains(whole, found) || contains(drawn(element), found))) return { x, y };
+    if (!found) continue;
+    if (contains(element, found) || contains(drawn(element), found)) return { x, y };
+    if (element instanceof HTMLVideoElement && plays(element, found)) return { x, y };
   }
   return undefined;
 }
@@ -184,17 +202,19 @@ function scrolls(element: Element, axis: "x" | "y"): boolean {
 
 function fixed(element: Element): Element | undefined {
   let found: Element | undefined;
-  for (const outer of [element, ...ancestors(element)]) if (getComputedStyle(outer).position === "fixed") found = outer;
+  // Pages fix their whole text behind a dialog, for it not to scroll.
+  for (const outer of [element, ...ancestors(element)]) if (!outer.matches("html, body") && getComputedStyle(outer).position === "fixed") found = outer;
   return found;
 }
 
 /** The bar that stays in place while the page scrolls, around an element. */
 function bar(element: Element): Element | undefined {
-  return [element, ...ancestors(element)].find((outer) => /fixed|sticky/.test(getComputedStyle(outer).position));
+  return [element, ...ancestors(element)].find((outer) => !outer.matches("html, body") && /fixed|sticky/.test(getComputedStyle(outer).position));
 }
 
 /** Whether an element can be shown, by scrolling if needed. */
 function reachable({ element, box }: Candidate): boolean {
+  if (walls && !contains(walls, element)) return false;
   if (aim(element)) return true;
   const area = viewport();
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -207,14 +227,14 @@ function reachable({ element, box }: Candidate): boolean {
     if (middle.y < window.top || middle.y > window.bottom) return scrolls(outer, "y");
   }
   if (middle.x < 0 || middle.x > area.width) return false;
-  if (middle.y < 0 || middle.y > area.height) return !fixed(element) && !confined();
+  if (middle.y < 0 || middle.y > area.height) return !fixed(element);
   // Something covers it: a bar goes when the page scrolls, a dialog does not.
   const cover = hit(middle.x, middle.y);
   if (!cover || fixed(element)) return false;
   for (const outer of [cover, ...ancestors(cover)]) {
     const { position } = getComputedStyle(outer);
     if (position !== "fixed" && position !== "sticky") continue;
-    return outer.getBoundingClientRect().height < area.height * 0.4 && !confined();
+    return outer.getBoundingClientRect().height < area.height * 0.4;
   }
   return false;
 }
@@ -223,18 +243,27 @@ function reachable({ element, box }: Candidate): boolean {
 function layer(): { element: Element; size: number } | undefined {
   const { width, height } = viewport();
   let best: { element: Element; size: number } | undefined;
-  for (const [x, y] of [[0.5, 0.5], [0.5, 0.92], [0.1, 0.92], [0.9, 0.92], [0.9, 0.5]] as const) {
+  for (const [x, y] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.15], [0.5, 0.92], [0.1, 0.92], [0.9, 0.92], [0.9, 0.5]] as const) {
     const found = hit(width * x, height * y);
     const front = found && fixed(found);
     if (!front) continue;
     const box = clip(front.getBoundingClientRect(), viewport());
     const size = (box.width * box.height) / (width * height);
-    if (size >= layerSize && size > (best?.size ?? 0)) best = { element: front, size };
+    const least = box.width < width * 0.9 ? layerSize.box : layerSize.bar;
+    if (size >= least && size > (best?.size ?? 0)) best = { element: front, size };
   }
   return best;
 }
 
-const confined = () => (layer()?.size ?? 0) > 0.6;
+/** Whether one has to answer a layer before going on with the page. */
+function blocking({ element, size }: { element: Element; size: number }): boolean {
+  if (size > 0.6) return true;
+  const { left, top, right, bottom } = element.getBoundingClientRect();
+  if (left > innerWidth / 2 || right < innerWidth / 2 || top > innerHeight / 2 || bottom < innerHeight / 2) return false;
+  // In the middle, away from all the edges, or over a page that no longer scrolls.
+  const apart = left > 8 && top > 8 && right < innerWidth - 8 && bottom < innerHeight - 8;
+  return apart || [document.documentElement, document.body].some((outer) => /hidden|clip/.test(getComputedStyle(outer).overflowY));
+}
 
 function scrollBy(scroller: Element, top: number, repeat = false): void {
   // Presses add up while the page still moves.
@@ -305,11 +334,24 @@ function focus(element: Element, direction?: Direction, repeat = false): Answer 
 
 const nothing: Answer = { did: "none" };
 
+/** What refuses the trackers in a banner: the buttons there are not all made as easy to find. */
+const refusal = /sans accepter|tout refuser|je refuse|^refuser|reject all|decline|without accepting|only necessary/i;
+const paying = /abonn|subscri/i;
+
+function refusing(all: Candidate[]): Candidate | undefined {
+  return all.find(({ element }) => {
+    const text = (element as HTMLElement).innerText?.trim() ?? "";
+    return text.length < 60 && refusal.test(text) && !paying.test(text);
+  });
+}
+
 /** Where to start when nothing has the focus. */
 function first(within?: ParentNode): Answer {
   const area = viewport();
   const all = candidates(area, within).filter((candidate) => aim(candidate.element));
   if (all.length === 0) return nothing;
+  const no = within && refusing(all);
+  if (no) return focus(no.element);
   const main = within ? undefined : all.filter(({ element }) => element.closest("main, article, [role=main]"));
   const order = main?.length ? main : all;
   const from = last && !within ? { x: last.x + last.width / 2, y: last.y + last.height / 2 } : { x: 0, y: 0 };
@@ -321,6 +363,7 @@ const address = (element: Element) => (element instanceof HTMLAnchorElement ? el
 
 function go(direction: Direction, repeat: boolean): Answer {
   const front = layer();
+  walls = front && blocking(front) ? front.element : undefined;
   if (front && !seen.has(front.element)) {
     seen.add(front.element);
     if (!current || !contains(front.element, current)) {
@@ -331,7 +374,7 @@ function go(direction: Direction, repeat: boolean): Answer {
   const area = viewport();
   if (current && !current.isConnected) current = undefined;
   // A dialog has opened over it.
-  if (current && front && front.size > 0.6 && !contains(front.element, current) && !aim(current)) current = undefined;
+  if (current && walls && !contains(walls, current) && !aim(current)) current = undefined;
   if (!current) {
     const answer = first();
     return answer.did === "none" && scroll(direction, repeat) ? { did: "scrolled" } : answer;
@@ -458,13 +501,7 @@ function use(element: Element, at?: { x: number; y: number }): Answer {
     marks.grab(Boolean(grabbed));
     return { did: "moved" };
   }
-  if (element instanceof HTMLVideoElement && !at && element.readyState > 0) {
-    if (element.paused) play(element);
-    const whole = player(element);
-    // The page may forbid it to a frame: the video plays all the same.
-    void whole.requestFullscreen().catch(() => element.requestFullscreen().catch(() => undefined));
-    return { did: "moved" };
-  }
+  if (element instanceof HTMLVideoElement && !at && element.readyState > 0) return { did: "play" };
   const place = at ?? aim(element);
   if (place) return { did: "click", ...place };
   if (element instanceof HTMLElement) element.click();
@@ -507,7 +544,8 @@ const tv = {
   /** Comes in from the page around, which may be scrolled to it only in part. */
   enter(direction: Direction): Answer {
     if (document.fullscreenElement) return { did: "moved" };
-    const found = rank(side(viewport(), direction), candidates(viewport()), direction).find(({ element }) => aim(element));
+    const all = candidates(viewport()).filter(({ element }) => aim(element));
+    const found = refusing(all) ?? rank(side(viewport(), direction), all, direction)[0];
     if (found) return focus(found.element, direction);
     return scroll(direction, false) ? { did: "scrolled" } : nothing;
   },
@@ -580,6 +618,14 @@ const tv = {
   },
   where: () => marks.where(),
 
+  /** Plays the video that has the focus on the whole screen. */
+  watch(): void {
+    if (!(current instanceof HTMLVideoElement)) return;
+    const video = current;
+    if (video.paused) play(video);
+    // The page around may forbid it to a frame: the video plays all the same.
+    void player(video).requestFullscreen().catch(() => video.requestFullscreen().catch(() => undefined));
+  },
   leaveFullScreen: () => void document.exitFullscreen().catch(() => undefined),
   read: (): Article | undefined => read(),
 };
