@@ -17,7 +17,7 @@ export type Answer =
   | { did: "list"; label: string; options: string[]; selected: number }
   /** Moves the mouse there, for the player to show its buttons. */
   | { did: "wake"; x: number; y: number }
-  /** The program presses a key, without which the browser refuses the whole screen, then calls watch. */
+  /** The program gives the keyboard to the page, without which the browser refuses the whole screen, then calls watch. */
   | { did: "play" }
   | { did: "video"; playing: boolean; time: number; length: number };
 

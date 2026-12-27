@@ -24,6 +24,9 @@ const comfortable = 1280
 // lastWords is how long the page has to give its name and its icon.
 const lastWords = 1500 * time.Millisecond
 
+// lending is how long the page has to fill the screen after a click.
+const lending = 400 * time.Millisecond
+
 // chromium are the options of the browser. Names of this PC lead nowhere, whatever asks.
 const chromium = `--host-resolver-rules="MAP localhost ~NOTFOUND, MAP *.localhost ~NOTFOUND, MAP 127.* ~NOTFOUND, MAP [::1] ~NOTFOUND, MAP 0.0.0.0 ~NOTFOUND"`
 
@@ -44,7 +47,8 @@ type screen struct {
 	zoom   int // in percent
 	scale  float64
 	icon   *time.Timer
-	loaded string // the address of the last page that came
+	lent   *time.Timer // while the page has the keyboard
+	loaded string      // the address of the last page that came
 
 	mu      sync.Mutex
 	over    *application.WebviewWindow
@@ -264,7 +268,30 @@ func (s *screen) remember() {
 }
 
 // takeKeyboard gives the keys back to the window: the page only gets those we send.
-func (s *screen) takeKeyboard() { _, _, _ = procSetFocus.Call(s.handle()) }
+func (s *screen) takeKeyboard() {
+	if s.lent == nil {
+		_, _, _ = procSetFocus.Call(s.handle())
+	}
+}
+
+// Lend gives the keyboard to the page for a moment: it cannot fill the screen without.
+func (s *screen) Lend() {
+	s.onView(func(v *webview.View) {
+		if !apps.InFront() {
+			return
+		}
+		if s.lent != nil {
+			s.lent.Stop()
+		}
+		s.lent = time.AfterFunc(lending, func() {
+			application.InvokeAsync(func() {
+				s.lent = nil
+				s.takeKeyboard()
+			})
+		})
+		v.Focus()
+	})
+}
 
 func (s *screen) lay() {
 	application.InvokeAsync(s.place)

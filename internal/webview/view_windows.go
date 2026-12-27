@@ -16,6 +16,7 @@ const (
 
 	slotSetVisible    = 4 // ICoreWebView2Controller4
 	slotBoundsAndZoom = 11
+	slotFocus         = 12
 	slotOnGotFocus    = 15
 	slotMoved         = 23
 	slotClose         = 24
@@ -386,6 +387,9 @@ func (v *View) Lay(area windows.Rect, zoom float64) error {
 
 // Moved tells that the window has moved on the screen.
 func (v *View) Moved() { _ = v.controller.call(slotMoved) }
+
+// Focus gives the keyboard to the page.
+func (v *View) Focus() { _ = v.controller.call(slotFocus, 0) }
 
 // Show lets the page draw, or stops it.
 func (v *View) Show(yes bool) error { return v.controller.set(slotSetVisible, yes) }

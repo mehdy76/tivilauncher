@@ -42,6 +42,7 @@ type page interface {
 	Back() bool // false when there is nothing to go back to
 	Forward()
 	SetZoom(percent int)
+	Lend() // the keyboard, to the page, for a moment
 	Scale() float64
 	Show(overlay bool) // the window over the page
 	Close()
@@ -323,6 +324,7 @@ func (d *driver) corner(f *frame) (x, y float64) {
 
 func (d *driver) click(x, y float64) {
 	d.log.Debug("click", "x", x, "y", y)
+	d.page.Lend()
 	d.warn("click", d.tools.click(x, y, d.page.Scale()))
 	// A magnifying glass opens a field, which one then wants to fill.
 	d.after(openedAfter, func() {
@@ -377,7 +379,7 @@ func (d *driver) do(a answer, direction string) {
 		case "list":
 			d.show(scene{Show: showList, Purpose: "select", Label: a.Label, Options: a.Options, Selected: a.Selected})
 		case "play":
-			d.warn("press a key", d.tools.key(d.leaf().session, unusedKey))
+			d.page.Lend()
 			d.tell("tv.watch()")
 		case "video":
 			d.note(bar{Video: &video{a.Playing, a.Time, a.Length}})
@@ -546,7 +548,7 @@ func (d *driver) chosen(o order) {
 			value, _ := json.Marshal(o.Value)
 			d.tell("tv.fill(" + string(value) + ")")
 			if was.Purpose == "search" {
-				d.warn("send the field", d.tools.key(f.session, returnKey))
+				d.warn("send the field", d.tools.submit(f.session))
 			}
 		}
 		d.leaveField()

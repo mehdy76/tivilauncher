@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"strings"
 	"time"
 )
@@ -229,16 +228,9 @@ func (d *devtools) click(x, y, zoom float64) error {
 	)
 }
 
-// Keys sent to pages. The second one means nothing to them, but the browser then knows
-// that somebody is there.
-var (
-	returnKey = params{"key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "text": "\r"}
-	unusedKey = params{"key": "F24", "code": "F24", "windowsVirtualKeyCode": 135}
-)
-
-func (d *devtools) key(session string, k params) error {
-	down, up := maps.Clone(k), maps.Clone(k)
-	down["type"], up["type"] = "keyDown", "keyUp"
-	delete(up, "text")
+// submit presses Enter in the field that has the focus.
+func (d *devtools) submit(session string) error {
+	down := params{"type": "keyDown", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "text": "\r"}
+	up := params{"type": "keyUp", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13}
 	return errors.Join(d.call(session, "Input.dispatchKeyEvent", down, nil), d.call(session, "Input.dispatchKeyEvent", up, nil))
 }

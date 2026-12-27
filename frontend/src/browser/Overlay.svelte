@@ -127,7 +127,7 @@
   .bar {
     position: absolute;
     z-index: 5;
-    bottom: calc(40 * var(--u));
+    bottom: calc(96 * var(--u));
     left: calc(48 * var(--u));
     display: flex;
     align-items: center;
