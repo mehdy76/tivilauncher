@@ -1,4 +1,4 @@
-import { arrange, chatColumn, overlap, type Rect } from "./geometry";
+import { arrange, chatColumn, overlap, ringPlace, type Rect } from "./geometry";
 import type { Quality, QualityOffer } from "./quality";
 import { adSounds, corners, fitChat, layouts, type PlayerSettings } from "./settings";
 
@@ -40,6 +40,7 @@ export type Command = { do: "play" | "pause" | "retry" } | { do: "seek"; to: num
 
 export type BarAction = "pause" | "add" | "lives" | "next" | "layout" | "corner" | "chat" | "tune" | "ads" | "quality" | "phone" | "close";
 export type LiveAction = "watch" | "beside" | "front" | "close";
+export type Arrow = "lives" | "next" | "chat" | "hide" | "options";
 /** What a break for advertisements offers. */
 export type BreakAction = "switch" | "next" | "ads" | "stay";
 export const tuneSteps = ["place", "size", "text", "ground"] as const;
@@ -133,6 +134,20 @@ export class Session {
     const places = this.places;
     const covers = this.streams.some((stream) => busy(stream) && overlap(rect, places.get(stream.id)!));
     return covers ? undefined : rect;
+  }
+
+  /** Where the ring shows, which tells what the keys do. */
+  get ring(): Rect | undefined {
+    const places = this.places;
+    const main = places.get(this.main);
+    if (!main) return undefined;
+    const others = [...places].filter(([id]) => id !== this.main).map(([, place]) => place);
+    return ringPlace(main, this.chat ? [...others, this.chat] : others);
+  }
+
+  /** What each arrow does. Left does the same as Up when there is one stream: it is not told. */
+  get arrows(): Record<"up" | "right" | "down" | "left", Arrow | undefined> {
+    return { up: "lives", right: this.chatShown ? "hide" : "chat", down: "options", left: this.streams.length > 1 ? "next" : undefined };
   }
 
   get bar(): BarAction[] {
@@ -406,8 +421,11 @@ export class Session {
   private pressBar(key: string, repeat: boolean): void {
     this.open("bar"); // for longer
     const { bar } = this;
-    if (key === "ArrowLeft" || key === "ArrowRight") this.focus.bar = within(this.focus.bar + (key === "ArrowLeft" ? -1 : 1), bar.length);
-    else if (repeat) return;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      // From one end to the other, unless the key is held.
+      const to = within(this.focus.bar, bar.length) + (key === "ArrowLeft" ? -1 : 1);
+      this.focus.bar = repeat ? within(to, bar.length) : (to + bar.length) % bar.length;
+    } else if (repeat) return;
     else if (key === "ArrowUp") this.browse();
     else if (key !== "Enter") this.panel = "";
     else {

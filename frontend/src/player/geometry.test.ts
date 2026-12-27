@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { arrange, chatColumn, overlap, type Arrangement, type Rect } from "./geometry";
-import { layouts, type Layout } from "./settings";
+import { arrange, chatColumn, overlap, ringPlace, type Arrangement, type Rect } from "./geometry";
+import { defaults, layouts, type Layout } from "./settings";
 
 const full = { width: 1920, height: 1080 };
 const tiny = 1e-9;
@@ -61,5 +61,33 @@ describe("arrange", () => {
 
   test.each<Layout>([...layouts])("alone, %s takes all the room", (layout) => {
     expect(run({ screen: full, layout, beside: true, clear: false, count: 1 })).toEqual([{ x: 0, y: 0, width: 1 - chatColumn, height: 1 }]);
+  });
+});
+
+describe("the ring of the keys", () => {
+  const options = { layout: "corner", corner: "bottom-right", clear: false, beside: false, screen: { width: 1920, height: 1080 } } as const;
+  const ringOf = (count: number, main: number, more: object = {}, chat?: Rect) => {
+    const places = arrange(Array.from({ length: count }, (_, i) => i + 1), main, { ...options, ...more });
+    const others = [...places].filter(([id]) => id !== main).map(([, place]) => place);
+    return { ring: ringPlace(places.get(main)!, chat ? [...others, chat] : others), others };
+  };
+
+  test("is at the bottom right, and next to the chat at its usual place", () => {
+    const { ring } = ringOf(1, 1);
+    expect(ring.x + ring.width).toBeGreaterThan(0.95);
+    expect(ringOf(1, 1, {}, defaults.chat).ring).toEqual(ring);
+  });
+
+  test.each(["corner", "side", "grid"])("never covers another stream: %s", (layout) => {
+    for (const count of [2, 3, 4]) {
+      for (let main = 1; main <= count; main++) {
+        for (const beside of [false, true]) {
+          const { ring, others } = ringOf(count, main, { layout, beside });
+          expect(others.some((other) => overlap(ring, other)), `${count} ${main} ${beside}`).toBe(false);
+          expect(ring.x).toBeGreaterThanOrEqual(0);
+          expect(ring.y).toBeGreaterThanOrEqual(0);
+        }
+      }
+    }
   });
 });

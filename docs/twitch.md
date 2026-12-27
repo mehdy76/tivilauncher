@@ -14,6 +14,9 @@ official player.
 On a video, Left and Right move 30 s and OK pauses. Up does the same as on a live
 stream, twice too.
 
+When a live stream starts, a ring shows for 6 s what the arrows do. It goes beside the other
+streams and the chat, never over them, unless they leave no room.
+
 With the buttons, and when a live stream starts, its title, category and viewers
 show, followed or not. They are at most about a minute old.
 

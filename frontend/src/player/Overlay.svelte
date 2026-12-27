@@ -9,7 +9,7 @@
   import Chat from "./Chat.svelte";
   import { followChat, type ChatMessage } from "./irc";
   import type { Link } from "./link";
-  import { Session, tuneSteps, type BarAction, type BreakAction, type Choice, type Kind } from "./session.svelte";
+  import { Session, tuneSteps, type Arrow, type BarAction, type BreakAction, type Choice, type Kind } from "./session.svelte";
   import { readSettings } from "./settings";
   import { wordsFor } from "./words";
 
@@ -161,6 +161,8 @@
     close: "M6 6l12 12 M18 6 6 18",
   };
 
+  const arrowIcons: Record<Arrow, string> = { lives: icons.lives, next: icons.next, chat: icons.chat, hide: icons.chat, options: icons.tune };
+
   const stopped = $derived(main?.status === "paused");
   const barIcon = (action: BarAction): string => icons[action === "pause" && stopped ? "play" : action];
 
@@ -295,13 +297,22 @@
     {/if}
   </section>
 {:else if session.welcome && !session.panel && main?.kind === "channel"}
+  {const ring = $derived(session.ring)}
   <section class="message" style:right={column}>
-    {@render who()}
-    <ActionHint action={{ button: t.ok, label: words.controls }} />
-    <ActionHint action={{ button: words.up, label: words.others }} />
-    {#if session.streams.length > 1}<ActionHint action={{ button: words.left, label: words.switch }} />{/if}
-    <ActionHint action={{ button: t.twitch.right, label: t.twitch.chat }} />
+    <!-- What is written stops where the ring starts, if it is as low. -->
+    <div class="room" style:max-width={ring && ring.y + ring.height > 0.8 ? `calc(${ring.x * 100}vw - ${96 + 40} * var(--u))` : null}>{@render who()}</div>
   </section>
+  {#if ring}
+    <ul class="ring" style:left="{ring.x * 100}%" style:top="{ring.y * 100}%">
+      {#each Object.entries(session.arrows) as [key, arrow] (key)}
+        <li class={[key, { idle: !arrow }]}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={arrow ? arrowIcons[arrow] : "m15 6-6 6 6 6"} /></svg>
+          {#if arrow}{words.arrows[arrow]}{/if}
+        </li>
+      {/each}
+      <li class="ok">{t.ok}</li>
+    </ul>
+  {/if}
 {/if}
 
 {#if session.panel === "bar"}
@@ -383,6 +394,7 @@
 
   section,
   .notice,
+  .ring,
   .heard {
     position: absolute;
     z-index: 2;
@@ -505,6 +517,60 @@
     border-radius: 50%;
     background: oklch(0.65 0.23 25);
     content: "";
+  }
+
+  .room {
+    flex: 1;
+    min-width: 0;
+    min-height: calc(230 * var(--u));
+    align-content: end;
+  }
+
+  .ring {
+    box-sizing: border-box;
+    width: calc(368 * var(--u));
+    height: calc(368 * var(--u));
+    border-radius: 50%;
+    background: linear-gradient(color-mix(in oklab, var(--ground) 84%, var(--ink)), color-mix(in oklab, var(--ground) 94%, var(--ink)));
+    box-shadow: 0 0 0 calc(2 * var(--u)) var(--line), inset 0 calc(2 * var(--u)) calc(2 * var(--u)) oklch(1 0 0 / 0.18), 0 calc(14 * var(--u)) calc(36 * var(--u)) oklch(0 0 0 / 0.55);
+    pointer-events: none;
+  }
+
+  .ring li {
+    position: absolute;
+    display: grid;
+    justify-items: center;
+    gap: calc(4 * var(--u));
+    width: calc(136 * var(--u));
+    font-size: calc(28 * var(--u));
+    font-weight: 650;
+    line-height: 1.2;
+    white-space: nowrap;
+    translate: -50% -50%;
+  }
+
+  .ring svg {
+    width: calc(38 * var(--u));
+    height: calc(38 * var(--u));
+  }
+
+  .ring .up { left: 50%; top: 18%; }
+  .ring .down { left: 50%; top: 82%; }
+  .ring .left { left: 19.5%; top: 50%; }
+  .ring .right { left: 80.5%; top: 50%; }
+  .ring .idle { opacity: 0.35; }
+
+  .ring .ok {
+    left: 50%;
+    top: 50%;
+    align-content: center;
+    width: calc(90 * var(--u));
+    height: calc(90 * var(--u));
+    border-radius: 50%;
+    background: var(--key);
+    color: var(--key-ink);
+    font-size: calc(32 * var(--u));
+    font-weight: 750;
   }
 
   .times {

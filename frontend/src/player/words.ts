@@ -1,15 +1,13 @@
 import type { AdSound, Layout } from "./settings";
-import type { BarAction, BreakAction, LiveAction, Notice, TuneStep } from "./session.svelte";
+import type { Arrow, BarAction, BreakAction, LiveAction, Notice, TuneStep } from "./session.svelte";
 
 // What the player says and the messages of the launcher do not have.
 const fr = {
   videoEnded: "La vidéo est terminée.",
   close: "Fermer",
-  controls: "Commandes",
   others: "Autres directs",
-  switch: "Direct suivant",
   up: "Haut",
-  left: "Gauche",
+  arrows: { lives: "Directs", next: "Suivant", chat: "Chat", hide: "Masquer", options: "Options" } satisfies Record<Arrow, string>,
   bar: {
     pause: "Pause", add: "Ajouter un direct", lives: "Autres directs", next: "Direct suivant", layout: "Disposition", corner: "Déplacer les vignettes",
     chat: "Chat", tune: "Régler le chat", ads: "Son des publicités", quality: "Qualité", phone: "Suivre ou s’abonner", close: "Fermer ce direct",
@@ -43,11 +41,9 @@ const fr = {
 const en: typeof fr = {
   videoEnded: "The video has ended.",
   close: "Close",
-  controls: "Controls",
   others: "Other streams",
-  switch: "Next stream",
   up: "Up",
-  left: "Left",
+  arrows: { lives: "Live", next: "Next", chat: "Chat", hide: "Hide", options: "Options" },
   bar: {
     pause: "Pause", add: "Add a stream", lives: "Other streams", next: "Next stream", layout: "Layout", corner: "Move the small pictures",
     chat: "Chat", tune: "Adjust the chat", ads: "Sound of the ads", quality: "Quality", phone: "Follow or subscribe", close: "Close this stream",

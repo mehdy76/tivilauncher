@@ -447,6 +447,32 @@ describe("Back", () => {
   });
 });
 
+describe("the buttons", () => {
+  test("go round, but not while an arrow is held", () => {
+    const { session, watch, press } = start();
+    watch("a");
+    press("d");
+    const last = session.bar.length - 1;
+    press("l");
+    expect(session.focus.bar).toBe(last);
+    press("r");
+    expect(session.focus.bar).toBe(0);
+    press("lll", true);
+    expect(session.focus.bar).toBe(0);
+    press("r".repeat(20), true);
+    expect(session.focus.bar).toBe(last);
+  });
+
+  test("the ring tells what the arrows do", () => {
+    const { session, watch, press } = start();
+    watch("a");
+    expect(session.arrows).toEqual({ up: "lives", right: "chat", down: "options", left: undefined });
+    watch("b");
+    press("r");
+    expect(session.arrows).toMatchObject({ right: "hide", left: "next" });
+  });
+});
+
 describe("the code for a phone", () => {
   test("stays until OK or Back, on a channel only", () => {
     const { session, watch, press, play, report } = start();

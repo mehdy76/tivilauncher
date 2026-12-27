@@ -33,6 +33,19 @@ export function overlap(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
+/** The ring that tells the keys, in pixels of the 1080p page. */
+const ring = { size: 368, x: 48, y: 30 };
+
+/** At the bottom right of the main stream, beside what else is there: another stream may show an advertisement. */
+export function ringPlace(main: Rect, others: readonly Rect[]): Rect {
+  const [width, height] = [ring.size / 1920, ring.size / 1080];
+  const at = (right: number): Rect => ({ x: right - ring.x / 1920 - width, y: main.y + main.height - ring.y / 1080 - height, width, height });
+  const usual = at(main.x + main.width);
+  let place = usual;
+  for (const other of others.toSorted((a, b) => b.x - a.x)) if (overlap(place, other)) place = at(other.x);
+  return place.x < 0 ? usual : place;
+}
+
 /**
  * Where each stream goes. A stream that moves goes on playing, one that starts again
  * shows its advertisement again: nothing here ever restarts one.
