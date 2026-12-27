@@ -41,7 +41,7 @@ const en: SettingsWords = {
     eveningTheme: "The theme shown in the evening. One chosen by hand during the evening stays until morning.",
     weatherOff: "Choose what the home screen tells of the weather, besides the temperature. OK shows or hides one.",
     discoverOff: "Choose the rows of the Discover page. OK shows or hides one.",
-    apps: "Choose the applications that the home screen shows. None is uninstalled.",
+    apps: "Choose the applications that the home screen shows. None is uninstalled. Steam only shows if it is installed, and opens in Big Picture.",
     youtube: "Shows the videos of your subscriptions on the TV.",
     twitch: "Shows the channels you follow on the TV.",
     chat: "Shows the chat too when a stream opens. The player can hide it at any time.",

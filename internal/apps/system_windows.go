@@ -39,6 +39,7 @@ var (
 	procAttachThreadInput = user32.NewProc("AttachThreadInput")
 	procPostMessage       = user32.NewProc("PostMessageW")
 	procBringToTop        = user32.NewProc("BringWindowToTop")
+	procGetWindowText     = user32.NewProc("GetWindowTextW")
 )
 
 type windowsSystem struct{}
@@ -51,7 +52,10 @@ func exePath(app config.App) string {
 	if err != nil {
 		path = app.Exe
 	}
-	return filepath.Clean(path)
+	if path = filepath.Clean(path); app.Steam() {
+		return steamPath(path)
+	}
+	return path
 }
 
 // Installed reports whether the program of an application exists. Ours shows the views
@@ -71,7 +75,8 @@ type jobProcess struct {
 }
 
 // start creates the process directly inside a job, so that no child can escape
-// before it is assigned. Windows ends the job when the launcher goes away.
+// before it is assigned. Windows ends the job when the launcher goes away, except that
+// of Steam: a game may run in it, or a download.
 func (windowsSystem) start(app config.App) (_ process, err error) {
 	path := exePath(app)
 	job, err := windows.CreateJobObject(nil, nil)
@@ -84,7 +89,9 @@ func (windowsSystem) start(app config.App) (_ process, err error) {
 		}
 	}()
 	var limits windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-	limits.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+	if !app.Steam() {
+		limits.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+	}
 	if _, err = windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
 		uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits))); err != nil {
 		return nil, fmt.Errorf("SetInformationJobObject: %w", err)
@@ -186,6 +193,9 @@ func topLevelWindows() []windows.HWND {
 // find looks for the program's file rather than for the process it started: it
 // also covers an instance opened by hand and programs that hand over.
 func (windowsSystem) find(app config.App) window {
+	if app.Steam() {
+		return bigPicture(app)
+	}
 	if found := windowsOf(app, 1); len(found) > 0 {
 		return window(found[0])
 	}
@@ -193,8 +203,13 @@ func (windowsSystem) find(app config.App) window {
 }
 
 // windowsOf returns the main windows of an application, limit at most.
-func windowsOf(app config.App, limit int) (found []windows.HWND) {
+func windowsOf(app config.App, limit int) []windows.HWND {
 	path := exePath(app)
+	return windowsWhere(limit, func(image string) bool { return strings.EqualFold(image, path) })
+}
+
+// windowsWhere returns the main windows of the programs whose path is wanted.
+func windowsWhere(limit int, wanted func(image string) bool) (found []windows.HWND) {
 	owners := make(map[uint32]bool)
 	for _, w := range topLevelWindows() {
 		if !isMainWindow(w) {
@@ -207,7 +222,7 @@ func windowsOf(app config.App, limit int) (found []windows.HWND) {
 		match, known := owners[pid]
 		if !known {
 			image, err := imagePath(pid)
-			match = err == nil && strings.EqualFold(image, path)
+			match = err == nil && wanted(image)
 			owners[pid] = match
 		}
 		if match {
@@ -220,6 +235,10 @@ func windowsOf(app config.App, limit int) (found []windows.HWND) {
 }
 
 func (windowsSystem) ask(app config.App) {
+	if app.Steam() {
+		stopSteam(app)
+		return
+	}
 	for _, w := range windowsOf(app, math.MaxInt) {
 		_, _, _ = procPostMessage.Call(uintptr(w), wmClose, 0, 0)
 	}
@@ -230,7 +249,9 @@ type ownerProcess struct{ handle windows.Handle } // 0 when it cannot be opened
 
 func (s windowsSystem) owner(app config.App) process {
 	var pid uint32
-	if _, err := windows.GetWindowThreadProcessId(windows.HWND(s.find(app)), &pid); err != nil {
+	if app.Steam() {
+		pid = steamPID(app)
+	} else if _, err := windows.GetWindowThreadProcessId(windows.HWND(s.find(app)), &pid); err != nil {
 		return &ownerProcess{}
 	}
 	handle, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.SYNCHRONIZE|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)

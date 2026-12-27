@@ -363,7 +363,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	}
 	for i, app := range list {
 		s.Settings.Apps = append(s.Settings.Apps, AppSetting{app.ID, app.Name, app.Hidden, app.URL != "" || l.installed[app.ID]})
-		if app.Hidden {
+		if app.Hidden || l.absent(app) {
 			continue
 		}
 		state, external := states[app.ID]
@@ -386,6 +386,10 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.Player = player(s.Twitch.Player.Channel, states[playerID])
 	return s
 }
+
+// absent reports whether an application is left out of the home screen until it is
+// installed. Only Steam is: the installer offers the others.
+func (l *Launcher) absent(app config.App) bool { return app.Steam() && !l.installed[app.ID] }
 
 // appList returns every application, hidden ones included.
 func (l *Launcher) appList() []config.App {
@@ -682,7 +686,7 @@ func (l *Launcher) SetAppHidden(id string, hidden bool) error {
 	}
 	l.mu.Lock()
 	next := set(l.cfg.Apps)
-	if !slices.ContainsFunc(next, func(a config.App) bool { return !a.Hidden }) {
+	if !slices.ContainsFunc(next, func(a config.App) bool { return !a.Hidden && !l.absent(a) }) {
 		l.mu.Unlock()
 		return errors.New("at least one application must show")
 	}
@@ -700,14 +704,14 @@ func (l *Launcher) SetAppHidden(id string, hidden bool) error {
 // show; the hidden ones stay where they are.
 func (l *Launcher) SetAppOrder(ids []string) error {
 	l.mu.Lock()
-	next, err := reorder(l.cfg.Apps, ids)
+	next, err := reorder(l.cfg.Apps, ids, l.absent)
 	if err != nil {
 		l.mu.Unlock()
 		return err
 	}
 	l.cfg.Apps = next
 	_ = l.save("apps", func(c *config.Launcher) error {
-		list, err := reorder(c.Apps, ids)
+		list, err := reorder(c.Apps, ids, l.absent)
 		if err == nil {
 			c.Apps = list
 		}
@@ -718,11 +722,15 @@ func (l *Launcher) SetAppOrder(ids []string) error {
 	return nil
 }
 
-// reorder returns a sorted copy: others may be reading list.
-func reorder(list []config.App, ids []string) ([]config.App, error) {
+// reorder returns a sorted copy: others may be reading list. An absent application that
+// ids leave out stays where it is.
+func reorder(list []config.App, ids []string, absent func(config.App) bool) ([]config.App, error) {
+	still := func(app config.App) bool {
+		return app.Hidden || absent(app) && !slices.Contains(ids, app.ID)
+	}
 	shown := make(map[string]config.App)
 	for _, app := range list {
-		if !app.Hidden {
+		if !still(app) {
 			shown[app.ID] = app
 		}
 	}
@@ -732,7 +740,7 @@ func reorder(list []config.App, ids []string) ([]config.App, error) {
 	next := slices.Clone(list)
 	at := 0
 	for i := range next {
-		if next[i].Hidden {
+		if still(next[i]) {
 			continue
 		}
 		app, ok := shown[ids[at]]

@@ -37,6 +37,7 @@ const all: AppSnapshot[] = [
   { id: "youtube", name: "YouTube", icon: "youtube", image: "", url: "", hue: 25, status: "idle", view: "", source: "youtube", reason: "" },
   { id: "jellyfin", name: "Jellyfin", icon: "jellyfin", image: "", url: "", hue: 295, status: "idle", view: "", source: "jellyfin", reason: "" },
   { id: "twitch", name: "Twitch", icon: "twitch", image: "", url: "", hue: 325, status: "idle", view: "twitch", source: "", reason: "" },
+  { id: "steam", name: "Steam", icon: "steam", image: "", url: "", hue: 215, status: "idle", view: "", source: "", reason: "" },
   ...modules.map(({ tile }) => tile),
   { id: "assistant", name: "Assistant", icon: "assistant", image: "", url: "", hue: 165, status: "idle", view: "assistant", source: "", reason: "" },
   { id: "news", name: "Actualités", icon: "news", image: "", url: "", hue: 100, status: "idle", view: "news", source: "", reason: "" },

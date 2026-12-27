@@ -100,6 +100,23 @@ func TestDirector(t *testing.T) {
 	}
 }
 
+func TestHomeAfterSteam(t *testing.T) {
+	l := testLauncher(t)
+	open := func(id string) { l.arrange(func(s *stage.Stage) { s.Full(id) }) }
+	open("jellyfin")
+	open("steam")
+	l.appClosed("steam", true)
+	if l.layer() != stage.Page {
+		t.Errorf("the screen went to another application: %q", l.layer())
+	}
+	open("steam")
+	open("jellyfin")
+	l.appClosed("steam", false)
+	if l.layer() != stage.App {
+		t.Errorf("a film was left for the home screen: %q", l.layer())
+	}
+}
+
 func TestHoldHome(t *testing.T) {
 	l := testLauncher(t)
 	l.holdHome()

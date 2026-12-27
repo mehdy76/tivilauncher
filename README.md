@@ -130,7 +130,8 @@ An application has either an `exe` or a `view`, a screen of the launcher itself.
 They are `twitch`, `weather`, `qbittorrent`, `assistant`, `news`, `radio` and `browser`. One with a `url` is a site
 pinned from the browser. `"source": "jellyfin"` marks the application that plays what the
 Jellyfin rows offer, and `"source": "youtube"` the same for YouTube: it has to be
-VacuumTube, for its `--deeplink` option.
+VacuumTube, for its `--deeplink` option. Steam is found by its `steam.exe`: see
+[steam](docs/steam.md).
 
 Neither touches an invalid file; `tivilauncher-config` offers to put it aside.
 When the file changes, the launcher starts again as soon as the home screen is in

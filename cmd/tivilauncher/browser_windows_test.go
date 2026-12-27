@@ -25,6 +25,7 @@ func webLauncher(t *testing.T) (*Launcher, paths) {
 
 func TestPinnedSite(t *testing.T) {
 	l, at := webLauncher(t)
+	before := len(l.Snapshot().Apps)
 	const address = "https://www.arte.tv/fr/"
 	if err := l.KeepSite(address, "Arte"); err != nil {
 		t.Fatal(err)
@@ -37,7 +38,7 @@ func TestPinnedSite(t *testing.T) {
 	}
 	s := l.Snapshot()
 	last := s.Apps[len(s.Apps)-1]
-	if last.ID != "site-arte-tv" || last.Name != "Arte" || last.Hue != browser.Hue(address) || len(s.Apps) != len(config.DefaultLauncher().Apps)+1 {
+	if last.ID != "site-arte-tv" || last.Name != "Arte" || last.Hue != browser.Hue(address) || len(s.Apps) != before+1 {
 		t.Errorf("apps = %+v", s.Apps)
 	}
 	if len(s.Browser.Sites) != 1 || !s.Browser.Sites[0].Pinned || !s.Settings.Apps[len(s.Settings.Apps)-1].Installed {
@@ -60,7 +61,7 @@ func TestPinnedSite(t *testing.T) {
 	if err := l.ForgetSite(address); err != nil {
 		t.Fatal(err)
 	}
-	if s := l.Snapshot(); len(s.Browser.Sites) != 0 || len(s.Apps) != len(config.DefaultLauncher().Apps) {
+	if s := l.Snapshot(); len(s.Browser.Sites) != 0 || len(s.Apps) != before {
 		t.Errorf("not forgotten: %+v", s.Browser)
 	}
 }
