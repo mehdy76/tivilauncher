@@ -269,6 +269,9 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	}
 	l.youtube = youtube.New(credentials, secret.File(filepath.Join(at.data, "youtube.token")),
 		log.With("source", "youtube"), l.publish)
+	if err := l.youtube.Personalize(region(), secret.File(filepath.Join(at.data, "youtube.launched"))); err != nil {
+		log.Warn("what was started on YouTube is forgotten", "error", err)
+	}
 	l.checkHealth()
 	return l
 }
@@ -435,6 +438,9 @@ func (l *Launcher) PlayVideo(id string) error {
 		return err
 	}
 	l.media.Played(videoChoice(video))
+	if err := l.youtube.Played(video); err != nil {
+		l.log.Warn("the video started will not be remembered", "error", err)
+	}
 	return nil
 }
 
@@ -836,6 +842,16 @@ func (l *Launcher) goHome() {
 // refreshItems shows how far the user got. The server learns it with a delay.
 func (l *Launcher) refreshItems() { time.AfterFunc(itemsDelay, l.jellyfin.Refresh) }
 
+// refreshAll is for Discover, once the PC wakes up: the timers slept as well. YouTube
+// only asks again when its quota allows it.
+func (l *Launcher) refreshAll() {
+	time.AfterFunc(itemsDelay, func() {
+		l.jellyfin.Refresh()
+		l.twitch.Refresh()
+		l.youtube.Refresh()
+	})
+}
+
 // togglePower is what the Power button does.
 func (l *Launcher) togglePower() {
 	l.mu.Lock()
@@ -880,6 +896,7 @@ func (l *Launcher) Power(action string) error {
 		if err = power.Sleep(); err == nil {
 			l.log.Info("awake")
 			l.showHome()
+			l.refreshAll()
 		}
 	case "restart":
 		err = power.Restart()

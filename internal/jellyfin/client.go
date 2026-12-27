@@ -151,6 +151,7 @@ type dto struct {
 	UserData                   struct {
 		PlaybackPositionTicks int64
 		PlayedPercentage      float64
+		Played                bool
 	}
 }
 

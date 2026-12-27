@@ -37,6 +37,9 @@ type Video struct {
 	Published time.Time `json:"published"`
 	Seconds   int       `json:"seconds"` // 0 for a live stream
 	Live      bool      `json:"live"`
+
+	channelID string
+	category  string // as YouTube numbers them
 }
 
 // Channel is one that the user is subscribed to.
@@ -62,13 +65,16 @@ type found struct {
 
 // latest returns the rows, and how many units of quota they cost: YouTube counts
 // one for each request.
-func (c *client) latest(ctx context.Context, s session, now time.Time) (Items, int, error) {
+func (p *provider) latest(ctx context.Context, s session, now time.Time) (Items, int, error) {
 	var cost atomic.Int64
 	get := func(ctx context.Context, path string, query url.Values, out any) error {
 		cost.Add(1)
-		return c.get(ctx, s, path, query, out)
+		return p.client.get(ctx, s, path, query, out)
 	}
-	items, err := collect(ctx, get, now)
+	items, all, err := collect(ctx, get, now)
+	if err == nil {
+		items.Suggested = p.suggested(ctx, get, items, all, now)
+	}
 	return items, int(cost.Load()), err
 }
 
@@ -118,22 +124,23 @@ func (c *client) search(ctx context.Context, s session, text string) ([]Video, e
 
 type getter func(ctx context.Context, path string, query url.Values, out any) error
 
-func collect(ctx context.Context, get getter, now time.Time) (Items, error) {
+// collect returns the rows, and every video it looked at.
+func collect(ctx context.Context, get getter, now time.Time) (Items, []Video, error) {
 	channels, err := subscriptions(ctx, get)
 	if err != nil {
-		return Items{}, err
+		return Items{}, nil, err
 	}
 	playlists, err := uploads(ctx, get, channels)
 	if err != nil {
-		return Items{}, err
+		return Items{}, nil, err
 	}
 	list, err := newest(ctx, get, playlists)
 	if err != nil {
-		return Items{}, err
+		return Items{}, nil, err
 	}
 	videos, err := details(ctx, get, list, shortest)
 	if err != nil {
-		return Items{}, err
+		return Items{}, nil, err
 	}
 	latestFirst(videos)
 	items := Items{Recent: []Video{}, Earlier: []Video{}, Channels: channels}
@@ -146,7 +153,7 @@ func collect(ctx context.Context, get getter, now time.Time) (Items, error) {
 			*row = append(*row, v)
 		}
 	}
-	return items, nil
+	return items, videos, nil
 }
 
 func subscriptions(ctx context.Context, get getter) (channels []Channel, err error) {
@@ -280,46 +287,62 @@ type thumbnail struct {
 	URL string `json:"url"`
 }
 
-// details keeps the order of the list. It drops what is not worth showing: streams
-// to come, and what is not longer than tooShort.
+// videoPage is what YouTube says about videos.
+type videoPage struct {
+	Items []struct {
+		ID      string `json:"id"`
+		Snippet struct {
+			Title      string               `json:"title"`
+			Channel    string               `json:"channelTitle"`
+			ChannelID  string               `json:"channelId"`
+			Category   string               `json:"categoryId"`
+			Published  time.Time            `json:"publishedAt"`
+			Live       string               `json:"liveBroadcastContent"`
+			Thumbnails map[string]thumbnail `json:"thumbnails"`
+		} `json:"snippet"`
+		Details struct {
+			Duration string `json:"duration"`
+		} `json:"contentDetails"`
+	} `json:"items"`
+}
+
+// videos drops what is not worth showing: streams to come, and what is not longer
+// than tooShort.
+func (p videoPage) videos(tooShort time.Duration) (videos []Video) {
+	for _, item := range p.Items {
+		live, length := item.Snippet.Live == "live", duration(item.Details.Duration)
+		if item.Snippet.Live == "upcoming" || (!live && length <= tooShort) || !videoID.MatchString(item.ID) {
+			continue
+		}
+		v := Video{
+			ID: item.ID, Title: item.Snippet.Title, Channel: item.Snippet.Channel, Published: item.Snippet.Published,
+			Image: image(item.Snippet.Thumbnails, pictureSizes), Live: live,
+			channelID: item.Snippet.ChannelID, category: item.Snippet.Category,
+		}
+		if !live {
+			v.Seconds = int(length / time.Second)
+		}
+		videos = append(videos, v)
+	}
+	return videos
+}
+
+// details keeps the order of the list. It drops the same as videoPage.videos.
 func details(ctx context.Context, get getter, list []found, tooShort time.Duration) (videos []Video, err error) {
 	for chunk := range slices.Chunk(list, pageSize) {
 		ids := make([]string, len(chunk))
 		for i, f := range chunk {
 			ids[i] = f.id
 		}
-		var page struct {
-			Items []struct {
-				ID      string `json:"id"`
-				Snippet struct {
-					Title      string               `json:"title"`
-					Channel    string               `json:"channelTitle"`
-					Published  time.Time            `json:"publishedAt"`
-					Live       string               `json:"liveBroadcastContent"`
-					Thumbnails map[string]thumbnail `json:"thumbnails"`
-				} `json:"snippet"`
-				Details struct {
-					Duration string `json:"duration"`
-				} `json:"contentDetails"`
-			} `json:"items"`
-		}
+		var page videoPage
 		query := url.Values{"part": {"snippet,contentDetails"}, "id": {strings.Join(ids, ",")}, "maxResults": {strconv.Itoa(pageSize)}}
 		if err := get(ctx, "/videos", query, &page); err != nil {
 			return nil, err
 		}
-		for _, item := range page.Items {
-			live, length := item.Snippet.Live == "live", duration(item.Details.Duration)
-			if item.Snippet.Live == "upcoming" || (!live && length <= tooShort) || !slices.Contains(ids, item.ID) {
-				continue
+		for _, v := range page.videos(tooShort) {
+			if slices.Contains(ids, v.ID) {
+				videos = append(videos, v)
 			}
-			v := Video{
-				ID: item.ID, Title: item.Snippet.Title, Channel: item.Snippet.Channel, Published: item.Snippet.Published,
-				Image: image(item.Snippet.Thumbnails, pictureSizes), Live: live,
-			}
-			if !live {
-				v.Seconds = int(length / time.Second)
-			}
-			videos = append(videos, v)
 		}
 	}
 	place := make(map[string]int, len(list))
