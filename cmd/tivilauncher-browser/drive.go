@@ -641,6 +641,17 @@ func (d *driver) reload() {
 	d.setBlocking(browser.Host(address))
 }
 
+// hidesCookies tells whether to start the extension. The choice holds until the browser
+// closes.
+func (d *driver) hidesCookies() bool {
+	if d.request.extension == "" {
+		return false
+	}
+	kept, err := browser.LoadKept(d.dataDir)
+	d.warn("read the settings", err)
+	return !kept.ShowCookies
+}
+
 func (d *driver) setBlocking(host string) {
 	blocking := !d.kept.ShowAds && !slices.Contains(d.kept.Allowed, host)
 	// The orders that the launcher has not carried out yet.

@@ -3,3 +3,4 @@
 # As captured.
 *.log -text
 *.wav binary
+*.zip binary

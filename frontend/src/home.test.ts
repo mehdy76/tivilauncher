@@ -29,7 +29,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   photos: { status: "unconfigured", revision: 0, count: 0, skipped: 0, busy: false, sample: null },
   radio: { stations: [], playing: "", last: "" },
   news: { status: "empty", articles: null, feeds: null, updated: "" },
-  browser: { sites: null, recent: null, blocker: true, search: "duckduckgo" },
+  browser: { sites: null, recent: null, blocker: true, search: "duckduckgo", cookies: "" },
   weather: { place: null, forecast: null, failed: false },
   screen: "",
   jellyfin: { status: "unconfigured", code: "", url: "", items: { resume: null, latest: null, suggested: null } },

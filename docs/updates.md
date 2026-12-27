@@ -56,7 +56,7 @@ the key it was built with.
   replaces the programs. If the bridge or the home screen of the new version does
   not start, or if the power is cut meanwhile, the previous version comes back,
   and that release is not tried again by itself. The log is `C:\Program Files\TiviLauncher\logs\update.log`.
-- Only programs are updated. Run the installer again for a release that changes the
+- Only programs are updated, and the extension for the cookies that the updater holds. Run the installer again for a release that changes the
   scheduled tasks or the driver of the remote; its notes must say so.
 
 - Outside the TV account, on the normal desktop, nothing starts the launcher again

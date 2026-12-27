@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"tivilauncher/internal/cookies"
 	"tivilauncher/internal/extras"
 	"tivilauncher/internal/programs"
 	"tivilauncher/internal/update"
@@ -29,7 +30,8 @@ const usage = `usage, from the root of the project:
 For build.ps1:
   tivilauncher-release icon program.exe...   give it an icon
   tivilauncher-release bundle bin programs.zip                 pack the programs for the installer
-  tivilauncher-release filter remote-filter.zip                download the driver of the remote for it`
+  tivilauncher-release filter remote-filter.zip                download the driver of the remote for it
+  tivilauncher-release cookies bin                             put the extension for the cookies beside the programs`
 
 func main() {
 	if err := dispatch(os.Args[1:]); err != nil {
@@ -48,6 +50,8 @@ func dispatch(args []string) error {
 		return bundle(args[1:])
 	case len(args) == 2 && args[0] == "filter":
 		return extras.RemoteFilter.Fetch(context.Background(), args[1])
+	case len(args) == 2 && args[0] == "cookies":
+		return cookies.Put(args[1])
 	case len(args) > 1 && args[0] == "icon":
 		for _, program := range args[1:] {
 			if err := addIcon(program); err != nil {

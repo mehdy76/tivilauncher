@@ -225,6 +225,8 @@ export interface BrowserSnapshot {
   blocker: boolean;
   /** Name of the engine. */
   search: string;
+  /** "hidden" or "shown": the banners about cookies. Empty when nothing can hide them. */
+  cookies: string;
 }
 
 /** Mirrors browser.Site. */

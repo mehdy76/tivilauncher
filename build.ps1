@@ -51,6 +51,8 @@ try {
         Build-Program $name "-H windowsgui $stamp" "${name}w"
     }
     Add-Icon (Get-ChildItem "$Out/tivilauncher*.exe" -Exclude 'tivilauncher-setup.exe').FullName
+    go run ./cmd/tivilauncher-release cookies $Out
+    if ($LASTEXITCODE -ne 0) { throw 'the extension for the cookies was not copied' }
     # Last: it holds all the others.
     $payload = 'cmd/tivilauncher-setup/payload/programs.zip'
     $filter = 'cmd/tivilauncher-setup/payload/remote-filter.zip'

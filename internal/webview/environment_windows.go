@@ -39,6 +39,40 @@ func runtimeDLL() (string, error) {
 type options struct {
 	table               *[11]uintptr
 	arguments, language string
+	extensions          *extensionOptions // nil without extensions
+}
+
+// extensionOptions is the part of the options that lets extensions run.
+type extensionOptions struct {
+	table *[5]uintptr
+	of    *options
+}
+
+var extensionTable = sync.OnceValue(func() *[5]uintptr {
+	one := windows.NewCallback(func(*extensionOptions) uintptr { return 1 })
+	return &[5]uintptr{
+		windows.NewCallback(func(e *extensionOptions, iid *windows.GUID, out *unsafe.Pointer) uintptr {
+			return e.of.query(iid, out)
+		}), one, one,
+		windows.NewCallback(func(_ *extensionOptions, out *int32) uintptr {
+			*out = 1
+			return 0
+		}),
+		windows.NewCallback(func(*extensionOptions, uintptr) uintptr { return 0 }),
+	}
+})
+
+func (o *options) query(iid *windows.GUID, out *unsafe.Pointer) uintptr {
+	switch {
+	case *iid == iidUnknown, *iid == iidOptions:
+		*out = unsafe.Pointer(o)
+	case *iid == iidExtensionOptions && o.extensions != nil:
+		*out = unsafe.Pointer(o.extensions)
+	default:
+		*out = nil
+		return uintptr(windows.E_NOINTERFACE)
+	}
+	return 0
 }
 
 var optionsTable = sync.OnceValue(func() *[11]uintptr {
@@ -52,12 +86,7 @@ var optionsTable = sync.OnceValue(func() *[11]uintptr {
 	one := windows.NewCallback(func(*options) uintptr { return 1 }) // it lives longer than its use
 	return &[11]uintptr{
 		windows.NewCallback(func(o *options, iid *windows.GUID, out *unsafe.Pointer) uintptr {
-			if *iid != iidUnknown && *iid != iidOptions {
-				*out = nil
-				return uintptr(windows.E_NOINTERFACE)
-			}
-			*out = unsafe.Pointer(o)
-			return 0
+			return o.query(iid, out)
 		}), one, one,
 		give(func(o *options) string { return o.arguments }), ignore,
 		give(func(o *options) string { return o.language }), ignore,
@@ -87,7 +116,7 @@ func allocated(text string) unsafe.Pointer {
 var kept []*options
 
 // environment starts the browser of a data folder. done gets it to keep.
-func environment(dataDir, arguments, language string, done func(*object, error)) error {
+func environment(dataDir, arguments, language string, extensions bool, done func(*object, error)) error {
 	path, err := runtimeDLL()
 	if err != nil {
 		return err
@@ -106,6 +135,9 @@ func environment(dataDir, arguments, language string, done func(*object, error))
 		return err
 	}
 	o := &options{table: optionsTable(), arguments: arguments, language: language}
+	if extensions {
+		o.extensions = &extensionOptions{table: extensionTable(), of: o}
+	}
 	kept = append(kept, o)
 	return with(func(result uintptr, created unsafe.Pointer) {
 		if err := check(result); err != nil || created == nil {

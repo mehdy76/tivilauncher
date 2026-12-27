@@ -55,6 +55,7 @@ const (
 	slotOnPassword     = 97
 	slotCallForSession = 99
 	slotOnMenu         = 100
+	slotProfile        = 105
 	slotOnCertificate  = 106
 	slotIcon           = 112
 	slotOnScheme       = 117
@@ -92,6 +93,9 @@ type Options struct {
 	Arguments string // of Chromium
 	Language  string
 	Muted     bool
+	// Extensions lets Extend work. A browser that runs already must agree, else Open
+	// fails with ERROR_INVALID_STATE.
+	Extensions bool
 	// Script runs in every page before its own ones, which can see it and undo it.
 	Script string
 	Events Events
@@ -145,7 +149,7 @@ func invoke(proc uintptr, args ...uintptr) uintptr {
 
 // Open prepares a page in a window, and gives it once the browser has started.
 func Open(o Options, ready func(*View, error)) error {
-	return environment(o.DataDir, o.Arguments, o.Language, func(env *object, err error) {
+	return environment(o.DataDir, o.Arguments, o.Language, o.Extensions, func(env *object, err error) {
 		if err != nil {
 			ready(nil, err)
 			return

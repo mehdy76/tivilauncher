@@ -12,9 +12,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"tivilauncher/internal/bridgestate"
+	"tivilauncher/internal/cookies"
 	"tivilauncher/internal/logfile"
 	"tivilauncher/internal/programs"
 	"tivilauncher/internal/setup"
@@ -31,12 +33,24 @@ const (
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == update.CheckCommand {
-		return // it starts, which is all that is asked
+		// It starts, which is all that is asked. The previous version runs this one as
+		// administrator once in place: a release only holds programs, and that version may
+		// not know about the extension. Failing would refuse the update: the browser does
+		// without it.
+		if dir, err := programs.Dir(); err == nil && runsFrom(dir) {
+			_ = cookies.Put(dir)
+		}
+		return
 	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "tivilauncher-update:", err)
 		os.Exit(1)
 	}
+}
+
+func runsFrom(dir string) bool {
+	exe, err := os.Executable()
+	return err == nil && strings.EqualFold(filepath.Dir(exe), filepath.Clean(dir))
 }
 
 func run() error {

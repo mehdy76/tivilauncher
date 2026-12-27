@@ -267,7 +267,7 @@ export type Setting = {
   /** Heading above it, in a menu that has several. */
   group?: GroupId;
 } & (
-  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "saverTry"; trial: true }
@@ -329,6 +329,7 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
 
     { menu: "web", group: "news", id: "feeds", screen: "feeds" },
     { menu: "web", group: "browser", id: "ads", values: ["false", "true"], value: String(browser.blocker) },
+    ...(browser.cookies ? [{ menu: "web" as const, group: "browser" as const, id: "cookies" as const, values: ["hidden", "shown"], value: browser.cookies }] : []),
     { menu: "web", group: "browser", id: "search", values: engines, value: browser.search },
 
     { menu: "remote", id: "phone", screen: "phone" },

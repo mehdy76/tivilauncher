@@ -123,6 +123,8 @@ const en: Messages = {
     youtube: "YouTube account",
     names: { duckduckgo: "DuckDuckGo", qwant: "Qwant", startpage: "Startpage", brave: "Brave Search", estelle: "Estelle, from France", fabien: "Fabien, from France", "canadienne-1": "Canadian woman 1", "canadienne-2": "Canadian woman 2", off: "None", auto: "Automatic", fast: "Fast", accurate: "Accurate", velvet: "Velvet", graphite: "Graphite", glass: "Glass", oled: "OLED black", cinema: "Cinema", nordic: "Nordic", synthwave: "Synthwave", daylight: "Daylight", contrast: "High contrast", columns: "Columns", shelf: "Shelf", azerty: "AZERTY", qwerty: "QWERTY", abc: "ABC", ollama: "Ollama, on this PC", claude: "Claude, over the Internet", "claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-6": "Sonnet 5.6", "claude-opus-5-6": "Opus 5.6" },
     ads: "Block ads",
+    cookies: "Cookie banners",
+    cookieNames: { hidden: "Hidden", shown: "Shown" },
     search: "Search",
     yes: "Yes",
     no: "No",

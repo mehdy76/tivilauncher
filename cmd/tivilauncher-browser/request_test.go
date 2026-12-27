@@ -3,9 +3,9 @@ package main
 import "testing"
 
 func TestParse(t *testing.T) {
-	r, err := parse([]string{"--url", "https://example.com/", "--theme", "oled", "--local"})
-	if err != nil || r.url != "https://example.com/" || r.theme != "oled" || r.language != "fr" || r.local {
-		t.Errorf("%+v, %v", r, err) // --local needs --windowed
+	r, err := parse([]string{"--url", "https://example.com/", "--theme", "oled", "--local", "--extension", `C:\x`})
+	if err != nil || r.url != "https://example.com/" || r.theme != "oled" || r.language != "fr" || r.local || r.extension != "" {
+		t.Errorf("%+v, %v", r, err) // the last ones need --windowed
 	}
 	for _, address := range []string{"", "example.com", "file:///C:/Windows/win.ini", "javascript:alert(1)", "http://localhost:8443/", "http://[::1]/", "edge://settings"} {
 		if _, err := parse([]string{"--url=" + address}); err == nil {

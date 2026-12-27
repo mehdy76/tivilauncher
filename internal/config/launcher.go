@@ -90,6 +90,9 @@ type Browser struct {
 	// Search is the engine that looks for what is not an address, empty for the
 	// default one.
 	Search string `json:"search,omitempty"`
+	// ShowCookies leaves the banners about cookies. Left out when false: older versions
+	// do not know it.
+	ShowCookies bool `json:"showCookies,omitempty"`
 }
 
 // Phone lets phones of the local network be a remote.

@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"tivilauncher/internal/config"
+	"tivilauncher/internal/cookies"
 	"tivilauncher/internal/etw"
 	"tivilauncher/internal/firewall"
 	"tivilauncher/internal/programs"
@@ -183,6 +184,10 @@ func Install(o Options) (err error) {
 	if err := firewall.Allow(filepath.Join(dir, programs.Launcher)); err != nil {
 		// Windows will ask instead.
 		fmt.Fprintf(o.Out, "The firewall was not opened for phones: %v\n", err)
+	}
+	if err := cookies.Put(dir); err != nil {
+		// The browser then shows the banners.
+		fmt.Fprintf(o.Out, "The extension for the cookies was not installed: %v\n", err)
 	}
 	if o.Desktop {
 		if err := addDesktopShortcut(dir); err != nil {
@@ -408,6 +413,9 @@ func Uninstall(o Options) error {
 			return err
 		}
 		onRestart = onRestart || later
+	}
+	if err := cookies.Remove(dir); err != nil {
+		return err
 	}
 	if err := firewall.Remove(); err != nil {
 		// Harmless: it only opens the port to a program that is gone.

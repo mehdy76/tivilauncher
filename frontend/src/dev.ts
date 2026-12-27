@@ -158,6 +158,7 @@ const browser: Snapshot["browser"] = {
   recent: query.get("sites") === "empty" ? [] : [site("Horaires des marées", "https://example.com/marees"), site("Programme TV de ce soir", "https://example.com/programme"), ...Array.from({ length: query.get("sites") === "many" ? 10 : 0 }, (_, i) => site(`Une page dont le titre est vraiment très long, comme souvent ${i + 1}`, `https://actualites.example.com/${i}`))],
   blocker: true,
   search: "duckduckgo",
+  cookies: "hidden",
 };
 
 // ?assistant=ready, choices, or any code of a failure
@@ -417,6 +418,7 @@ export const simulated: Backend = {
   setOption: async (name, value) => {
     if (name === "ads") browser.blocker = value === "true";
     else if (name === "search") browser.search = value;
+    else if (name === "cookies") browser.cookies = value;
     else if (name === "chat") state.settings.chat = value === "true";
     else if (name === "voice") state.settings.voice = value;
     else if (name === "recognition") state.settings.recognition = value;

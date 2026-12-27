@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "TiviLauncher test",
+  "version": "1.0",
+  "background": { "service_worker": "worker.js" },
+  "content_scripts": [{ "matches": ["*://*/*"], "js": ["content.js"], "run_at": "document_start", "all_frames": true }],
+  "host_permissions": ["*://*/*"],
+  "permissions": ["declarativeNetRequestWithHostAccess", "scripting", "storage", "tabs", "webNavigation"]
+}
