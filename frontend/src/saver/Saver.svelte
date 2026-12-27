@@ -1,11 +1,14 @@
 <script lang="ts">
   import type { SaverData } from "./idle";
-  import type { Drawn } from "./options";
+  import { defaultSaver, type Drawn } from "./options";
   import SaverBox from "./SaverBox.svelte";
 
   let { name, data }: { name: Drawn; data: SaverData } = $props();
 
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Windows without animations: the saver that nobody chose stays calm. The others only
+  // show when they were chosen, and their movement is what was chosen.
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = $derived(calm && name === defaultSaver);
 
   // The page under it keeps its state, but is not drawn.
   $effect(() => {
