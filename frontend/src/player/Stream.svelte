@@ -36,6 +36,7 @@
   let sound = { muted: false, low: false };
   let soundKnown: () => void;
   const soundAsked = new Promise<void>((resolve) => (soundKnown = resolve));
+  /** Since when the stream has no length, 0 while it has one. */
   let adSince = 0;
   let waited = 0;
   let clicks = 0;
@@ -126,14 +127,18 @@
   function playing(): void {
     resting = stopped = false;
     confirms = 0;
-    adSince ||= performance.now();
     become(inAd() ? "ad" : "playing");
     applySound();
   }
 
-  /** Twitch does not tell, but gives a live stream no length until it really starts. */
+  /** Twitch does not tell, but a live stream has no length during an advertisement: before it, or in the middle. */
   function inAd(): boolean {
-    return kind === "channel" && player?.getDuration() === 0 && performance.now() - adSince < longestAd;
+    if (kind !== "channel" || player?.getDuration() !== 0) {
+      adSince = 0;
+      return false;
+    }
+    adSince ||= performance.now();
+    return performance.now() - adSince < longestAd;
   }
 
   /** Twitch asks to confirm that the content is for the user: before or after the advertisement. */

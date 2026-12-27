@@ -5,10 +5,11 @@ import { simulatedFollowing } from "../screens/twitch/dev";
 
 // Development only: /player.html?channel=domingo&chat=true (or video=1) shows the page
 // above pictures that stand for the streams. &ad=6 is how long the advertisements last,
-// in seconds. "voisin" and "discret" are not followed: a very long title, and no
+// in seconds, and &break=5 when another one comes in the middle. "voisin" and "discret" are not followed: a very long title, and no
 // category. F9 does what the launcher does to play "ponce" instead, F8 next to it.
 const query = new URLSearchParams(location.search);
 const adTime = Number(query.get("ad") ?? 6) * 1000;
+const breakAt = Number(query.get("break") ?? 0) * 1000;
 const video = query.has("video");
 
 const ground = document.createElement("div");
@@ -40,6 +41,10 @@ function open({ id, value }: Part): void {
   setTimeout(() => become(id, "loading"), 200);
   setTimeout(() => become(id, value === "etoiles" ? "ended" : video ? "playing" : "ad"), 700);
   setTimeout(() => shown.get(id)?.status === "ad" && become(id, "playing"), 700 + adTime);
+  if (breakAt > 0) {
+    setTimeout(() => become(id, "ad"), 700 + adTime + breakAt);
+    setTimeout(() => shown.get(id)?.status === "ad" && become(id, "playing"), 700 + adTime + breakAt + 30_000);
+  }
 }
 
 setInterval(() => {

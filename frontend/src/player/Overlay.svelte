@@ -8,7 +8,7 @@
   import Chat from "./Chat.svelte";
   import { followChat, type ChatMessage } from "./irc";
   import type { Link } from "./link";
-  import { Session, tuneSteps, type BarAction, type Choice, type Kind } from "./session.svelte";
+  import { Session, tuneSteps, type BarAction, type BreakAction, type Choice, type Kind } from "./session.svelte";
   import { readSettings } from "./settings";
   import { wordsFor } from "./words";
 
@@ -156,6 +156,8 @@
     return state ? `${words.bar[action]} : ${state}` : words.bar[action];
   }
 
+  const breakIcons: Record<BreakAction, BarAction | "play"> = { switch: "corner", next: "next", ads: "ads", stay: "play" };
+
   const compact = (n: number): string => new Intl.NumberFormat(t.locale, { notation: "compact", maximumFractionDigits: 1 }).format(n);
   const facts = $derived(live ? [live.game, t.twitch.viewers(live.viewers, compact(live.viewers))].filter(Boolean).join(" · ") : "");
 
@@ -285,6 +287,19 @@
         <li class={{ focused }} aria-current={focused} data-i={i}>
           <span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={barIcon(action)} /></svg></span>
           <span class="label">{barLabel(action)}</span>
+        </li>
+      {/each}
+    </ul>
+  </section>
+{:else if session.panel === "break"}
+  <section class="bar break" style:right={column}>
+    <h2>{words.break}</h2>
+    <ul>
+      {#each session.breakActions as action, i (action)}
+        {const focused = $derived(i === Math.min(session.focus.break, session.breakActions.length - 1))}
+        <li class={{ focused }} aria-current={focused} data-i={i}>
+          <span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[breakIcons[action]]} /></svg></span>
+          <span class="label">{words.breakActions[action]}{action === "ads" ? ` : ${words.ads[session.settings.ads]}` : ""}</span>
         </li>
       {/each}
     </ul>

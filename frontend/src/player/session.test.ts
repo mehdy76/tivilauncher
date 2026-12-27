@@ -367,3 +367,68 @@ describe("channels that are not followed", () => {
     expect(session.infoOf("z")).toBeUndefined();
   });
 });
+
+describe("a break for advertisements", () => {
+  test("is offered in the middle of a stream, not before it", () => {
+    const { session, play, report } = start();
+    play("a");
+    report("a", "ad");
+    expect(session.panel).toBe("");
+    report("a", "playing");
+    report("a", "ad");
+    expect(session.panel).toBe("break");
+    expect(session.breakActions).toEqual(["switch", "ads", "stay"]);
+  });
+
+  test("lets another channel be chosen while it goes on in the corner", () => {
+    const { session, watch, report, press, add } = start();
+    watch("a");
+    report("a", "ad");
+    press("o");
+    expect(add).toHaveBeenCalledOnce();
+    expect(session.panel).toBe("");
+  });
+
+  test("changes the sound of the advertisements without closing", () => {
+    const { session, watch, report, press, save } = start({ ads: "low" });
+    watch("a");
+    report("a", "ad");
+    press("ro");
+    expect(session.settings.ads).toBe("off");
+    expect(save).toHaveBeenCalledOnce();
+    expect(session.panel).toBe("break");
+  });
+
+  test("goes away with the advertisement, without a greeting, or when nobody answers", () => {
+    const { session, watch, report } = start();
+    watch("a");
+    vi.advanceTimersByTime(10_000);
+    report("a", "ad");
+    report("a", "playing");
+    expect(session.panel).toBe("");
+    expect(session.welcome).toBe(false);
+    report("a", "ad");
+    vi.advanceTimersByTime(15_000);
+    expect(session.panel).toBe("");
+  });
+
+  test("never covers what is open, and only counts for the stream that is heard", () => {
+    const { session, watch, report, press, of } = start();
+    watch("a", "b");
+    expect(session.main).toBe(of("a").id);
+    report("b", "ad");
+    expect(session.panel).toBe("");
+    press("d");
+    report("a", "ad");
+    expect(session.panel).toBe("bar");
+  });
+
+  test("goes to the next stream when there are several", () => {
+    const { session, watch, report, press, of } = start();
+    watch("a", "b");
+    report("a", "ad");
+    press("ro");
+    expect(session.main).toBe(of("b").id);
+    expect(session.panel).toBe("");
+  });
+});

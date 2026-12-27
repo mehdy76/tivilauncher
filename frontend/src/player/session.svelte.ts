@@ -2,7 +2,7 @@ import { arrange, chatColumn, overlap, type Rect } from "./geometry";
 import { adSounds, corners, fitChat, layouts, type PlayerSettings } from "./settings";
 
 export type Kind = "channel" | "video" | "clip";
-/** "ad" is an advertisement of Twitch, before a live stream. */
+/** "ad" is an advertisement of Twitch, before a live stream or in the middle of it. */
 export type Status = "opening" | "loading" | "ad" | "playing" | "paused" | "ended" | "blocked";
 
 export interface Stream {
@@ -10,6 +10,8 @@ export interface Stream {
   kind: Kind;
   value: string;
   status: Status;
+  /** It played already: an advertisement is then a break. */
+  started?: boolean;
   /** Of a video, in seconds. */
   position: number;
   duration: number;
@@ -35,6 +37,8 @@ export type Command = { do: "play" | "pause" | "retry" } | { do: "seek"; to: num
 
 export type BarAction = "pause" | "add" | "lives" | "next" | "layout" | "corner" | "chat" | "tune" | "ads" | "close";
 export type LiveAction = "watch" | "beside" | "front" | "close";
+/** What a break for advertisements offers. */
+export type BreakAction = "switch" | "next" | "ads" | "stay";
 export const tuneSteps = ["place", "size", "text", "ground"] as const;
 export type TuneStep = (typeof tuneSteps)[number];
 export type Notice = { what: "coming" | "offline" | "blocked" | "ended" | "full"; name: string };
@@ -49,6 +53,7 @@ export interface Choice {
 /** Also in cmd/tivilauncher-twitch/server.go. */
 export const maxStreams = 4;
 const barTime = 8_000;
+const breakTime = 15_000;
 const noticeTime = 6_000;
 const welcomeTime = 6_000;
 const seekStep = 30; // seconds
@@ -80,9 +85,9 @@ export class Session {
   lives = $state.raw<Live[]>([]);
   /** Channels on the screen that are not followed: not offered once closed. */
   others = $state.raw<Live[]>([]);
-  panel = $state<"" | "bar" | "lives" | "choice" | "tune">("");
+  panel = $state<"" | "bar" | "lives" | "choice" | "tune" | "break">("");
   /** Of the buttons, of the pictures, and of what one of these offers. */
-  focus = $state({ bar: 0, lives: 0, choice: 0 });
+  focus = $state({ bar: 0, lives: 0, choice: 0, break: 0 });
   tuning = $state<TuneStep>("place");
   notice = $state.raw<Notice>();
   /** The name of what has just started, and what the buttons do. */
@@ -138,6 +143,10 @@ export class Session {
     if (live) actions.push("ads");
     if (several) actions.push("close");
     return actions;
+  }
+
+  get breakActions(): BreakAction[] {
+    return this.streams.length > 1 ? ["switch", "next", "ads", "stay"] : ["switch", "ads", "stay"];
   }
 
   /** What is known of a live channel, followed or not. */
@@ -198,13 +207,25 @@ export class Session {
     if (!before) return;
     // The page moves the place of the video before the player does.
     const now = { ...before, ...news, ...(this.seeking && { position: before.position }) };
+    now.started = before.started || now.status === "playing";
     this.streams = this.streams.map((stream) => (stream.id === id ? now : stream));
     if (now.status === before.status) return;
     if (this.coming?.id === id) this.arrived(now);
     else if (now.status === "ended" && this.streams.length > 1) {
       this.say("ended", this.nameOf(now));
       this.remove(id);
-    } else if (id === this.main && now.status === "playing" && busy(before)) this.greet();
+    } else if (id === this.main) {
+      if (now.status === "ad" && before.started) this.offerBreak();
+      else if (this.panel === "break") this.panel = "";
+      if (now.status === "playing" && busy(before) && !before.started) this.greet();
+    }
+  }
+
+  /** Never over what the user is doing. */
+  private offerBreak(): void {
+    if (this.panel) return;
+    this.focus.break = 0;
+    this.open("break");
   }
 
   private arrived(stream: Stream): void {
@@ -243,6 +264,7 @@ export class Session {
   /** Gives the screen and the sound to a stream. */
   front(id: number): void {
     this.main = id;
+    if (this.panel === "break") this.panel = "";
     const { coming } = this;
     if (coming?.id === id) {
       this.coming = undefined;
@@ -292,7 +314,7 @@ export class Session {
     this.panel = panel;
     this.welcome = false;
     clearTimeout(this.timers.bar);
-    if (panel === "bar") this.later("bar", barTime, () => (this.panel = ""));
+    if (panel === "bar" || panel === "break") this.later("bar", panel === "bar" ? barTime : breakTime, () => (this.panel = ""));
     if (panel === "lives") this.options.refresh();
   }
 
@@ -310,6 +332,7 @@ export class Session {
     else if (this.panel === "lives") this.pressLives(name, repeat);
     else if (this.panel === "choice") this.pressChoice(name);
     else if (this.panel === "tune") this.pressTune(name);
+    else if (this.panel === "break") this.pressBreak(name, repeat);
     else this.pressVideo(name, repeat);
     return true;
   }
@@ -319,6 +342,7 @@ export class Session {
     if (this.panel === "bar") this.focus.bar = index;
     else if (this.panel === "lives") this.focus.lives = index;
     else if (this.panel === "choice") this.focus.choice = index;
+    else if (this.panel === "break") this.focus.break = index;
   }
 
   private pressVideo(key: string, repeat: boolean): void {
@@ -367,6 +391,24 @@ export class Session {
       // Buttons come and go: the focus stays on the one just used.
       const at = this.bar.indexOf(action);
       this.focus.bar = at >= 0 ? at : within(this.focus.bar, this.bar.length);
+    }
+  }
+
+  private pressBreak(key: string, repeat: boolean): void {
+    this.open("break"); // for longer
+    const { breakActions } = this;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      this.focus.break = within(this.focus.break + (key === "ArrowLeft" ? -1 : 1), breakActions.length);
+    } else if (repeat) return;
+    else if (key === "ArrowUp") this.browse();
+    else if (key !== "Enter") this.panel = "";
+    else {
+      const action = breakActions[within(this.focus.break, breakActions.length)];
+      if (action === "ads") return this.act("ads");
+      this.panel = "";
+      // The advertisement goes on in the corner, while the launcher shows the channels.
+      if (action === "switch") this.options.add();
+      else if (action === "next") this.next();
     }
   }
 

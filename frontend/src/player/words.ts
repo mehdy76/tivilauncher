@@ -1,5 +1,5 @@
 import type { AdSound, Layout } from "./settings";
-import type { BarAction, LiveAction, Notice, TuneStep } from "./session.svelte";
+import type { BarAction, BreakAction, LiveAction, Notice, TuneStep } from "./session.svelte";
 
 // What the player says and the messages of the launcher do not have.
 const fr = {
@@ -17,6 +17,8 @@ const fr = {
   layouts: { corner: "vignettes", side: "colonne", grid: "mosaïque" } satisfies Record<Layout, string>,
   chat: { off: "masqué", over: "sur la vidéo", beside: "à côté" },
   ads: { full: "normal", low: "réduit", off: "coupé" } satisfies Record<AdSound, string>,
+  break: "Pause publicitaire",
+  breakActions: { switch: "Changer de stream", next: "Direct suivant", ads: "Son des publicités", stay: "Continuer" } satisfies Record<BreakAction, string>,
   choose: "Choisir",
   lives: "Directs",
   nobody: "Aucune autre chaîne suivie n’est en direct.",
@@ -51,6 +53,8 @@ const en: typeof fr = {
   layouts: { corner: "small pictures", side: "column", grid: "mosaic" },
   chat: { off: "hidden", over: "over the video", beside: "next to it" },
   ads: { full: "normal", low: "low", off: "off" },
+  break: "Ad break",
+  breakActions: { switch: "Change stream", next: "Next stream", ads: "Sound of the ads", stay: "Keep watching" },
   choose: "Choose",
   lives: "Live channels",
   nobody: "No other followed channel is live.",

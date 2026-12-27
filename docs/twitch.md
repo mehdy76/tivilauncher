@@ -38,9 +38,12 @@ four. The line under the tabs says which of the two OK does.
   one stays until the advertisement of the new one is over. The new one is muted. It
   is small with small pictures or a column, not in a mosaic. With four streams, or if
   the present one is not playing, the new one takes its place at once.
-- An advertisement is recognised by a duration of 0 until the live begins. This was
-  seen in tests, Twitch does not document it. Advertisements in the middle of a
-  stream are not detected.
+- An advertisement is recognised by a duration of 0, before a live stream or in the
+  middle of it, where the duration is infinite otherwise. This was seen in tests,
+  Twitch does not document it.
+- When one interrupts the main stream, its sound goes down as "Son des publicités" says,
+  and a panel offers to change stream, with this one in the corner, to change the sound,
+  or to go on. It closes with the advertisement, after 15 s, or with Back.
 - Before some channels, Twitch asks to confirm that the content, for certain
   audiences, is wanted. The player accepts for the user, before the advertisement or
   after it. The page of Twitch is out of reach of ours, so Windows finds the button by
@@ -102,3 +105,4 @@ Automatic tests cannot check the real player, the remote or the TV.
 | 21 | On a live channel: Up, Up, then OK on a channel | The followed channels, then the Twitch screens with the player in the corner, heard; the channel joins it |
 | 22 | The same on a video, on a clip, and with four streams | The line says "Regarder à la place"; the channel replaces the video or the main stream |
 | 23 | Hold Up over the video | It stops at the followed channels |
+| 24 | Wait for an advertisement in the middle of a stream | The sound goes down and "Pause publicitaire" shows; OK opens the channels, with the player in the corner |
