@@ -523,6 +523,7 @@ func (l *Launcher) speaking(done <-chan struct{}) {
 		l.multi.voices += n
 		l.mu.Unlock()
 		poke(l.multi.wake)
+		go l.publish() // the caller may hold the assistant, which a snapshot reads
 	}
 	count(1)
 	go func() {

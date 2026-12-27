@@ -12,7 +12,9 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   the end, never an error in the middle. Over a video there is no large picture.
 - **Columns.** Each source is a full-height field of its own colour. The focused
   one slides open like a door: size, position, brightness and the "OK" key cap
-  all change, so the focus never depends on colour alone.
+  all change, so the focus never depends on colour alone. Five at most show, or the
+  names would be cut: the others wait behind an edge and a number on each side. The top
+  is quiet, for no seam to cross the tabs and the clock.
 - **Colour.** Deep and saturated when focused, close to black at rest. Every
   field comes from one hue per source; a theme sets lightness and chroma.
   White is kept for text and the key cap. Amber means something needs attention.
@@ -74,6 +76,10 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   have articles filter them, and the sources are at the end of that line. Without a
   picture, a card takes the colour of its topic and shows the summary. OK opens a page
   to read before the whole article; left and right go to the next story.
+- **Browser.** Its screen is one line to type in, then the favourites, then the last pages,
+  each with the picture of its site. Over a page, only a thick double ring shows where
+  one is, readable on light and dark pages, and a small line with the address while it
+  loads. The menu is a panel on the right, the page stays visible beside it.
 - **Settings.** Three levels at most: seven menus with their present state, the options
   of one, the values of an option. The path is above the title, and a line at the
   bottom says what the focused option does, or why it cannot be used and what to do.
@@ -92,7 +98,12 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   minutes that fill from the right. Each measure has its colour (`--metric-*`),
   always next to its name and number; a second line is dashed. Graphs move for a
   quarter of a second a second, so that looking costs little.
-- **OLED.** Dark grounds, and dimming after 5 idle minutes.
+- **OLED.** Dark grounds. After 5 idle minutes (1 to 30, in the settings) a screensaver
+  covers the page, which is not drawn: by default the symbol, dim, drifting and coming
+  back elsewhere. Every saver is almost all black, has nothing that stays in place,
+  and turns fully black 30 minutes later. It never covers what plays, a dictation, an
+  answer, an update or a code to sign in; with a small picture in a corner, the page
+  only dims.
 - **Brand.** Three doors, the middle one lit, form a T. `brand` holds the logo, the
   icons that the programs get and the patterns. The home screen shows it only while
   it loads, never longer.

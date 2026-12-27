@@ -646,9 +646,10 @@ func (d *driver) setBlocking(host string) {
 	// The orders that the launcher has not carried out yet.
 	for _, o := range d.pages.Orders {
 		if o.Number > d.kept.Handled && browser.Host(o.URL) == host {
-			if o.Do == browser.Allow {
+			switch o.Do {
+			case browser.Allow:
 				blocking = false
-			} else if o.Do == browser.Block {
+			case browser.Block:
 				blocking = !d.kept.ShowAds
 			}
 		}

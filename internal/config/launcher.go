@@ -199,7 +199,15 @@ type UI struct {
 	Theme    string `json:"theme"`
 	Layout   string `json:"layout"`
 	Keyboard string `json:"keyboard"` // arrangement of the letters on the TV
+	// Saver protects an OLED screen when nothing is pressed for SaverDelay
+	// minutes. Empty and zero are the defaults of the frontend, and are left out
+	// of the file, which older versions can then still read.
+	Saver      string `json:"saver,omitempty"`
+	SaverDelay int    `json:"saverDelay,omitempty"`
 }
+
+// The longest wait before the screen is protected.
+const maxSaverDelay = 30
 
 // App is an entry of the home screen: an external application, a built-in screen
 // when View is set, or a site when URL is.
@@ -309,6 +317,12 @@ func (l Launcher) validate() error {
 		if !identifier.MatchString(value) {
 			errs = append(errs, fmt.Errorf("%s: %q is not a valid name", name, value))
 		}
+	}
+	if l.UI.Saver != "" && !identifier.MatchString(l.UI.Saver) {
+		errs = append(errs, fmt.Errorf("ui.saver: %q is not a valid name", l.UI.Saver))
+	}
+	if l.UI.SaverDelay < 0 || l.UI.SaverDelay > maxSaverDelay {
+		errs = append(errs, fmt.Errorf("ui.saverDelay: %d is outside 0-%d minutes", l.UI.SaverDelay, maxSaverDelay))
 	}
 	if !slices.ContainsFunc(l.Apps, func(a App) bool { return !a.Hidden }) {
 		errs = append(errs, errors.New("apps: at least one must show"))

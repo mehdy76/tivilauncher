@@ -26,6 +26,9 @@ const fr = {
     theme: "Les couleurs et les formes de toute l’interface.",
     layout: "La façon dont l’accueil montre vos applications.",
     language: "La langue des menus et de l’assistant.",
+    saver: "Ce que la TV montre quand personne ne touche à rien, pour ne pas marquer un écran OLED. Après 30 minutes, tout est noir.",
+    saverDelay: "Le temps sans appuyer sur rien avant que l’écran de veille démarre.",
+    saverTry: "Montre tout de suite l’écran de veille choisi. Un bouton le referme.",
     apps: "Choisir les applications qui se montrent sur l’accueil. Aucune n’est désinstallée.",
     city: "Pour la météo de l’accueil et celle de l’écran Météo.",
     youtube: "Montre sur la TV les vidéos de vos abonnements.",
@@ -53,6 +56,17 @@ const fr = {
     claude: "Répond mieux, mais il faut une clé à saisir sur le PC, et chaque question est payante.",
     azerty: "Comme sur un clavier français", qwerty: "Comme sur un clavier anglais", abc: "Dans l’ordre de l’alphabet",
     off: "Les réponses s’affichent sans être lues",
+  } as Record<string, string>,
+  /** Under the pictures of the screensavers. */
+  savers: {
+    logo: "Le symbole de TiviLauncher dérive lentement, puis revient ailleurs.",
+    clock: "L’heure, la date et la température, en gris, ailleurs chaque minute.",
+    dvd: "Un badge qui rebondit et change de couleur, comme autrefois. Guettez le coin parfait.",
+    apps: "Les icônes de vos applications flottent et se cognent doucement.",
+    stars: "Un vol lent parmi les étoiles.",
+    black: "Tous les pixels sont éteints.",
+    dim: "La page reste, très assombrie : elle protège moins.",
+    off: "Rien ne change : déconseillé sur un écran OLED.",
   } as Record<string, string>,
   /** Why something cannot be used, and what to do. */
   reasons: {

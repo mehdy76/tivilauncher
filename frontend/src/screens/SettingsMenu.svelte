@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Component } from "svelte";
   import Help from "./Help.svelte";
+  import SaverPreview from "../saver/SaverPreview.svelte";
   import LayoutPreview from "./LayoutPreview.svelte";
   import Rows from "./Rows.svelte";
   import Screen from "./Screen.svelte";
@@ -10,7 +11,7 @@
   let { view, open, clock }: { view: SettingsView; open: boolean; clock: string } = $props();
 
   /** Draws a value of an option that has pictureColumns, 164 pixels high in three columns. */
-  const previews: Record<string, Component<{ value: string }>> = { theme: ThemePreview, layout: LayoutPreview };
+  const previews: Record<string, Component<{ value: string; live?: boolean }>> = { theme: ThemePreview, layout: LayoutPreview, saver: SaverPreview };
 </script>
 
 <Screen {view} {open} {clock} floating>
@@ -32,7 +33,7 @@
         <ul class={["pictures", { large: columns === 2 }]} style:--columns={columns}>
           {#each items as item, i (item.id)}
             <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i}>
-              {#if open && Preview}<Preview value={item.id} />{/if}
+              {#if open && Preview}<Preview value={item.id} live={i === view.focused} />{/if}
               <p>
                 {item.label}
                 {#if item.used}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>{/if}

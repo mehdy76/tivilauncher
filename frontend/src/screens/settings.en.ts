@@ -24,6 +24,9 @@ const en: SettingsWords = {
     theme: "The colours and the shapes of the whole interface.",
     layout: "How the home screen shows your applications.",
     language: "The language of the menus and of the assistant.",
+    saver: "What the TV shows when nobody presses anything, to spare an OLED screen. After 30 minutes, all is black.",
+    saverDelay: "How long without a press before the screensaver starts.",
+    saverTry: "Shows the chosen screensaver at once. Any button closes it.",
     apps: "Choose the applications that the home screen shows. None is uninstalled.",
     city: "For the weather of the home screen and of the Weather screen.",
     youtube: "Shows the videos of your subscriptions on the TV.",
@@ -51,6 +54,17 @@ const en: SettingsWords = {
     azerty: "Like a French keyboard", qwerty: "Like an English keyboard", abc: "In the order of the alphabet",
     off: "Answers show without being read",
   },
+  /** Under the pictures of the screensavers. */
+  savers: {
+    logo: "The TiviLauncher symbol drifts slowly, then comes back elsewhere.",
+    clock: "Time, date and temperature, in grey, somewhere else every minute.",
+    dvd: "A badge that bounces and changes colour, old style. Watch for the perfect corner.",
+    apps: "The icons of your applications float and bump gently.",
+    stars: "A slow flight through the stars.",
+    black: "Every pixel is off.",
+    dim: "The page stays, very dark: it protects less.",
+    off: "Nothing changes: not advised on an OLED screen.",
+  } as Record<string, string>,
   reasons: {
     youtube: "Not set up yet. On the PC, open “Configurer TiviLauncher” and enter your Google identifier.",
     twitch: "Not set up yet. On the PC, open “Configurer TiviLauncher” and enter your Twitch identifier.",

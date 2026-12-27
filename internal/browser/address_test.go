@@ -3,7 +3,7 @@ package browser
 import "testing"
 
 func TestAddress(t *testing.T) {
-	for text, want := range map[string]string{
+	for text, want := range map[string]string{ //nolint:gosec // no real password
 		"":                             "",
 		"   ":                          "",
 		"https://www.arte.tv/fr/":      "https://www.arte.tv/fr/",

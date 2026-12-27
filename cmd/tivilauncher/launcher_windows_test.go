@@ -58,6 +58,24 @@ func TestSettings(t *testing.T) {
 	}
 }
 
+func TestSaverSettings(t *testing.T) {
+	at := testPaths(t)
+	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
+	l.emit = func(Snapshot) {}
+	for name, value := range map[string]string{"saver": "stars", "saverDelay": "10"} {
+		if err := l.SetOption(name, value); err != nil {
+			t.Error(err)
+		}
+	}
+	saved, err := config.LoadLauncher(at.config)
+	if err != nil || saved.UI.Saver != "stars" || saved.UI.SaverDelay != 10 || l.Snapshot().UI != saved.UI {
+		t.Errorf("saved %+v, %v", saved.UI, err)
+	}
+	if l.SetOption("saverDelay", "soon") == nil {
+		t.Error("accepted a delay that is not a number")
+	}
+}
+
 func TestModelSettings(t *testing.T) {
 	at := testPaths(t)
 	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))

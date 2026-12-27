@@ -6,16 +6,29 @@
   import StatusBar from "../../StatusBar.svelte";
   import StateIcon from "../../StateIcon.svelte";
   import type { HomeView } from "../../types";
+  import { rowShift } from "./geometry";
 
   let { view }: { view: HomeView } = $props();
 
   // The style sheet cannot stop this one.
   const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200;
 
+  // The names decide the widths, so the page is asked for them. In 1080p pixels.
+  let width = $state(0);
+  let row = $state<HTMLElement>();
+  let shift = $state(0);
+  $effect(() => {
+    const tile = row?.children[view.focused] as HTMLElement | undefined;
+    void view.cards;
+    if (!row || !tile || !width) return;
+    const unit = width / 1920;
+    shift = rowShift(tile.offsetLeft, tile.offsetWidth, row.offsetWidth, width - 192 * unit) / unit;
+  });
+
   const current = $derived(view.cards[view.focused]);
 </script>
 
-<main class={[view.place, { over: view.over, signs: view.cards.some((card) => card.open) }]}>
+<main bind:clientWidth={width} class={[view.place, { over: view.over, signs: view.cards.some((card) => card.open) }]}>
   {#each view.cards as card, i (card.id)}
     <div class={["light", { lit: i === view.focused }]} style:--hue={card.hue}></div>
   {/each}
@@ -32,7 +45,7 @@
       <div class="preview" style:--hue={current.hue}><Preview preview={current.preview} /></div>
     {/if}
   {/if}
-  <ul>
+  <ul bind:this={row} style:--shift={shift}>
     {#each view.cards as card, i (card.id)}
       <li
         animate:flip={{ duration }}
@@ -42,7 +55,7 @@
         style:--hue={card.hue}
       >
         <span><AppIcon icon={card.icon} image={card.image} name={card.name} /></span>
-        {card.name}
+        <em>{card.name}</em>
         {#if card.open}<b><StateIcon sign={card.open.state} label={card.open.label} /></b>{/if}
       </li>
     {/each}
@@ -138,6 +151,12 @@
     letter-spacing: var(--display-space);
     text-transform: var(--display-case);
     line-height: 1;
+    max-width: calc(1728 * var(--u));
+    padding: 0.2em 0; /* or the ellipsis would clip accents and descenders */
+    margin: -0.2em 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   p {
@@ -156,9 +175,20 @@
     bottom: calc(90 * var(--u));
     display: flex;
     gap: calc(36 * var(--u));
+    width: max-content;
     margin: 0;
     padding: 0;
     list-style: none;
+    transform: translateX(calc(var(--shift) * -1 * var(--u)));
+    transition: transform var(--move);
+  }
+
+  em {
+    max-width: calc(420 * var(--u));
+    overflow: hidden;
+    font-style: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   li {

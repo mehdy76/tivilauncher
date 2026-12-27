@@ -1,7 +1,7 @@
 # TiviLauncher
 
 Turns a Windows 11 PC into a TV box driven by a Xiaomi `2717:32B2` Bluetooth
-remote. Current stage: **batch 6**. Six installed programs. Keys are the only contract
+remote. Current stage: **batch 6**. Seven installed programs. Keys are the only contract
 between the first two (Home is F24, Power is F23, the microphone is F21):
 
 - `tivilauncher-bridge`, elevated, turns the remote's buttons into keystrokes;
@@ -9,6 +9,7 @@ between the first two (Home is F24, Power is F23, the microphone is F21):
   browses Twitch, tells the weather and answers questions;
 - `tivilauncher-twitch`, started by the home screen, plays up to four Twitch channels,
   or one video or clip;
+- `tivilauncher-browser`, started by the home screen, shows web sites with the remote;
 - `tivilauncher-shell`, not elevated, runs the home screen instead of the desktop;
 - `tivilauncher-update`, elevated, installs signed updates, see
   [updates](docs/updates.md);
@@ -75,6 +76,9 @@ the TV in Power menu > Settings. Both write
 }
 ```
 
+After 5 minutes without a press, the TV shows a screensaver, to spare an OLED
+screen: see [screensaver](docs/screensaver.md).
+
 Missing `ui` fields keep their default; `apps` replaces the default list. An
 invalid file is reported on the home screen and the defaults are used. A `hidden`
 application keeps its settings but does not show. `hue`
@@ -83,9 +87,10 @@ application keeps its settings but does not show. `hue`
 are in `%LOCALAPPDATA%\TiviLauncher\logs`.
 
 An application has either an `exe` or a `view`, a screen of the launcher itself.
-They are `twitch`, `weather`, `assistant` and `news`. `"source": "jellyfin"` marks the application that plays
-what the Jellyfin rows offer, and `"source": "youtube"` the same for YouTube: it has
-to be VacuumTube, for its `--deeplink` option.
+They are `twitch`, `weather`, `assistant`, `news` and `browser`. One with a `url` is a site
+pinned from the browser. `"source": "jellyfin"` marks the application that plays what the
+Jellyfin rows offer, and `"source": "youtube"` the same for YouTube: it has to be
+VacuumTube, for its `--deeplink` option.
 
 Neither touches an invalid file; `tivilauncher-config` offers to put it aside.
 When the file changes, the launcher starts again as soon as the home screen is in
@@ -262,6 +267,14 @@ Headlines from RSS and Atom feeds, without an account. The sources are chosen on
 TV, in a list by topic or by typing the address of a site or of a feed: see
 [news](docs/news.md).
 
+### Browser
+
+Any site, with the arrows, OK and Back: the focus goes from link to link, or a pointer
+moves. Holding OK opens the menu: favourites, pin to the home screen, zoom, reader,
+advertisements. These and the trackers are blocked by default, everywhere or not in
+Settings > News and browser, or for one site in the menu. Searches go to DuckDuckGo
+unless another engine is chosen. See [browser](docs/browser.md).
+
 ### Languages, themes and layouts
 
 They are independent, and an unknown name falls back to the default.
@@ -291,6 +304,10 @@ of `src/screens/settings.fr.ts` and `settings.en.ts`: a missing text is a type e
 - `tivilauncher-twitch` shows a third-party page: it has no service, and its Wails
   channel to Go is cut. Its page comes from a server on 127.0.0.1, because
   Twitch only plays inside a named host.
+- `tivilauncher-browser` shows any page, so it trusts none. It has no service and no
+  Wails channel, a page cannot reach a program of this PC, and it only leaves orders
+  such as "pin this" in a file, which the launcher checks. Its menus are another window,
+  never put in the page. A wrong certificate is never bypassed.
 - Nothing may cover the Twitch player while it loads, not even a text: Twitch
   would not start.
 - Each Twitch stream has its own window: Twitch pauses a player that anything of its

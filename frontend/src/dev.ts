@@ -1,4 +1,5 @@
 import { hueOf } from "./screens/browser";
+import { trial } from "./saver/trial.svelte";
 import { arrange } from "./arrange";
 import type { Backend } from "./backend";
 import { simulatedStage, simulateStage } from "./multitask.dev";
@@ -30,6 +31,9 @@ const all: AppSnapshot[] = [
   { id: "news", name: "Actualités", icon: "news", image: "", url: "", hue: 100, status: "idle", view: "news", source: "", reason: "" },
   { id: "browser", name: "Navigateur", icon: "browser", image: "", url: "", hue: 200, status: "idle", view: "browser", source: "", reason: "" },
   { id: "other", name: "Médiathèque", icon: "", image: "", url: "", hue: 160, status: "idle", view: "", source: "", reason: "" },
+  // Sites kept on the home screen: ?apps=20 for all of them.
+  ...["Arte", "France Télévisions", "Allociné", "Le site d’une chaîne au nom très long", "Molotov", "Le Monde", "Wikipédia", "Marmiton", "Deezer", "Crunchyroll", "GitHub", "OpenStreetMap"]
+    .map((name, i): AppSnapshot => ({ id: `site${i}`, name, icon: "", image: "", url: "https://example.com/", hue: (i * 47 + 20) % 360, status: "idle", view: "", source: "", reason: "" })),
 ];
 
 const wanted = query.get("twitch") ?? "8";
@@ -183,6 +187,8 @@ const choices: Choice[] = [
 ];
 
 const heard = query.get("voice") ?? "";
+// ?saver=dvd shows one at once.
+if (query.has("saver")) trial.on = true;
 
 const state: Snapshot = {
   weather,
@@ -202,6 +208,8 @@ const state: Snapshot = {
     theme: query.get("theme") ?? "velvet",
     layout: query.get("layout") ?? "columns",
     keyboard: query.get("keyboard") ?? "azerty",
+    saver: query.get("saver") ?? "",
+    saverDelay: Number(query.get("delay") ?? 0),
   },
   apps: all.slice(0, Number(query.get("apps") ?? 7)).map((app) => {
     const [status, reason] = (query.get(app.id) ?? "idle:").split(":");
@@ -390,6 +398,7 @@ export const simulated: Backend = {
       state.settings.models = value === "claude" ? ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"] : ["ministral-3:3b", "qwen3.5:4b"];
       state.assistant.model = state.settings.models[0]!;
     } else if (name === "model") state.assistant.model = value;
+    else if (name === "saverDelay") state.ui.saverDelay = Number(value);
     else state.ui = { ...state.ui, [name]: value };
     notify(structuredClone(state));
   },
