@@ -11,6 +11,7 @@ import (
 
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/jellyfin"
+	"tivilauncher/internal/module"
 	"tivilauncher/internal/source"
 	"tivilauncher/internal/stats"
 	"tivilauncher/internal/twitch"
@@ -34,6 +35,8 @@ type PhoneView struct {
 	Jellyfin phoneSource[jellyfin.Items]  `json:"jellyfin"`
 	YouTube  phoneSource[youtube.Items]   `json:"youtube"`
 	Modules  map[string]any               `json:"modules"`
+	// Video is the file of the PC that plays, or null.
+	Video *PhoneVideo `json:"video"`
 }
 
 // phoneSource is a service without what signs in.
@@ -67,14 +70,18 @@ func (l *Launcher) phoneStats() PhoneStats {
 	return PhoneStats{s.Host, s.Uptime, s.CPU.Total, s.Memory, s.GPU, s.Networks, s.Disks}
 }
 
-// phoneShow is what a phone shows. module is the one it looks at, or "".
-func (l *Launcher) phoneShow(module string) any {
+// phoneShow is what a phone shows. looked is the module it looks at, or "".
+func (l *Launcher) phoneShow(looked string) any {
 	s := l.Snapshot()
 	view := PhoneView{
 		Apps: s.Apps, Open: s.Stage.Open, Channel: s.Twitch.Player.Channel, Modules: make(map[string]any),
 		Twitch:   phoneSource[[]twitch.Stream]{s.Twitch.Status, s.Twitch.Items},
 		Jellyfin: phoneSource[jellyfin.Items]{s.Jellyfin.Status, s.Jellyfin.Items},
 		YouTube:  phoneSource[youtube.Items]{s.YouTube.Status, s.YouTube.Items},
+	}
+	if s.Video != nil {
+		playing := phoneVideo(s.Video.Playing, time.Now())
+		view.Video = &playing
 	}
 	items := &view.Jellyfin.Items
 	items.Resume, items.Latest, items.Suggested = forPhone(items.Resume), forPhone(items.Latest), forPhone(items.Suggested)
@@ -84,9 +91,9 @@ func (l *Launcher) phoneShow(module string) any {
 			continue
 		}
 		view.Modules[m.ID] = s.Modules[m.ID]
-		if m.ID == module {
+		if m.ID == looked {
 			l.mu.Lock()
-			l.looked[module] = time.Now()
+			l.looked[looked] = time.Now()
 			l.mu.Unlock()
 		}
 	}
@@ -116,9 +123,9 @@ var errNotForPhones = errors.New("not for phones")
 // phoneDo is what a phone asks for, besides the buttons of a remote.
 func (l *Launcher) phoneDo(ctx context.Context, name string, argument json.RawMessage) (any, error) {
 	var a struct {
-		ID, Source, Kind, Text, Method, Cursor string
-		Beside                                 bool
-		Argument                               json.RawMessage
+		ID, Source, Kind, Text, Method, Cursor, Path string
+		Beside                                       bool
+		Argument                                     json.RawMessage
 	}
 	if err := json.Unmarshal(argument, &a); err != nil {
 		return nil, err
@@ -140,6 +147,14 @@ func (l *Launcher) phoneDo(ctx context.Context, name string, argument json.RawMe
 		return l.phoneSearch(ctx, a.Text), nil
 	case "twitch":
 		return l.phoneTwitch(ctx, a.Method, a.ID, a.Text, a.Cursor)
+	case "video":
+		order, err := videoOrder(argument)
+		if err != nil {
+			return nil, err
+		}
+		return nil, l.Video(string(order.Do), order.Value)
+	case "watch":
+		return l.phoneWatch(ctx, a.ID, a.Path)
 	case "corner":
 		return nil, l.PutInCorner(a.ID)
 	case "close":
@@ -149,6 +164,7 @@ func (l *Launcher) phoneDo(ctx context.Context, name string, argument json.RawMe
 		l.setMenu(Menu{})
 		l.CloseVoice(false)
 		l.CancelPending()
+		l.CancelVideoEngine()
 	}
 	switch name {
 	case "fill":
@@ -164,6 +180,46 @@ func (l *Launcher) phoneDo(ctx context.Context, name string, argument json.RawMe
 		case config.ViewTwitch:
 			return nil, l.play(a.Kind, a.ID, a.Beside && a.Kind == "channel")
 		}
+	}
+	return nil, errNotForPhones
+}
+
+// Why a phone waits for the TV, besides the refusals of the module.
+const watchEngine = "engine"
+
+// PhoneWatch is what became of a file that a phone asked to play on the TV.
+type PhoneWatch struct {
+	Status string `json:"status"` // "ready", or why it does not play
+}
+
+// phoneWatch plays a file that a module lets the phones see. The first time, the TV
+// asks before mpv is downloaded: a phone cannot answer.
+func (l *Launcher) phoneWatch(ctx context.Context, id, path string) (any, error) {
+	for _, m := range l.modules {
+		watcher, ok := m.service.(module.Watcher)
+		if m.ID != id || !ok || len(m.Phone) == 0 {
+			continue
+		}
+		refusal, err := watcher.Watchable(ctx, path)
+		if err != nil {
+			return nil, err
+		}
+		if refusal != "" {
+			return PhoneWatch{refusal}, nil
+		}
+		l.setMenu(Menu{})
+		l.CloseVoice(false)
+		l.CancelPending()
+		if err := l.PlayFile(path, false); err != nil {
+			return nil, err
+		}
+		l.mu.Lock()
+		waits := l.videos.engine.Status != ""
+		l.mu.Unlock()
+		if waits {
+			return PhoneWatch{watchEngine}, nil
+		}
+		return PhoneWatch{"ready"}, nil
 	}
 	return nil, errNotForPhones
 }

@@ -18,8 +18,10 @@ let volume: Volume;
 let typed: Entry | undefined;
 /** What becomes of a change, once each. */
 let outcomes: Outcome[];
+/** The player cannot be started. */
+let stuck: boolean;
 
-const entry = (name: string): FileEntry => ({ name: name.replace("/", ""), kind: name.endsWith("/") ? "folder" : "video", size: 1, modified: 1, hidden: name.startsWith(".") });
+const entry = (name: string): FileEntry => ({ name: name.replace("/", ""), kind: name.endsWith("/") ? "folder" : name.endsWith(".txt") ? "document" : "video", size: 1, modified: 1, hidden: name.startsWith(".") });
 const directions = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" } as const;
 const press = (keys: string, repeat = false) => {
   for (const key of keys.split(" ")) page.press({ key, repeat }, directions[key as keyof typeof directions]);
@@ -39,11 +41,16 @@ const choose = async (id: string) => {
 beforeEach(async () => {
   vi.useFakeTimers();
   [calls, delays, status, typed, outcomes] = [[], {}, {}, undefined, []];
+  stuck = false;
   volume = { status: "ready", label: "", total: 10, free: 5 };
   start = { drives: [{ path: "C:\\", type: "fixed" }, { path: "E:\\", type: "removable" }], places: [{ id: "videos", path: "C:\\V" }], favourites: [] };
   folders = { "C:\\": ["a/", "b/", "z.mkv"], "C:\\b": ["1.mkv", "2.mkv", "3/"], "C:\\b\\3": [], "E:\\": ["x.mkv", ".caché"], "C:\\V": [] };
   snapshot = { screen: "files", ui: { language: "fr", keyboard: "azerty" }, apps: [], settings: { unsaved: false }, stage: { layer: "" }, files: { phones: false, changes: 0 } } as unknown as Snapshot;
   const backend = {
+    playFile: async (path: string, restart: boolean) => {
+      calls.push(`play ${path} ${restart}`);
+      if (stuck) throw new Error("no");
+    },
     closeScreen: async () => void calls.push("close"),
     callModule: async (id: string, method: string, { path, hidden, on, name, forever }: { path: string; hidden: boolean; on: boolean; name?: string; forever?: boolean }) => {
       expect(id).toBe("files");
@@ -127,11 +134,26 @@ describe("folders", () => {
   });
 
   test("OK on a file tells about it, and a second one only closes that", async () => {
+    folders["C:\\"] = ["a/", "b/", "z.txt"];
     await go("Enter");
     await go("ArrowDown ArrowDown Enter");
-    expect(page.door).toMatchObject({ title: "z.mkv", items: [{ id: "close" }, { id: "rename" }, { id: "delete" }] });
+    expect(page.door).toMatchObject({ title: "z.txt", items: [{ id: "close" }, { id: "rename" }, { id: "delete" }] });
     await go("Enter");
-    expect([page.door, row(), page.folder?.summary.at(-1)]).toEqual([undefined, "z.mkv", "Nom : A à Z"]);
+    expect([page.door, row(), page.folder?.summary.at(-1)]).toEqual([undefined, "z.txt", "Nom : A à Z"]);
+  });
+
+  test("OK on a video plays it, and right still tells about it", async () => {
+    await go("Enter");
+    await go("ArrowDown ArrowDown Enter");
+    expect(calls.at(-1)).toBe("play C:\\z.mkv false");
+    expect([page.door, page.folder?.note]).toEqual([undefined, "Ouverture de « z.mkv »…"]);
+    await settle(lateness);
+    expect(page.folder?.note).toBe("");
+    await go("ArrowRight");
+    expect(page.door).toMatchObject({ title: "z.mkv", kind: "Vidéo" });
+    stuck = true;
+    await go("Escape Enter");
+    expect(page.folder?.note).toBe("Cette vidéo n’a pas pu s’ouvrir");
   });
 
   test("the order is chosen on the right, and choosing it again turns it round", async () => {

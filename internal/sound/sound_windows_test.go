@@ -34,6 +34,30 @@ func TestRuns(t *testing.T) {
 	}
 }
 
+// mpv plays the videos: ours is found through the player that started it, and that
+// of the user is left alone.
+func TestRunsTheEngineOfThePlayer(t *testing.T) {
+	const player = `C:\TiviLauncher\tivilauncher-video.exe`
+	list := map[uint32]process{
+		10: {`C:\Windows\explorer.exe`, 0, 100},
+		20: {player, 10, 200},
+		21: {`C:\Users\me\AppData\Local\TiviLauncher\mpv\mpv.exe`, 20, 210},
+		30: {`C:\Tools\mpv\mpv.exe`, 10, 300},
+	}
+	look := func(pid uint32) (process, error) {
+		p, ok := list[pid]
+		if !ok {
+			return p, errors.New("gone")
+		}
+		return p, nil
+	}
+	for pid, want := range map[uint32]bool{21: true, 30: false} {
+		if got := runs(pid, player, look); got != want {
+			t.Errorf("process %d: %v", pid, got)
+		}
+	}
+}
+
 // Goes through the real sessions without changing any.
 func TestMuteNothing(t *testing.T) {
 	sessions := 0

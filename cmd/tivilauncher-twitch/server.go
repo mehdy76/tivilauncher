@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"tivilauncher/internal/atomicfile"
+	"tivilauncher/internal/hints"
 	"tivilauncher/internal/twitch"
 )
 
@@ -150,7 +151,7 @@ type server struct {
 	files    http.Handler
 	log      *slog.Logger
 	orders   chan order
-	keys     *keys
+	keys     *hints.Keys
 	settings string // file of what the user chose in the player
 	lives    string // file in which the launcher tells who is live
 	others   string // and the one for the channels that are not followed
@@ -205,7 +206,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	answer := map[string]http.HandlerFunc{
 		"/close": s.onClose, "/focus": s.onFocus, "/click": s.onClick, "/confirm": s.onConfirm, "/add": s.onAsk(func() error { return s.add() }), "/leave": s.onAsk(func() error { return s.leave() }), "/arrange": s.onArrange,
-		"/order": s.onOrder, "/state": s.onState, "/keys": s.onKeys, "/settings": s.onSettings,
+		"/order": s.onOrder, "/state": s.onState, "/keys": s.keys.ServeHTTP, "/settings": s.onSettings,
 	}[r.URL.Path]
 	if answer != nil {
 		if r.Method != http.MethodPost || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Token")), []byte(s.token)) != 1 {

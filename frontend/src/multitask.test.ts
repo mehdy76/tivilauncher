@@ -30,6 +30,11 @@ describe("open applications", () => {
     expect(view.actions.every(({ label }) => label)).toBe(true);
   });
 
+  test("a video shows how much of it was seen", () => {
+    const view = buildSwitcher(stage({ open: [{ ...app("v", "corner"), progress: 0.4 }, app("a", "paused")] }), focus, fr);
+    expect(view.cards.map(({ progress }) => progress)).toEqual([0.4, 0, 0]);
+  });
+
   test("offers what each one can do", () => {
     const all = stage();
     const cards = cardsOf(all, false);

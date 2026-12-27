@@ -99,6 +99,9 @@ func TestActionsOfPhones(t *testing.T) {
 		{"module", `{"id":"files","method":"phone-list","argument":{"path":"C:\\"}}`},
 		{"module", `{"id":"files","method":"phones","argument":{"on":true}}`},
 		{"module", `{"id":"files","method":"start"}`},
+		{"watch", `{"id":"files","path":"C:\\film.mkv"}`},
+		{"watch", `{"id":"weather","path":"C:\\film.mkv"}`},
+		{"video", `{"do":"","path":"C:\\film.mkv"}`},
 		{"module", `{"id":"files","method":"list","argument":{"path":"C:\\"}}`},
 	} {
 		if do(test.name, test.argument) == nil {

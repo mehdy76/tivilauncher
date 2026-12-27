@@ -11,6 +11,7 @@ import { asking, downloading, everything, doors, watching, sheets } from "./scre
 import { browsing, channelSheet } from "./twitch.js";
 import { exploring, fileSheet, filing, fresh } from "./files.js";
 import { looked, machine } from "./pc.js";
+import { followed, ordered, run, videoCard, videoSheet } from "./video.js";
 
 const text = words.tv;
 const $ = (id) => document.getElementById(id);
@@ -20,7 +21,8 @@ const page = document.documentElement;
 export const modes = ["simple", "tabs", "drawer", "doors"];
 const homes = { simple: "remote", tabs: "remote", drawer: "remote", doors: "doors" };
 const often = 2500;
-const rarely = 15_000; // for the number of downloads, next to the keys
+const rarely = 5000; // next to the keys: for the downloads, and for a video that starts
+const closely = 1000; // under the sheet of a video
 
 let order; // of phone.js
 
@@ -29,6 +31,7 @@ export const state = {
   mode: "simple",
   view: "remote",
   tv: null, // the last answer of the TV
+  video: null, // that plays on the TV, see video.js
   source: "", // that Regarder is limited to
   door: undefined, // open one; undefined until the TV has answered
   found: null, // { words, busy, failed, answer }
@@ -70,6 +73,7 @@ async function refresh() {
   const next = await response.json();
   if (mine !== asked) return;
   state.tv = next;
+  state.video = followed(state.video, next.video, Date.now());
   state.door ??= next.apps[0]?.id ?? "";
   draw();
   if (state.view !== "pc") return;
@@ -84,16 +88,22 @@ async function refresh() {
   draw();
 }
 
+const pause = () => (state.sheet?.kind === "video" ? closely : state.video || state.view !== "remote" ? often : rarely);
+
 let turn = 0; // changes to ask again at once
 async function follow() {
   const mine = ++turn;
-  while (mine === turn && state.mode !== "simple" && !document.hidden && !$("paired").hidden) {
+  while (mine === turn && !document.hidden && !$("paired").hidden) {
     // The line that phone.js follows tells when the TV is silent.
     await refresh().catch(() => {});
-    await wait(state.view === "remote" ? rarely : often);
+    await wait(pause());
   }
 }
-document.addEventListener("visibilitychange", () => order && !document.hidden && follow());
+document.addEventListener("visibilitychange", () => {
+  if (!order) return;
+  run(state.video);
+  if (!document.hidden) follow();
+});
 
 // --- What a finger does
 
@@ -181,6 +191,27 @@ export const act = {
     if (await carryOut("open", { id }, text.started)) act.hide();
   },
   arrange: (name, id) => carryOut(name, { id }),
+
+  /** Plays a file of the PC, and tells what became of it. */
+  async onTV(path) {
+    const answer = await json("watch", { id: "files", path });
+    follow();
+    return answer;
+  },
+  watchVideo() {
+    act.show({ kind: "video" });
+    follow();
+  },
+  /** Gives an order to the video, and shows its effect at once. */
+  async video(order, value) {
+    if (!state.video) return;
+    state.video = ordered(state.video, order, value, Date.now());
+    draw();
+    if (await carryOut("video", { do: order, value })) return;
+    // The next answer tells what is true.
+    if (state.video) state.video.asked = {};
+    follow();
+  },
 
   async search(value) {
     const search = { words: value.trim(), busy: true, failed: false, answer: null };
@@ -333,7 +364,7 @@ const keyOf = (item) => (item.state ? `request${item.id}` : `${item.kind}${item.
 
 const tops = {}; // how far each screen was scrolled
 const drawings = { watch: watching, ask: asking, downloads: downloading, all: everything, doors, twitch: browsing, files: exploring, pc: machine };
-const sheetsOf = { ...sheets, channel: channelSheet, file: fileSheet };
+const sheetsOf = { ...sheets, channel: channelSheet, file: fileSheet, video: videoSheet };
 let shown; // the sheet that is drawn
 
 function draw() {
@@ -351,8 +382,20 @@ function draw() {
   for (const form of $("screen").querySelectorAll(".search")) {
     if (form.shown !== form.dataset.words) form.querySelector("input").value = form.shown = form.dataset.words;
   }
-  fill($("now"), mode === "tabs" && view !== "remote" ? playing() : []);
+  drawVideo();
   drawSheet();
+}
+
+/** The card of a video is by the thumb: above what leads elsewhere, or in the strip of the tabs. */
+function drawVideo() {
+  const { mode, view, video } = state;
+  const card = videoCard(video, act);
+  const strip = mode === "tabs" && view !== "remote";
+  page.toggleAttribute("data-video", Boolean(card));
+  if (!strip && card && card.parentElement !== $("paired")) $("paired").insertBefore(card, $("bar"));
+  if (!card) document.querySelector("#video")?.remove();
+  fill($("now"), !strip ? [] : card ? [card] : playing());
+  run(video);
 }
 
 /** What leads from one screen to the others. */
@@ -396,6 +439,8 @@ function playing() {
 
 function drawSheet() {
   const dialog = $("sheet");
+  // The video ended, or was closed.
+  if (state.sheet?.kind === "video" && !state.video) state.sheet = null;
   const { sheet } = state;
   if (!sheet) {
     if (dialog.open) {

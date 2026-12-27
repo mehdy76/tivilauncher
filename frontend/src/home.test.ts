@@ -3,7 +3,7 @@ import { arrange, Hold, holdTime, moveTo } from "./arrange";
 import { languages, messagesFor } from "./i18n";
 import en from "./i18n/en";
 import fr from "./i18n/fr";
-import { buildJellyfin, buildPhone, buildTwitch, buildYouTube, streamTile } from "./screens/build";
+import { buildEngine, buildJellyfin, buildPhone, buildTwitch, buildYouTube, streamTile } from "./screens/build";
 import { buildYouTubeChannel } from "./screens/youtube";
 import { moveInGrid } from "./layouts/grid";
 import { phaseAt } from "./saver/idle";
@@ -26,6 +26,8 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   sleep: { minutes: 0, warning: false },
   revision: 0,
   stage: { layer: "", open: [], place: "bottom-right", pending: null, undo: null },
+  video: null,
+  videoEngine: { status: "", percent: 0 },
   photos: { status: "unconfigured", revision: 0, count: 0, skipped: 0, busy: false, sample: null },
   radio: { stations: [], playing: "", last: "" },
   news: { status: "empty", articles: null, feeds: null, updated: "" },
@@ -44,6 +46,18 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   settings: { chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: null, voices: ["estelle"], voice: "estelle", recognitions: null, recognition: "auto", autoUpdate: false, unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
   update: { status: "current", current: "1.2.0", available: "", notes: null },
   twitch: { status: "signed-out", code: "", url: "", items: null, player: { channel: "", status: "idle", reason: "" }, adding: false, replacing: false, leaving: false },
+});
+
+describe("what reads the videos", () => {
+  test.each(Object.entries(languages))("%s asks, follows the download and says what went wrong", (_, t) => {
+    const panel = (videoEngine: Snapshot["videoEngine"]) => buildEngine({ ...snapshot(), videoEngine }, 1, t);
+    expect(panel({ status: "ask", percent: 0 })).toMatchObject({ title: t.videoEngine.ask, answers: [t.cancel, t.videoEngine.download], focused: 1 });
+    // OK only gives up then.
+    expect(panel({ status: "downloading", percent: 42 })).toMatchObject({ percent: 42, answers: [t.cancel], focused: 0 });
+    const problems = (["offline", "disk", "failed"] as const).map((problem) => panel({ status: "failed", percent: 0, problem }));
+    expect(new Set(problems.map(({ text }) => text)).size).toBe(3);
+    expect(problems.every(({ answers }) => answers[1] === t.retry)).toBe(true);
+  });
 });
 
 describe("registry", () => {

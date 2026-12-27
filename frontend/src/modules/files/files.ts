@@ -13,9 +13,9 @@ export const hue = 135;
 /** The launcher keeps the French names of its tiles: only the one that was never changed is translated. */
 export const cardOf = (card: Card, t: Messages): Card => (card.name === "Fichiers" ? { ...card, name: filesTextsFor(t).title } : card);
 
-/** What OK does on an entry: the only place that decides it. What plays pictures and videos goes here. */
-export type Action = "enter" | "details";
-export const actionOf = ({ kind }: Pick<FileEntry, "kind">): Action => (kind === "folder" ? "enter" : "details");
+/** What OK does on an entry: the only place that decides it. What shows pictures goes here. */
+export type Action = "enter" | "play" | "details";
+export const actionOf = ({ kind }: Pick<FileEntry, "kind">): Action => (kind === "folder" ? "enter" : kind === "video" ? "play" : "details");
 
 /** Folders first, whatever the order. */
 export function sorted(entries: FileEntry[], { by, reversed }: Sort, t: Messages): FileEntry[] {
@@ -267,7 +267,7 @@ export function buildFolder({ path, names, listing, entries, focused, sort, favo
     hidden: entry.hidden,
     favourite: entry.kind === "folder" && isFavourite(joined(path, entry.name), favourites),
   }));
-  return { ...view, rows, hint: { button: t.ok, label: actionOf(entries[focused]!) === "enter" ? t.open : text.details } };
+  return { ...view, rows, hint: { button: t.ok, label: { enter: t.open, play: text.play, details: text.details }[actionOf(entries[focused]!)] } };
 }
 
 /** The panel on the right: what the focused entry is, and what can be done. */

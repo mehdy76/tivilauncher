@@ -75,6 +75,12 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   frame marks the one heard while menus show. The chat is over the video, on an
   adjustable dark ground, or next to it. It hides over a stream that shows an
   advertisement.
+- **Videos of the PC.** Nothing shows while a video plays. OK pauses and shows a line for the
+  time and round buttons; left and right move at once, faster when held. Sound, subtitles and
+  options are a panel on the right, over the picture, which goes on: a choice is seen and
+  heard before the panel closes. Subtitles go above whatever is written at the bottom, and to
+  the left while their panel is open. What comes next waits 8 seconds, with a bar, and Back
+  stops it.
 - **Previews.** The focused application shows a line of its content; what does not
   fit is left out, never shrunk. Every picture with text is a `Tile`.
 - **Weather.** The home screen tells the time, the date and today's weather in one band at

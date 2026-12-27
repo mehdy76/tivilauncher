@@ -9,6 +9,7 @@ func TestMatches(t *testing.T) {
 		twitch   = `C:\Program Files\TiviLauncher\tivilauncher-twitch.exe`
 		browser  = `C:\Program Files\TiviLauncher\tivilauncher-browser.exe`
 		edge     = `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`
+		videos   = `C:\Program Files\TiviLauncher\tivilauncher-video.exe`
 	)
 	for _, test := range []struct {
 		appID, exe string
@@ -29,6 +30,11 @@ func TestMatches(t *testing.T) {
 		{"msedgewebview2.exe", tube, false},
 		{"MSEdge", edge, true},
 		{"MSEdge", twitch, false},
+		{"mpv.exe", videos, true}, // as seen on Windows 11
+		{"mpv.net.exe", videos, false},
+		{"mpvnet.exe", videos, false},
+		{"msedgewebview2.exe", videos, false},
+		{"mpv.exe", twitch, false},
 		{"", tube, false},
 		{"rocks.shy.VacuumTube", "", false},
 	} {

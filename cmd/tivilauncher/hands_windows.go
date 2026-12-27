@@ -11,6 +11,7 @@ import (
 	"tivilauncher/internal/keyboard"
 	"tivilauncher/internal/media"
 	"tivilauncher/internal/sound"
+	"tivilauncher/internal/video"
 )
 
 // releaseWait is how long a button may keep an application from getting the remote.
@@ -52,8 +53,8 @@ func (h *windowHands) fade(id string, corner bool, transparency int) {
 	w := h.l.apps.Window(id)
 	switch {
 	case w == 0:
-	case id == playerID:
-		// Its streams are windows of their own, some of them small ones over another.
+	case id == playerID || id == videoID:
+		// Its pictures are windows of their own, for Twitch some small ones over another.
 		apps.SetTransparency(w, transparency)
 	case corner:
 		h.warn("fade "+id, apps.Fade(w, transparency))
@@ -83,6 +84,10 @@ func (h *windowHands) sounds(id string) bool {
 func (h *windowHands) pause(id string) int { return h.l.pauseApp(id) }
 
 func (h *windowHands) resume(id string) {
+	if id == videoID {
+		h.warn("resume "+id, h.l.Video(string(video.Play), 0))
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)
 	defer cancel()
 	_, err := media.Resume(ctx, h.l.apps.Exe(id))
@@ -118,6 +123,9 @@ func (h *windowHands) under(id string) {
 
 // pauseApp returns how many of its videos were playing.
 func (l *Launcher) pauseApp(id string) int {
+	if id == videoID {
+		return l.pauseVideo()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)
 	defer cancel()
 	paused, err := media.Pause(ctx, l.apps.Exe(id))

@@ -25,6 +25,7 @@ import type { AppSnapshot, Intent, Item, ModuleId, Modules, Site, Snapshot, Twit
 // ?screen=phone&phone=starting (or ready, failed)&paired
 // ?screen=settings&unsaved&update=ready (or current, checking, downloading, offline, failed, off, installing)
 // ?voice=listening (or transcribing, or a code), ?say=ask (or any kind of intent) answers the microphone button, F8
+// ?engine=ask, downloading, or failed (also failed:offline, failed:disk): what reads the videos is not there
 // ?layer=home, switcher, card or app: see multitask.dev.ts
 // ?pad for a controller, ?device=keyboard or mouse: see input/dev.ts
 // F10 stands for the Power button.
@@ -194,6 +195,9 @@ const heard = query.get("voice") ?? "";
 // ?saver=dvd shows one at once.
 if (query.has("saver")) trial.on = true;
 
+const [engineStatus, engineProblem] = (query.get("engine") ?? "").split(":");
+let engineTimer: ReturnType<typeof setInterval> | undefined;
+
 const state: Snapshot = {
   ...(Object.fromEntries(modules.map(({ tile, state }) => [tile.id, state])) as { [Id in ModuleId]: Modules[Id]["state"] }),
   device: deviceAsked(),
@@ -239,6 +243,8 @@ const state: Snapshot = {
   configError: query.has("alerts"),
   revision: 0,
   stage: simulatedStage(query),
+  video: null,
+  videoEngine: { status: engineStatus as Snapshot["videoEngine"]["status"], percent: 42, problem: (engineProblem || "failed") as "failed" },
   screen: (query.get("screen") ?? "") as Snapshot["screen"],
   jellyfin: {
     status: (/\d/.test(library) ? "ready" : library) as Snapshot["jellyfin"]["status"],
@@ -357,6 +363,30 @@ export const simulated: Backend = {
     },
   },
   playItem: async () => simulated.open("jellyfin"),
+  // ?noengine asks before the first video
+  playFile: async (path) => {
+    console.info("play", path);
+    if (!query.has("noengine")) return stage.fillScreen("video-player");
+    state.videoEngine = { status: "ask", percent: 0 };
+    notify(structuredClone(state));
+  },
+  installVideoEngine: async () => {
+    state.videoEngine = { status: "downloading", percent: 0 };
+    notify(structuredClone(state));
+    engineTimer = setInterval(() => {
+      state.videoEngine.percent += 2;
+      if (state.videoEngine.percent > 100) {
+        void simulated.cancelVideoEngine();
+        void stage.fillScreen("video-player");
+      }
+      notify(structuredClone(state));
+    }, 100);
+  },
+  cancelVideoEngine: async () => {
+    clearInterval(engineTimer);
+    state.videoEngine = { status: "", percent: 0 };
+    notify(structuredClone(state));
+  },
   // ?channel=failed, or empty
   youtubeChannel: async () => {
     await wait(600);

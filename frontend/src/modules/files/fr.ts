@@ -56,6 +56,8 @@ const fr = {
   cut: (n: string) => `Seuls ${n} éléments s’affichent`,
   units: ["o", "Ko", "Mo", "Go", "To"],
   details: "Détails",
+  play: "Lire",
+  notPlayed: "Cette vidéo n’a pas pu s’ouvrir",
   close: "Fermer",
   options: "Trier et options",
   position: (at: string, count: string) => `${at} sur ${count}`,

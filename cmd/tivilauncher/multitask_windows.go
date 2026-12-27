@@ -46,6 +46,8 @@ type OpenApp struct {
 	Heard bool       `json:"heard"`
 	// Streams are the channels that the player of Twitch shows, the main one first.
 	Streams []OpenStream `json:"streams,omitempty"`
+	// Progress is the part of the video already seen, from 0 to 1.
+	Progress float64 `json:"progress,omitempty"`
 }
 
 // PendingView is what will be done unless the user refuses.
@@ -165,6 +167,9 @@ func (l *Launcher) stageView() StageView {
 				open.Streams = append(open.Streams, OpenStream{Login: login, Name: login})
 			}
 		}
+		if o.ID == videoID {
+			open.Progress = l.videoProgress()
+		}
 		view.Open = append(view.Open, open)
 	}
 	if m.pending != nil {
@@ -186,6 +191,9 @@ func (l *Launcher) tile(id string) config.App {
 			return l.cfg.Apps[i]
 		}
 		return config.App{ID: id, Name: "Internet", Icon: "browser"}
+	}
+	if id == videoID {
+		return l.videoTile()
 	}
 	i := slices.IndexFunc(l.cfg.Apps, func(app config.App) bool {
 		return app.ID == id || id == playerID && app.View == config.ViewTwitch
@@ -226,11 +234,14 @@ func (l *Launcher) appClosed(id string, _ bool) {
 	}) {
 		return // told late, it is open again
 	}
-	if id == playerID {
-		l.mu.Lock()
+	l.mu.Lock()
+	switch id {
+	case playerID:
 		l.multi.streams = nil
-		l.mu.Unlock()
+	case videoID:
+		l.videos.playing = nil
 	}
+	l.mu.Unlock()
 	l.arrange(func(s *stage.Stage) { s.Closed(id) })
 	l.refreshItems()
 }
@@ -268,6 +279,7 @@ func (l *Launcher) holdHome() {
 		return
 	}
 	l.hush()
+	l.CancelVideoEngine()
 	l.setMenu(Menu{})
 	l.CloseVoice(false)
 	l.CancelPending()
@@ -407,8 +419,11 @@ func (l *Launcher) CloseApp(id string) error {
 		return errNotOpen
 	}
 	go func() {
-		// Jellyfin tells its server how far the user got when it stops.
-		l.pauseApp(id)
+		// Jellyfin tells its server how far the user got when it stops. Our player of
+		// videos keeps it as it closes, and would get the order too late.
+		if id != videoID {
+			l.pauseApp(id)
+		}
 		l.end(id)
 		if id == playerID {
 			l.left()
@@ -735,7 +750,7 @@ func (d *director) fade(list []stage.Open, transparency int, corner, again bool)
 			continue
 		}
 		s, wanted := d.apps[o.ID], faded{corner, transparency}
-		if again || s.faded != wanted && (corner || s.faded.corner || o.ID == playerID) {
+		if again || s.faded != wanted && (corner || s.faded.corner || o.ID == playerID || o.ID == videoID) {
 			d.hands.fade(o.ID, corner, transparency)
 		}
 		s.faded = wanted

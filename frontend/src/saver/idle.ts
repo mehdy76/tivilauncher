@@ -19,7 +19,7 @@ export function blocked(snapshot: Snapshot): boolean {
   // Only the page alone: an application has a picture of its own.
   if (stage.layer !== "" || stage.pending) return true;
   if (voice.status !== "" || assistant.busy || snapshot.reading) return true;
-  if (update.status === "installing") return true;
+  if (update.status === "installing" || snapshot.videoEngine?.status === "downloading") return true;
   if (twitch.player.status === "starting" || apps.some(({ status }) => status === "starting")) return true;
   // A code to read from the sofa, and to type on a phone.
   if (screen === "phone") return snapshot.phone.status === "ready";

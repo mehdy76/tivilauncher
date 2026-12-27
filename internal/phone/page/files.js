@@ -149,6 +149,14 @@ export function filing({ state, draw, module, note, act }) {
       draw();
     },
     about: (entry, path) => act.show({ kind: "file", entry, path, step: "", busy: false, problem: "" }),
+    async watch(sheet) {
+      act.change(sheet, { busy: true, problem: "" });
+      const { status } = await act.onTV(sheet.path).catch(() => ({ status: "failed" }));
+      act.change(sheet, { busy: false, problem: status === "ready" ? "" : status === "engine" ? text.engine : (text.refused[status] ?? text.refused.failed) });
+      if (status !== "ready") return;
+      if (state.sheet === sheet) act.hide();
+      note(words.tv.started);
+    },
     async take(sheet) {
       act.change(sheet, { busy: true, problem: "" });
       const { status, ticket } = await ask("offer", { path: sheet.path }).catch(() => ({ status: "failed" }));
@@ -275,7 +283,8 @@ export function fileSheet(sheet, _, act) {
   } else {
     const facts = [[text.type, text.kind[entry.kind]], !folder && [text.size, bytes(entry.size)], entry.modified && [text.modified, day(entry.modified)], [text.where, path.slice(0, path.length - entry.name.length)]].filter(Boolean);
     children.push(el("dl", {}, facts.map(([name, value]) => el("div", {}, el("dt", {}, name), el("dd", {}, value)))), wrong,
-      !folder && button("cap wide", { disabled: busy, onclick: () => act.take(sheet) }, icon("down"), text.take),
+      entry.kind === "video" && button("cap wide", { disabled: busy, onclick: () => act.watch(sheet) }, icon("play"), words.tv.play),
+      !folder && button(entry.kind === "video" ? "link" : "cap wide", { disabled: busy, onclick: () => act.take(sheet) }, icon("down"), text.take),
       el("div", { class: "links" }, button("link", { onclick: () => act.change(sheet, { step: "rename", problem: "" }) }, icon("pen"), text.rename),
         button("link danger", { onclick: () => act.change(sheet, { step: "delete", problem: "" }) }, icon("trash"), text.delete)));
   }

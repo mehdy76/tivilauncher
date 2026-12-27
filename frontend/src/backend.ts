@@ -14,6 +14,12 @@ export interface Backend {
   playItem(id: string): Promise<void>;
   /** The same for YouTube. */
   playVideo(id: string): Promise<void>;
+  /** Plays a file of the PC, from where the user stopped unless restart. */
+  playFile(path: string, restart: boolean): Promise<void>;
+  /** Downloads what reads the videos, then plays the one that waits for it. */
+  installVideoEngine(): Promise<void>;
+  /** Closes the panel about it, and gives up on its download. */
+  cancelVideoEngine(): Promise<void>;
   /** The latest videos of a channel. */
   youtubeChannel(id: string): Promise<Video[] | null>;
   /** Opens a page in the browser of the TV. */
@@ -151,6 +157,9 @@ const wails: Backend = {
     playBeside: (login) => Call.ByName("main.Launcher.PlayBeside", login),
   },
   playItem: (id) => Call.ByName("main.Launcher.PlayItem", id),
+  playFile: (path, restart) => Call.ByName("main.Launcher.PlayFile", path, restart),
+  installVideoEngine: () => Call.ByName("main.Launcher.InstallVideoEngine"),
+  cancelVideoEngine: () => Call.ByName("main.Launcher.CancelVideoEngine"),
   youtubeChannel: (id) => Call.ByName("main.Launcher.YouTubeChannel", id),
   openSite: (url) => Call.ByName("main.Launcher.OpenSite", url),
   browse: (text) => Call.ByName("main.Launcher.Browse", text),

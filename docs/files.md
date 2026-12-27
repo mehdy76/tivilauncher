@@ -2,7 +2,7 @@
 
 A tile of the home screen looks through the files of the PC, on the TV and on a phone.
 Files can be renamed and deleted there, and go from the PC to a phone and back. Nothing is
-copied, moved or opened: OK on a file tells about it.
+copied or moved. OK plays a [video](video.md), and tells about any other file.
 
 ## What shows
 
@@ -15,8 +15,8 @@ copied, moved or opened: OK on a file tells about it.
 | Key | On the TV |
 |---|---|
 | Arrows | move; held, faster and faster |
-| OK | open the folder, or the details of the file |
-| Right | sort, hidden files, favourite, rename, delete |
+| OK | open the folder, play the video, or the details of another file |
+| Right | details, sort, hidden files, favourite, rename, delete |
 | Back | up one level, on the folder that was left |
 
 The order and the hidden files are kept until the launcher stops. The favourites are kept,
@@ -38,6 +38,7 @@ and follow a folder renamed here.
 off there. A phone cannot turn it on.
 
 - **On the phone**: "Fichiers du PC" in Watch (tabs and drawer), or the tile (doors).
+- "Regarder sur la TV", on the sheet of a video, plays it there. Only what the phone may see.
 - A phone never sees what is hidden, a system file, or a name that starts with a dot, nor
   Windows, the programs, `ProgramData` and `AppData`, even through a link.
 - **Sent files** never replace one: `photo (2).jpg`. The size is checked, 500 MB stay free on the

@@ -259,6 +259,19 @@ const en: Messages = {
     more: "Read on",
     keep: "Keep showing",
   },
+  videoEngine: {
+    ask: "The video player is missing",
+    about: "TiviLauncher plays your videos with mpv, a free and open program. It is downloaded only once: 29\u00a0MB, from github.com.",
+    download: "Download",
+    downloading: "Downloading the video player",
+    then: "Your video will start by itself.",
+    failed: "The video player is not installed",
+    problems: {
+      offline: "The download did not finish. Check the Internet connection, then try again.",
+      disk: "The Windows disk is full. Free about 100 MB, then try again.",
+      failed: "The file received is not the right one, or Windows refused to write it. Try again in a while.",
+    },
+  },
   updating: {
     title: (next: string) => `Installing version ${next}`,
     text: "The home screen comes back by itself, in less than a minute.",

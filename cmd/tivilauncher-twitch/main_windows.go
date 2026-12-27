@@ -22,6 +22,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"tivilauncher/frontend"
+	"tivilauncher/internal/hints"
 	"tivilauncher/internal/logfile"
 	"tivilauncher/internal/rawinput"
 	"tivilauncher/internal/twitch"
@@ -61,7 +62,7 @@ func run() error {
 		return err
 	}
 	s := &server{
-		files: http.FileServerFS(dist), log: log, orders: make(chan order, 8), keys: newKeys(r.device == deviceKeyboard),
+		files: http.FileServerFS(dist), log: log, orders: make(chan order, 8), keys: hints.NewKeys(r.device == hints.Keyboard),
 		settings: filepath.Join(dataDir, "twitch-player.json"), lives: filepath.Join(dataDir, twitch.LivesFile),
 		others: filepath.Join(dataDir, twitch.OthersFile), playing: filepath.Join(dataDir, twitch.PlayingFile),
 	}
@@ -120,7 +121,7 @@ func run() error {
 		_ = os.Remove(s.playing) // what played the last time
 		view.open(url.Values{r.Kind: {r.Value}, "chat": {strconv.FormatBool(r.chat)}})
 	})
-	listener, err := rawinput.WatchOrigins(func(origin rawinput.Origin) { s.keys.set(origin == rawinput.Typed) })
+	listener, err := rawinput.WatchOrigins(func(origin rawinput.Origin) { s.keys.Set(origin == rawinput.Typed) })
 	if err != nil {
 		log.Warn("the hints will not follow the keyboard", "error", err)
 	} else {

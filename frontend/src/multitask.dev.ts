@@ -13,6 +13,7 @@ const known: OpenApp[] = [
   { id: "youtube", app: "youtube", name: "YouTube", icon: "youtube", image: "", hue: 25, mode: "paused", heard: false },
   { id: "jellyfin", app: "jellyfin", name: "Jellyfin", icon: "jellyfin", image: "", hue: 295, mode: "paused", heard: false },
   { id: "twitch-player", app: "twitch", name: "Twitch", icon: "twitch", image: "", hue: 325, mode: "paused", heard: false },
+  { id: "video-player", app: "video-player", name: "Le Comte de Monte-Cristo", icon: "video", image: "", hue: 230, mode: "paused", heard: false, progress: 0.4 },
   { id: "other", app: "other", name: "Médiathèque", icon: "", image: "", hue: 160, mode: "paused", heard: false },
 ];
 
@@ -21,6 +22,7 @@ const scenes: Record<string, string> = {
   youtube: `<path fill="#bfe6ff" d="M0 0h1920v1080H0z"/><circle cx="1420" cy="300" r="120" fill="#fffbe6"/><path fill="#fff" d="M150 270q30-80 120-60 60-80 160-10 110-10 110 80zM960 200q40-70 130-40 90-50 150 50z"/><path fill="#fff" d="M0 760 330 420l260 260 300-360 420 430 300-240 310 250v320H0z"/><path fill="#d5e4ea" d="M0 860q500-120 960-20t960-40v280H0z"/><path fill="#c43f22" d="M700 600h520v30H700zM780 630h40v260h-40zM1100 630h40v260h-40z"/>`,
   jellyfin: `<path fill="#101c3d" d="M0 0h1920v1080H0z"/><circle cx="1330" cy="330" r="120" fill="#f6ecd2"/><path fill="#333c69" d="M0 620 280 360l430 200 330 80 220-150 660 200v400H0z"/><path fill="#0b1430" d="M0 720h1920v360H0z"/><path fill="#8c6a4a" d="M520 800h480q-50 90-130 90H650q-80 0-130-90z"/>`,
   "twitch-player": `<path fill="#4b1b69" d="M0 0h1920v1080H0z"/><circle cx="1480" cy="300" r="190" fill="#e86a8f"/><path fill="#f3f0ff" d="m620 500 250 70-250 70 50-70z"/><path fill="#2b9a93" d="M60 700h480v320H60z"/>`,
+  "video-player": `<path fill="#e9d9b8" d="M0 0h1920v1080H0z"/><circle cx="600" cy="420" r="170" fill="#d8552f"/><path fill="#5a4a3a" d="M0 700h1920v380H0z"/>`,
   other: `<path fill="#1d6f72" d="M0 0h1920v1080H0z"/><circle cx="960" cy="540" r="300" fill="#ffb347"/>`,
 };
 

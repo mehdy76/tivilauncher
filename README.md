@@ -5,7 +5,7 @@
 </p>
 
 Turns a Windows 11 PC into a TV box driven by a Xiaomi `2717:32B2` Bluetooth
-remote. Current stage: **batch 6**. Seven installed programs. Keys are the only contract
+remote. Current stage: **batch 6**. Eight installed programs. Keys are the only contract
 between the first two (Home is F24, Power is F23, the microphone is F21):
 
 - `tivilauncher-bridge`, elevated, turns the remote's buttons into keystrokes;
@@ -14,6 +14,7 @@ between the first two (Home is F24, Power is F23, the microphone is F21):
 - `tivilauncher-twitch`, started by the home screen, plays up to four Twitch channels,
   or one video or clip;
 - `tivilauncher-browser`, started by the home screen, shows web sites with the remote;
+- `tivilauncher-video`, started by the home screen, plays the videos of the PC;
 - `tivilauncher-shell`, not elevated, runs the home screen instead of the desktop;
 - `tivilauncher-update`, elevated, installs signed updates, see
   [updates](docs/updates.md);
@@ -223,6 +224,13 @@ often with many. At most 500 channels are followed.
 
 VacuumTube has its own sign-in, and may ask which account to use before it plays.
 
+### Videos of the PC
+
+OK on a video, in [Files](docs/files.md), plays it: full screen, in the corner or behind, with
+its sound tracks, its subtitles and those in files next to it. It starts again where it was
+stopped. [mpv](https://mpv.io) reads the files. It is not in the installer: the first video
+asks before it downloads it (29 MB). See [docs/video.md](docs/video.md).
+
 ### Several applications at once
 
 Holding Home lists the applications that are open: go to one, put it in a corner
@@ -262,8 +270,8 @@ controller, a keyboard or the mouse. Plugging something in changes nothing.
 | View and Menu | Home, from any application; held for half a second, Home held |
 | View and Up or Down | The volume |
 
-The Twitch player and the browser have their own: see [twitch](docs/twitch.md) and
-[browser](docs/browser.md). YouTube and Jellyfin read the controller by themselves, so
+The Twitch player, the videos and the browser have their own: see [twitch](docs/twitch.md),
+[video](docs/video.md) and [browser](docs/browser.md). YouTube and Jellyfin read the controller by themselves, so
 the launcher only keeps View and Menu there: nothing acts twice. Windows keeps the
 Xbox button. A remote that Windows takes for a keyboard gets the hints of a keyboard.
 

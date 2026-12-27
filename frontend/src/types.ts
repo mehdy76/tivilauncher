@@ -30,6 +30,10 @@ export interface Snapshot extends ModuleStates {
   /** A controller was used last, rather than the remote. */
   device?: string;
   stage: Stage;
+  /** The file of the PC that plays, or null. */
+  video: { title: string; /** In seconds. */ position: number; duration: number; paused: boolean; app: string } | null;
+  /** Mirrors EngineState: mpv, which reads the videos, is not there yet. */
+  videoEngine: { status: "" | "ask" | "downloading" | "failed"; percent: number; problem?: "offline" | "disk" | "failed" };
   news: NewsSnapshot;
   photos: PhotosSnapshot;
   radio: RadioSnapshot;
@@ -116,6 +120,8 @@ export interface OpenApp {
   heard: boolean;
   /** Channels that the player of Twitch shows, the main one first. */
   streams?: OpenStream[];
+  /** Of the video already seen, from 0 to 1. */
+  progress?: number;
 }
 
 export interface OpenStream {

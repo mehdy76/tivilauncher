@@ -133,7 +133,7 @@ type padFront int
 const (
 	frontOther   padFront = iota // an application that is not ours: only the way home
 	frontHome                    // the launcher
-	frontPlayer                  // cmd/tivilauncher-twitch
+	frontPlayer                  // cmd/tivilauncher-twitch or cmd/tivilauncher-video
 	frontBrowser                 // cmd/tivilauncher-browser
 )
 
@@ -161,7 +161,7 @@ func (l *Launcher) padFront() padFront {
 	l.mu.Lock()
 	main, layer := l.multi.stage.Main(), l.multi.stage.Layer()
 	l.mu.Unlock()
-	front := map[string]padFront{playerID: frontPlayer, browserID: frontBrowser}[main]
+	front := map[string]padFront{playerID: frontPlayer, videoID: frontPlayer, browserID: frontBrowser}[main]
 	if layer != stage.App || front == frontOther {
 		return frontOther
 	}

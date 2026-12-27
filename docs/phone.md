@@ -44,10 +44,23 @@ can. None can change a server, read a key, or delete a download; the files of th
 they can rename and delete, must first be allowed on the TV. A module lists what phones may
 call in `Phone`, in its `module.go`.
 
-The phone asks the TV every 2.5 seconds while such a screen shows. It loads the pictures
+The phone asks the TV every 2.5 seconds while such a screen shows or a video is open, every
+second under the sheet of a video, and every 5 seconds next to the keys. It loads the pictures
 of Twitch, YouTube and TMDB by itself; those of Jellyfin come through the PC.
 
 `tv.js` holds the state and the layouts, `screens.js` the screens. There is no build.
+
+## The video of the PC
+
+While a video is open on the TV, every layout, Simple too, shows a card with its title,
+its progress and play or pause; in Tabs it takes the place of what the strip says. A tap
+opens the sheet: the timeline (one order, when the finger leaves it), 10 and 30 seconds,
+the previous and next video of the folder, sound, subtitles, speed, and the corner, the
+full screen and closing. The phone is told the title and the tracks, never where the file
+is. It opens one only from its list of files, with "Regarder sur la TV", and the PC checks
+again that phones may see it (see [files](files.md) and [video](video.md)).
+
+What was asked shows at once, and stays until the TV says the same, 4 seconds at most.
 
 ## The remote
 

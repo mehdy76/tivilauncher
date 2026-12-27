@@ -259,6 +259,20 @@ const fr = {
     more: "Lire la suite",
     keep: "Garder affiché",
   },
+  /** What reads the videos of the PC is downloaded once. */
+  videoEngine: {
+    ask: "Il manque le lecteur vidéo",
+    about: "TiviLauncher lit vos vidéos avec mpv, un logiciel libre et gratuit. Il se télécharge une seule fois : 29\u00a0Mo, depuis github.com.",
+    download: "Télécharger",
+    downloading: "Téléchargement du lecteur vidéo",
+    then: "Votre vidéo démarrera toute seule.",
+    failed: "Le lecteur vidéo n’est pas installé",
+    problems: {
+      offline: "Le téléchargement n’a pas abouti. Vérifiez la connexion à Internet, puis réessayez.",
+      disk: "Le disque de Windows est plein. Libérez environ 100 Mo, puis réessayez.",
+      failed: "Le fichier reçu n’est pas le bon, ou Windows a refusé de l’écrire. Réessayez dans un moment.",
+    },
+  },
   updating: {
     title: (next: string) => `Installation de la version ${next}`,
     text: "L’accueil revient tout seul, en moins d’une minute.",

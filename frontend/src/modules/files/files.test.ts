@@ -77,7 +77,7 @@ describe("words", () => {
 });
 
 test("OK only goes into folders, for now", () => {
-  for (const kind of Object.keys(kindIcons) as Kind[]) expect(actionOf({ kind })).toBe(kind === "folder" ? "enter" : "details");
+  for (const kind of Object.keys(kindIcons) as Kind[]) expect(actionOf({ kind })).toBe(kind === "folder" ? "enter" : kind === "video" ? "play" : "details");
 });
 
 describe("the first screen", () => {
@@ -122,7 +122,8 @@ describe("a folder", () => {
     const view = build({}, [entry("A", "folder"), entry("b.mkv", "video", { size: 2048 })], ["e:\\films\\a"]);
     expect(view).toMatchObject({ title: "Films", path: "Fichiers › Clé (E:)", summary: ["1 dossier", "1 fichier", "Nom : A à Z"], position: "1 sur 2", hint: { label: "Ouvrir" } });
     expect(view.rows).toMatchObject([{ stem: "A", size: "", folder: true, favourite: true }, { stem: "b", ending: ".mkv", size: "2\u00a0Ko", favourite: false }]);
-    expect(build({}, [entry("b.mkv", "video")]).hint?.label).toBe("Détails");
+    expect(build({}, [entry("b.mkv", "video")]).hint?.label).toBe("Lire");
+    expect(build({}, [entry("b.txt", "document")]).hint?.label).toBe("Détails");
   });
 
   test("only builds what is near the focus", () => {

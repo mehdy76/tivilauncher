@@ -55,6 +55,8 @@ const en: FilesTexts = {
   cut: (n) => `Only ${n} items show`,
   units: ["B", "KB", "MB", "GB", "TB"],
   details: "Details",
+  play: "Play",
+  notPlayed: "This video could not be opened",
   close: "Close",
   options: "Sort and options",
   position: (at, count) => `${at} of ${count}`,

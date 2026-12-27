@@ -100,6 +100,10 @@ type Snapshot struct {
 	Sleep   sleeptimer.State `json:"sleep"` // the sleep timer
 	// Device is what was used last: see device_windows.go.
 	Device string `json:"device"`
+	// Video is the file of the PC that plays, or null.
+	Video *VideoView `json:"video"`
+	// VideoEngine is about the download of what reads the videos.
+	VideoEngine EngineState `json:"videoEngine"`
 }
 
 // Settings are those that the settings screen shows, besides UI.
@@ -241,6 +245,7 @@ type Launcher struct {
 	line       phone.Line           // that the page has to fill
 	looked     map[string]time.Time // when a phone last looked at a module
 	multi      multitask
+	videos     videos
 	web        web
 	sleeper    *sleeptimer.Timer
 	// What sleeps and pauses the PC: main gives the real ones, so that no test
@@ -275,6 +280,7 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	external := []config.App{
 		{ID: playerID, Name: "Twitch", Exe: filepath.Join(at.programs, programs.TwitchPlayer), Disposable: true},
 		{ID: browserID, Name: "Internet", Exe: filepath.Join(at.programs, programs.Browser), Disposable: true},
+		{ID: videoID, Name: "Vidéo", Exe: filepath.Join(at.programs, programs.VideoPlayer), Disposable: true},
 	}
 	l.installed = make(map[string]bool)
 	for _, app := range cfg.Apps {
@@ -311,6 +317,7 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	l.twitch = twitch.New(clientID, secret.File(filepath.Join(at.data, "twitch.token")),
 		log.With("source", "twitch"), l.twitchChanged)
 	l.newSleeper()
+	l.newVideos(at.data)
 	l.newModules(at.data)
 	l.newNews(at.data)
 	l.newPhotos(at.data)
@@ -353,6 +360,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Voice, s.Reading, s.Sleep = l.heard, l.multi.voices > 0, l.sleeper.State()
 	list, images, shown := l.cfg.Apps, l.siteImages(), l.siteTile()
 	s.Browser, s.Stage = l.browserState(), l.stageView()
+	s.Video, s.VideoEngine = l.videoView(), l.videos.engine
 	l.revision++
 	s.Revision = l.revision
 	l.mu.Unlock()
@@ -410,7 +418,7 @@ func (l *Launcher) Open(id string) error {
 			return l.Show(app.View)
 		}
 	}
-	if id == playerID || id == browserID {
+	if id == playerID || id == browserID || id == videoID {
 		return apps.ErrUnknown // it needs a channel, or an address
 	}
 	l.hush()
@@ -923,6 +931,7 @@ func (l *Launcher) Cancel() {
 // another screen goes on until Home is pressed on the home screen.
 func (l *Launcher) goHome() {
 	l.hush()
+	l.CancelVideoEngine()
 	l.setMenu(Menu{})
 	l.CloseVoice(false)
 	l.CancelPending()

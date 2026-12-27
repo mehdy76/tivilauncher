@@ -3,6 +3,7 @@
   import { carryOut } from "./orders";
   import { Evening, sunsetOf } from "./evening";
   import type { Backend } from "./backend";
+  import EnginePanel from "./EnginePanel.svelte";
   import Discover from "./Discover.svelte";
   import { HomePage } from "./home.svelte";
   import { languages, messagesFor } from "./i18n";
@@ -16,7 +17,7 @@
   import TileMenu from "./TileMenu.svelte";
   import { layoutFor, layoutNames, type Direction } from "./layouts";
   import { locate, moveInGrid, moveInRow, type Place } from "./layouts/grid";
-  import { buildJellyfin, buildNote, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, isInstallable, type Choices, type ServerState } from "./screens/build";
+  import { buildEngine, buildJellyfin, buildNote, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, isInstallable, type Choices, type ServerState } from "./screens/build";
   import { buildAssistant, freshPage, isNewExchange, moveAssistant, playChoice } from "./screens/assistant";
   import Browser from "./screens/Browser.svelte";
   import { BrowserPage } from "./screens/browserPage.svelte";
@@ -259,6 +260,16 @@
   $effect(() => {
     if (!noteOpen) noteAnswer = 1;
     if (!panels) note.open = false; // not later, over something else
+  });
+  /** Asked before the first video. It keeps what it said while it leaves. */
+  const engineOpen = $derived(atHome && snapshot.videoEngine.status !== "");
+  // svelte-ignore state_referenced_locally
+  let engineAnswer = $state(1);
+  // svelte-ignore state_referenced_locally
+  let engineView = $state.raw(buildEngine(initial, 1, messagesFor(initial.ui.language)));
+  $effect.pre(() => {
+    if (snapshot.videoEngine.status) engineView = buildEngine(snapshot, engineAnswer, t);
+    else engineAnswer = 1;
   });
   const homeShows = $derived(atHome && !snapshot.screen);
   const discovering = $derived(home.tab === "discover");
@@ -587,7 +598,7 @@
 
   /** LB and RB: what is before or after the tab, the list or the day that shows. */
   function turn(by: -1 | 1): void {
-    if (voice || snapshot.menu.open || updating || starting || opening || layer === "app" || layer === "card" || layer === "switcher") return;
+    if (voice || snapshot.menu.open || updating || engineOpen || starting || opening || layer === "app" || layer === "card" || layer === "switcher") return;
     leaveTile();
     if (homeShows) home.turn(by);
     else if (snapshot.screen === "twitch") {
@@ -654,6 +665,8 @@
       onvoicekey(event);
     } else if (snapshot.menu.open) {
       onmenukey(event, direction);
+    } else if (engineOpen) {
+      onenginekey(event, direction);
     } else if (noteOpen) {
       onnotekey(event, direction);
     } else if (layer === "app") {
@@ -735,6 +748,7 @@
 
   /** What holding OK does on the home screen. */
   function openOptions(): void {
+    if (engineOpen) return;
     if (atHome && snapshot.screen === "browser") {
       if (!entry && !starting && !snapshot.menu.open && !updating && !voice) browserPage.options();
     } else if (atHome && snapshot.screen === "radio") {
@@ -958,6 +972,14 @@
     }
   }
 
+  function onenginekey(event: Press, direction?: Direction): void {
+    if (direction) {
+      if (direction === "left" || direction === "right") engineAnswer = direction === "left" ? 0 : 1;
+    } else if (event.repeat) return;
+    else if (event.key === "Escape" || engineView.focused === 0) void backend.cancelVideoEngine();
+    else void backend.installVideoEngine();
+  }
+
   function onnotekey(event: Press, direction?: Direction): void {
     if (direction === "up" || direction === "down") noteScreen?.scroll(direction);
     else if (direction) noteAnswer = direction === "left" ? 0 : 1;
@@ -1025,6 +1047,7 @@
   /** Puts the focus on what the mouse points at. */
   function point(index: number, line: number): void {
     if (snapshot.menu.open) menuFocused = index;
+    else if (engineOpen) engineAnswer = index;
     else if (noteOpen) noteAnswer = index;
     else if (statsOpen) stats.point(index, line);
     else if (tileMenu) tileFocused = index;
@@ -1169,6 +1192,7 @@
 <Settings view={{ ...appSettings, path }} open={panels && snapshot.screen === "apps"} clock={view.clock} floating />
 <Screen view={{ ...phone, path }} open={panels && snapshot.screen === "phone"} clock={view.clock} floating />
 <Stats view={stats.view} {path} open={statsOpen} />
+<EnginePanel view={engineView} open={engineOpen} />
 <UpdateNote bind:this={noteScreen} view={buildNote(snapshot, noteAnswer, t)} open={noteOpen} clock={view.clock} />
 <Switcher view={switcher.view} open={switcher.open} preview={(pictures) => void backend.preview(pictures)} />
 <RadioLine text={panels && snapshot.screen !== "radio" && !voice ? radio.line() : ""} />

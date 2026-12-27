@@ -185,6 +185,20 @@ func (h *hosted) Give(ctx context.Context, ticket string) (*os.File, error) {
 	return h.service.give(ctx, ticket)
 }
 
+// Watchable implements module.Watcher.
+func (h *hosted) Watchable(ctx context.Context, path string) (string, error) {
+	if !h.settings().Phones {
+		return "", errPhonesOff
+	}
+	if status := h.service.look(ctx, path); status != Ready {
+		return string(status), nil
+	}
+	if kindOf(path) != Video {
+		return string(Failed), nil
+	}
+	return "", nil
+}
+
 // Taken is what became of a file that a phone sent.
 type Taken struct {
 	Status Status `json:"status"`

@@ -60,7 +60,7 @@ export interface SwitcherFocus {
 export interface SwitcherView {
   title: string;
   /** The last one, with an empty id, is the home screen. */
-  cards: { id: string; name: string; icon: string; image: string; hue: number; state: string; sign: "sound" | "mute" | "corner" | "paused" | ""; focused: boolean; /** The application of a stream. */ badge: string; /** What plays, up to four. */ pictures: string[] }[];
+  cards: { id: string; name: string; icon: string; image: string; hue: number; state: string; sign: "sound" | "mute" | "corner" | "paused" | ""; focused: boolean; /** The application of a stream. */ badge: string; /** What plays, up to four. */ pictures: string[]; /** Of a video already seen, from 0 to 1. */ progress: number }[];
   /** To choose one, above its card. */
   streams: { login: string; name: string; state: string; focused: boolean }[];
   /** The first card on the screen. */
@@ -109,6 +109,7 @@ export function buildSwitcher(stage: Stage, focus: SwitcherFocus, t: Messages, g
     const several = !stream && streams.length > 1;
     return {
       id, icon, image, hue,
+      progress: app.progress ?? 0,
       name: stream?.name ?? name,
       badge: stream ? name : "",
       pictures: several ? streams.map((one) => pictureOf(app, one)) : [id],
@@ -117,7 +118,7 @@ export function buildSwitcher(stage: Stage, focus: SwitcherFocus, t: Messages, g
       focused: i === card,
     };
   });
-  cards.push({ id: "", name: t.home, badge: "", pictures: [], icon: "", image: "", hue: 0, state: text.other, sign: "", focused: !app });
+  cards.push({ id: "", name: t.home, badge: "", pictures: [], icon: "", image: "", hue: 0, progress: 0, state: text.other, sign: "", focused: !app });
   const choosing = focus.stream !== undefined && app && !chosen.stream;
   const ok = !app ? text.home : choosing || !chosen.first ? text.full : app.mode === "main" ? text.return : app.mode === "corner" && hasMain(stage) ? text.swap : text.full;
   return {

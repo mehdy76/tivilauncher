@@ -177,20 +177,28 @@ func (l *Launcher) toList(leaving bool) {
 	if !ready || l.updating() {
 		return
 	}
+	l.cornerUnder(playerID, screenTwitch, func() {
+		// Once for all: what the page says is what happens.
+		replacing := leaving || !twitch.HasRoom(filepath.Dir(l.livesFile))
+		l.mu.Lock()
+		l.multi.adding = &adding{corner, replacing, leaving}
+		l.mu.Unlock()
+	})
+}
+
+// cornerUnder puts a player in the corner and shows a screen of the page. ready is
+// called once the screen is there.
+func (l *Launcher) cornerUnder(id, screen string, ready func()) {
 	l.hush()
 	l.setMenu(Menu{})
 	l.CloseVoice(false)
 	l.CancelPending()
 	l.Cancel()
-	l.setScreen(screenTwitch)
-	// Once for all: what the page says is what happens.
-	replacing := leaving || !twitch.HasRoom(filepath.Dir(l.livesFile))
-	l.mu.Lock()
-	l.multi.adding = &adding{corner, replacing, leaving}
-	l.mu.Unlock()
+	l.setScreen(screen)
+	ready()
 	l.arrange(func(s *stage.Stage) {
 		s.Leave() // for no other application to take its place
-		s.ToCorner(playerID)
+		s.ToCorner(id)
 	})
 	l.showHome()
 }

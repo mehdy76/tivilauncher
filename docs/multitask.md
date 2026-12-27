@@ -23,6 +23,9 @@ settings...) and behind the browser, until something else is heard: another appl
 station of the radio, or a page of the browser that makes a sound for almost a second. It
 does not start again by itself. The radio follows the same rule behind the browser.
 
+A video of the PC is one application more: it goes to the corner, behind and back like the
+others, and its card shows how far it is. See [video](video.md).
+
 ## How it works
 
 - `internal/stage` decides what shows, where, and what is heard. It is plain Go.

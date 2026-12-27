@@ -30,6 +30,7 @@ import (
 	"tivilauncher/internal/shell"
 	"tivilauncher/internal/speech"
 	"tivilauncher/internal/twitch"
+	"tivilauncher/internal/video"
 )
 
 const (
@@ -214,6 +215,17 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 		launcher.streamsChanged() // the player may have been open before the launcher
 		if err := twitch.OnStreams(ctx, launcher.streamsChanged); err != nil {
 			log.Warn("the player cannot tell which channels it shows", "error", err)
+		}
+	}()
+	go func() {
+		launcher.videoChanged() // the player may have been open before the launcher
+		if err := video.ListenPlaying(ctx, launcher.videoChanged); err != nil {
+			log.Warn("the video player cannot tell what it plays", "error", err)
+		}
+	}()
+	go func() {
+		if err := video.ListenLeave(ctx, launcher.leaveVideo); err != nil {
+			log.Warn("the video player cannot go to the corner", "error", err)
 		}
 	}()
 	go launcher.followBrowser(ctx)

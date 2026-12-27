@@ -249,6 +249,28 @@ export function buildUpdating({ update }: Snapshot, t: Messages): ScreenView {
   return { title: "TiviLauncher", hue: 250, note: "", panel };
 }
 
+/** Over the screen where a video was chosen, while mpv is not there to read it. */
+export interface EngineView {
+  title: string;
+  text: string;
+  /** What is downloaded, and the same in words. */
+  percent?: number;
+  share?: string;
+  /** The first one gives up. */
+  answers: string[];
+  focused: number;
+}
+
+export function buildEngine({ videoEngine: { status, percent, problem } }: Snapshot, focused: number, t: Messages): EngineView {
+  const text = t.videoEngine;
+  if (status === "downloading") {
+    const share = (percent / 100).toLocaleString(t.locale, { style: "percent" });
+    return { title: text.downloading, text: text.then, percent, share, answers: [t.cancel], focused: 0 };
+  }
+  if (status === "failed") return { title: text.failed, text: text.problems[problem ?? "failed"], answers: [t.cancel, t.retry], focused };
+  return { title: text.ask, text: text.about, answers: [t.cancel, text.download], focused };
+}
+
 /** A new version can be installed, maybe after a first try that failed. */
 export const isInstallable = ({ update }: Snapshot): boolean => update.status === "ready" || update.status === "failed";
 

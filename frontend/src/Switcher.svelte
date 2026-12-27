@@ -55,6 +55,7 @@
             {#each card.pictures as picture (picture)}<b data-picture={onScreen(i) ? picture : undefined}></b>{/each}
             <span>{#if card.id}<AppIcon icon={card.icon} image={card.image} name={card.name} />{:else}<StateIcon sign="home" />{/if}</span>
           </div>
+          {#if card.progress > 0}<div class="seen"><span style:width="{card.progress * 100}%"></span></div>{/if}
         </div>
         <h3><em>{card.name}</em>{#if card.badge}<small>{card.badge}</small>{/if}</h3>
         <p>{#if card.sign}<i><StateIcon sign={card.sign} /></i>{/if}{card.state}</p>
@@ -170,6 +171,22 @@
     outline: calc(7 * var(--u)) solid transparent;
     outline-offset: calc(4 * var(--u));
     box-shadow: 0 0 0 calc(3 * var(--u)) var(--line);
+  }
+
+  /* Under the live picture, which hides whatever it covers. */
+  .seen {
+    height: calc(6 * var(--u));
+    margin: calc(2 * var(--u)) calc(16 * var(--u)) calc(-8 * var(--u));
+    border-radius: calc(3 * var(--u));
+    background: color-mix(in oklab, var(--ink) 24%, transparent);
+    overflow: hidden;
+  }
+
+  .seen span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--ink);
   }
 
   .home {

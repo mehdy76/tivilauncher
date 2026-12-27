@@ -379,6 +379,9 @@ func TestModule(t *testing.T) {
 	if _, err := exchanger.Give(t.Context(), "x"); !errors.Is(err, errPhonesOff) {
 		t.Errorf("gives a file: %v", err)
 	}
+	if _, err := h.(module.Watcher).Watchable(t.Context(), `C:\x.mkv`); !errors.Is(err, errPhonesOff) {
+		t.Errorf("plays a file: %v", err)
+	}
 	if _, err := h.Call(t.Context(), "phones", json.RawMessage(`{"on":true}`)); err != nil || h.State() != (State{Phones: true}) {
 		t.Errorf("state = %+v, %v", h.State(), err)
 	}
@@ -389,6 +392,17 @@ func TestModule(t *testing.T) {
 	}
 	if got, err := h.Call(t.Context(), "phone-list", argument); err != nil || got.(Listing).Status != Denied {
 		t.Errorf("AppData = %+v, %v", got, err)
+	}
+
+	// Nor to play, whatever its name. Elsewhere, only videos are.
+	hidden := filepath.Join(os.Getenv("APPDATA"), "a.mkv")
+	film, text := filepath.Join(t.TempDir(), "film.mkv"), filepath.Join(t.TempDir(), "a.txt")
+	write(t, film, 1)
+	write(t, text, 1)
+	for path, plays := range map[string]bool{hidden: false, text: false, `relative.mkv`: false, `\\server\share\a.mkv`: false, filepath.Dir(text): false} {
+		if refusal, err := h.(module.Watcher).Watchable(t.Context(), path); err != nil || (refusal == "") != plays {
+			t.Errorf("%s: %q, %v", path, refusal, err)
+		}
 	}
 }
 

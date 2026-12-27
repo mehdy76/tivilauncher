@@ -91,6 +91,12 @@ type Exchanger interface {
 	Take(ctx context.Context, sent Sent) (any, error)
 }
 
+// Watcher is a Service that knows files of the PC which a phone may play on the TV.
+type Watcher interface {
+	// Watchable returns "" when it may, or why not, for the phone to say it.
+	Watchable(ctx context.Context, path string) (refusal string, err error)
+}
+
 // Sent is a file that comes from a phone.
 type Sent struct {
 	Folder, Name string

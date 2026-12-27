@@ -4,7 +4,7 @@ import { pageWidth } from "../../scale.svelte";
 import type { Press } from "../../screens/entry.svelte";
 import type { ModuleContext, ModulePage } from "../module";
 import { Entry } from "../../screens/entry.svelte";
-import { actionOf, buildDeletion, buildFolder, buildOptions, buildRename, buildStart, canForget, detailIds, hue, isFavourite, joined, letterOf, moveInGroups, optionsFor, parts, phonesId, refusalOf, sorted, stride, type Deletion, type OptionId } from "./files";
+import { actionOf, buildDeletion, buildFolder, buildOptions, buildRename, buildStart, canForget, detailIds, hue, isFavourite, joined, letterOf, moveInGroups, optionsFor, parts, phonesId, refusalOf, shorten, sorted, stride, type Deletion, type OptionId } from "./files";
 import { filesTextsFor } from "./texts";
 import type { FileEntry, Listing, Outcome, Sort, Start, Status, Volume } from "./types";
 
@@ -321,13 +321,25 @@ export class FilesPage implements ModulePage {
     }
     // Known again on the way back, wherever it is then.
     this.change({ place: { id: entry.name, index: this.focused } });
-    if (actionOf(entry) === "enter") {
-      const path = joined(this.level!.path, entry.name);
+    const [action, path] = [actionOf(entry), joined(this.level!.path, entry.name)];
+    if (action === "enter") {
       if (path !== this.pending) this.load({ path, name: entry.name, listing: undefined, place: top() });
+    } else if (action === "play") {
+      void this.play(path, entry.name);
     } else {
       this.option = 0;
       this.options = detailIds;
     }
+  }
+
+  /** The player takes a moment to cover the page. */
+  private async play(path: string, name: string): Promise<void> {
+    const text = filesTextsFor(this.context.t());
+    const opening = (this.said = text.opening(shorten(name, 38)));
+    const played = await this.context.backend.playFile(path, false).then(() => true, () => false);
+    if (this.said !== opening) return;
+    if (!played) this.said = text.notPlayed;
+    else setTimeout(() => this.said === opening && (this.said = ""), lateness);
   }
 
   /** Back: gives up what is waited for, else goes up, to the folder that was left. */
