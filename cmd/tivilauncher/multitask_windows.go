@@ -91,9 +91,10 @@ type pending struct {
 	timer *time.Timer
 }
 
-// adding is a channel being chosen to go next to those of the player.
+// adding is a channel being chosen to go next to those of the player, or instead.
 type adding struct {
-	corner string // what was in the corner before the player
+	corner    string // what was in the corner before the player
+	replacing bool   // nothing can go next to what plays
 }
 
 type undo struct {

@@ -6,12 +6,13 @@ official player.
 | Press | On a live stream |
 | --- | --- |
 | OK, Down | The buttons |
-| Up | The followed channels that are live; then Down, all the channels |
+| Up | The followed channels that are live; Up again, all the channels, while what plays goes on in the corner |
 | Left | The next stream; with one stream, the list |
 | Right | The chat, shown or hidden |
 | Back | Closes what is open, else the player |
 
-On a video, Left and Right move 30 s and OK pauses.
+On a video, Left and Right move 30 s and OK pauses. Up does the same as on a live
+stream, twice too.
 
 With the buttons, and when a live stream starts, its title, category and viewers
 show, followed or not. They are at most about a minute old.
@@ -22,6 +23,10 @@ Twitch opens the Twitch screens, to choose another channel or add one beside.
 "Ajouter un direct" opens these screens too, on all the channels. The player goes on
 in the corner meanwhile. OK adds the channel beside, OK held opens its page, and Back
 from the tabs returns to the player without a change.
+
+Up, twice, opens them whatever plays. Nothing can go next to a video, a clip or four
+streams: OK then plays the channel instead, in the place of the main stream if there are
+four. The line under the tabs says which of the two OK does.
 
 ## How it works
 
@@ -43,8 +48,8 @@ from the tabs returns to the player without a change.
   it is "Idle". If Twitch renames it, "La lecture n'a pas démarré" shows after about
   10 s. A channel that asks to sign in or to prove an age does not play.
 - The player asks the launcher for its Twitch screens through an event of Windows, as
-  it has no other link to it. Without a launcher, "Ajouter un direct" only offers the
-  followed channels.
+  it has no other link to it. Without a launcher, "Ajouter un direct" and Up only offer
+  the followed channels.
 - The chat does not show over a stream that starts or shows an advertisement. The
   messages of the player, such as "arrives after the advertisement", are not checked
   against it.
@@ -57,7 +62,8 @@ from the tabs returns to the player without a change.
   The launcher tells who is live in `twitch-lives.json`, in the same folder.
 - The player says which channels are on its screen in `twitch-playing.json`, and the
   launcher asks Twitch about those that are not followed, then answers in
-  `twitch-others.json`. These are not offered among the other live channels.
+  `twitch-others.json`. These are not offered among the other live channels. The first
+  file also tells the launcher whether a channel can go next to what plays.
 
 ## Development
 
@@ -93,3 +99,6 @@ Automatic tests cannot check the real player, the remote or the TV.
 | 18 | "Ajouter un direct", then OK on a channel | The player goes on in the corner; the channel joins it, full screen |
 | 19 | "Ajouter un direct", then Back | The player again, with nothing changed |
 | 20 | Play a channel that is not followed, then Down | Its title, category and viewers show within a few seconds; "Autres directs" does not list it once closed |
+| 21 | On a live channel: Up, Up, then OK on a channel | The followed channels, then the Twitch screens with the player in the corner, heard; the channel joins it |
+| 22 | The same on a video, on a clip, and with four streams | The line says "Regarder à la place"; the channel replaces the video or the main stream |
+| 23 | Hold Up over the video | It stops at the followed channels |

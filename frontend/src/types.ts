@@ -150,8 +150,10 @@ export interface Channel {
 
 export interface TwitchSnapshot extends SourceSnapshot<LiveStream[] | null> {
   player: { channel: string; status: Status; reason: Reason };
-  /** What is chosen goes next to what the player shows, in the corner meanwhile. */
+  /** A channel is being chosen for the player, in the corner meanwhile. */
   adding: boolean;
+  /** While adding: it takes the place of what plays, that nothing can go next to. */
+  replacing: boolean;
 }
 
 /** Mirrors news.State. */

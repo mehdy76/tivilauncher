@@ -47,7 +47,7 @@ export interface Link {
   tell(id: number, command: Command): void;
   save(settings: PlayerSettings): void;
   close(): void;
-  /** Shows the Twitch screens of the launcher, to choose one more channel. False without a launcher. */
+  /** Shows the Twitch screens of the launcher, to choose a channel. False without a launcher. */
   add(): Promise<boolean>;
   /** Lives are the followed channels; others, those on the screen that are not. */
   state(): Promise<{ settings: unknown; lives: Live[]; others: Live[] }>;

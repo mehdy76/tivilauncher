@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"tivilauncher/internal/apps"
@@ -59,6 +60,30 @@ func TestPlayAgain(t *testing.T) {
 	for _, login := range []string{"--evil", "", "Some One"} {
 		if l.PlayBeside(login) == nil {
 			t.Errorf("played %q", login)
+		}
+	}
+}
+
+func TestAddStreamInstead(t *testing.T) {
+	l := testLauncher(t)
+	for _, test := range []struct {
+		playing string
+		want    bool
+	}{{`["a"]`, false}, {`[]`, true}, {`["a","b","c","d"]`, true}} {
+		if err := os.WriteFile(filepath.Join(filepath.Dir(l.livesFile), twitch.PlayingFile), []byte(test.playing), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		l.arrange(func(s *stage.Stage) { s.Full(playerID) })
+		l.addStream()
+		view, open := l.Snapshot().Twitch, l.Snapshot().Stage.Open
+		if !view.Adding || view.Replacing != test.want {
+			t.Errorf("%s: adding %v, replacing %v", test.playing, view.Adding, view.Replacing)
+		}
+		if len(open) != 1 || open[0].Mode != stage.Corner || !open[0].Heard {
+			t.Errorf("%s: the player does not go on in the corner: %+v", test.playing, open)
+		}
+		if l.ReturnToApp(); l.Snapshot().Twitch.Replacing || l.layer() != stage.App {
+			t.Errorf("%s: not back in the player", test.playing)
 		}
 	}
 }

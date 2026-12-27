@@ -255,13 +255,45 @@ describe("keys", () => {
     expect(session.bar.slice(0, 2)).toEqual(["pause", "add"]);
     press("ro");
     expect(session.panel).toBe("");
-    press("ud"); // from the list too
+    expect(add).toHaveBeenCalledOnce();
+    watch("b", "c", "d");
+    press("o");
+    session.focus.bar = session.bar.indexOf("add");
+    press("o");
+    expect(add).toHaveBeenCalledOnce();
+    expect(session.notice?.what).toBe("full");
+  });
+
+  test("Up again in the list leads to all the channels, Down closes it", () => {
+    const { session, watch, press, add } = start();
+    watch("a");
+    press("u");
+    press("uu", true); // still held
+    expect(session.panel).toBe("lives");
+    press("d");
     expect(session.panel).toBe("");
+    expect(add).not.toHaveBeenCalled();
+    press("uu");
+    expect(session.panel).toBe("");
+    expect(add).toHaveBeenCalledOnce();
+    press("ouu"); // from the buttons too
     expect(add).toHaveBeenCalledTimes(2);
     watch("b", "c", "d");
-    press("ud");
-    expect(add).toHaveBeenCalledTimes(2);
-    expect(session.notice?.what).toBe("full");
+    press("uu"); // the choice replaces one of the four
+    expect(add).toHaveBeenCalledTimes(3);
+    expect(session.notice).toBeUndefined();
+  });
+
+  test.each<Kind>(["video", "clip"])("Up twice leads to all the channels from a %s, that the choice replaces", (kind) => {
+    const { session, play, report, press, names, add } = start();
+    play("1", false, kind);
+    report("1", "playing");
+    press("uu");
+    expect(session.panel).toBe("");
+    expect(add).toHaveBeenCalledOnce();
+    expect(names()).toEqual(["1"]);
+    play("a");
+    expect(names()).toEqual(["a"]);
   });
 
   test("OK pauses and resumes a video", () => {

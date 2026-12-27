@@ -44,6 +44,8 @@ const keys: Record<string, [string, Direction?]> = {
 let playing = false;
 /** Whether what is chosen goes beside. */
 let adding = false;
+/** Whether it replaces what plays instead. */
+let replacing = false;
 const settle = () => new Promise((done) => setTimeout(done));
 
 function start(more: Partial<TwitchApi> = {}, following = range(1, 8)) {
@@ -51,7 +53,7 @@ function start(more: Partial<TwitchApi> = {}, following = range(1, 8)) {
   const home = vi.fn();
   const signIn = vi.fn();
   const above = vi.fn();
-  const pages = new TwitchPages({ api, playing: () => playing, adding: () => adding, home, above, signIn, keyboard: () => "azerty", dictate: (write) => write("salut") });
+  const pages = new TwitchPages({ api, playing: () => playing, adding: () => adding, replacing: () => replacing, home, above, signIn, keyboard: () => "azerty", dictate: (write) => write("salut") });
   pages.follow(following);
   pages.reset();
   const press = async (letters: string, repeat = false) => {
@@ -128,6 +130,25 @@ describe("navigation", () => {
     expect(home).toHaveBeenCalledOnce();
     adding = playing = false;
     expect(view().adding).toBeUndefined();
+  });
+
+  test("while adding, OK replaces what nothing can go next to, and the line says so", async () => {
+    adding = playing = true;
+    const { api, home, press, view } = start();
+    const beside = view().adding!;
+    replacing = true;
+    const instead = view().adding!;
+    expect(instead.title).not.toBe(beside.title);
+    expect(instead.hints.map(({ label }) => label)).toEqual(["Regarder à la place", "Revenir à la lecture"]);
+    await press("o");
+    await press("h");
+    expect(view().channel!.actions[0]!.id).toBe("watch");
+    expect(view().channel!.actions.map(({ id }) => id)).not.toContain("beside");
+    await press("obb");
+    adding = playing = replacing = false;
+    expect(vi.mocked(api.play).mock.calls).toEqual([["channel", "c1"], ["channel", "c1"]]);
+    expect(api.playBeside).not.toHaveBeenCalled();
+    expect(home).toHaveBeenCalledOnce();
   });
 
   test("a small picture above the page leaves the side of the focus", async () => {
