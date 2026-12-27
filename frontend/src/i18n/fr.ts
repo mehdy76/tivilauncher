@@ -193,6 +193,7 @@ const fr = {
     noServer: "Aucune",
     change: "Modifier",
     phone: "Télécommande sur téléphone",
+    feeds: "Sources d’actualités",
     on: "Activée",
     off: "Désactivée",
     shown: "Affichée",

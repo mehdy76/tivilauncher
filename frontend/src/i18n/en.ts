@@ -193,6 +193,7 @@ const en: Messages = {
     noServer: "None",
     change: "Change",
     phone: "Phone as a remote",
+    feeds: "News sources",
     on: "On",
     off: "Off",
     shown: "Shown",

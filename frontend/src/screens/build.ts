@@ -273,7 +273,7 @@ export type Setting =
   | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
-  | { id: "apps" | "server" | "city" | "phone"; screen: "apps" | "server" | "city" | "phone" };
+  | { id: "apps" | "server" | "city" | "phone" | "feeds"; screen: "apps" | "server" | "city" | "phone" | "feeds" };
 
 export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube, update }: Snapshot, choices: Choices): Setting[] {
   const account = (status: string) =>
@@ -300,6 +300,7 @@ export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube,
     // The voices only speak French.
     { id: "voice", values: ui.language === "fr" ? [...(settings.voices ?? []), "off"] : ["off"], value: settings.voice },
     { id: "phone", screen: "phone" },
+    { id: "feeds", screen: "feeds" },
     { id: "update", next: installable ? "install" : checkable ? "check" : "" },
   ];
 }
@@ -317,6 +318,7 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, focused: num
   const word = (setting: Setting): string => {
     if (setting.id === "apps") return text.appCount(apps.filter(({ hidden }) => !hidden).length, apps.length);
     if (setting.id === "city") return snapshot.weather.place?.name ?? text.noCity;
+    if (setting.id === "feeds") return text.appCount((snapshot.news.feeds ?? []).filter(({ enabled }) => enabled).length, snapshot.news.feeds?.length ?? 0);
     if (setting.id === "phone") return snapshot.phone.enabled ? text.on : text.off;
     if (setting.id === "server") return server.replace(/^https:\/\//, "") || text.noServer;
     if ("next" in setting) return text.updateState[update.status](update.current, update.available);

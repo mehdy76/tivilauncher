@@ -111,22 +111,39 @@ const weather: Snapshot["weather"] = {
 };
 
 
-// ?news=loading, offline, empty or a number of articles
+// ?news=loading, offline, empty or a number of articles, &nopictures
 const wantedNews = query.get("news") ?? "24";
 const headlines = [
-  ["Le nouveau tramway ouvre avec deux ans d’avance", "Les premiers voyageurs sont montés à bord ce matin, dans une ambiance de fête.", "franceinfo", "general"],
+  ["Le nouveau tramway ouvre avec deux ans d’avance", "Les premiers voyageurs sont montés à bord ce matin, dans une ambiance de fête. La ligne relie la gare au quartier des universités en moins de vingt minutes, et la mairie attend déjà quarante mille passagers par jour.", "franceinfo", "general"],
   ["Une sonde se pose pour la première fois près du pôle sud de Mercure", "Les images montrent des reliefs que personne n’attendait, et de la glace à l’ombre des cratères.", "Futura", "science"],
   ["Ce petit studio français vend un million de jeux en trois jours", "", "Gamekult", "games"],
   ["Les Bleus renversent le match dans les dernières minutes et filent en finale", "Menés de douze points à la pause, ils ont tout changé au retour des vestiaires.", "L’Équipe", "sport"],
+  ["Sommet pour le climat : un accord arraché au petit matin après deux semaines de négociations tendues entre les délégations", "Le texte fixe un calendrier, sans dire qui paiera.", "France 24", "world"],
+  ["Une batterie qui se recharge en six minutes sort du laboratoire", "Ses auteurs promettent une production en série dans trois ans.", "Numerama", "tech"],
+  ["Le musée rouvre ses portes après quatre ans de travaux", "Huit cents œuvres reviennent, dont certaines jamais montrées.", "Télérama", "culture"],
 ] as const;
+/** A landscape that stands for a photograph. */
+const photo = (i: number) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="hsl(${(i * 67) % 360} 45% 62%)"/><circle cx="${3 + (i % 9)}" cy="3" r="1.3" fill="hsl(45 90% 85%)"/><path d="M0 9V6l4-2 4 3 3-2 5 3v1Z" fill="hsl(${(i * 67 + 40) % 360} 35% 30%)"/></svg>`,
+  )}`;
+const source = (id: string, name: string, topic: string, enabled = true, custom = false, language = "fr") => ({ id, name, topic, language, enabled, custom });
 const news: Snapshot["news"] = {
   status: (Number(wantedNews) ? "ready" : wantedNews) as Snapshot["news"]["status"],
   updated: at(0),
   articles: ["loading", "empty"].includes(wantedNews) ? null : Array.from({ length: Number(wantedNews) || 8 }, (_, i) => {
-    const [title, summary, name, topic] = headlines[i % 4]!;
-    return { id: `n${i}`, title, summary, name, source: name.toLowerCase(), topic, image: "", url: `https://example.com/${i}`, published: at(-i / 2) };
+    const [title, summary, name, topic] = headlines[i % headlines.length]!;
+    const image = query.has("nopictures") || i % 11 === 10 ? "" : photo(i);
+    return { id: `n${i}`, title, summary, name, source: name.toLowerCase(), topic, image, url: `https://example.com/${i}`, published: at(-i * i / 8 - 0.2) };
   }),
-  feeds: headlines.map(([, , name, topic], i) => ({ id: `f${i}`, name, topic, language: "fr", enabled: i < 3, custom: i === 3 })),
+  feeds: [
+    source("franceinfo", "franceinfo", "general"), source("lemonde", "Le Monde", "general"), source("20minutes", "20 Minutes", "general"),
+    source("lefigaro", "Le Figaro", "general", false), source("ouestfrance", "Ouest-France", "general", false), source("liberation", "Libération", "general", false),
+    source("france24", "France 24", "world"), source("bbc", "BBC News", "world", false, false, "en"),
+    source("numerama", "Numerama", "tech"), source("gamekult", "Gamekult", "games", false),
+    source("lequipe", "L’Équipe", "sport", false), source("futura", "Futura", "science"), source("telerama", "Télérama", "culture", false),
+    source("custom-1", "Le blog de la mairie", "custom", true, true, ""),
+  ],
 };
 
 const site = (name: string, url: string, pinned = false): Site => ({ name, url, image: "", pinned });
