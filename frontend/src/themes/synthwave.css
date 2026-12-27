@@ -1,0 +1,51 @@
+/* An arcade in 1985: square corners, capitals, a grid that runs to the horizon and
+   neon around the focus. */
+[data-theme="synthwave"] {
+  --font: "Bahnschrift", "Segoe UI", sans-serif;
+  --display: "Bahnschrift", "Segoe UI", sans-serif;
+  --display-weight: 700;
+  --display-space: 0.015em;
+  --display-case: uppercase;
+  --ground: oklch(0.15 0.065 295);
+  --page: linear-gradient(transparent 62%, oklch(0.6 0.25 350 / 0.24)),
+    repeating-linear-gradient(90deg, oklch(0.75 0.17 330 / 0.1) 0 calc(2 * var(--u)), transparent calc(2 * var(--u)) calc(96 * var(--u))),
+    repeating-linear-gradient(0deg, oklch(0.75 0.17 330 / 0.1) 0 calc(2 * var(--u)), transparent calc(2 * var(--u)) calc(72 * var(--u)));
+  --ink: oklch(0.96 0.025 320);
+  --ink-soft: oklch(0.81 0.075 310);
+  --alert: oklch(0.88 0.17 95);
+
+  --rest-l: 0.21;
+  --rest-c: 0.09;
+  --lit-l: 0.4;
+  --lit-c: 0.17;
+  --deep: 0.7;
+  --line: oklch(0.7 0.2 340 / 0.35);
+  --key: oklch(0.86 0.14 195);
+  --key-ink: oklch(0.18 0.07 295);
+
+  --rest-opacity: 0.72;
+  --ring: oklch(0.86 0.14 195);
+  --ring-width: calc(5 * var(--u));
+  --ring-gap: calc(5 * var(--u));
+  --tile-scale: 1;
+  --row-scale: 1;
+  --focus-shadow: 0 0 calc(44 * var(--u)) oklch(0.7 0.27 345 / 0.85);
+  --glow: 0.5;
+
+  --round-tile: calc(0 * var(--u));
+  --round-row: calc(0 * var(--u));
+  --round-panel: calc(0 * var(--u));
+  --round-pill: calc(0 * var(--u));
+
+  --panel: oklch(0.17 0.075 295);
+  --panel-edge: oklch(0.72 0.24 345);
+  --panel-filter: none;
+
+  --metric-cpu: #338ced;
+  --metric-memory: #e76624;
+  --metric-gpu: #00a888;
+  --metric-network: #d28e05;
+  --metric-network-second: #e24d8b;
+  --metric-disk: #9887ef;
+  --metric-disk-second: #d28e05;
+}

@@ -1,0 +1,49 @@
+/* To be read by tired or weak eyes: pure black and white, wide letters, a border around
+   everything, and a thick yellow frame that nothing else uses. */
+[data-theme="contrast"] {
+  --font: "Tahoma", "Segoe UI", sans-serif;
+  --display: "Tahoma", "Segoe UI", sans-serif;
+  --display-weight: 700;
+  --display-space: -0.02em;
+  --display-case: none;
+  --ground: oklch(0 0 0);
+  --page: none;
+  --ink: oklch(1 0 0);
+  --ink-soft: oklch(0.92 0 0);
+  --alert: oklch(0.85 0.16 70);
+
+  --rest-l: 0;
+  --rest-c: 0;
+  --lit-l: 0.27;
+  --lit-c: 0.09;
+  --deep: 1;
+  --line: oklch(0.75 0 0);
+  --key: oklch(0.9 0.185 100);
+  --key-ink: oklch(0 0 0);
+
+  --rest-opacity: 1;
+  --ring: oklch(0.9 0.185 100);
+  --ring-width: calc(11 * var(--u));
+  --ring-gap: calc(5 * var(--u));
+  --tile-scale: 1;
+  --row-scale: 1;
+  --focus-shadow: 0 0 transparent;
+  --glow: 0;
+
+  --round-tile: calc(8 * var(--u));
+  --round-row: calc(10 * var(--u));
+  --round-panel: calc(16 * var(--u));
+  --round-pill: calc(12 * var(--u));
+
+  --panel: var(--ground);
+  --panel-edge: oklch(1 0 0);
+  --panel-filter: none;
+
+  --metric-cpu: #338ced;
+  --metric-memory: #e76624;
+  --metric-gpu: #00a888;
+  --metric-network: #d28e05;
+  --metric-network-second: #e24d8b;
+  --metric-disk: #9887ef;
+  --metric-disk-second: #d28e05;
+}

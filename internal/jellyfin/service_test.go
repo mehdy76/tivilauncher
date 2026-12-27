@@ -48,6 +48,10 @@ type fakeServer struct {
 	watched   bool       // the series has no next episode
 	empty     bool       // the series has no first episode either
 	broken    bool       // NextUp fails
+	advises   bool       // the server has suggestions
+	films     bool       // and those made from the films watched
+	advised   int        // how many times they were asked for
+	asked     url.Values
 }
 
 func (f *fakeServer) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -78,6 +82,12 @@ func (f *fakeServer) RoundTrip(r *http.Request) (*http.Response, error) {
 			{"Id":"../evil","Name":"x"}]}`)
 	case path == "/Items/Latest":
 		_, _ = w.WriteString(`[{"Id":"` + film + `","Name":"Film","Type":"Movie","ProductionYear":1999,"ImageTags":{"Primary":"p"},"BackdropImageTags":["b"]},{"Id":"` + series + `","Name":"Other show","Type":"Series"}]`)
+	case path == "/Items/Suggestions" && f.advises:
+		f.advised++
+		f.asked = r.URL.Query()
+		_, _ = w.WriteString(`{"Items":[{"Id":"` + old + `","Name":"Old film","Type":"Movie"},{"Id":"` + seen + `","Name":"Seen show","Type":"Series","UserData":{"Played":true}},{"Id":"` + series + `","Name":"Other show","Type":"Series"}]}`)
+	case path == "/Movies/Recommendations" && f.films:
+		_, _ = w.WriteString(`[{"Items":[{"Id":"` + idea(1) + `","Name":"A1"},{"Id":"` + idea(2) + `","Name":"A2"}]},{"Items":[{"Id":"` + idea(3) + `","Name":"B1"},{"Id":"` + episode + `","Name":"resumed"},{"Id":"` + old + `","Name":"Old film"}]}]`)
 	case path == "/Items":
 		f.searched = r.URL.Query()
 		_, _ = w.WriteString(`{"Items":[{"Id":"` + old + `","Name":"Old film","Type":"Movie"},{"Id":"../evil","Name":"x"},{"Id":"` + seen + `","Name":"Seen show","Type":"Series"}]}`)

@@ -27,6 +27,7 @@
   const words = $derived(wordsFor(t.locale));
   const shownTiles = 4;
   const refreshLives = 60_000;
+  const refreshShown = 2_000;
 
   // Only the first values matter: the remote changes them afterwards.
   // svelte-ignore state_referenced_locally
@@ -46,12 +47,18 @@
   let pointing: ReturnType<typeof setTimeout> | undefined;
 
   const main = $derived(session.current);
-  const live = $derived(session.lives.find(({ login }) => login === main?.value));
+  // Nothing once it is over: the title would be that of a live that ended.
+  const live = $derived(main?.kind === "channel" && main.status !== "ended" ? session.infoOf(main.value) : undefined);
+  const showing = $derived(session.panel === "bar" || session.welcome);
+  // What is written stops where the chat next to the video starts.
+  const column = $derived(session.settings.chat.mode === "beside" && session.chat ? `${session.chat.width * 100}%` : null);
   const chatLogin = $derived(session.chatShown && main?.kind === "channel" ? main.value : "");
 
   async function refresh(): Promise<void> {
     try {
-      session.lives = (await link.state()).lives;
+      const { lives, others } = await link.state();
+      session.lives = lives;
+      session.others = others;
     } catch {
       // The list only gets older.
     }
@@ -72,6 +79,14 @@
     });
     void refresh();
     const timer = setInterval(() => void refresh(), refreshLives);
+    return () => clearInterval(timer);
+  });
+
+  // While the channel is named, its title and viewers follow what the launcher learns.
+  $effect(() => {
+    if (!showing) return;
+    untrack(() => void refresh());
+    const timer = setInterval(() => void refresh(), refreshShown);
     return () => clearInterval(timer);
   });
 
@@ -205,6 +220,16 @@
 
 <svelte:window {onkeydown} {onclick} {oncontextmenu} {onpointermove} {onresize} />
 
+{#snippet who()}
+  <div class="who">
+    <h2>{session.nameOf(main)}</h2>
+    {#if live?.title}<p class="title">{live.title}</p>{/if}
+    {#if live}
+      <p class="facts"><span class="mark">{t.twitch.live}</span>{facts}</p>
+    {/if}
+  </div>
+{/snippet}
+
 {#if session.chat}
   <Chat
     {messages}
@@ -229,7 +254,7 @@
 {/if}
 
 {#if message || timed}
-  <section class="message">
+  <section class="message" style:right={column}>
     <h1>{message?.title ?? ""}</h1>
     {#if timed}<ActionHint action={{ button: "◀ ▶", label: "30 s" }} />{/if}
     {#each message?.hints ?? [] as hint (hint.button)}<ActionHint action={hint} />{/each}
@@ -242,11 +267,8 @@
     {/if}
   </section>
 {:else if session.welcome && !session.panel && main?.kind === "channel"}
-  <section class="message">
-    <div class={["who", { alone: session.streams.length > 1 }]}>
-      <h2>{session.nameOf(main)}</h2>
-      {#if facts}<p>{facts}</p>{/if}
-    </div>
+  <section class="message" style:right={column}>
+    {@render who()}
     <ActionHint action={{ button: t.ok, label: words.controls }} />
     <ActionHint action={{ button: words.up, label: words.others }} />
     {#if session.streams.length > 1}<ActionHint action={{ button: words.left, label: words.switch }} />{/if}
@@ -255,11 +277,8 @@
 {/if}
 
 {#if session.panel === "bar"}
-  <section class="bar">
-    <div class="who">
-      <h2>{session.nameOf(main)}</h2>
-      <p>{[facts, live?.title].filter(Boolean).join(" · ")}</p>
-    </div>
+  <section class="bar" style:right={column}>
+    {@render who()}
     <ul>
       {#each session.bar as action, i (action)}
         {const focused = $derived(i === Math.min(session.focus.bar, session.bar.length - 1))}
@@ -353,7 +372,7 @@
     align-items: center;
     gap: calc(18 * var(--u));
     padding: calc(20 * var(--u)) calc(36 * var(--u));
-    border-radius: calc(999 * var(--u));
+    border-radius: var(--round-pill);
     background: color-mix(in oklch, var(--ground) 92%, transparent);
     font-size: calc(32 * var(--u));
     font-weight: 600;
@@ -387,23 +406,55 @@
     line-height: 1.15;
   }
 
+  /* A line of its own: the title needs the whole width. */
   .who {
-    flex: 1;
-    min-width: 0;
-  }
-
-  /* The hints need the whole width. */
-  .alone {
     flex-basis: 100%;
+    min-width: 0;
+    text-shadow: 0 calc(2 * var(--u)) calc(12 * var(--u)) oklch(0 0 0 / 0.9);
   }
 
-  .who p {
+  .title {
+    display: -webkit-box;
+    max-width: calc(1500 * var(--u));
+    margin-top: calc(8 * var(--u));
     overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: calc(36 * var(--u));
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .facts {
+    display: flex;
+    align-items: center;
+    gap: calc(20 * var(--u));
+    margin-top: calc(14 * var(--u));
     color: var(--ink-soft);
-    font-size: calc(30 * var(--u));
-    line-height: 1.35;
-    text-overflow: ellipsis;
+    font-size: calc(32 * var(--u));
     white-space: nowrap;
+  }
+
+  /* A word and a dot, not only a colour. */
+  .mark {
+    display: flex;
+    align-items: center;
+    gap: calc(12 * var(--u));
+    padding: calc(2 * var(--u)) calc(18 * var(--u));
+    border-radius: calc(999 * var(--u));
+    background: oklch(0 0 0 / 0.6);
+    color: var(--ink);
+    font-size: calc(30 * var(--u));
+    font-weight: 700;
+  }
+
+  .mark::before {
+    width: calc(14 * var(--u));
+    height: calc(14 * var(--u));
+    border-radius: 50%;
+    background: oklch(0.65 0.23 25);
+    content: "";
   }
 
   .times {
@@ -420,9 +471,9 @@
     height: calc(12 * var(--u));
     appearance: none;
     border: 0;
-    border-radius: calc(999 * var(--u));
+    border-radius: var(--round-pill);
     overflow: hidden;
-    background: oklch(1 0 0 / 0.25);
+    background: color-mix(in oklab, var(--ink) 25%, transparent);
   }
 
   progress::-webkit-progress-bar {
@@ -452,8 +503,8 @@
     place-items: center;
     width: calc(104 * var(--u));
     height: calc(104 * var(--u));
-    border-radius: 50%;
-    background: oklch(1 0 0 / 0.14);
+    border-radius: var(--round-pill);
+    background: color-mix(in oklab, var(--ink) 14%, transparent);
     transition: transform var(--move, 200ms);
   }
 
@@ -534,8 +585,8 @@
 
   .offers > span[data-i] {
     padding: 0 calc(40 * var(--u));
-    border-radius: calc(20 * var(--u));
-    background: oklch(1 0 0 / 0.09);
+    border-radius: var(--round-row);
+    background: color-mix(in oklab, var(--ink) 9%, transparent);
     color: var(--ink-soft);
     font-size: calc(36 * var(--u));
     font-weight: 600;
@@ -557,7 +608,7 @@
     align-items: center;
     gap: calc(56 * var(--u));
     padding: calc(24 * var(--u)) calc(36 * var(--u));
-    border-radius: calc(36 * var(--u));
+    border-radius: var(--round-row);
     background: color-mix(in oklch, var(--ground) 94%, transparent);
   }
 
@@ -574,7 +625,7 @@
 
   .tune li {
     padding: calc(14 * var(--u)) calc(30 * var(--u));
-    border-radius: calc(20 * var(--u));
+    border-radius: var(--round-row);
     color: var(--ink-soft);
     font-size: calc(34 * var(--u));
     font-weight: 600;

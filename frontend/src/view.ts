@@ -25,7 +25,7 @@ export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Mes
     alerts,
     over,
     place: corner.startsWith("bottom") ? "raised" : over || corner ? "low" : "",
-    aside: corner === "top-right",
+    aside: corner === "top-right" ? "right" : corner === "top-left" ? "left" : "",
   };
 }
 

@@ -42,6 +42,8 @@ type fakeGoogle struct {
 	asked    map[string]int
 	revoked  string
 	searched url.Values // the last search
+	charts   []string   // popular lists asked for: region and category
+	noCharts bool
 }
 
 func (g *fakeGoogle) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -124,12 +126,22 @@ func (g *fakeGoogle) data(path string, r *http.Request) (int, string) {
 			items = append(items, fmt.Sprintf(`{"id":{"kind":"youtube#video","videoId":%q}}`, id))
 		}
 	case "/videos":
+		if query.Get("chart") != "" {
+			g.charts = append(g.charts, query.Get("regionCode")+query.Get("videoCategoryId"))
+			if g.noCharts || query.Get("videoCategoryId") == "10" {
+				return 404, `{"error":{"errors":[{"reason":"videoChartNotFound"}]}}`
+			}
+			for _, v := range [][3]string{{"popular-1--", "20", "PT10M"}, {"popular-2--", "24", "PT10M"}, {"popularshort", "20", "PT50S"}, {"--today----", "20", "PT10M"}} {
+				items = append(items, fmt.Sprintf(`{"id":%q,"snippet":{"title":"P","channelTitle":"P","channelId":"p","categoryId":%q,"publishedAt":"1999-12-31T00:00:00Z","liveBroadcastContent":"none"},"contentDetails":{"duration":%q}}`, v[0], v[1], v[2]))
+			}
+			return list(items, "")
+		}
 		video := func(id, published, live, duration string) string {
 			title := "T"
 			if id == "yesterday--" {
 				title = "L'Été à Zürich"
 			}
-			return fmt.Sprintf(`{"id":%q,"snippet":{"title":%q,"channelTitle":"C","publishedAt":%q,"liveBroadcastContent":%q,
+			return fmt.Sprintf(`{"id":%q,"snippet":{"title":%q,"channelTitle":"C","channelId":"c0","categoryId":"10","publishedAt":%q,"liveBroadcastContent":%q,
 				"thumbnails":{"high":{"url":"https://i.ytimg.com/h.jpg"},"default":{"url":"https://i.ytimg.com/d.jpg"}}},
 				"contentDetails":{"duration":%q}}`, id, title, published, live, duration)
 		}
@@ -157,7 +169,7 @@ func (g *fakeGoogle) change(f func()) { g.mu.Lock(); defer g.mu.Unlock(); f() }
 func run(t *testing.T, g *fakeGoogle, store *memory, test func(s *Service)) {
 	synctest.Test(t, func(t *testing.T) {
 		g.secret, g.asked = credentials.ClientSecret, map[string]int{}
-		p := &provider{client: newClient(credentials)}
+		p := &provider{client: newClient(credentials), log: slog.New(slog.DiscardHandler)}
 		p.client.http.Transport = g
 		s := newService(p, store, slog.New(slog.DiscardHandler), func() {})
 		ctx, cancel := context.WithCancel(t.Context())

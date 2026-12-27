@@ -20,8 +20,11 @@
 
 {#if floating}<div class={["scrim", { open }]} data-key="Escape"></div>{/if}
 <main class={{ open, floating }} style:--hue={view.hue} aria-hidden={!open}>
-  <header>
-    <h1>{view.title}</h1>
+  <header class={{ within: view.path }}>
+    <div>
+      {#if view.path}<p class="path" data-key="Escape">{view.path}</p>{/if}
+      <h1>{view.title}</h1>
+    </div>
     {#if view.note}<p class="note" role="status"><AlertIcon />{view.note}</p>{/if}
     {#if !floating}<time>{clock}</time>{/if}
   </header>
@@ -59,6 +62,21 @@
   {:else}
     {@render children?.()}
   {/if}
+
+  {#if view.asks}
+    {const { title, text, answers, focused } = $derived(view.asks)}
+    <div class="ask" role="alertdialog" aria-label={title}>
+      <div>
+        <h2>{title}</h2>
+        <p>{text}</p>
+        <ul data-hover>
+          {#each answers as answer, i (answer)}
+            <li class={{ focused: i === focused }} aria-current={i === focused} data-i={i} data-row="2">{answer}</li>
+          {/each}
+        </ul>
+      </div>
+    </div>
+  {/if}
 </main>
 
 <style>
@@ -67,11 +85,9 @@
     inset: 0;
     z-index: 120;
     color: var(--ink);
-    background: linear-gradient(
-        180deg,
-        oklch(var(--rest-l) var(--rest-c) var(--hue)),
-        oklch(calc(var(--rest-l) * 0.6) var(--rest-c) var(--hue))
-      )
+    background:
+      var(--page),
+      linear-gradient(180deg, oklch(var(--rest-l) var(--rest-c) var(--hue)), oklch(calc(var(--rest-l) * var(--deep)) var(--rest-c) var(--hue)))
       var(--ground);
     transform: translateX(100%);
     visibility: hidden;
@@ -104,10 +120,10 @@
 
   main.floating {
     inset: calc(90 * var(--u)) calc(210 * var(--u));
-    border-radius: calc(48 * var(--u));
+    border-radius: var(--round-panel);
     background: var(--panel);
     backdrop-filter: var(--panel-filter);
-    box-shadow: 0 0 0 calc(3 * var(--u)) oklch(1 0 0 / 0.16), 0 calc(20 * var(--u)) calc(80 * var(--u)) oklch(0 0 0 / 0.7);
+    box-shadow: 0 0 0 calc(3 * var(--u)) var(--panel-edge), 0 calc(20 * var(--u)) calc(80 * var(--u)) oklch(0 0 0 / 0.7);
     overflow: hidden;
     opacity: 0;
     transform: scale(0.94);
@@ -148,7 +164,7 @@
 
   .button {
     padding: calc(20 * var(--u)) calc(40 * var(--u));
-    border-radius: calc(999 * var(--u));
+    border-radius: var(--round-pill);
     background: var(--key);
     color: var(--key-ink);
     font-size: calc(34 * var(--u));
@@ -172,10 +188,105 @@
   }
 
   h1 {
+    font-family: var(--display);
     font-size: calc(64 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.025em;
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-space);
+    text-transform: var(--display-case);
     line-height: 1.1;
+  }
+
+  /* The way back, over a title made smaller to leave it room. */
+  .within {
+    align-items: flex-end;
+  }
+
+  .within > div {
+    flex: none;
+  }
+
+  .path {
+    margin-bottom: calc(2 * var(--u));
+    color: var(--ink-soft);
+    font-size: calc(28 * var(--u));
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .within h1 {
+    font-size: calc(54 * var(--u));
+  }
+
+  .floating .within {
+    top: calc(36 * var(--u));
+  }
+
+  .ask {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    background: oklch(0 0 0 / 0.6);
+    animation: ask 160ms ease-out;
+  }
+
+  @keyframes ask {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .ask > div {
+    display: grid;
+    gap: calc(24 * var(--u));
+    width: calc(1040 * var(--u));
+    padding: calc(52 * var(--u));
+    box-sizing: border-box;
+    border-radius: var(--round-panel);
+    background: color-mix(in oklab, var(--ground) 92%, var(--ink));
+    box-shadow: 0 0 0 calc(3 * var(--u)) var(--panel-edge);
+    text-align: center;
+  }
+
+  .ask h2 {
+    font-family: var(--display);
+    font-size: calc(52 * var(--u));
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-space);
+    text-transform: var(--display-case);
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  .ask p {
+    color: var(--ink-soft);
+    font-size: calc(32 * var(--u));
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+
+  .ask ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: calc(24 * var(--u));
+    width: auto;
+    margin-top: calc(16 * var(--u));
+  }
+
+  .ask li {
+    justify-content: center;
+    padding: calc(24 * var(--u)) 0;
+    border-radius: var(--round-pill);
+    background: color-mix(in oklab, var(--ink) 10%, transparent);
+    font-size: calc(36 * var(--u));
+  }
+
+  .ask li.focused {
+    background: var(--key);
+    color: var(--key-ink);
+    box-shadow: var(--focus-shadow);
   }
 
   .note {
@@ -213,9 +324,11 @@
   }
 
   .panel h2 {
+    font-family: var(--display);
     font-size: calc(80 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.03em;
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-space);
+    text-transform: var(--display-case);
     line-height: 1.05;
     text-wrap: balance;
   }
@@ -244,8 +357,8 @@
     flex: none;
     width: calc(480 * var(--u));
     height: calc(480 * var(--u));
-    border-radius: calc(24 * var(--u));
-    background: var(--ink);
+    border-radius: var(--round-row);
+    background: oklch(0.95 0.012 90);
     overflow: hidden;
   }
 
@@ -281,7 +394,7 @@
     align-items: center;
     gap: calc(20 * var(--u));
     padding: calc(6 * var(--u)) calc(20 * var(--u));
-    border-radius: calc(14 * var(--u));
+    border-radius: var(--round-row);
     font-size: calc(30 * var(--u));
     font-weight: 600;
   }
@@ -312,7 +425,7 @@
     width: calc(420 * var(--u));
     height: calc(6 * var(--u));
     border-radius: calc(3 * var(--u));
-    background: oklch(1 0 0 / 0.18);
+    background: color-mix(in oklab, var(--ink) 18%, transparent);
     overflow: hidden;
   }
 

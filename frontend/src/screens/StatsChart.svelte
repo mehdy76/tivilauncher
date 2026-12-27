@@ -51,7 +51,7 @@
     margin: 0;
     padding: calc(18 * var(--u)) calc(24 * var(--u)) calc(10 * var(--u));
     border-radius: calc(24 * var(--u));
-    background: oklch(1 0 0 / 0.055);
+    background: color-mix(in oklab, var(--ink) 5.5%, transparent);
   }
 
   figcaption {

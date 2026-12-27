@@ -3,7 +3,7 @@ import { arrange, Hold, holdTime, moveTo } from "./arrange";
 import { languages, messagesFor } from "./i18n";
 import en from "./i18n/en";
 import fr from "./i18n/fr";
-import { buildJellyfin, buildPhone, buildSettings, buildTwitch, buildYouTube, settingsOf, step, streamTile } from "./screens/build";
+import { buildJellyfin, buildPhone, buildTwitch, buildYouTube, streamTile } from "./screens/build";
 import { buildYouTubeChannel } from "./screens/youtube";
 import { moveInGrid } from "./layouts/grid";
 import { Entry } from "./screens/entry.svelte";
@@ -315,11 +315,11 @@ describe("YouTube", () => {
 describe("phone", () => {
   test.each(Object.entries(languages))("%s tells how to add one", (_, t) => {
     const at = (phone: Partial<Snapshot["phone"]>) => ({ ...snapshot(), phone: { ...snapshot().phone, ...phone } });
-    expect(buildPhone(at({}), false, t).panel).toMatchObject({ title: t.phone.scan, code: { value: "123456" }, action: { button: t.ok, label: t.phone.forget } });
-    expect(buildPhone(at({}), true, t).panel!.action!.label).toBe(t.phone.confirm);
-    expect(buildPhone(at({ paired: true }), false, t).panel!.title).toBe(t.phone.paired);
+    expect(buildPhone(at({}), undefined, t).panel).toMatchObject({ title: t.phone.scan, code: { value: "123456" }, action: { button: t.ok, label: t.phone.forget } });
+    expect(buildPhone(at({}), 0, t).asks).toMatchObject({ focused: 0, answers: [t.cancel, t.settings.menu.forgetPhones.yes] });
+    expect(buildPhone(at({ paired: true }), undefined, t).panel!.title).toBe(t.phone.paired);
     for (const status of ["", "starting", "failed"] as const) {
-      const { panel } = buildPhone(at({ status }), false, t);
+      const { panel } = buildPhone(at({ status }), undefined, t);
       expect(panel!.code).toBeUndefined();
       expect(panel!.action).toBeUndefined();
     }
@@ -329,14 +329,14 @@ describe("phone", () => {
     const t = messagesFor("fr");
     const addresses = Array.from({ length: 7 }, (_, i) => ({ card: `card ${i}`, ip: `10.0.0.${i}`, used: i === 1 }));
     const at = (phone: Partial<Snapshot["phone"]>) => ({ ...snapshot(), phone: { ...snapshot().phone, enabled: true, addresses, ...phone } });
-    const resting = buildPhone(at({}), false, t).panel!;
+    const resting = buildPhone(at({}), undefined, t).panel!;
     expect(resting.list!.items.map((item) => item.focused)).toEqual([false, true, false, false, false]);
     expect(resting.action!.label).toBe(t.phone.forget);
-    const last = buildPhone(at({}), false, t, "card 6").panel!;
+    const last = buildPhone(at({}), undefined, t, "card 6").panel!;
     expect(last.list!.items.at(-1)).toEqual({ label: "card 6", value: "10.0.0.6", used: false, focused: true });
     expect(last.action).toEqual({ button: t.ok, label: t.phone.use });
-    expect(buildPhone(at({ status: "failed" }), false, t, "card 6").panel!.action!.label).toBe(t.phone.use);
-    expect(buildPhone(at({ addresses: [addresses[1]!] }), false, t).panel!.list).toBeUndefined();
+    expect(buildPhone(at({ status: "failed" }), undefined, t, "card 6").panel!.action!.label).toBe(t.phone.use);
+    expect(buildPhone(at({ addresses: [addresses[1]!] }), undefined, t).panel!.list).toBeUndefined();
   });
 
   test("replaces the whole line, as its keyboard corrects words", () => {
@@ -367,63 +367,6 @@ describe("voice", () => {
     for (const code of ["not_installed", "no_microphone", "microphone_blocked", "nothing_heard", "busy", "failed"] as const) {
       expect(buildVoice(hearing({ code }), false, t)!.title).toBeTruthy();
     }
-  });
-});
-
-describe("settings", () => {
-  const choices = { language: { fr: "Français", en: "English" }, theme: ["velvet"], layout: ["columns"], keyboard: keyboardNames };
-
-  test.each(Object.entries(languages))("%s words them all", (_, t) => {
-    const { items } = buildSettings(snapshot(), choices, 0, false, t);
-    expect(items).toHaveLength(18);
-    expect(items.every(({ label, value }) => label && value)).toBe(true);
-  });
-
-  test("the model in use is always among the choices", () => {
-    const row = (model: string, models: string[] | null) => {
-      const home = snapshot();
-      return settingsOf({ ...home, assistant: { ...home.assistant, model }, settings: { ...home.settings, models } }, choices)[13];
-    };
-    expect(row("a", null)).toEqual({ id: "model", values: ["a"], value: "a" });
-    expect(row("a", ["b", "a"])).toEqual({ id: "model", values: ["b", "a"], value: "a" });
-    expect(row("c", ["b", "a"])).toEqual({ id: "model", values: ["c", "b", "a"], value: "c" });
-  });
-
-  test("voices", () => {
-    const home = snapshot();
-    const row = (change: Partial<Snapshot["settings"]>, language = "fr") =>
-      buildSettings({ ...home, ui: { ...home.ui, language }, settings: { ...home.settings, ...change } }, choices, 0, false, fr).items[14]!.value;
-    expect(row({})).toBe(fr.settings.names.estelle);
-    expect(row({ voice: "off" })).toBe(fr.settings.names.off);
-    expect(row({ voices: null, voice: "off" })).toBe(fr.settings.voiceMissing);
-    expect(row({}, "en")).toBe(fr.settings.voiceLanguage);
-  });
-
-  test("accounts", () => {
-    const signedIn = snapshot();
-    signedIn.twitch = { ...signedIn.twitch, status: "offline" };
-    expect(settingsOf(signedIn, choices).filter((setting) => "account" in setting)).toEqual([
-      { id: "youtube", account: "unconfigured" },
-      { id: "twitch", account: "in" },
-      { id: "jellyfin", account: "unconfigured" },
-    ]);
-    expect(buildSettings(signedIn, choices, 6, true, fr).items[6]!.action?.label).toBe(fr.settings.confirm);
-  });
-
-  test.each(Object.entries(languages))("%s words every step of an update", (_, t) => {
-    const actions = { current: t.settings.check, offline: t.settings.check, ready: t.settings.install("1.3.0"), failed: t.settings.install("1.3.0") };
-    for (const status of ["off", "current", "checking", "downloading", "ready", "installing", "offline", "failed"] as const) {
-      const home = { ...snapshot(), update: { status, current: "1.2.0", available: "1.3.0" } };
-      const row = buildSettings(home, choices, 16, false, t).items[16]!;
-      expect(row.value).toBeTruthy();
-      expect(row.action?.label).toBe((actions as Record<string, string>)[status]);
-    }
-  });
-
-  test("values go round", () => {
-    expect(step(["a", "b"], "b", 1)).toBe("a");
-    expect(step(["a", "b"], "a", -1)).toBe("b");
-    expect(step(["a", "b"], "unknown", 1)).toBe("a");
   });
 });
 

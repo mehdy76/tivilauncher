@@ -161,6 +161,7 @@ type Launcher struct {
 	youtube     *youtube.Service
 	youtubeFile string // of its identifier
 	weather     *weather.Service
+	news        *news.Service
 	assistant   *assistant.Session
 	media       assistant.Memory // of what was played and found
 	speechDir   string
@@ -254,6 +255,7 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	l.twitch = twitch.New(clientID, secret.File(filepath.Join(at.data, "twitch.token")),
 		log.With("source", "twitch"), l.twitchChanged)
 	l.weather = weather.New(log.With("source", "weather"), l.publish)
+	l.newNews(at.data)
 	l.newAssistant(at.data)
 	l.newVoice(at.data)
 	l.newPhone(at.data)
@@ -271,6 +273,9 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	}
 	l.youtube = youtube.New(credentials, secret.File(filepath.Join(at.data, "youtube.token")),
 		log.With("source", "youtube"), l.publish)
+	if err := l.youtube.Personalize(region(), secret.File(filepath.Join(at.data, "youtube.launched"))); err != nil {
+		log.Warn("what was started on YouTube is forgotten", "error", err)
+	}
 	l.checkHealth()
 	return l
 }
@@ -319,6 +324,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.State, s.Jellyfin, s.YouTube = l.twitch.State(), l.jellyfin.State(), l.youtube.State()
 	s.Update, s.Weather, s.Assistant = l.update.State(), l.weather.State(), l.assistant.State()
 	s.Phone = l.phone.State()
+	s.News = l.news.State()
 	s.Stage = l.stageView()
 	s.Twitch.Player = player(s.Twitch.Player.Channel, states[playerID])
 	return s
@@ -437,6 +443,9 @@ func (l *Launcher) PlayVideo(id string) error {
 		return err
 	}
 	l.media.Played(videoChoice(video))
+	if err := l.youtube.Played(video); err != nil {
+		l.log.Warn("the video started will not be remembered", "error", err)
+	}
 	return nil
 }
 
@@ -838,6 +847,16 @@ func (l *Launcher) goHome() {
 // refreshItems shows how far the user got. The server learns it with a delay.
 func (l *Launcher) refreshItems() { time.AfterFunc(itemsDelay, l.jellyfin.Refresh) }
 
+// refreshAll is for Discover, once the PC wakes up: the timers slept as well. YouTube
+// only asks again when its quota allows it.
+func (l *Launcher) refreshAll() {
+	time.AfterFunc(itemsDelay, func() {
+		l.jellyfin.Refresh()
+		l.twitch.Refresh()
+		l.youtube.Refresh()
+	})
+}
+
 // togglePower is what the Power button does.
 func (l *Launcher) togglePower() {
 	l.mu.Lock()
@@ -882,6 +901,7 @@ func (l *Launcher) Power(action string) error {
 		if err = power.Sleep(); err == nil {
 			l.log.Info("awake")
 			l.showHome()
+			l.refreshAll()
 		}
 	case "restart":
 		err = power.Restart()

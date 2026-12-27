@@ -37,6 +37,8 @@
   const messages = $derived(messagesFor(settings.ui.language));
   const t = $derived(messages.desktop.config);
   const names = $derived(messages.settings.names);
+  /** Groups are named and sorted like those of the TV. */
+  const groups = $derived(messages.settings.menu.names);
 
   $effect(() => {
     applyTheme(settings.ui.theme);
@@ -210,8 +212,32 @@
     </header>
 
     <section>
+      <h2>{groups.look}</h2>
+      <div class="fields">
+        <label>
+          {t.theme}
+          <select bind:value={settings.ui.theme}>
+            {#each themeNames as id (id)}<option value={id}>{names[id] ?? id}</option>{/each}
+          </select>
+        </label>
+        <label>
+          {t.layout}
+          <select bind:value={settings.ui.layout}>
+            {#each layoutNames as id (id)}<option value={id}>{names[id] ?? id}</option>{/each}
+          </select>
+        </label>
+        <label>
+          {t.language}
+          <select bind:value={settings.ui.language}>
+            {#each Object.entries(languages) as [id, { name }] (id)}<option value={id}>{name}</option>{/each}
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section>
       <div>
-        <h2>{t.apps}</h2>
+        <h2>{groups.home}</h2>
         <p class="soft">{t.appsHelp}</p>
       </div>
       <ul>
@@ -307,24 +333,6 @@
     </section>
 
     <section>
-      <h2>Jellyfin</h2>
-      <label>
-        {t.server}
-        <span class="row">
-          <input class="grow" type="url" bind:value={settings.server} oninput={() => (server = "")} spellcheck="false" />
-          <button onclick={checkServer} disabled={!settings.server || server === "checking"}>{t.check}</button>
-        </span>
-      </label>
-      {#if refused === "server"}
-        {@render alert("server")}
-      {:else if server}
-        <p class={server === "unreachable" ? "alert" : ""} role="status">{t[server]}</p>
-      {:else}
-        <p class="soft">{t.serverHelp}</p>
-      {/if}
-    </section>
-
-    <section>
       <h2>Twitch</h2>
       <p class="soft">{pc.builtInTwitch ? t.twitchReady : t.twitchNeeded}</p>
       {#if pc.builtInTwitch}
@@ -346,8 +354,26 @@
     </section>
 
     <section>
+      <h2>Jellyfin</h2>
+      <label>
+        {t.server}
+        <span class="row">
+          <input class="grow" type="url" bind:value={settings.server} oninput={() => (server = "")} spellcheck="false" />
+          <button onclick={checkServer} disabled={!settings.server || server === "checking"}>{t.check}</button>
+        </span>
+      </label>
+      {#if refused === "server"}
+        {@render alert("server")}
+      {:else if server}
+        <p class={server === "unreachable" ? "alert" : ""} role="status">{t[server]}</p>
+      {:else}
+        <p class="soft">{t.serverHelp}</p>
+      {/if}
+    </section>
+
+    <section>
       <div>
-        <h2>{t.assistant}</h2>
+        <h2>{groups.voice}</h2>
         <p class="soft">{t.assistantHelp}</p>
       </div>
       <label>
@@ -418,26 +444,8 @@
     </section>
 
     <section>
-      <h2>{t.look}</h2>
+      <h2>{groups.remote}</h2>
       <div class="fields">
-        <label>
-          {t.language}
-          <select bind:value={settings.ui.language}>
-            {#each Object.entries(languages) as [id, { name }] (id)}<option value={id}>{name}</option>{/each}
-          </select>
-        </label>
-        <label>
-          {t.theme}
-          <select bind:value={settings.ui.theme}>
-            {#each themeNames as id (id)}<option value={id}>{names[id] ?? id}</option>{/each}
-          </select>
-        </label>
-        <label>
-          {t.layout}
-          <select bind:value={settings.ui.layout}>
-            {#each layoutNames as id (id)}<option value={id}>{names[id] ?? id}</option>{/each}
-          </select>
-        </label>
         <label>
           {t.keyboard}
           <select bind:value={settings.ui.keyboard}>

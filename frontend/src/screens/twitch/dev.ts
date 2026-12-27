@@ -18,7 +18,7 @@ const now = Date.now();
 const hour = 3_600_000;
 
 /** Pictures without the network. */
-function picture(seed: number, width: number, height: number): string {
+export function picture(seed: number, width: number, height: number): string {
   const hue = (seed * 47) % 360;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"><linearGradient id="g" x2="1" y2="1"><stop stop-color="hsl(${hue} 60% 55%)"/><stop offset="1" stop-color="hsl(${hue + 60} 60% 20%)"/></linearGradient><path fill="url(#g)" d="M0 0h${width}v${height}H0z"/><circle cx="${width / 2}" cy="${height / 2}" r="${height / 5}" fill="#fff4"/></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;

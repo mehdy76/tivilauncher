@@ -49,7 +49,8 @@ export interface Link {
   close(): void;
   /** Shows the Twitch screens of the launcher, to choose one more channel. False without a launcher. */
   add(): Promise<boolean>;
-  state(): Promise<{ settings: unknown; lives: Live[] }>;
+  /** Lives are the followed channels; others, those on the screen that are not. */
+  state(): Promise<{ settings: unknown; lives: Live[]; others: Live[] }>;
   onWord(listener: (word: Word) => void): void;
   onOrder(listener: (order: Order) => void): void;
 }
@@ -80,8 +81,9 @@ export const link: Link = {
   close: () => ask("/close"),
   add: () => post("/add").then(({ ok }) => ok, () => false),
   state: async () => {
-    const { settings, lives } = await post("/state").then((answer) => answer.json());
-    return { settings, lives: Array.isArray(lives) ? lives : [] };
+    const { settings, lives, others } = await post("/state").then((answer) => answer.json());
+    const list = (value: unknown): Live[] => (Array.isArray(value) ? value : []);
+    return { settings, lives: list(lives), others: list(others) };
   },
   onWord,
   onOrder: (listener) => {
