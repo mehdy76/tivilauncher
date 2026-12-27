@@ -375,7 +375,7 @@ describe("settings", () => {
 
   test.each(Object.entries(languages))("%s words them all", (_, t) => {
     const { items } = buildSettings(snapshot(), choices, 0, false, t);
-    expect(items).toHaveLength(18);
+    expect(items).toHaveLength(19);
     expect(items.every(({ label, value }) => label && value)).toBe(true);
   });
 
@@ -414,7 +414,7 @@ describe("settings", () => {
     const actions = { current: t.settings.check, offline: t.settings.check, ready: t.settings.install("1.3.0"), failed: t.settings.install("1.3.0") };
     for (const status of ["off", "current", "checking", "downloading", "ready", "installing", "offline", "failed"] as const) {
       const home = { ...snapshot(), update: { status, current: "1.2.0", available: "1.3.0" } };
-      const row = buildSettings(home, choices, 16, false, t).items[16]!;
+      const row = buildSettings(home, choices, 17, false, t).items[17]!;
       expect(row.value).toBeTruthy();
       expect(row.action?.label).toBe((actions as Record<string, string>)[status]);
     }

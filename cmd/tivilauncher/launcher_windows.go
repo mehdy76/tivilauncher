@@ -161,6 +161,7 @@ type Launcher struct {
 	youtube     *youtube.Service
 	youtubeFile string // of its identifier
 	weather     *weather.Service
+	news        *news.Service
 	assistant   *assistant.Session
 	media       assistant.Memory // of what was played and found
 	speechDir   string
@@ -254,6 +255,7 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	l.twitch = twitch.New(clientID, secret.File(filepath.Join(at.data, "twitch.token")),
 		log.With("source", "twitch"), l.twitchChanged)
 	l.weather = weather.New(log.With("source", "weather"), l.publish)
+	l.newNews(at.data)
 	l.newAssistant(at.data)
 	l.newVoice(at.data)
 	l.newPhone(at.data)
@@ -319,6 +321,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.State, s.Jellyfin, s.YouTube = l.twitch.State(), l.jellyfin.State(), l.youtube.State()
 	s.Update, s.Weather, s.Assistant = l.update.State(), l.weather.State(), l.assistant.State()
 	s.Phone = l.phone.State()
+	s.News = l.news.State()
 	s.Stage = l.stageView()
 	s.Twitch.Player = player(s.Twitch.Player.Channel, states[playerID])
 	return s

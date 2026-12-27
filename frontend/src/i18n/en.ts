@@ -195,6 +195,7 @@ const en: Messages = {
     stats: "Stats for nerds",
     statsValue: "Processor, memory, network",
     phone: "Phone as a remote",
+    feeds: "News sources",
     on: "On",
     off: "Off",
     shown: "Shown",

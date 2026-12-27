@@ -195,6 +195,7 @@ const fr = {
     stats: "Stats pour les nerds",
     statsValue: "Processeur, mémoire, réseau",
     phone: "Télécommande sur téléphone",
+    feeds: "Sources d’actualités",
     on: "Activée",
     off: "Désactivée",
     shown: "Affichée",

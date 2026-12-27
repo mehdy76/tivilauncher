@@ -55,6 +55,10 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   the top, which no layout covers; an alert takes the place of the details. The screen
   is one page: left and right choose the day, and all below follows. A coloured dot tells
   how bad UV and air are, always next to a number or a word.
+- **News.** One large story and two beside it, then rows of three; the topics that
+  have articles filter them, and the sources are at the end of that line. Without a
+  picture, a card takes the colour of its topic and shows the summary. OK opens a page
+  to read before the whole article; left and right go to the next story.
 - **Built-in screens.** All in `Screen`, with the same header and the same panel
   for a code, an error or a wait.
 - **Typing.** A keyboard on the TV only for an address: 10 columns, no layers, and
