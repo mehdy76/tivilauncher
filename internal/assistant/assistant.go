@@ -69,10 +69,16 @@ type Turn struct {
 
 // Facts is what the caller knows and the model cannot. Empty ones are left out.
 type Facts struct {
-	Date    string `json:"date"`
-	Time    string `json:"time"`
-	City    string `json:"city"`
-	Weather string `json:"weather"`
+	Date string `json:"date"`
+	Time string `json:"time"`
+	// More are those of the modules, worded by the page.
+	More []Fact `json:"more"`
+}
+
+// Fact is something true now, with its name.
+type Fact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
 }
 
 // Question is what to answer.
@@ -176,15 +182,12 @@ var (
 		"en": " Of what is recent, you only know what your tools give: if a result, a price or a TV listing is not " +
 			"there, say that you cannot know.",
 	}
-	// What to do with a tool of the World, for those that there are.
+	// What to do with a tool of the World, for those that there are. Those of the
+	// modules have their own.
 	advice = map[string]map[string]string{
 		"news": {
 			"fr": "Pour les actualités ou un résultat sportif, même d'un match précis, appelle d'abord news. ",
 			"en": "For the news or the result of a match, call news first. ",
-		},
-		"weather": {
-			"fr": "Pour le temps qu'il fait ou qu'il fera, appelle weather. ",
-			"en": "For the weather, now or later, call weather. ",
 		},
 		"browse": {
 			"fr": "Pour « va sur le site de la mairie » ou « cherche sur le web », appelle browse. ",
@@ -252,7 +255,7 @@ func conversation(q Question) (system string, messages []message) {
 	system = able[language]
 	recent := offline[language]
 	for _, tool := range q.Tools.Tools() {
-		system += advice[tool.Name][language]
+		system += advice[tool.Name][language] + tool.Advice
 		if tool.Name == "news" {
 			recent = informed[language]
 		}
@@ -262,15 +265,14 @@ func conversation(q Question) (system string, messages []message) {
 }
 
 func describe(f Facts, language string) string {
-	labels := [4]string{"Date", "Heure", "Ville", "Météo"}
-	separator := " : "
+	facts, separator := []Fact{{"Date", f.Date}, {"Heure", f.Time}}, " : "
 	if language == "en" {
-		labels, separator = [4]string{"Date", "Time", "City", "Weather"}, ": "
+		facts, separator = []Fact{{"Date", f.Date}, {"Time", f.Time}}, ": "
 	}
 	var parts []string
-	for i, value := range [4]string{f.Date, f.Time, f.City, f.Weather} {
-		if value = clip(strings.Join(strings.Fields(value), " "), maxFact); value != "" {
-			parts = append(parts, labels[i]+separator+value)
+	for _, fact := range append(facts, f.More...) {
+		if value := clip(strings.Join(strings.Fields(fact.Value), " "), maxFact); value != "" {
+			parts = append(parts, fact.Label+separator+value)
 		}
 	}
 	return strings.Join(parts, " ; ")

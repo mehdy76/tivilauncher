@@ -1,5 +1,12 @@
-import type { Messages } from "../i18n";
-import type { DayForecast, Fact, Forecast, Glance, HourForecast, HourView, Level, Place, ListView, Sky, Snapshot, WeatherView } from "../types";
+import type { Messages } from "../../i18n";
+import { buildEntry, capital } from "../../screens/build";
+import type { Entry } from "../../screens/entry.svelte";
+import type { Card, Fact, FactForAssistant, KeyboardView, Level, ListView, Snapshot } from "../../types";
+import { weatherTextsFor } from "./texts";
+import type { DayForecast, Forecast, HourForecast, HourView, Place, Sky, WeatherGlance, WeatherView } from "./types";
+
+/** When its tile is hidden. */
+export const hue = 235;
 
 const hoursShown = 12;
 const daysShown = 7;
@@ -15,7 +22,6 @@ const whole = (value: Value): string => write(value, (n) => String(Math.round(n)
 const clock = (time: string): string => time.slice(11, 16);
 const between = (from: string, to: string, by: string): string => (from && to ? from + by + to : "");
 const known = ({ value }: Fact): boolean => value !== "";
-export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What time it is there, written like the times of the forecast. */
 const thereNow = (forecast: Forecast, now: Date): string =>
@@ -42,14 +48,17 @@ export function skyOf({ weather }: Snapshot): Sky | undefined {
 const daysFrom = (forecast: Forecast, there: string): DayForecast[] =>
   forecast.daily.filter(({ date }) => date >= there.slice(0, 10)).slice(0, daysShown);
 
-const wordsOf = (condition: Sky["condition"], t: Messages): string => t.weather.conditions[condition] ?? t.weather.conditions.unknown;
+const wordsOf = (condition: Sky["condition"], t: Messages): string => {
+  const { conditions } = weatherTextsFor(t);
+  return conditions[condition] ?? conditions.unknown;
+};
 
 /** Today in a few words, for the home screen. */
-export function glanceOf(snapshot: Snapshot, now: Date, t: Messages): Glance | undefined {
+export function glanceOf(snapshot: Snapshot, now: Date, t: Messages): WeatherGlance | undefined {
   const sky = skyOf(snapshot);
   const { forecast } = snapshot.weather;
   if (!sky || !forecast) return undefined;
-  const text = t.weather;
+  const text = weatherTextsFor(t);
   const { current } = forecast;
   const there = thereNow(forecast, now);
   const today = daysFrom(forecast, there).find(({ date }) => date === there.slice(0, 10));
@@ -65,13 +74,32 @@ export function glanceOf(snapshot: Snapshot, now: Date, t: Messages): Glance | u
   return { ...sky, words: wordsOf(sky.condition, t), facts: facts.filter(known) };
 }
 
+/** What its tile says besides its name. */
+export function cardOf(card: Card, snapshot: Snapshot, t: Messages): Card {
+  const { place, forecast } = snapshot.weather;
+  const sky = skyOf(snapshot);
+  if (!place) return { ...card, action: { button: t.ok, label: weatherTextsFor(t).choose } };
+  if (!sky || !forecast) return { ...card, message: place.name };
+  return { ...card, message: `${place.name} : ${sky.temperature}, ${wordsOf(sky.condition, t).toLowerCase()}`, badge: sky.temperature };
+}
+
+/** For the assistant. */
+export function factsOf(snapshot: Snapshot, t: Messages): FactForAssistant[] {
+  const { facts } = weatherTextsFor(t);
+  const sky = skyOf(snapshot);
+  return [
+    { label: facts.city, value: snapshot.weather.place?.name ?? "" },
+    { label: facts.weather, value: sky ? `${sky.temperature}C, ${wordsOf(sky.condition, t)}` : "" },
+  ];
+}
+
 export function buildWeather({ weather, apps, settings }: Snapshot, now: Date, t: Messages, chosen = 0): WeatherView {
-  const text = t.weather;
+  const text = weatherTextsFor(t);
   const { place, forecast, failed } = weather;
   const app = apps.find(({ view }) => view === "weather");
   const empty: WeatherView = {
     title: place?.name ?? app?.name ?? text.choose,
-    hue: app?.hue ?? 235,
+    hue: app?.hue ?? hue,
     note: settings.unsaved ? t.settings.unsaved : "",
     hours: [],
     rows: { temperature: "", rain: "", wind: "", uv: "", air: "", pollutants: "" },
@@ -145,8 +173,8 @@ const highest = (a: HourForecast, b: HourForecast): number | null =>
 type Measures = Pick<DayForecast, "windSpeed" | "windDirection" | "gusts" | "uv" | "aqi" | "humidity" | "pressure" | "visibility" | "clouds">;
 
 /** What is worth reading first, then the rest. */
-function factsOf(day: DayForecast | undefined, measures: Measures, feels: string, t: Messages): { facts: Fact[]; more: Fact[] } {
-  const text = t.weather;
+function measuresOf(day: DayForecast | undefined, measures: Measures, feels: string, t: Messages): { facts: Fact[]; more: Fact[] } {
+  const text = weatherTextsFor(t);
   const { windSpeed, windDirection, gusts, uv, aqi, humidity, pressure, visibility, clouds } = measures;
   const number = new Intl.NumberFormat(t.locale, { maximumFractionDigits: 1 });
   const from = write(windDirection, (n) => text.winds[Math.round(n / 45) % 8]!);
@@ -181,20 +209,20 @@ function nowDetail({ current, air }: Forecast, day: DayForecast | undefined, t: 
   const { condition, temperature, apparent } = current;
   return {
     condition, day: current.day, temperature: degrees(temperature), low: "", words: wordsOf(condition, t),
-    ...factsOf(day, { ...current, uv: day?.uv ?? current.uv, aqi: air?.aqi ?? null }, degrees(apparent), t),
+    ...measuresOf(day, { ...current, uv: day?.uv ?? current.uv, aqi: air?.aqi ?? null }, degrees(apparent), t),
   };
 }
 
 function dayDetail(day: DayForecast, t: Messages): WeatherView["detail"] {
   return {
     condition: day.condition, day: true, temperature: degrees(day.max), low: degrees(day.min), words: wordsOf(day.condition, t),
-    ...factsOf(day, day, between(degrees(day.apparentMin), degrees(day.apparentMax), " / "), t),
+    ...measuresOf(day, day, between(degrees(day.apparentMin), degrees(day.apparentMax), " / "), t),
   };
 }
 
 function airWords(air: Forecast["air"], t: Messages): string {
   if (!air) return "";
-  const text = t.weather;
+  const text = weatherTextsFor(t);
   const gases = ([["PM2.5", air.pm25], ["PM10", air.pm10], ["NO₂", air.no2], ["O₃", air.ozone]] as const)
     .filter(([, value]) => value !== null)
     .map(([name, value]) => `${name} ${whole(value)}`);
@@ -212,8 +240,8 @@ function dayName(date: string, t: Messages): string {
 /** Tells apart the towns that share a name. */
 export function buildPlaces(places: Place[], focused: number, t: Messages): ListView {
   return {
-    title: t.city.title,
-    hue: 235,
+    title: weatherTextsFor(t).city.title,
+    hue,
     note: "",
     rows: places.map(({ name, region, district, country }, i) => ({
       id: String(i),
@@ -224,4 +252,13 @@ export function buildPlaces(places: Place[], focused: number, t: Messages): List
     help: "",
     alert: false,
   };
+}
+
+export type CityState = "" | "searching" | "none" | "failed" | "short";
+
+export function buildCity(entry: Entry | undefined, state: CityState, t: Messages): KeyboardView {
+  const { city } = weatherTextsFor(t);
+  const { title, placeholder, hint } = city;
+  const alert = state !== "" && state !== "searching";
+  return { ...buildEntry(entry, t), title, hue, placeholder, message: state ? city[state] : hint, alert };
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { motionReduced } from "../motion.svelte";
+  import { modules } from "../modules";
   import type { SaverData } from "./idle";
   import { drawnNames, type Drawn } from "./options";
   import SaverBox from "./SaverBox.svelte";
@@ -15,7 +16,7 @@
       { id: "youtube", name: "YouTube", icon: "youtube", image: "", hue: 25 },
       { id: "jellyfin", name: "Jellyfin", icon: "jellyfin", image: "", hue: 295 },
       { id: "twitch", name: "Twitch", icon: "twitch", image: "", hue: 325 },
-      { id: "weather", name: "Météo", icon: "weather", image: "", hue: 235 },
+      ...modules.map(({ id, hue }) => ({ id, name: id, icon: id, image: "", hue })),
     ],
     time: "21:30",
     date: "",

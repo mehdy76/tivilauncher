@@ -131,22 +131,22 @@ func (m *mediaTools) Tools() []Tool {
 	if len(m.Sources) > 0 {
 		sources := append([]string{"all"}, m.Sources...)
 		tools = append(tools,
-			Tool{"search", "Search for something to watch or listen to. jellyfin holds the films and series of the " +
+			Tool{Name: "search", Description: "Search for something to watch or listen to. jellyfin holds the films and series of the " +
 				"user, youtube holds videos and music, twitch holds live streams. Use all unless the user names a source or " +
 				"clearly wants one kind. Results are numbered, the best first; those of a channel are the latest first.",
-				object([]string{"text", "source"}, map[string]any{
+				Parameters: object([]string{"text", "source"}, map[string]any{
 					"text":   map[string]any{"type": "string", "description": "Only the title, the name of the channel or a few keywords. No verb, no name of a source, no word like film or latest. If the user describes a film without naming it, the title that you think it is."},
 					"source": map[string]any{"type": "string", "enum": sources},
 					"everywhere": map[string]any{"type": "boolean", "description": "Leave it out at first. true searches YouTube beyond the subscriptions of the user, " +
 						"when a first search gave nothing suitable."},
 				})},
-			Tool{"my_list", "What the user already has, to go on with something, to see what is new or who is live, or when they want something to watch without naming anything (then call choose): resume is what they started and did not finish, new is the latest " +
+			Tool{Name: "my_list", Description: "What the user already has, to go on with something, to see what is new or who is live, or when they want something to watch without naming anything (then call choose): resume is what they started and did not finish, new is the latest " +
 				"videos of their subscriptions and the latest films and series, live is who they follow and is live now. Results are numbered like those of search.",
-				object([]string{"list"}, map[string]any{"list": map[string]any{"type": "string", "enum": []string{ListResume, ListNew, ListLive}}})},
-			Tool{"play", "Start a numbered result on the TV. Use it when one result is clearly what the user asked for.",
-				object([]string{"number"}, map[string]any{"number": number})},
-			Tool{"choose", "Show 2 to 6 numbered results on the TV for the user to choose. Use it when several results may be what the user wants, or when the user asks for ideas.",
-				object([]string{"numbers"}, map[string]any{"numbers": map[string]any{"type": "array", "items": number}})},
+				Parameters: object([]string{"list"}, map[string]any{"list": map[string]any{"type": "string", "enum": []string{ListResume, ListNew, ListLive}}})},
+			Tool{Name: "play", Description: "Start a numbered result on the TV. Use it when one result is clearly what the user asked for.",
+				Parameters: object([]string{"number"}, map[string]any{"number": number})},
+			Tool{Name: "choose", Description: "Show 2 to 6 numbered results on the TV for the user to choose. Use it when several results may be what the user wants, or when the user asks for ideas.",
+				Parameters: object([]string{"numbers"}, map[string]any{"numbers": map[string]any{"type": "array", "items": number}})},
 		)
 	}
 	if len(m.Apps) > 0 {
@@ -155,8 +155,8 @@ func (m *mediaTools) Tools() []Tool {
 			ids = append(ids, app.ID)
 			names = append(names, app.ID+" is "+app.Name)
 		}
-		tools = append(tools, Tool{"open_app", "Open an application, only when the user asks for the application itself: " + strings.Join(names, ", ") + ".",
-			object([]string{"app"}, map[string]any{"app": map[string]any{"type": "string", "enum": ids}})})
+		tools = append(tools, Tool{Name: "open_app", Description: "Open an application, only when the user asks for the application itself: " + strings.Join(names, ", ") + ".",
+			Parameters: object([]string{"app"}, map[string]any{"app": map[string]any{"type": "string", "enum": ids}})})
 	}
 	return append(tools, m.worldTools()...)
 }
@@ -184,7 +184,6 @@ func (m *mediaTools) Call(ctx context.Context, name string, arguments json.RawMe
 		App        string
 		List       string
 		About      string
-		Town       string
 	}
 	if err := json.Unmarshal(arguments, &a); err != nil {
 		return Result{Text: "Unreadable arguments.", Failed: true}
@@ -201,7 +200,7 @@ func (m *mediaTools) Call(ctx context.Context, name string, arguments json.RawMe
 	case "open_app":
 		return m.open(a.App)
 	}
-	if result, ok := m.callWorld(ctx, name, a.About, a.Town, a.Text); ok {
+	if result, ok := m.callWorld(ctx, name, a.About, a.Text, arguments); ok {
 		return result
 	}
 	return Result{Text: "There is no such tool.", Failed: true}

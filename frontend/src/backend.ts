@@ -1,7 +1,7 @@
 import { Call, Events } from "@wailsio/runtime";
 import type { EndResult, ProcessID, Sample } from "./screens/stats";
 import type { TwitchApi } from "./screens/twitch/api";
-import type { Album, Corner, Facts, Intent, LivePicture, Photo, Place, PowerAction, Screen, Shelf, Snapshot, Video } from "./types";
+import type { Album, Corner, Facts, Intent, LivePicture, ModuleId, Photo, PowerAction, Screen, Shelf, Snapshot, Video } from "./types";
 
 export interface Backend {
   snapshot(): Promise<Snapshot>;
@@ -49,9 +49,8 @@ export interface Backend {
   setAppOrder(ids: string[]): Promise<void>;
   /** Starts the launcher again if it works. force keeps a server that does not answer. */
   setServer(address: string, force: boolean): Promise<"" | "invalid" | "unreachable" | "unsaved">;
-  /** Towns that a name may mean. */
-  searchCity(name: string): Promise<Place[] | null>;
-  setCity(place: Place): Promise<void>;
+  /** What the screens of a module ask for: it knows its own methods, and so does its half in Go. */
+  callModule<T>(id: ModuleId, method: string, argument: unknown): Promise<T>;
   /** The answer comes with the snapshots. */
   ask(question: string, facts: Facts): Promise<void>;
   stopAnswer(): Promise<void>;
@@ -125,8 +124,11 @@ export interface Backend {
   onChange(listener: (snapshot: Snapshot) => void): void;
 }
 
+/** Go keeps the states of the modules together. */
+const unpack = ({ modules, ...snapshot }: { modules: object }) => ({ ...snapshot, ...modules }) as Snapshot;
+
 const wails: Backend = {
-  snapshot: () => Call.ByName("main.Launcher.Snapshot"),
+  snapshot: async () => unpack(await Call.ByName("main.Launcher.Snapshot")),
   open: (id) => Call.ByName("main.Launcher.Open", id),
   cancel: () => Call.ByName("main.Launcher.Cancel"),
   twitch: {
@@ -167,8 +169,7 @@ const wails: Backend = {
   setAppHidden: (id, hidden) => Call.ByName("main.Launcher.SetAppHidden", id, hidden),
   setAppOrder: (ids) => Call.ByName("main.Launcher.SetAppOrder", ids),
   setServer: (address, force) => Call.ByName("main.Launcher.SetServer", address, force),
-  searchCity: (name) => Call.ByName("main.Launcher.SearchCity", name),
-  setCity: (place) => Call.ByName("main.Launcher.SetCity", place),
+  callModule: (id, method, argument) => Call.ByName("main.Launcher.CallModule", id, method, argument),
   ask: (question, facts) => Call.ByName("main.Launcher.Ask", question, facts),
   stopAnswer: () => Call.ByName("main.Launcher.StopAnswer"),
   dictate: () => Call.ByName("main.Launcher.Dictate"),
@@ -209,7 +210,7 @@ const wails: Backend = {
   layerReady: (layer) => Call.ByName("main.Launcher.LayerReady", layer),
   onHold: (listener) => void Events.On("hold", listener),
   onHome: (listener) => void Events.On("home", listener),
-  onChange: (listener) => void Events.On("snapshot", (event) => listener(event.data as Snapshot)),
+  onChange: (listener) => void Events.On("snapshot", (event) => listener(unpack(event.data))),
 };
 
 /** In "npm run dev", a simulated backend stands in for the Go program. */

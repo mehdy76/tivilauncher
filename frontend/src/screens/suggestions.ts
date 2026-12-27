@@ -1,3 +1,5 @@
+import type { Messages } from "../i18n";
+import { modules } from "../modules";
 import type { Snapshot } from "../types";
 import type { AssistantTexts } from "./assistant.fr";
 
@@ -6,7 +8,8 @@ const most = 4;
 const longest = 40;
 
 /** What to say, from what this TV has now: names teach more than general examples. */
-export function suggestions({ news, weather, youtube, jellyfin, twitch }: Snapshot, text: AssistantTexts): string[] {
+export function suggestions(snapshot: Snapshot, text: AssistantTexts, t: Messages): string[] {
+  const { news, youtube, jellyfin, twitch } = snapshot;
   const { suggest } = text;
   const short = (name: string | undefined) => (name && name.length <= longest ? name : "");
   const channel = short(youtube.items.recent?.find(({ live }) => !live)?.channel);
@@ -17,7 +20,7 @@ export function suggestions({ news, weather, youtube, jellyfin, twitch }: Snapsh
     channel && suggest.channel(channel),
     !title || !channel ? stream && suggest.stream(stream) : "",
     news.articles?.length ? suggest.news : "",
-    weather.place ? suggest.weather : "",
+    ...modules.map((module) => module.suggestion(snapshot, t)),
   ].filter((line) => line !== "" && line !== undefined);
   return [...own, ...text.examples].slice(0, most);
 }

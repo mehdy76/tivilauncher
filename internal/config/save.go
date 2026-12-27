@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io/fs"
 	"net/url"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 
@@ -23,7 +25,10 @@ func EditLauncher(path string, change func(*Launcher) error) error {
 	if err := change(&l); err != nil {
 		return err
 	}
-	document := map[string]any{"version": Version, "ui": l.UI, "twitch": l.Twitch, "jellyfin": l.Jellyfin, "weather": l.Weather, "assistant": l.Assistant, "phone": l.Phone}
+	document := map[string]any{"version": Version, "ui": l.UI, "twitch": l.Twitch, "jellyfin": l.Jellyfin, "assistant": l.Assistant, "phone": l.Phone}
+	for id, settings := range l.Modules {
+		document[id] = settings
+	}
 	// Left out, the list follows the defaults of later versions.
 	if !reflect.DeepEqual(l.Apps, DefaultLauncher().Apps) {
 		document["apps"] = l.Apps
@@ -50,7 +55,29 @@ func EditLauncher(path string, change func(*Launcher) error) error {
 	if _, err := ParseLauncher(data); err != nil {
 		return err
 	}
+	if err := keepFirst(path); err != nil {
+		return err
+	}
 	return atomicfile.Write(path, append(data, '\n'))
+}
+
+// BackupName is the file as it was before the launcher first changed it.
+const BackupName = "launcher.backup.json"
+
+// keepFirst copies the file once. An older version refuses what this one may write:
+// going back to it takes putting this copy in place.
+func keepFirst(path string) error {
+	backup := filepath.Join(filepath.Dir(path), BackupName)
+	if _, err := os.Stat(backup); err == nil {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	return atomicfile.Write(backup, data)
 }
 
 // Server completes an address the way people write it.

@@ -39,7 +39,6 @@ import (
 	"tivilauncher/internal/twitch"
 	"tivilauncher/internal/update"
 	"tivilauncher/internal/voice"
-	"tivilauncher/internal/weather"
 	"tivilauncher/internal/youtube"
 )
 
@@ -82,7 +81,6 @@ type Snapshot struct {
 	Twitch    TwitchView                   `json:"twitch"`
 	Jellyfin  source.State[jellyfin.Items] `json:"jellyfin"`
 	YouTube   source.State[youtube.Items]  `json:"youtube"`
-	Weather   weather.State                `json:"weather"`
 	Assistant assistant.State              `json:"assistant"`
 	Voice     VoiceView                    `json:"voice"`
 	Settings  Settings                     `json:"settings"`
@@ -93,6 +91,8 @@ type Snapshot struct {
 	Photos    photos.State                 `json:"photos"`
 	Browser   browser.State                `json:"browser"`
 	Radio     radio.State                  `json:"radio"`
+	// Modules are the states of internal/modules, by ID.
+	Modules map[string]any `json:"modules"`
 	// Reading: an answer is being read aloud.
 	Reading bool             `json:"reading,omitempty"`
 	Sleep   sleeptimer.State `json:"sleep"` // the sleep timer
@@ -132,8 +132,6 @@ const (
 	screenSettings  = "settings"
 	screenApps      = "apps"
 	screenServer    = "server"
-	screenWeather   = config.ViewWeather
-	screenCity      = "city"
 	screenAssistant = config.ViewAssistant
 	screenPhone     = "phone"
 	screenNews      = config.ViewNews
@@ -180,7 +178,7 @@ type Launcher struct {
 	jellyfin     *jellyfin.Service
 	youtube      *youtube.Service
 	youtubeFile  string // of its identifier
-	weather      *weather.Service
+	modules      []running
 	news         *news.Service
 	photos       *photos.Library
 	radio        *radio.Radio
@@ -287,8 +285,8 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	l.livesFile = filepath.Join(at.data, twitch.LivesFile)
 	l.twitch = twitch.New(clientID, secret.File(filepath.Join(at.data, "twitch.token")),
 		log.With("source", "twitch"), l.twitchChanged)
-	l.weather = weather.New(log.With("source", "weather"), l.publish)
 	l.newSleeper()
+	l.newModules()
 	l.newNews(at.data)
 	l.newPhotos(at.data)
 	l.newRadio(at.data)
@@ -315,20 +313,6 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	}
 	l.checkHealth()
 	return l
-}
-
-// runWeather needs emit, unlike what newLauncher does.
-func (l *Launcher) runWeather(ctx context.Context) {
-	l.mu.Lock()
-	place := l.cfg.Weather.Place
-	l.mu.Unlock()
-	if place != nil {
-		at := weather.Place(*place)
-		if err := l.weather.SetPlace(&at); err != nil {
-			l.log.Error("no weather", "error", err)
-		}
-	}
-	l.weather.Run(ctx)
 }
 
 // Snapshot returns the current state. Later changes arrive as events.
@@ -364,7 +348,7 @@ func (l *Launcher) Snapshot() Snapshot {
 		s.Apps = append(s.Apps, AppView{app.ID, app.Name, app.Icon, images[app.ID], app.Hue, app.View, app.URL, app.Source, state.Status, state.Reason})
 	}
 	s.Twitch.State, s.Jellyfin, s.YouTube = l.twitch.State(), l.jellyfin.State(), l.youtube.State()
-	s.Update, s.Weather, s.Assistant = l.update.State(), l.weather.State(), l.assistant.State()
+	s.Update, s.Modules, s.Assistant = l.update.State(), l.moduleStates(), l.assistant.State()
 	s.Phone = l.phone.State()
 	s.News = l.news.State()
 	s.Photos = l.photos.State()
@@ -500,7 +484,7 @@ func (l *Launcher) PlayVideo(id string) error {
 
 // Show opens a built-in screen, from the home screen or the Power menu.
 func (l *Launcher) Show(screen string) error {
-	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenApps, screenServer, screenWeather, screenCity, screenAssistant, screenPhone, screenNews, screenFeeds, screenBrowser, screenStats, screenPhotos, screenRadio}, screen) {
+	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenApps, screenServer, screenAssistant, screenPhone, screenNews, screenFeeds, screenBrowser, screenStats, screenPhotos, screenRadio}, screen) && !l.ofModule(screen) {
 		return fmt.Errorf("unknown screen %q", screen)
 	}
 	if screen == screenPhone {
@@ -739,36 +723,6 @@ func (l *Launcher) SetServer(address string, force bool) string {
 	l.log.Info("the Jellyfin server changed, starting again")
 	l.quit(shell.ExitRestart)
 	return serverSaved
-}
-
-// SearchCity returns the towns that a name may mean, the most likely first.
-func (l *Launcher) SearchCity(name string) ([]weather.Place, error) {
-	l.mu.Lock()
-	language := l.cfg.UI.Language
-	l.mu.Unlock()
-	places, err := l.weather.Search(context.Background(), name, language)
-	if err != nil {
-		l.log.Warn("cannot search a town", "error", err)
-	}
-	return places, err
-}
-
-// SetCity chooses where the weather is shown for.
-func (l *Launcher) SetCity(place weather.Place) error {
-	if err := l.weather.SetPlace(&place); err != nil {
-		return err
-	}
-	set := func(c *config.Launcher) error {
-		saved := config.Place(place)
-		c.Weather.Place = &saved
-		return nil
-	}
-	l.mu.Lock()
-	_ = set(&l.cfg)
-	_ = l.save("city", set) // shown as not saved
-	l.mu.Unlock()
-	l.publish()
-	return nil
 }
 
 func modified(path string) time.Time {

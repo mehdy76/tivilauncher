@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"tivilauncher/internal/module"
 	"tivilauncher/internal/weather"
 )
 
@@ -86,9 +87,9 @@ func TestForecast(t *testing.T) {
 	if got := use(box, "weather", `{"town":"Nulle-Part"}`).Text; !strings.Contains(got, "no such town") {
 		t.Errorf("%s", got)
 	}
-	none := Media{World: World{Forecast: func(context.Context, string) (weather.Place, *weather.Forecast, error) {
-		return weather.Place{}, nil, ErrNoPlace
-	}}}
+	none := Media{World: World{Modules: []module.Tool{weather.NewTool(func(context.Context, string, string) (weather.Place, *weather.Forecast, error) {
+		return weather.Place{}, nil, weather.ErrNoPlace
+	}, "fr")}}}
 	if got := use(NewMediaTools(none, "", "fr"), "weather", `{}`).Text; !strings.Contains(got, "Ask which one") {
 		t.Errorf("%s", got)
 	}

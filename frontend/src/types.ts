@@ -2,9 +2,18 @@ import type { AssistantSnapshot } from "./screens/assistant";
 import type { LiveStream } from "./screens/twitch/api";
 import type { Board, KeyAction, KeyPlace } from "./screens/keyboard";
 
-/** Mirrors the Go type Snapshot in cmd/tivilauncher. */
-export interface Snapshot {
-  /** saver, saverDelay, in minutes, and motion are left out until chosen. */
+/**
+ * What the modules publish, and their screens besides the one that has their name.
+ * Each one adds itself in its own types.ts, for the core not to know them.
+ */
+export interface Modules {}
+export type ModuleId = keyof Modules;
+type ModuleStates = { [Id in ModuleId]: Modules[Id]["state"] };
+export type ModuleScreen = ModuleId | Modules[ModuleId]["screens"];
+
+/** Mirrors the Go type Snapshot in cmd/tivilauncher, with the modules next to the rest. */
+export interface Snapshot extends ModuleStates {
+  /** saver, saverDelay, in minutes, motion and the evening are left out until chosen. */
   ui: { language: string; theme: string; layout: string; keyboard: string; saver?: string; saverDelay?: number; motion?: string; evening?: boolean; eveningFrom?: string; eveningUntil?: string; eveningTheme?: string };
   /** An answer is being read aloud. */
   reading?: boolean;
@@ -26,7 +35,6 @@ export interface Snapshot {
   twitch: TwitchSnapshot;
   jellyfin: SourceSnapshot<{ resume: Item[] | null; latest: Item[] | null; /** What the server advises. */ suggested: Item[] | null }>;
   youtube: SourceSnapshot<{ recent: Video[] | null; earlier: Video[] | null; /** Chosen here, among what is popular and what was watched. */ suggested: Video[] | null; channels: Channel[] | null }>;
-  weather: WeatherSnapshot;
   assistant: AssistantSnapshot;
   voice: VoiceSnapshot;
   /** Mirrors phone.State. */
@@ -108,7 +116,7 @@ export interface LivePicture {
   height: number;
 }
 
-export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "weather" | "city" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats" | "photos" | "radio";
+export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats" | "photos" | "radio" | ModuleScreen;
 
 /** Services shown as rows of videos, that another application plays. */
 export type Shelf = "jellyfin" | "youtube";
@@ -244,11 +252,11 @@ export type VoiceCode = "" | "not_installed" | "no_microphone" | "microphone_blo
 
 /** What a spoken command asks for; mirrors voice.Intent. */
 export interface Intent {
-  kind: "" | "open" | "volume_up" | "volume_down" | "mute" | "home" | "back" | "weather" | "twitch_search" | "corner" | "close" | "ask"
-    | "volume_set" | "pause" | "play" | "next" | "previous" | "news" | "stats" | "discover" | "site" | "browse" | "sleep_timer" | "sleep_cancel" | "radio" | "radio_stop";
+  kind: "" | "open" | "volume_up" | "volume_down" | "mute" | "home" | "back" | "twitch_search" | "corner" | "close" | "ask"
+    | "volume_set" | "pause" | "play" | "next" | "previous" | "news" | "stats" | "discover" | "site" | "browse" | "sleep_timer" | "sleep_cancel" | "radio" | "radio_stop" | ModuleId;
   app: string;
   text: string;
-  /** The volume in percent, or how many days from today the weather is asked for. */
+  /** The volume in percent, or what a module makes of the sentence. */
   number: number;
 }
 
@@ -256,113 +264,14 @@ export interface Intent {
 export interface Facts {
   date: string;
   time: string;
-  city: string;
-  weather: string;
+  /** Of the modules. */
+  more: FactForAssistant[];
 }
 
-/** Mirrors weather.State. */
-export interface WeatherSnapshot {
-  place: Place | null;
-  forecast: Forecast | null;
-  failed: boolean;
-}
-
-export interface Place {
-  name: string;
-  region: string;
-  district: string;
-  country: string;
-  latitude: number;
-  longitude: number;
-  timezone: string;
-}
-
-export type Condition =
-  | "unknown" | "clear" | "partly-cloudy" | "cloudy" | "fog" | "drizzle" | "rain"
-  | "freezing-rain" | "snow" | "showers" | "snow-showers" | "thunderstorm";
-
-/** Times are those of the clocks there: they are cut, never converted. */
-export interface Forecast {
-  updated: string;
-  /** Seconds. */
-  utcOffset: number;
-  current: {
-    condition: Condition;
-    day: boolean;
-    temperature: number;
-    apparent: number | null;
-    humidity: number | null;
-    windSpeed: number | null;
-    /** Where it comes from, in degrees. */
-    windDirection: number | null;
-    gusts: number | null;
-    precipitation: number | null;
-    pressure: number | null;
-    clouds: number | null;
-    dewPoint: number | null;
-    /** Metres. */
-    visibility: number | null;
-    uv: number | null;
-  };
-  /** From the current hour to the end of the last day. */
-  hourly: HourForecast[];
-  daily: DayForecast[];
-  /** What the air holds now. Null when unknown. */
-  air: {
-    /** European index, 0 for the best. */
-    aqi: number | null;
-    /** µg/m³, like the next ones. */
-    pm25: number | null;
-    pm10: number | null;
-    no2: number | null;
-    ozone: number | null;
-    /** In grains per m³, the highest first. */
-    pollens: { kind: Pollen; level: number }[];
-  } | null;
-}
-
-export type Pollen = "alder" | "birch" | "grass" | "mugwort" | "olive" | "ragweed";
-
-export interface HourForecast {
-  time: string;
-  condition: Condition;
-  day: boolean;
-  temperature: number | null;
-  apparent: number | null;
-  precipitation: number | null;
-  probability: number | null;
-  windSpeed: number | null;
-  windDirection: number | null;
-  gusts: number | null;
-  uv: number | null;
-  aqi: number | null;
-}
-
-export interface DayForecast {
-  date: string;
-  condition: Condition;
-  min: number | null;
-  max: number | null;
-  apparentMin: number | null;
-  apparentMax: number | null;
-  probability: number | null;
-  /** Millimetres. */
-  precipitation: number | null;
-  /** Centimetres. */
-  snowfall: number | null;
-  windSpeed: number | null;
-  windDirection: number | null;
-  gusts: number | null;
-  uv: number | null;
-  aqi: number | null;
-  humidity: number | null;
-  pressure: number | null;
-  visibility: number | null;
-  clouds: number | null;
-  sunrise: string;
-  sunset: string;
-  /** Seconds. */
-  sunshine: number | null;
+export interface FactForAssistant {
+  label: string;
+  /** Left out when empty. */
+  value: string;
 }
 
 export type Status = "idle" | "starting" | "running" | "error";
@@ -405,7 +314,7 @@ export interface HomeView {
   moving: boolean;
   clock: string;
   alerts: string[];
-  weather?: Glance;
+  glance?: Glance;
   date: string;
   /** The tabs above have the focus: no card looks as if it had it. */
   away?: boolean;
@@ -417,15 +326,12 @@ export interface HomeView {
   aside: "" | "left" | "right";
 }
 
-/** The weather in a glance. */
-export interface Sky {
-  condition: Condition;
-  day: boolean;
-  temperature: string;
-}
-
-/** What the home screen tells without opening anything. */
-export interface Glance extends Sky {
+/** What the top of the home screen tells without opening anything. */
+export interface Glance {
+  /** Stroked on a 24 x 24 grid. */
+  icon: string;
+  /** Large, with its words under it. */
+  value: string;
   words: string;
   facts: Fact[];
 }
@@ -438,36 +344,6 @@ export interface Fact {
   value: string;
   note?: string;
   level?: Level;
-}
-
-export interface HourView extends Sky {
-  time: string;
-  /** Height on the curve, 0 to 1. */
-  height: number;
-  rain: string;
-  /** 0 to 1. */
-  chance: number;
-  wind: string;
-  /** Where the wind goes, in degrees. */
-  heading?: number;
-  uv: string;
-  uvLevel?: Level;
-  air: string;
-  airLevel?: Level;
-}
-
-export interface WeatherView extends ScreenView {
-  days: { name: string; condition: Condition; min: string; max: string; rain: string }[];
-  focused: number;
-  /** Of the focused day: now, for today. */
-  detail?: { condition: Condition; day: boolean; temperature: string; low: string; words: string; facts: Fact[]; more: Fact[] };
-  hours: HourView[];
-  /** Names of the rows of the hours, empty for one that has nothing to show. */
-  rows: { temperature: string; rain: string; wind: string; uv: string; air: string; pollutants: string };
-  /** What the air holds now. */
-  air: string;
-  change: Hint;
-  credit: string;
 }
 
 /** A picture with up to three lines. */

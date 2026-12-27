@@ -6,10 +6,11 @@ import {
   actionsOf, buildAnswerCard, buildSwitcher, cardStep, corners, firstFocus, freshCard, mostChoices, openAs, paginate, towards,
   type SwitcherFocus,
 } from "./multitask";
+import { isModule } from "./modules";
 import { carryOut } from "./orders";
 import { assistantLanguages, playChoice } from "./screens/assistant";
 import type { Press } from "./screens/entry.svelte";
-import type { Corner, Intent, Snapshot } from "./types";
+import type { Corner, Intent, ModuleId, Snapshot } from "./types";
 import type { VoiceView } from "./view";
 
 interface Context {
@@ -136,7 +137,7 @@ export class CardPage {
   constructor(private readonly context: Context & {
     ask(text: string): Promise<void>;
     searchTwitch(text: string): Promise<void>;
-    showWeather(day: number): Promise<void>;
+    openModule(id: ModuleId, number: number): Promise<void>;
     discover(): Promise<void>;
   }) {
     // Not the view itself, that every snapshot makes again.
@@ -201,6 +202,7 @@ export class CardPage {
     const outcome = await carryOut(backend, intent);
     if (outcome === "quiet") return this.leave();
     if (outcome === "nothing") return this.cannot();
+    if (isModule(kind)) return this.context.openModule(kind, number);
     switch (kind) {
       case "back":
         return this.leave();
@@ -213,8 +215,6 @@ export class CardPage {
       case "corner":
       case "close":
         return this.arrange(kind, app);
-      case "weather":
-        return this.context.showWeather(number);
       case "twitch_search":
         return this.context.searchTwitch(text);
       case "sleep_timer":

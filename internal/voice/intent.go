@@ -3,6 +3,8 @@ package voice
 import (
 	"slices"
 	"strings"
+
+	"tivilauncher/internal/modules"
 )
 
 // Kind is what a sentence asks for.
@@ -13,7 +15,7 @@ type Kind string
 // SleepTimer only sleeps, 5 minutes later at the soonest: it is shown, warns
 // before the end and is cancelled with one button.
 // Close only ends an application that is named, and it is announced first: it
-// can be cancelled for 3 s.
+// can be cancelled for 3 s. The orders of the modules have their ID as a kind.
 const (
 	Open         Kind = "open"
 	VolumeUp     Kind = "volume_up" // also turns the sound back on
@@ -21,7 +23,6 @@ const (
 	Mute         Kind = "mute"
 	Home         Kind = "home"
 	Back         Kind = "back"
-	Weather      Kind = "weather"
 	TwitchSearch Kind = "twitch_search"
 	Ask          Kind = "ask"
 	Corner       Kind = "corner" // shrink an application into a corner
@@ -53,7 +54,7 @@ type Intent struct {
 	Kind Kind   `json:"kind"`
 	App  string `json:"app"`  // the ID of the application named
 	Text string `json:"text"` // what to search, an address, or the whole question
-	// Number is a volume, or a day of the weather: 0 is today.
+	// Number is a volume, or what a module makes of the sentence.
 	Number int `json:"number"`
 }
 
@@ -74,11 +75,6 @@ var (
 
 	placeFiller = set("a au aux l la le les d de du en vers sur page ecran menu principal go to the screen return retourne " +
 		"retourner reviens revenir revient va aller vas back moi menu d")
-
-	weatherFiller = set("quel quelle quels quelles est sont ce que qu il elle t y a la le les l de du des d au aujourd hui demain " +
-		"apres midi matin soir nuit week end weekend semaine lundi mardi mercredi jeudi vendredi samedi dimanche prochain monday tuesday wednesday thursday friday saturday sunday next dehors exterieur actuellement en moment cette pour va vat donne dis moi montre affiche regarde " +
-		"voir ouvre previsions prevision fait fera faire like c s is the what whats how it going to will be today tomorrow tonight " +
-		"this week outside show me give now for")
 
 	// In order: "go back home" is Home, "baisse un peu plus" is VolumeDown.
 	rules = []rule{
@@ -114,9 +110,6 @@ var (
 			"regarder jour aujourd hui matin soir dernieres derniere en ce the show me today latest what are open")},
 		{Discover, [][]string{set("decouvrir decouverte decouvertes discover")}, set("ouvre ouvrir montre affiche va moi voir a la le l les onglet page des de du d open show me the tab")},
 		{Stats, [][]string{set("statistiques statistique stats statistics")}, set("affiche montre ouvre moi voir les la le l des de du d pc ordinateur systeme show me the open of system")},
-
-		{Weather, [][]string{set("meteo weather forecast pleuvoir pleut pluie temperature temperatures rain")}, weatherFiller},
-		{Weather, [][]string{set("temps"), set("fait fera faire")}, weatherFiller},
 	}
 
 	// Said around an order, and left out of it.
@@ -194,11 +187,14 @@ func Parse(text string, apps []App, favourites ...Favourite) Intent {
 	}
 	for _, r := range rules {
 		if r.match(said) {
-			intent := Intent{Kind: r.kind}
-			if r.kind == Weather {
-				intent.Number = dayOf(said, now())
+			return Intent{Kind: r.kind}
+		}
+	}
+	for _, m := range modules.All {
+		for _, o := range m.Orders {
+			if (rule{groups: o.Groups, fillers: o.Fillers}).match(said) {
+				return Intent{Kind: Kind(m.ID), Number: o.Number(strings.Fields(join(said, " ")), now())}
 			}
-			return intent
 		}
 	}
 	return ask

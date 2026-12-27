@@ -46,7 +46,7 @@ func TestPhotosTileIsAdded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if last := l.Apps[len(l.Apps)-1]; last.View != ViewPhotos {
+	if !slices.ContainsFunc(l.Apps, func(a App) bool { return a.View == ViewPhotos }) {
 		t.Errorf("%+v", l.Apps)
 	}
 }

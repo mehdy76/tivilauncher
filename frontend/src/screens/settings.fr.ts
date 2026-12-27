@@ -36,7 +36,6 @@ const fr = {
     eveningUntil: "Ensuite, votre thème habituel revient.",
     eveningTheme: "Le thème montré pendant la soirée. Un thème choisi à la main pendant la soirée reste jusqu’au matin.",
     apps: "Choisir les applications qui se montrent sur l’accueil. Aucune n’est désinstallée.",
-    city: "Pour la météo de l’accueil et celle de l’écran Météo.",
     youtube: "Montre sur la TV les vidéos de vos abonnements.",
     twitch: "Montre sur la TV les chaînes que vous suivez.",
     chat: "Montre aussi le chat quand un direct s’ouvre. Il se masque à tout moment dans le lecteur.",
@@ -99,8 +98,6 @@ const fr = {
   states: { loading: "Connexion…", offline: "Connecté, ne répond pas", refused: "Refusé" },
   summary: {
     apps: (n: number) => (n === 1 ? "1 application" : `${n} applications`),
-    city: (name: string) => `Météo : ${name}`,
-    noCity: "Météo : ville à choisir",
     accounts: (names: string, n: number) => `${names} ${n === 1 ? "connecté" : "connectés"}`,
     noAccount: "Aucun compte connecté",
     silent: "Sans voix",

@@ -29,3 +29,10 @@ The player and the menus of the browser follow Windows only.
 - [ ] Applications, town, phone, server, news sources, stats: Back returns to the same line.
 - [ ] Over a video, the panel floats, and Back at the first level returns to it.
 - [ ] Mouse: a click opens or applies, a click on the path or the right button goes up.
+
+## Going back to an older version
+
+A newer version reads the file of an older one, and adds the new applications after the
+others. An older version refuses what it does not know. Before its first change, the
+launcher copies `launcher.json` to `launcher.backup.json`, next to it: put this copy in
+place to go back. It is never written again; delete it for a newer one.

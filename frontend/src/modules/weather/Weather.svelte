@@ -1,8 +1,10 @@
 <script lang="ts">
-  import ActionHint from "../ActionHint.svelte";
-  import type { Fact, WeatherView } from "../types";
-  import WeatherIcon from "../WeatherIcon.svelte";
-  import Screen from "./Screen.svelte";
+  import ActionHint from "../../ActionHint.svelte";
+  import LineIcon from "../../LineIcon.svelte";
+  import Screen from "../../screens/Screen.svelte";
+  import type { Fact } from "../../types";
+  import { skyPath } from "./sky";
+  import type { WeatherView } from "./types";
 
   let { view, open, clock }: { view: WeatherView; open: boolean; clock: string } = $props();
 
@@ -27,7 +29,7 @@
     {#each view.days as day, i (day.name)}
       <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i} data-pick>
         <b>{day.name}</b>
-        <span class="icon"><WeatherIcon condition={day.condition} /></span>
+        <span class="icon"><LineIcon path={skyPath(day.condition)} /></span>
         <span class="range"><strong>{day.max}</strong>{day.min}</span>
         <span class="rain">{day.rain}</span>
       </li>
@@ -36,7 +38,7 @@
 
   {#if detail}
     <section class="detail">
-      <span class="sky"><WeatherIcon condition={detail.condition} day={detail.day} /></span>
+      <span class="sky"><LineIcon path={skyPath(detail.condition, detail.day)} /></span>
       <div class="words">
         <strong>{detail.temperature}{#if detail.low}<small>{detail.low}</small>{/if}</strong>
         <p>{detail.words}</p>
@@ -48,7 +50,7 @@
   {#if view.hours.length > 0}
     <section class="hours" style:--count={view.hours.length}>
       <div class="row times"><i></i>{#each view.hours as hour (hour.time)}<span>{hour.time}</span>{/each}</div>
-      <div class="row icons"><i></i>{#each view.hours as hour (hour.time)}<span><WeatherIcon condition={hour.condition} day={hour.day} /></span>{/each}</div>
+      <div class="row icons"><i></i>{#each view.hours as hour (hour.time)}<span><LineIcon path={skyPath(hour.condition, hour.day)} /></span>{/each}</div>
       <div class="row curve">
         <i>{view.rows.temperature}</i>
         <svg viewBox="0 0 {view.hours.length} 1" preserveAspectRatio="none" aria-hidden="true"><path d={curve} /></svg>

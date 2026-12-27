@@ -343,7 +343,7 @@ type sent struct {
 
 func TestRequest(t *testing.T) {
 	q := Question{Text: strings.Repeat("é", 2*maxQuestion), Language: "en",
-		Facts: Facts{City: "Lyon", Weather: "rain,\n 8 °C"}}
+		Facts: Facts{More: []Fact{{"City", "Lyon"}, {"Weather", "rain,\n 8 °C"}}}}
 	for i := range 10 {
 		q.History = append(q.History, Turn{fmt.Sprint("q", i), fmt.Sprint("a", i)})
 	}

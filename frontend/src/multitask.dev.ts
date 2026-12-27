@@ -1,3 +1,4 @@
+import { isModule } from "./modules";
 import type { Backend } from "./backend";
 import { corners } from "./multitask";
 import type { Corner, OpenApp, Snapshot, Stage } from "./types";
@@ -158,7 +159,7 @@ export function simulateStage(state: Snapshot, publish: () => void, open: (id: s
     },
     soon: async (action, id) => {
       const name = known.find((one) => same(one, id))?.name ?? id;
-      count3(action, name, () => (action === "close" ? void methods.closeApp(id) : id === "weather" ? open(id) : fill(id, "corner")));
+      count3(action, name, () => (action === "close" ? void methods.closeApp(id) : isModule(id) ? open(id) : fill(id, "corner")));
     },
     cancelPending: async () => {
       clearTimeout(timer);

@@ -3,8 +3,8 @@ import { radioTextsFor } from "./radio/radio.texts";
 import { browserTextsFor } from "./screens/browser.texts";
 import type { Messages } from "./i18n";
 import { iconOf, openAs } from "./multitask";
-import { capital, glanceOf, skyOf } from "./screens/weather";
-import { itemTile, streamTile, videoTile } from "./screens/build";
+import { modules } from "./modules";
+import { capital, itemTile, streamTile, videoTile } from "./screens/build";
 import type { Direction } from "./layouts";
 import type { AppSnapshot, Card, Hint, HomeView, MenuAction, MenuView, OpenApp, Snapshot, Tile, TileAction, TwitchSnapshot } from "./types";
 
@@ -20,7 +20,7 @@ export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Mes
   const cards = snapshot.apps.map((app) => buildTile(app, snapshot, t));
   return {
     cards: moving ? cards.map((card, i) => (i === focused ? { ...card, ...movingWords(t) } : card)) : cards,
-    weather: glanceOf(snapshot, now, t),
+    glance: modules.map((module) => module.glance(snapshot, now, t)).find(Boolean),
     focused,
     moving,
     clock: now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }),
@@ -40,13 +40,11 @@ function buildTile(app: AppSnapshot, snapshot: Snapshot, t: Messages): Card {
         ? buildJellyfinCard(app, snapshot.jellyfin, t)
         : app.source === "youtube"
           ? buildYouTubeCard(app, snapshot.youtube, t)
-          : app.view === "weather"
-            ? buildWeatherCard(app, snapshot, t)
-            : app.view === "browser"
-              ? buildBrowserCard(app, snapshot, t)
-              : app.view === "radio"
-                ? buildRadioCard(app, snapshot, t)
-                : buildCard(app, t);
+          : app.view === "browser"
+            ? buildBrowserCard(app, snapshot, t)
+            : app.view === "radio"
+              ? buildRadioCard(app, snapshot, t)
+              : (modules.find(({ id }) => id === app.view)?.card(buildCard(app, t), snapshot, t) ?? buildCard(app, t));
   const open = openAs(snapshot.stage, app.id);
   if (!open) return card;
   const shown = { ...card, open: iconOf(open, snapshot.stage.layer, t) };
@@ -144,16 +142,6 @@ export function buildMenu(failed: boolean, focused: number, t: Messages, left = 
     text: "",
     message: failed ? t.power.failed : "",
   };
-}
-
-function buildWeatherCard(app: AppSnapshot, snapshot: Snapshot, t: Messages): Card {
-  const card = buildCard(app, t);
-  const { place, forecast } = snapshot.weather;
-  const sky = skyOf(snapshot);
-  if (!place) return { ...card, action: { button: t.ok, label: t.weather.choose } };
-  if (!sky || !forecast) return { ...card, message: place.name };
-  const words = t.weather.conditions[sky.condition] ?? t.weather.conditions.unknown;
-  return { ...card, message: `${place.name} : ${sky.temperature}, ${words.toLowerCase()}`, badge: sky.temperature };
 }
 
 /** What covers the bottom of the screen while the user speaks. */

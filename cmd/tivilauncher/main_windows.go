@@ -215,7 +215,9 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 		sources.Go(func() { launcher.twitch.Run(ctx) })
 		sources.Go(func() { launcher.jellyfin.Run(ctx) })
 		sources.Go(func() { launcher.youtube.Run(ctx) })
-		sources.Go(func() { launcher.runWeather(ctx) })
+		for _, m := range launcher.modules {
+			sources.Go(func() { m.service.Run(ctx) })
+		}
 		sources.Go(func() { launcher.runNews(ctx) })
 		sources.Go(func() { launcher.photos.Run(ctx) })
 		sources.Go(func() { launcher.phone.Run(ctx) })
