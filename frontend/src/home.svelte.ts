@@ -114,10 +114,13 @@ export class HomePage {
     this.above = false;
   }
 
-  /** The Home button. On the home screen already, it goes back to where everything starts. */
+  /** The Home button. On the home screen already, it goes from one tab to the other. */
   home(shows: boolean): void {
     if (!shows || Date.now() - this.since < arrival) return;
-    this.discover(true);
+    if (this.tab === "apps") return this.discover(true);
+    this.context.firstApplication();
+    this.show("apps");
+    this.above = false;
   }
 
   /** Asked for by voice, from anywhere. */

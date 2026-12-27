@@ -11,7 +11,7 @@ now, all services together. **Apps** is the layout chosen in the settings.
 | OK | Plays, or opens the article | Opens the application | Enters the tab |
 | Hold OK | The screen of the service | The options of the application | |
 | Back | The top of the page | | Enters the tab |
-| Home | Discover, at the top | The same | The same |
+| Home | Apps | Discover, at the top | The other tab |
 
 Down on YouTube, Jellyfin, Twitch or the browser scrolls down to its screen. Up from the
 top of that screen, its tabs included, scrolls back to its application, wherever it was
@@ -66,7 +66,7 @@ which section each one shows. One that is not listed there shows in the last sec
 | 2 | Up, Right, Down | The tabs, then Apps slides in, then the focus on an application |
 | 2b | Left on the first application, then Right until the end of a row, and once more | Discover slides in, then Apps again |
 | 3 | Down several times, OK on a video, then Home | It plays; back on the same video |
-| 4 | Home again, after a second | The top of Discover |
+| 4 | Home again, after a second, several times | The applications, then the top of Discover, and so on |
 | 5 | Home over a video | The video shows behind the large title, not behind the rows |
 | 6 | Hold OK on a stream | The Twitch screen |
 | 7 | OK on a headline | The article in the browser |

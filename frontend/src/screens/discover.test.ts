@@ -324,7 +324,7 @@ describe("home", () => {
     expect(focused()).toBe("resume/r2");
   });
 
-  test("Home resets the home screen, but not when it just brought it back", () => {
+  test("Home goes from one tab to the other, but not when it just brought it back", () => {
     page.press(press, "down", hold);
     page.arrive();
     page.home(true);
@@ -337,6 +337,11 @@ describe("home", () => {
     page.home(true);
     expect(page.tab).toBe("discover");
     expect(focused()).toBe("hero/resume:r1");
+    page.press(press, "up", hold);
+    page.home(true);
+    expect(page.tab).toBe("apps");
+    expect(page.onTabs).toBe(false);
+    expect(calls).toEqual(["first"]);
   });
 
   test("keeps the tab and the entry while something else shows", () => {

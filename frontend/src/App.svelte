@@ -324,8 +324,10 @@
       if (!wake() && !updating && !snapshot.menu.open) void obey(intent);
     });
     backend.onHome(() => {
+      // It only closes what a tile has opened.
+      const plain = !tileMenu && !moving;
       leaveTile();
-      if (!wake()) home.home(homeShows && layer === "" && !snapshot.menu.open);
+      if (!wake()) home.home(plain && homeShows && layer === "" && !snapshot.menu.open);
     });
     backend.onHold(() => {
       if (wake()) return;
