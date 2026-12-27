@@ -45,7 +45,6 @@ func (l *Launcher) HideSleepWarning() {
 
 // sleepChanged brings the notice of the last minute above an application.
 func (l *Launcher) sleepChanged() {
-	// Not before the newLauncher that makes the timer is over.
 	if l.sleeper.State().Warning && l.layer() == stage.App {
 		l.arrange(func(s *stage.Stage) { s.Over(stage.Card) })
 		return
