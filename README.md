@@ -211,6 +211,12 @@ installed, see [voice](docs/voice.md).
 A phone can be a remote, a keyboard and a microphone: scan the code of Menu >
 Phone. See [phone](docs/phone.md).
 
+### Stats for nerds
+
+Menu > Settings > Stats for nerds shows the processor, memory, graphics card,
+network, disk and programs of the PC, and can end a program of yours. It costs
+nothing when closed, see [stats](docs/stats.md).
+
 ### Weather and assistant
 
 The weather comes from [Open-Meteo](https://open-meteo.com), without an account,

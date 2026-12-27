@@ -192,6 +192,8 @@ const fr = {
     server: "Adresse du serveur Jellyfin",
     noServer: "Aucune",
     change: "Modifier",
+    stats: "Stats pour les nerds",
+    statsValue: "Processeur, mémoire, réseau",
     phone: "Télécommande sur téléphone",
     on: "Activée",
     off: "Désactivée",

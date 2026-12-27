@@ -30,6 +30,7 @@ import (
 	"tivilauncher/internal/source"
 	"tivilauncher/internal/speech"
 	"tivilauncher/internal/stage"
+	"tivilauncher/internal/stats"
 	"tivilauncher/internal/twitch"
 	"tivilauncher/internal/update"
 	"tivilauncher/internal/voice"
@@ -201,6 +202,7 @@ type Launcher struct {
 	spoken     *phone.Microphone  // the next one to listen to, instead of the usual ones
 	line       phone.Line         // that the page has to fill
 	multi      multitask
+	stats      stats.Session // releases itself when not asked any more
 
 	livesMu   sync.Mutex // not with mu
 	livesFile string     // for the player of Twitch

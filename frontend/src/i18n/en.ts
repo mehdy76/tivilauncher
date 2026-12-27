@@ -192,6 +192,8 @@ const en: Messages = {
     server: "Jellyfin server address",
     noServer: "None",
     change: "Change",
+    stats: "Stats for nerds",
+    statsValue: "Processor, memory, network",
     phone: "Phone as a remote",
     on: "On",
     off: "Off",
