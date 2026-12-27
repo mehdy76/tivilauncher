@@ -58,8 +58,20 @@ func (s *server) program() string { return filepath.Join(s.dir, "whisper-server.
 
 // available tells whether the program is there: older installations lack it.
 func (s *server) available() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	_, err := os.Stat(s.program())
-	return err == nil && s.whisper.available()
+	return err == nil
+}
+
+// use changes the model: the process that has another one ends.
+func (s *server) use(w whisper) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.whisper != w {
+		s.whisper = w
+		s.halt()
+	}
 }
 
 // warm starts the process unless it runs, and lets it end by itself later.

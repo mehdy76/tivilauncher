@@ -89,17 +89,19 @@ type Session struct {
 	wait, probe time.Duration
 	between     time.Duration
 
-	mu      sync.Mutex
-	turns   []turn
-	busy    bool
-	code    Code
-	choices []Choice
-	started string // by the last question
-	run     int    // of the question being answered; an older one is ignored
-	cancel  context.CancelFunc
-	told    time.Time   // of the last notice
-	pending *time.Timer // the notice to come
-	voice   Voice       // of the last answer, which may outlast it; or nil
+	mu       sync.Mutex
+	turns    []turn
+	busy     bool
+	code     Code
+	choices  []Choice
+	started  string // by the last question
+	run      int    // of the question being answered; an older one is ignored
+	cancel   context.CancelFunc
+	told     time.Time   // of the last notice
+	pending  *time.Timer // the notice to come
+	warmed   Settings    // that Warm has made ready, and when
+	warmedAt time.Time
+	voice    Voice // of the last answer, which may outlast it; or nil
 }
 
 // NewSession takes where to read the settings and the key of Claude, which are

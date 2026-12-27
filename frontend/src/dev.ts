@@ -209,6 +209,8 @@ const state: Snapshot = {
     models: ["ministral-3:3b", "qwen3.5:4b"],
     voices: query.has("novoices") ? null : ["estelle", "fabien", "canadienne-1", "canadienne-2"],
     voice: query.has("novoices") ? "off" : "estelle",
+    recognitions: query.has("novoices") ? null : ["auto", "fast", "accurate"],
+    recognition: "auto",
     unsaved: query.has("unsaved"),
     server: "https://tv.example.com",
     apps: all.map(({ id, name }) => ({ id, name, hidden: false, installed: id !== "youtube" })),
@@ -345,6 +347,7 @@ export const simulated: Backend = {
   setOption: async (name, value) => {
     if (name === "chat") state.settings.chat = value === "true";
     else if (name === "voice") state.settings.voice = value;
+    else if (name === "recognition") state.settings.recognition = value;
     else if (name === "streams") state.settings.streams = value;
     else if (name === "engine") {
       state.settings.engine = state.assistant.engine = value;
@@ -404,8 +407,9 @@ export const simulated: Backend = {
   dictate: () => hear("Bourg-en-Bresse", ""),
   command: () => {
     const kind = (query.get("say") ?? "ask") as Intent["kind"];
-    const text = kind === "twitch_search" ? "ZeratoR" : "Quelle est la capitale de l’Australie ?";
-    return hear<Intent>({ kind, app: query.get("app") ?? "youtube", text }, { kind: "", app: "", text: "" });
+    const said: Partial<Record<Intent["kind"], string>> = { twitch_search: "ZeratoR", site: "arte.tv", browse: "recette de la tarte Tatin" };
+    const text = said[kind] ?? "Quelle est la capitale de l’Australie ?";
+    return hear<Intent>({ kind, app: query.get("app") ?? "youtube", text, number: Number(query.get("number") ?? 2) }, { kind: "", app: "", text: "", number: 0 });
   },
   voiceButton: async () => {
     if (state.voice.status === "listening") return finish();
@@ -418,6 +422,8 @@ export const simulated: Backend = {
     setVoice({ code: "" });
   },
   volume: async (change) => console.info("volume", change),
+  setVolume: async (percent) => console.info("volume", percent),
+  control: async (action) => (console.info("control", action), !query.has("deaf")),
   onVoice: (listener) => (askVoice = listener),
   typing: async (...line) => console.info("typing", ...line),
   onText: (listener) => addEventListener("phone-text", (event) => listener((event as CustomEvent).detail)),

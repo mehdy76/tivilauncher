@@ -65,6 +65,16 @@ func (n Names) Hint(language string) string {
 	return b.String() + ". " + prompts[language]
 }
 
+// withoutHint drops the names that whisper repeats from its prompt when it hears
+// nothing clear. An order is never made of three names in a row.
+func withoutHint(text, hint string) string {
+	names, _, _ := strings.Cut(hint, ". ")
+	if strings.Count(text, ",") >= 2 && strings.Contains(normal(names), normal(text)) {
+		return ""
+	}
+	return text
+}
+
 // In a sentence with one of these, a name follows.
 var (
 	// "Mets" is heard in many ways.

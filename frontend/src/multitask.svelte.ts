@@ -6,6 +6,7 @@ import {
   actionsOf, buildAnswerCard, buildSwitcher, cardStep, corners, firstFocus, freshCard, mostChoices, openAs, paginate, towards,
   type SwitcherFocus,
 } from "./multitask";
+import { carryOut } from "./orders";
 import { assistantLanguages, playChoice } from "./screens/assistant";
 import type { Press } from "./screens/entry.svelte";
 import type { Corner, Intent, Snapshot } from "./types";
@@ -135,6 +136,7 @@ export class CardPage {
   constructor(private readonly context: Context & {
     ask(text: string): Promise<void>;
     searchTwitch(text: string): Promise<void>;
+    showWeather(day: number): Promise<void>;
   }) {
     // Not the view itself, that every snapshot makes again.
     const key = $derived(this.view?.key);
@@ -190,15 +192,14 @@ export class CardPage {
   }
 
   /** Over an application, nothing leaves it at once. */
-  async obey({ kind, app, text }: Intent): Promise<void> {
+  async obey(intent: Intent): Promise<void> {
+    const { kind, app, text, number } = intent;
     const { backend } = this.context;
     await backend.closeVoice(false);
+    const outcome = await carryOut(backend, intent);
+    if (outcome === "quiet") return this.leave();
+    if (outcome === "nothing") return this.cannot();
     switch (kind) {
-      case "volume_up":
-      case "volume_down":
-      case "mute":
-        await backend.volume(kind === "mute" ? "mute" : kind === "volume_up" ? "up" : "down");
-        return this.leave();
       case "back":
         return this.leave();
       case "home":
@@ -209,12 +210,16 @@ export class CardPage {
       case "close":
         return this.arrange(kind, app);
       case "weather":
-        return backend.show("weather");
+        return this.context.showWeather(number);
       case "twitch_search":
         return this.context.searchTwitch(text);
       case "ask":
         return this.ask(text);
     }
+  }
+
+  cannot(): void {
+    this.memory.notice = this.context.t().multitask.cannot;
   }
 
   async arrange(kind: "corner" | "close", app: string): Promise<void> {

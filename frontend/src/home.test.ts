@@ -32,7 +32,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   assistant: { turns: [], busy: false, code: "", engine: "ollama", model: "ministral-3:3b", choices: [], launched: "" },
   voice: { available: true, status: "", source: "", level: 0, code: "" },
   phone: { status: "ready", enabled: false, url: "https://192.168.1.2:8443/#123456", site: "https://192.168.1.2:8443", code: "123456", paired: false, addresses: null },
-  settings: { chat: false, streams: "fr", engine: "ollama", models: null, voices: ["estelle"], voice: "estelle", unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
+  settings: { chat: false, streams: "fr", engine: "ollama", models: null, voices: ["estelle"], voice: "estelle", recognitions: null, recognition: "auto", unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
   update: { status: "current", current: "1.2.0", available: "" },
   twitch: { status: "signed-out", code: "", url: "", items: null, player: { channel: "", status: "idle", reason: "" }, adding: false },
 });
@@ -397,6 +397,13 @@ describe("settings", () => {
     expect(row({ voice: "off" })).toBe(fr.settings.names.off);
     expect(row({ voices: null, voice: "off" })).toBe(fr.settings.voiceMissing);
     expect(row({}, "en")).toBe(fr.settings.voiceLanguage);
+  });
+
+  test("the model that hears is only chosen when there are two", () => {
+    const home = snapshot();
+    const rows = (recognitions: string[] | null) => settingsOf({ ...home, settings: { ...home.settings, recognitions } }, choices).filter(({ id }) => id === "recognition");
+    expect(rows(null)).toEqual([]);
+    expect(rows(["auto", "fast", "accurate"])).toHaveLength(1);
   });
 
   test("accounts", () => {

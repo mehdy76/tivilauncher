@@ -1,5 +1,6 @@
 <script lang="ts">
   import { arrange, Hold, moveTo } from "./arrange";
+  import { carryOut } from "./orders";
   import type { Backend } from "./backend";
   import { languages, messagesFor } from "./i18n";
   import PowerMenu from "./PowerMenu.svelte";
@@ -91,6 +92,8 @@
   /** Network card that has the focus on the screen of the phones. */
   let phoneCard = $state("");
   let weatherDay = $state(0);
+  /** That of the weather once it shows. */
+  let spokenDay = 0;
   let serverState = $state<ServerState>("");
   let cityState = $state<CityState>("");
   let towns = $state.raw<Town[]>([]);
@@ -122,7 +125,7 @@
   // svelte-ignore state_referenced_locally
   const context = { backend, snapshot: () => snapshot, t: () => t };
   const switcher = new SwitcherPage(context);
-  const card = new CardPage({ ...context, ask, searchTwitch });
+  const card = new CardPage({ ...context, ask, searchTwitch, showWeather });
   let menuFocused = $state(0);
   let confirming = $state<"restart" | "shutdown">();
   let now = $state(new Date());
@@ -254,7 +257,7 @@
   function update(next: Snapshot): void {
     if (next.revision < snapshot.revision) return; // arrived late
     if (next.screen !== snapshot.screen) {
-      if (next.screen === "weather") weatherDay = 0;
+      if (next.screen === "weather") [weatherDay, spokenDay] = [spokenDay, 0];
       if (next.screen === "city") cityFrom = snapshot.screen === "settings" ? "settings" : "weather";
       if (next.screen === "phone") phoneFrom = snapshot.screen === "settings" ? "settings" : "";
       entry = entryFor(next);
@@ -297,6 +300,12 @@
   function searchSpoken(): void {
     if (spokenSearch) pages.search(spokenSearch);
     spokenSearch = "";
+  }
+
+  async function showWeather(day: number): Promise<void> {
+    if (snapshot.screen === "weather") weatherDay = day;
+    else spokenDay = day;
+    await backend.show("weather");
   }
 
   async function searchTwitch(text: string): Promise<void> {
@@ -370,18 +379,18 @@
     if (text && typing() === line) line.write(text); // the screen may have been left
   }
 
-  async function obey({ kind, app, text }: Intent): Promise<void> {
+  async function obey(intent: Intent): Promise<void> {
+    const { kind, app, text, number } = intent;
     if (!kind) return; // the panel says why
-    if (!atHome) return card.obey({ kind, app, text });
-    if (kind === "volume_up" || kind === "volume_down" || kind === "mute") {
-      await backend.volume(kind === "mute" ? "mute" : kind === "volume_up" ? "up" : "down");
-      return backend.closeVoice(true);
-    }
+    if (!atHome) return card.obey(intent);
     await backend.closeVoice(kind === "back");
+    const outcome = await carryOut(backend, intent);
+    if (outcome === "nothing") card.cannot();
+    if (outcome !== "other") return;
     if (kind === "open") await backend.open(app);
     else if (kind === "home") await backend.closeScreen();
     else if (kind === "back") press({ key: "Escape", repeat: false }, true);
-    else if (kind === "weather") await backend.show("weather");
+    else if (kind === "weather") await showWeather(number);
     else if (kind === "corner" || kind === "close") await card.arrange(kind, app);
     else if (kind === "twitch_search") await searchTwitch(text);
     else if (kind === "ask") {

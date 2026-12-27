@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -87,15 +88,19 @@ type Snapshot struct {
 
 // Settings are those that the settings screen shows, besides UI.
 type Settings struct {
-	Chat    bool         `json:"chat"`
-	Streams string       `json:"streams"` // language of the Twitch channels to discover
-	Engine  string       `json:"engine"`  // of the assistant
-	Models  []string     `json:"models"`  // of that engine, null when unknown; the one in use is in Assistant
-	Voices  []string     `json:"voices"`  // that can read its answers, null when none is installed
-	Voice   string       `json:"voice"`   // the one in use, "off" for none
-	Unsaved bool         `json:"unsaved"` // the last change will be lost on exit
-	Server  string       `json:"server"`  // of Jellyfin
-	Apps    []AppSetting `json:"apps"`
+	Chat    bool     `json:"chat"`
+	Streams string   `json:"streams"` // language of the Twitch channels to discover
+	Engine  string   `json:"engine"`  // of the assistant
+	Models  []string `json:"models"`  // of that engine, null when unknown; the one in use is in Assistant
+	Voices  []string `json:"voices"`  // that can read its answers, null when none is installed
+	Voice   string   `json:"voice"`   // the one in use, "off" for none
+	// Recognitions are the choices of the model that hears the user, null when
+	// there is only one.
+	Recognitions []string     `json:"recognitions"`
+	Recognition  string       `json:"recognition"`
+	Unsaved      bool         `json:"unsaved"` // the last change will be lost on exit
+	Server       string       `json:"server"`  // of Jellyfin
+	Apps         []AppSetting `json:"apps"`
 }
 
 // AppSetting tells whether an application is on the home screen.
@@ -150,21 +155,22 @@ type Menu struct {
 // are callable from the page, so it must never be bound to a window that shows
 // third-party content.
 type Launcher struct {
-	cfg         config.Launcher // UI, Apps and Twitch.Chat change, under mu
-	configPath  string
-	configError bool
-	log         *slog.Logger
-	apps        *apps.Manager
-	twitch      *twitch.Service
-	jellyfin    *jellyfin.Service
-	youtube     *youtube.Service
-	youtubeFile string // of its identifier
-	weather     *weather.Service
-	assistant   *assistant.Session
-	media       assistant.Memory // of what was played and found
-	names       spokenNames
-	speechDir   string
-	voices      []string // that can read the answers, when the launcher started
+	cfg          config.Launcher // UI, Apps and Twitch.Chat change, under mu
+	configPath   string
+	configError  bool
+	log          *slog.Logger
+	apps         *apps.Manager
+	twitch       *twitch.Service
+	jellyfin     *jellyfin.Service
+	youtube      *youtube.Service
+	youtubeFile  string // of its identifier
+	weather      *weather.Service
+	assistant    *assistant.Session
+	media        assistant.Memory // of what was played and found
+	names        spokenNames
+	speechDir    string
+	voices       []string // that can read the answers, when the launcher started
+	recognitions []string // models that hear the user, likewise
 	// listModels asks Ollama for its models. It is nil in the tests, for them not to
 	// start it. models is what the settings screen offers.
 	listModels   func(ctx context.Context, address string) ([]string, error)
@@ -294,7 +300,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s := Snapshot{UI: l.cfg.UI, Online: l.online.good, Bridge: l.bridge.good, ConfigError: l.configError, Menu: l.menu, Screen: l.screen}
 	s.Twitch.Player.Channel = l.channel
 	s.Twitch.Adding = l.isAdding()
-	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
+	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
 	s.Voice = l.heard
 	list := l.cfg.Apps
 	l.revision++
@@ -497,14 +503,15 @@ func (l *Launcher) findModels() {
 // SetOption changes a setting now, and for the next times if it can be saved.
 func (l *Launcher) SetOption(name, value string) error {
 	set := map[string]func(*config.Launcher){
-		"language": func(c *config.Launcher) { c.UI.Language = value },
-		"theme":    func(c *config.Launcher) { c.UI.Theme = value },
-		"layout":   func(c *config.Launcher) { c.UI.Layout = value },
-		"keyboard": func(c *config.Launcher) { c.UI.Keyboard = value },
-		"chat":     func(c *config.Launcher) { c.Twitch.Chat = value == "true" },
-		"streams":  func(c *config.Launcher) { c.Twitch.Language = value },
-		"voice":    func(c *config.Launcher) { c.Assistant.Voice = value },
-		"engine":   func(c *config.Launcher) { c.Assistant.Engine = value },
+		"language":    func(c *config.Launcher) { c.UI.Language = value },
+		"theme":       func(c *config.Launcher) { c.UI.Theme = value },
+		"layout":      func(c *config.Launcher) { c.UI.Layout = value },
+		"keyboard":    func(c *config.Launcher) { c.UI.Keyboard = value },
+		"chat":        func(c *config.Launcher) { c.Twitch.Chat = value == "true" },
+		"streams":     func(c *config.Launcher) { c.Twitch.Language = value },
+		"voice":       func(c *config.Launcher) { c.Assistant.Voice = value },
+		"recognition": func(c *config.Launcher) { c.Assistant.Recognition = value },
+		"engine":      func(c *config.Launcher) { c.Assistant.Engine = value },
 		"model": func(c *config.Launcher) {
 			if c.Assistant.Engine == config.EngineClaude {
 				c.Assistant.ClaudeModel = value
@@ -791,6 +798,9 @@ func (l *Launcher) setScreen(screen string) {
 		l.youtube.Leave()
 		l.phone.AllowPairing(screen == screenPhone)
 		switch screen {
+		case screenAssistant:
+			// Not under this lock, which it takes.
+			go l.assistant.Warm(context.Background(), l.cfg.UI.Language)
 		case screenTwitch:
 			l.twitch.Enter()
 		case screenJellyfin:

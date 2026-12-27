@@ -51,6 +51,10 @@ export interface Backend {
   /** resume brings back the application left to listen. */
   closeVoice(resume: boolean): Promise<void>;
   volume(change: "up" | "down" | "mute"): Promise<void>;
+  /** In percent. */
+  setVolume(percent: number): Promise<void>;
+  /** Acts on what the application plays; false when it cannot. */
+  control(action: "pause" | "play" | "next" | "previous"): Promise<boolean>;
   /** Tells phones whether there is a line to fill, and what it holds. */
   typing(active: boolean, value: string, address: boolean): Promise<void>;
   /** What a phone writes in that line. */
@@ -147,6 +151,8 @@ const wails: Backend = {
   voiceButton: () => Call.ByName("main.Launcher.VoiceButton"),
   closeVoice: (resume) => Call.ByName("main.Launcher.CloseVoice", resume),
   volume: (change) => Call.ByName("main.Launcher.Volume", change),
+  setVolume: (percent) => Call.ByName("main.Launcher.SetVolume", percent),
+  control: (action) => Call.ByName("main.Launcher.Control", action),
   continueUpdate: () => Call.ByName("main.Launcher.ContinueUpdate"),
   alive: () => Call.ByName("main.Launcher.Alive"),
   closeScreen: () => Call.ByName("main.Launcher.CloseScreen"),

@@ -81,7 +81,17 @@ type Assistant struct {
 	// Voice reads the answers aloud: a name of speech.Voices, "off", or empty for
 	// the default one. Left out when empty: older versions do not know it.
 	Voice string `json:"voice,omitempty"`
+	// Recognition is the model that hears the user: one of the constants below, or
+	// empty for the automatic choice. Left out when empty as well.
+	Recognition string `json:"recognition,omitempty"`
 }
+
+// What Assistant.Recognition can be.
+const (
+	RecognitionAuto     = "auto" // according to the PC
+	RecognitionFast     = "fast"
+	RecognitionAccurate = "accurate"
+)
 
 func (a Assistant) validate() error {
 	if a.Engine != EngineOllama && a.Engine != EngineClaude {
@@ -94,6 +104,11 @@ func (a Assistant) validate() error {
 	}
 	if a.Voice != "" && !identifier.MatchString(a.Voice) {
 		return fmt.Errorf("assistant.voice: %q is not a valid name", a.Voice)
+	}
+	switch a.Recognition {
+	case "", RecognitionAuto, RecognitionFast, RecognitionAccurate:
+	default:
+		return fmt.Errorf("assistant.recognition: unknown choice %q", a.Recognition)
 	}
 	return nil
 }

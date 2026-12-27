@@ -47,6 +47,9 @@ export interface Snapshot {
     voices: string[] | null;
     /** The one in use, "off" for none. */
     voice: string;
+    /** Models that hear the user, null when there is no choice. */
+    recognitions: string[] | null;
+    recognition: string;
     unsaved: boolean;
     /** Address of the Jellyfin server. */
     server: string;
@@ -211,9 +214,12 @@ export type VoiceCode = "" | "not_installed" | "no_microphone" | "microphone_blo
 
 /** What a spoken command asks for; mirrors voice.Intent. */
 export interface Intent {
-  kind: "" | "open" | "volume_up" | "volume_down" | "mute" | "home" | "back" | "weather" | "twitch_search" | "corner" | "close" | "ask";
+  kind: "" | "open" | "volume_up" | "volume_down" | "mute" | "home" | "back" | "weather" | "twitch_search" | "corner" | "close" | "ask"
+    | "volume_set" | "pause" | "play" | "next" | "previous" | "news" | "stats" | "site" | "browse";
   app: string;
   text: string;
+  /** The volume in percent, or how many days from today the weather is asked for. */
+  number: number;
 }
 
 /** Mirrors assistant.Facts: what a model cannot know by itself. */

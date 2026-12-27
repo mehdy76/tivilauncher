@@ -47,11 +47,11 @@ func (m *mediaTools) worldTools() (tools []Tool) {
 		return map[string]any{"type": "string", "description": description}
 	}
 	if m.News != nil {
-		tools = append(tools, Tool{"news", "The latest headlines. Use it for any question about the news or what is happening. Then tell the user 2 or 3 of them in your own words.",
+		tools = append(tools, Tool{"news", "The latest headlines. Use it for any question about the news, a match or what is happening. Then tell the user 2 or 3 of them in your own words.",
 			object([]string{}, map[string]any{"about": text("One keyword, only if the user names a subject")})})
 	}
 	if m.Forecast != nil {
-		tools = append(tools, Tool{"weather", "The weather forecast for the next 7 days. Use it for any question about the weather, in any town.",
+		tools = append(tools, Tool{"weather", "The weather forecast for the next 7 days. Use it for any question about the weather, in any town, but not to open the weather application.",
 			object([]string{}, map[string]any{"town": text("Only if the user names a town")})})
 	}
 	if m.Browse != nil {

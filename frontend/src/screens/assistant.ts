@@ -5,6 +5,7 @@ import type { Hint, Panel, ScreenView, Snapshot, Tile } from "../types";
 import en from "./assistant.en";
 import fr, { type AssistantTexts } from "./assistant.fr";
 import { buildTwitch, join, startingPanel, videoTile } from "./build";
+import { suggestions } from "./suggestions";
 import { buildGrid, type GridView } from "./twitch/view";
 
 /** Mirrors assistant.Code; "" when nothing went wrong. */
@@ -181,7 +182,7 @@ export function buildAssistant(snapshot: Snapshot, focused: number, t: Messages,
     notice: `${text.notice} ${claude ? text.claude : text.local(model)}`,
     hints: busy ? hints : [{ button: t.ok, label: text.ask }, ...hints],
   };
-  if (!turn) view.empty = { title: text.empty, text: text.emptyText, examples: text.examples };
+  if (!turn) view.empty = { title: text.empty, text: text.emptyText, examples: suggestions(snapshot, text) };
   if (turn && latest && !busy && code && code !== "ready") {
     const problem = text.problems[code] ?? text.problems.failed;
     view.problem = problem(model, claude);

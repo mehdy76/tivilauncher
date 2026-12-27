@@ -197,22 +197,11 @@ func (o *Ollama) Status(ctx context.Context) Code {
 // Ask implements Engine.
 func (o *Ollama) Ask(ctx context.Context, q Question, onText func(string)) (Answer, error) {
 	return ask(ctx, q, onText, o.limits, func(ctx context.Context, w *writer) error {
-		system, messages := conversation(q)
-		c := &ollamaChat{Ollama: o, messages: []any{message{"system", system}}}
-		for _, m := range messages {
-			c.messages = append(c.messages, m)
-		}
-		if q.Tools != nil {
-			for _, tool := range q.Tools.Tools() {
-				c.tools = append(c.tools, map[string]any{"type": "function", "function": map[string]any{
-					"name": tool.Name, "description": tool.Description, "parameters": tool.Parameters,
-				}})
-			}
-		}
+		c := o.chat(q)
 		err := converse(ctx, c, q.Tools, w)
 		if errors.Is(err, errNoTools) { // an older model: it can still talk
 			q.Tools = nil
-			system, _ = conversation(q)
+			system, _ := conversation(q)
 			c.messages[0], c.tools = message{"system", system}, nil
 			err = converse(ctx, c, nil, w)
 		}
@@ -220,12 +209,40 @@ func (o *Ollama) Ask(ctx context.Context, q Question, onText func(string)) (Answ
 	})
 }
 
+func (o *Ollama) chat(q Question) *ollamaChat {
+	system, messages := conversation(q)
+	c := &ollamaChat{Ollama: o, messages: []any{message{"system", system}}, words: maxWords}
+	for _, m := range messages {
+		c.messages = append(c.messages, m)
+	}
+	if q.Tools != nil {
+		for _, tool := range q.Tools.Tools() {
+			c.tools = append(c.tools, map[string]any{"type": "function", "function": map[string]any{
+				"name": tool.Name, "description": tool.Description, "parameters": tool.Parameters,
+			}})
+		}
+	}
+	return c
+}
+
+// prime asks for a single token: Ollama then keeps the model, and what it has read of
+// the instructions, which are the same for the question to come.
+func (o *Ollama) prime(ctx context.Context, q Question) error {
+	c := o.chat(q)
+	c.words = 1
+	_, err := c.next(ctx, &writer{alive: func() {}, wait: func() {}})
+	return err
+}
+
+const maxWords = 500 // tokens of an answer
+
 var errNoTools = errors.New("the model cannot call tools")
 
 type ollamaChat struct {
 	*Ollama
 	messages []any
 	tools    []any
+	words    int // tokens at most
 }
 
 type ollamaCall struct {
@@ -245,7 +262,7 @@ func (o *ollamaChat) give(calls []call, results []Result) {
 }
 
 func (o *ollamaChat) next(ctx context.Context, w *writer) ([]call, error) {
-	options := map[string]any{"temperature": 0.3, "num_ctx": 4096, "num_predict": 500}
+	options := map[string]any{"temperature": 0.3, "num_ctx": 4096, "num_predict": o.words}
 	parameters := map[string]any{
 		"model": o.model, "messages": o.messages,
 		"stream": true, "think": false, "keep_alive": "10m", "options": options,

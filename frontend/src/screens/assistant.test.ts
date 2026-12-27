@@ -13,6 +13,10 @@ const snapshot = (assistant: Partial<AssistantSnapshot> = {}, language = "fr", m
     apps: [],
     settings: {},
     twitch: { items: null, player: { channel: "", status: "idle", reason: "" } },
+    news: { articles: null },
+    weather: { place: null },
+    youtube: { items: { recent: null } },
+    jellyfin: { items: { resume: null } },
     assistant: { turns: [], busy: false, code: "", engine: "ollama", model: "ministral-3:3b", ...assistant },
     ...more,
   }) as unknown as Snapshot;

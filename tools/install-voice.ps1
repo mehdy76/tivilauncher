@@ -1,9 +1,15 @@
 # Installs the speech recognition of TiviLauncher for the current account:
-# whisper.cpp and one model, 265 MB. See docs/voice.md.
-#   -From DIR  takes both files from a folder instead of downloading them
-#   -To DIR    installs somewhere else
-# Both files are checked before anything is unpacked or run.
+# whisper.cpp and the fast model, 265 MB, and the accurate one, 574 MB more.
+# See docs/voice.md.
+#   -Model fast      without the accurate model
+#   -Model accurate  with it, to choose in the settings
+#   -Model auto      with it from 8 cores up (the default): under, it is too slow
+#   -From DIR        takes the files from a folder instead of downloading them
+#   -To DIR          installs somewhere else
+# All files are checked before anything is unpacked or run.
 param(
+    [ValidateSet('auto', 'fast', 'accurate')]
+    [string]$Model = 'auto',
     [string]$From,
     [string]$To = (Join-Path $env:LOCALAPPDATA 'TiviLauncher\whisper')
 )
@@ -15,11 +21,23 @@ $archive = @{
     Url  = 'https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip'
     Hash = 'ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b'
 }
-$model = @{
+$fast = @{
     Name = 'ggml-small-q8_0.bin'
     Url  = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q8_0.bin'
     Hash = '49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f'
 }
+
+$accurate = @{
+    Name = 'ggml-large-v3-turbo-q5_0.bin'
+    Url  = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin'
+    Hash = '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2'
+}
+if ($Model -eq 'auto') {
+    # The same rule as Powerful in internal/voice.
+    $cores = (Get-CimInstance Win32_Processor | Measure-Object NumberOfCores -Sum).Sum
+    $Model = if ($cores -ge 8) { 'accurate' } else { 'fast' }
+}
+$models = if ($Model -eq 'accurate') { $fast, $accurate } else { , $fast }
 
 function Get-Checked($File, [string]$Folder) {
     if ($From) {
@@ -45,19 +63,21 @@ $ready = Join-Path $work 'ready'
 New-Item -ItemType Directory -Force $ready | Out-Null
 try {
     $zip = Get-Checked $archive $work
-    $bin = Get-Checked $model $work
+    $bins = foreach ($file in $models) { Get-Checked $file $work }
 
-    # Only what whisper-cli needs. It picks the ggml-cpu-*.dll of the processor.
+    # Only what both programs need. They pick the ggml-cpu-*.dll of the processor.
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $content = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
         foreach ($entry in $content.Entries) {
-            if ($entry.Name -match '^(whisper-cli\.exe|whisper\.dll|ggml(-base|-cpu-[a-z0-9]+)?\.dll)$') {
+            if ($entry.Name -match '^(whisper-(cli|server)\.exe|whisper\.dll|ggml(-base|-cpu-[a-z0-9]+)?\.dll)$') {
                 [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $ready $entry.Name))
             }
         }
     } finally { $content.Dispose() }
-    if ($From) { Copy-Item -LiteralPath $bin $ready } else { Move-Item -LiteralPath $bin $ready }
+    foreach ($bin in $bins) {
+        if ($From) { Copy-Item -LiteralPath $bin $ready } else { Move-Item -LiteralPath $bin $ready }
+    }
 
     & (Join-Path $ready 'whisper-cli.exe') --version | Out-Null
     if ($LASTEXITCODE -eq -1073741515) { # a DLL was not found
@@ -66,6 +86,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "whisper-cli does not start here: exit code $LASTEXITCODE" }
 
     New-Item -ItemType Directory -Force $To | Out-Null
+    # The launcher keeps the server for a few minutes after a sentence.
+    $server = Join-Path $To 'whisper-server.exe'
+    Get-Process whisper-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $server } | ForEach-Object {
+        $_ | Stop-Process -Force
+        $_.WaitForExit()
+    }
     # Another model left there could be used instead.
     Get-ChildItem -LiteralPath $To -File | Where-Object { $_.Name -match '^(ggml.*\.(bin|dll)|whisper.*\.(exe|dll))$' } | Remove-Item -Force
     Get-ChildItem -LiteralPath $ready | Move-Item -Destination $To

@@ -29,6 +29,12 @@ type VoiceView struct {
 func (l *Launcher) newVoice(data string) {
 	l.voice = voice.New(voice.Options{
 		Dir: filepath.Join(data, "whisper"), Log: l.log.With("source", "voice"),
+		Names: l.voiceNames,
+		Model: func() string {
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			return l.cfg.Assistant.Recognition
+		},
 		Remote: &remotemic.Source{Log: l.log.With("source", "remotemic")},
 		Changed: func(s voice.State) {
 			l.mu.Lock()
@@ -38,6 +44,7 @@ func (l *Launcher) newVoice(data string) {
 		},
 	})
 	l.heard.Available = l.voice.Available()
+	l.recognitions = voice.Models(filepath.Join(data, "whisper"))
 }
 
 // VoiceButton is the microphone button. The microphone of the remote listens for as
@@ -50,7 +57,8 @@ func (l *Launcher) VoiceButton() {
 		l.voice.Stop()
 		return
 	}
-	l.hush()          // the microphone would hear it
+	l.hush() // the microphone would hear it
+	l.names.refresh(l)
 	l.voice.Prepare() // before the home screen shows: the user already speaks
 	l.CancelPending()
 	l.setMenu(Menu{})

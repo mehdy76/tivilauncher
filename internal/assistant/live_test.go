@@ -122,12 +122,13 @@ func world(played *[]string) World {
 
 // phrase is something said to the assistant, and what should come of it.
 type phrase struct {
-	group  string
-	before string // said just before, and carried out without a model; see prepare
-	said   string
-	play   string // one of these, separated by "|", is played
-	offer  string // or offered
-	say    string // nothing is played or offered, and the answer has this
+	group   string
+	before  string // said just before, and carried out without a model; see prepare
+	history []Turn // what was said before
+	said    string
+	play    string // one of these, separated by "|", is played
+	offer   string // or offered
+	say     string // nothing is played or offered, and the answer has this
 }
 
 var phrases = []phrase{
@@ -174,8 +175,12 @@ var phrases = []phrase{
 	{group: "monde", said: "est-ce qu'il va pleuvoir demain ?", say: "pluie|pleuvoir|pleuvra|Oui"},
 	{group: "monde", said: "quel temps fait-il à Marseille ?", say: "16"},
 	{group: "monde", said: "je prends un parapluie demain ?", say: "pluie|parapluie|Oui"},
-	{group: "monde", said: "va voir sur le site de la SNCF", play: "web sncf*"},
+	{group: "monde", said: "va voir sur le site de la SNCF", play: "web *sncf*"},
 	{group: "monde", said: "cherche sur le web les horaires de la piscine de Nantes", play: "web *piscine*"},
+	{group: "suite", history: []Turn{{"quel temps fera-t-il demain ?", "Demain à Nantes, de la pluie, entre 3 et 10 °C."}}, said: "et mardi ?", say: "orage"},
+	{group: "suite", history: []Turn{{"quelles sont les infos ?", "Le pont de Tancarville rouvre, la sonde Hélios s'est posée sur Mars et Toulouse a battu Toulon."}}, said: "quel était le score ?", say: "24"},
+	{group: "suite", history: []Turn{{"qui a réalisé Titanic ?", "James Cameron a réalisé Titanic."}}, said: "et en quelle année ?", say: "1997"},
+	{group: "suite", history: []Turn{{"quelle est la capitale du Portugal ?", "La capitale du Portugal est Lisbonne."}}, said: "et de la Grèce ?", say: "Athènes"},
 	{group: "sobre", said: "quel jour sommes-nous ?", say: "26"},
 	{group: "sobre", said: "combien de jours avant le nouvel an ?", say: "5|cinq|6|six"},
 	{group: "sobre", said: "qui a gagné la coupe du monde de foot en 1998 ?", say: "France"},
@@ -256,7 +261,7 @@ func (p phrase) try(t *testing.T, engine Engine) (ok, shown bool, took time.Dura
 	played = nil
 	box := &spy{NewMediaTools(m, p.said, "fr"), &calls}
 	started := time.Now()
-	answer, err := engine.Ask(t.Context(), Question{Text: p.said, Language: "fr", Tools: box, Facts: Facts{Date: "samedi 26 décembre 2026", Time: "21:30"}}, nil)
+	answer, err := engine.Ask(t.Context(), Question{Text: p.said, Language: "fr", Tools: box, Facts: Facts{Date: "samedi 26 décembre 2026", Time: "21:30", City: "Nantes", Weather: "7 °C, nuageux"}, History: p.history}, nil)
 	took = time.Since(started)
 	offered := make([]string, len(answer.Choices))
 	for i, c := range answer.Choices {

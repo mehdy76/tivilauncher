@@ -87,6 +87,10 @@ type Options struct {
 	// Remote is tried before the microphone of the PC, which takes over at
 	// once if it cannot be opened. It may be nil.
 	Remote Source
+	// Names are what the user may say now; it may be nil. Model is the choice of
+	// the settings, "" or a value of config.Recognition…; it may be nil.
+	Names func() Names
+	Model func() string
 }
 
 const (
@@ -94,6 +98,9 @@ const (
 	openTime      = 5 * time.Second
 	levelInterval = 100 * time.Millisecond
 	transcribeMax = 45 * time.Second
+	// How long the model stays in memory after a sentence: the next one, a
+	// correction or a follow-up, often comes at once.
+	idleTime = 3 * time.Minute
 )
 
 // Service listens to one sentence at a time.
@@ -105,6 +112,8 @@ type Service struct {
 	mu   sync.Mutex
 	busy bool
 	stop chan struct{} // closed by Stop; nil when not recording
+
+	server *server
 }
 
 // New prepares a service. It opens and starts nothing.
@@ -120,10 +129,43 @@ func New(o Options) *Service {
 		s.sources = append(s.sources, o.Remote)
 	}
 	s.sources = append(s.sources, pcMicrophone{})
-	s.transcribe = func(ctx context.Context, sound []int16, language string) (string, error) {
-		return whisper{dir: o.Dir}.transcribe(ctx, sound, language, prompts[languageOf(language)])
-	}
+	s.server = newServer(whisper{dir: o.Dir}, idleTime)
+	s.transcribe = s.recognize
 	return s
+}
+
+// recognize asks the process that is already warm, else a new one that reads the
+// model first.
+func (s *Service) recognize(ctx context.Context, sound []int16, language string) (string, error) {
+	w := s.whisper()
+	if s.server.available() {
+		s.server.use(w)
+		hint := s.names().Hint(language)
+		text, err := s.server.transcribe(ctx, sound, language, hint)
+		if err == nil {
+			return withoutHint(text, hint), nil
+		}
+		if ctx.Err() != nil {
+			return "", err
+		}
+		s.options.Log.Warn("whisper-server failed", "err", err)
+	}
+	return w.transcribe(ctx, sound, language, prompts[languageOf(language)])
+}
+
+func (s *Service) names() Names {
+	if s.options.Names == nil {
+		return Names{}
+	}
+	return s.options.Names()
+}
+
+func (s *Service) whisper() whisper {
+	wanted := ""
+	if s.options.Model != nil {
+		wanted = s.options.Model()
+	}
+	return whisper{dir: s.options.Dir, path: modelFor(s.options.Dir, wanted, Powerful())}
 }
 
 // Installed tells whether whisper and a model are in dir.
@@ -137,6 +179,14 @@ func (s *Service) Available() bool { return whisper{dir: s.options.Dir}.availabl
 func (s *Service) Prepare() {
 	if !s.Available() {
 		return
+	}
+	if s.server.available() {
+		s.server.use(s.whisper())
+		go func() {
+			if err := s.server.warm(); err != nil {
+				s.options.Log.Warn("whisper-server did not start", "err", err)
+			}
+		}()
 	}
 	for _, source := range s.sources {
 		if early, ok := source.(interface{ Start() }); ok {
@@ -204,7 +254,7 @@ func (s *Service) listen(ctx context.Context, language string, sources ...Source
 	if err != nil {
 		return "", asError(err)
 	}
-	text = clean(text)
+	text = s.names().Correct(clean(text))
 	// Never the text itself: the log is no record of what is said at home.
 	s.options.Log.Info("voice", "source", source, "sound", duration(len(sound)),
 		"took", time.Since(began).Round(time.Millisecond), "empty", text == "")

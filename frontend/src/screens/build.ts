@@ -270,7 +270,7 @@ const streamLanguages = ["fr", "en", "es", "de", "it", "pt", "all"];
 
 /** An "account" setting signs in or out; the others go through a list of values. */
 export type Setting =
-  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "apps" | "server" | "city" | "phone"; screen: "apps" | "server" | "city" | "phone" };
@@ -299,6 +299,7 @@ export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube,
     { id: "model", values: models.includes(assistant.model) ? models : [assistant.model, ...models], value: assistant.model },
     // The voices only speak French.
     { id: "voice", values: ui.language === "fr" ? [...(settings.voices ?? []), "off"] : ["off"], value: settings.voice },
+    ...(settings.recognitions ? [{ id: "recognition" as const, values: settings.recognitions, value: settings.recognition }] : []),
     { id: "phone", screen: "phone" },
     { id: "update", next: installable ? "install" : checkable ? "check" : "" },
   ];
