@@ -249,8 +249,10 @@ question. Google
 allows 100 YouTube searches a day, so the subscriptions are looked at first.
 
 The model is chosen in Settings > Voice and assistant on the TV, among those that are downloaded, or in
-`tivilauncher-config`, which can also download one. It matters: with Ollama,
-the default, `qwen3.5:4b`, uses these tools far better than the smaller ones. The
+`tivilauncher-config`, which can also download one. It matters: of the 50 phrases below,
+`qwen3.5:4b` got 45 right and the default `ministral-3:3b` 31, in 1 to 2 s with a
+graphics card. Without one (4 cores of a Ryzen 7 3800X), the first takes 30 s and the
+second about 5 s: choose `qwen3.5:4b` on a PC with a graphics card, not on a mini PC. The
 advised ones are listed in `internal/assistant/models.go`. To compare models on this PC:
 
 ```powershell

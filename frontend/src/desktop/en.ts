@@ -137,9 +137,8 @@ const en: DesktopMessages = {
     engines: { ollama: "A model on this PC (Ollama), free", claude: "Claude, over the Internet" },
     model: "Model",
     modelNotes: {
-      "qwen3.5:4b": "advised, understands best",
-      "qwen3.5:2b": "lighter, wrong more often",
-      "ministral-3:3b": "faster, often wrong",
+      "qwen3.5:4b": "advised with a graphics card",
+      "ministral-3:3b": "for a mini PC, wrong more often",
       "claude-haiku-5-5": "the fastest and cheapest",
       "claude-sonnet-5-6": "finer, about 20 times the price",
       "claude-opus-5-6": "the most capable, about 40 times the price",

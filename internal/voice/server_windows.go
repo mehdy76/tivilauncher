@@ -212,7 +212,7 @@ func (s *server) transcribe(ctx context.Context, sound []int16, language, hint s
 	fields := map[string]string{
 		"language": languageOf(language), "prompt": hint, "response_format": "json",
 		"audio_ctx": strconv.Itoa(positions(len(sound))),
-		"beam_size": "1", "best_of": "1",
+		"beam_size": beamSize, "best_of": "1",
 	}
 	for name, value := range s.more {
 		fields[name] = value

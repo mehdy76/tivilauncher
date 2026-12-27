@@ -29,6 +29,10 @@ const (
 	minContext  = 768 // with 512, a word more in fifty is wrong, and the large model repeats itself
 	maxContext  = 1500
 
+	// beamSize is how many sentences are compared: 1 is a little faster, and wrong a
+	// little more often.
+	beamSize = "5"
+
 	statusDLLNotFound = 0xC0000135
 )
 
@@ -102,7 +106,7 @@ func (w whisper) args(language, hint string, samples int) []string {
 		"-m", w.model(), "-l", languageOf(language), "--prompt", hint,
 		"-t", strconv.Itoa(w.threadCount()),
 		"-ac", strconv.Itoa(positions(samples)),
-		"-bs", "1", "-bo", "1", // no search: as good on short sentences
+		"-bs", beamSize, "-bo", "1",
 		"-sns", "-nt", "-np",
 		// Sound from the standard input; it then only prints the text if
 		// asked for a text file, whose name is by default the output.

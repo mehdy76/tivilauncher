@@ -99,7 +99,6 @@ type Session struct {
 	cancel   context.CancelFunc
 	told     time.Time   // of the last notice
 	pending  *time.Timer // the notice to come
-	used     string      // the model of Ollama that answered last
 	warmed   Settings    // that Warm has made ready, and when
 	warmedAt time.Time
 	voice    Voice // of the last answer, which may outlast it; or nil
@@ -142,9 +141,6 @@ func (s *Session) State() State {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if engine == engineOllama && settings.Model == "" && s.used != "" {
-		model = s.used
-	}
 	turns := make([]Exchange, len(s.turns))
 	for i, t := range s.turns {
 		turns[i] = t.Exchange
@@ -213,9 +209,6 @@ func (s *Session) answer(ctx context.Context, run int, q Question) {
 	}
 
 	s.mu.Lock()
-	if o, ok := engine.(*Ollama); ok {
-		s.used = o.answering()
-	}
 	if run != s.run || !s.busy { // stopped or cleared
 		s.mu.Unlock()
 		return

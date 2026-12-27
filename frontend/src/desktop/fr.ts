@@ -136,9 +136,8 @@ const fr = {
     engines: { ollama: "Un modèle sur ce PC (Ollama), gratuit", claude: "Claude, par Internet" },
     model: "Modèle",
     modelNotes: {
-      "qwen3.5:4b": "conseillé, comprend le mieux",
-      "qwen3.5:2b": "plus léger, se trompe plus souvent",
-      "ministral-3:3b": "plus rapide, se trompe souvent",
+      "qwen3.5:4b": "conseillé avec une carte graphique",
+      "ministral-3:3b": "pour un mini PC, se trompe plus souvent",
       "claude-haiku-5-5": "le plus rapide et le moins cher",
       "claude-sonnet-5-6": "plus fin, environ 20 fois plus cher",
       "claude-opus-5-6": "le plus capable, environ 40 fois plus cher",

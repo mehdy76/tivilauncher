@@ -9,16 +9,17 @@ the PC.
 ## Install the recognition
 
 `tivilauncher-setup.exe` offers it, and installs the Visual C++ runtime if it is
-missing. By hand, once per Windows account, not elevated (265 MB, or 840 MB with the accurate model):
+missing. By hand, once per Windows account, not elevated (265 MB, or 840 MB with the
+accurate model):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\install-voice.ps1
 ```
 
 It goes to `%LOCALAPPDATA%\TiviLauncher\whisper`; delete that folder to remove it.
-`-From <folder>` uses files already downloaded, and
-`-Model fast` or `-Model accurate` chooses the models: see below. If the script asks for the Visual C++
-runtime, install it from the address it gives and run the script again.
+`-From <folder>` uses files already downloaded. `-Model fast` or `-Model accurate`
+chooses the models: see below. If the script asks for the Visual C++ runtime, install it
+from the address it gives and run the script again.
 
 An installation made before this version keeps working, a little slower: it lacks
 `whisper-server.exe`. Run the script again to get it.
@@ -31,7 +32,7 @@ An installation made before this version keeps working, a little slower: it lack
 | Volume | "monte le son", "coupe le son", "mets le son à 30" |
 | What plays | "mets en pause", "reprends", "vidéo suivante", if the application tells Windows what it plays |
 | Screens | "accueil", "retour", "ouvre Découvrir", "quelles sont les infos", "affiche les statistiques", "la météo de samedi" |
-| Web | "va sur arte.tv", "ouvre Wikipédia", "cherche sur Internet la recette de la tarte Tatin" |
+| Web | "va sur arte.tv", "ouvre Wikipédia", "ouvre" and the name of a favourite, "cherche sur Internet la recette de la tarte Tatin" |
 | Twitch | "cherche ZeratoR sur Twitch" |
 
 One word too many, and the sentence goes to the assistant instead: `internal/voice/intent.go`.
@@ -50,11 +51,54 @@ The lists stay on the PC. They are read again every hour, when the button is pre
 
 ## Fast or accurate
 
-@MODELS@
+| Choice | Model | Download |
+|---|---|---|
+| Fast | `small`, q8_0 | 265 MB |
+| Accurate | `large-v3-turbo`, q5_0 | 574 MB more |
+
+By default the script only installs the accurate one from 12 cores up: below, it is too
+slow for "monte le son". `-Model accurate` installs it anyway. With both, Settings >
+Voice and assistant > Speech recognition chooses; "Automatic" follows the same rule.
+
+`whisper-server.exe` loads the model when the button is pressed, listens on this PC
+only, and ends after 3 minutes without a sentence: the memory is given back.
 
 ## Measures
 
-@MEASURES@
+65 French sentences, orders and names, said by the voices of [speech.md](speech.md), as
+they are and with a fan, quietly, in a room with echo, and over a film. **These voices
+are easier to understand than people**: use the numbers to compare, not as a promise.
+On a Ryzen 7 3800X, 2026-12-27; the times are after the end of the sentence.
+
+| | Wrong words | Right order | Right names | Half under |
+|---|---|---|---|---|
+| Before, fast model, all sounds | 30.5 % | 39 % | 53 % | 1.4 s |
+| **Now, fast model, all sounds** | 22.7 % | 72 % | 72 % | 1.3 s |
+| Before, clear sound | 14.9 % | 51 % | 69 % | 1.0 s |
+| **Now, clear sound** | 9.6 % | 86 % | 86 % | 1.3 s |
+| Now, accurate model, clear sound | 6.0 % | 94 % | 88 % | 6.0 s |
+| Before, over a film | 57.0 % | 26 % | 37 % | |
+| Now, over a film | 49.6 % | 52 % | 55 % | |
+| Now, accurate model, over a film | 163 %, it writes the film too | 37 % | 67 % | 6.1 s |
+
+Part of the gain in orders is that several did not exist before. With 4 threads the fast
+model takes 1.6 s here; on a NUC 8 (i5-8259U) that should be 2 to 3 s, **an estimate**,
+and the accurate model over 10 s.
+
+- Kept: the likely names, the correction, a wider window for short sentences
+  (`audio_ctx` 768), a search among 5 sentences, whisper-server.
+- Tried and dropped: a high-pass filter and silence before the sentence (no gain),
+  `base` (26 % of wrong words), `small` q5_1 (slower, no better). whisper.cpp publishes
+  no build for Vulkan.
+- Over a film, the end of the sentence is not found: the recording lasts 15 s. Other
+  thresholds cut sentences short. Hold the button of the remote, or pause first.
+
+To measure again (nothing is played):
+
+```powershell
+go test ./internal/speech -run TestLiveCorpus -v -corpus <project>\internal\voice\testdata\phrases.tsv -out <folder> -live <speech folder>
+go test ./internal/voice -run TestLiveMeasure -v -timeout 2h -corpus <folder> -whisper <whisper folder> -wrong
+```
 
 ## Which microphone
 
