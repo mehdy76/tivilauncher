@@ -2,7 +2,7 @@
 
 A phone on the same network can be a remote, a keyboard and a microphone, from a
 page that the launcher serves. Nothing listens until somebody opens Menu >
-Settings > Phone as a remote; "Disconnect every phone", there, stops it again.
+Settings > Remote and keyboard > Phone as a remote; "Disconnect every phone", there, stops it again.
 
 - **Pairing**: the QR code holds an address and a code, which works once, while its
   screen shows, and dies after 10 wrong tries. The phone then keeps a cookie.

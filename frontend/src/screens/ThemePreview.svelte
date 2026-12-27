@@ -1,11 +1,11 @@
 <script lang="ts">
   /** A small home screen, drawn with the variables of a theme. */
-  let { theme }: { theme: string } = $props();
+  let { value }: { value: string } = $props();
 
   const hues = [25, 295, 235, 165];
 </script>
 
-<div class="screen" data-theme={theme} aria-hidden="true">
+<div class="screen" data-theme={value} aria-hidden="true">
   <b>21:05</b>
   <h3>Severance</h3>
   <p><kbd>OK</kbd><i></i></p>

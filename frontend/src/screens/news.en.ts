@@ -30,7 +30,6 @@ const en: NewsTexts = {
   on: "Shown",
   off: "Hidden",
   remove: "Remove",
-  confirm: "Confirm",
   noCustom: "You have not added any source yet. Type the address of a site or of its RSS feed.",
   noneChosen: "No source chosen",
   count: (on) => (on > 1 ? `${on} sources shown` : `${on} source shown`),

@@ -1,6 +1,6 @@
 import type { AssistantTexts } from "./assistant.fr";
 
-const inSettings = "On the PC, open \"Configure TiviLauncher\", \"Assistant\".";
+const inSettings = "On the PC, open \"Configure TiviLauncher\", \"Voice and assistant\".";
 
 const en: AssistantTexts = {
   title: "Assistant",

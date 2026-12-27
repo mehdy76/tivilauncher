@@ -2,6 +2,9 @@ import { describe, expect, test } from "vitest";
 import { languages } from "../i18n";
 import fr from "../i18n/fr";
 import type { Article, Feed, Snapshot } from "../types";
+import type { Backend } from "../backend";
+import type { Direction } from "../layouts";
+import { FeedsPage } from "./feedsPage.svelte";
 import { addRow, buildFeeds, moveTopic, type FeedsChoice } from "./feeds";
 import { ageOf, buildNews, moveStory, topicsOf, type NewsChoice } from "./news";
 import english from "./news.en";
@@ -13,6 +16,7 @@ const article = (id: string, topic: string, more: Partial<Article> = {}): Articl
 const feed = (id: string, topic: string, enabled = true, custom = false): Feed => ({ id, name: id, topic, language: "fr", enabled, custom });
 const snapshot = (news: Partial<Snapshot["news"]> = {}) =>
   ({
+    ui: { language: "fr" },
     apps: [{ view: "news", hue: 100 }],
     settings: { unsaved: false },
     news: { status: "ready", updated: "", articles: [article("a", "tech"), article("b", "general"), article("c", "tech")], feeds: [], ...news },
@@ -87,7 +91,7 @@ describe("news", () => {
 describe("sources", () => {
   const feeds = [feed("lemonde", "general"), feed("figaro", "general", false), feed("numerama", "tech"), feed("mine", "custom", true, true)];
   const at = (more: Partial<FeedsChoice> = {}) =>
-    buildFeeds(snapshot({ feeds }), { row: "general", inside: false, feed: 0, removing: false, confirming: false, ...more }, fr, text);
+    buildFeeds(snapshot({ feeds }), { row: "general", inside: false, feed: 0, removing: false, ...more }, fr, text);
 
   test("are listed by topic", () => {
     const view = at();
@@ -98,7 +102,30 @@ describe("sources", () => {
 
   test("of the user can be removed, once confirmed", () => {
     expect(at({ row: "custom", inside: true }).feeds[0]).toMatchObject({ remove: text.remove, focused: true, removing: false });
-    expect(at({ row: "custom", inside: true, removing: true, confirming: true }).feeds[0]).toMatchObject({ remove: text.confirm, removing: true });
+    expect(at({ row: "custom", inside: true, removing: true }).asks).toBeUndefined();
+    expect(at({ row: "custom", inside: true, removing: true, asking: 0 }).asks).toMatchObject({ focused: 0, answers: [fr.cancel, fr.settings.menu.removeFeed.yes] });
+  });
+
+  test("are removed with an answer, Cancel first", () => {
+    const calls: string[] = [];
+    const news = snapshot({ feeds: [feed("mine", "custom", true, true)] });
+    const backend = { removeFeed: async (id: string) => void calls.push(id) } as unknown as Backend;
+    const page = new FeedsPage({ backend, snapshot: () => news, entry: () => undefined, setEntry: () => {}, dictate: () => {} });
+    const press = (key: string, direction?: Direction) => page.press({ key, repeat: false }, direction);
+    page.point(0, 0);
+    page.point(0, 2);
+    press("Enter");
+    expect(page.view(fr).asks).toMatchObject({ focused: 0 });
+    press("Enter");
+    expect(page.view(fr).asks).toBeUndefined();
+    press("Enter");
+    press("ArrowRight", "right");
+    press("Escape");
+    expect(calls).toEqual([]);
+    press("Enter");
+    press("ArrowRight", "right");
+    press("Enter");
+    expect(calls).toEqual(["mine"]);
   });
 
   test("end with the button that adds one", () => {
@@ -106,6 +133,6 @@ describe("sources", () => {
     expect(moveTopic(feeds, addRow, "down")).toBe(addRow);
     expect(moveTopic(feeds, "general", "up")).toBe("general");
     expect(at({ row: addRow }).add.focused).toBe(true);
-    expect(buildFeeds(snapshot(), { row: addRow, inside: false, feed: 0, removing: false, confirming: false }, fr, text).empty).toBe(text.noCustom);
+    expect(buildFeeds(snapshot(), { row: addRow, inside: false, feed: 0, removing: false }, fr, text).empty).toBe(text.noCustom);
   });
 });

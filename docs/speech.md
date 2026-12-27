@@ -21,7 +21,7 @@ start TiviLauncher again. `-From <folder>` uses archives already downloaded.
 
 ## Use
 
-Once installed, every answer is read. Settings > Voice of the assistant changes the
+Once installed, every answer is read. Settings > Voice and assistant changes the
 voice, which then says a sentence, or turns it off. The voice stops when the microphone
 button is pressed, another question is asked, the screen is left or something starts.
 

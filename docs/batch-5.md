@@ -19,8 +19,8 @@ screen. Follow "Jellyfin" in the [README](../README.md) first.
 | # | Action | Expected |
 |---|---|---|
 | 7 | Power > "Réglages", change each value | It changes at once, and is kept after a restart |
-| 8 | OK twice on "Compte Jellyfin" | Signed out, the preview is gone from the home screen |
-| 9 | OK once, then Down | Nothing is signed out |
+| 8 | OK on "Compte Jellyfin", then "Se déconnecter" | Signed out, the preview is gone from the home screen |
+| 9 | OK twice, or OK then Back | Nothing is signed out |
 
 ## Targets
 
