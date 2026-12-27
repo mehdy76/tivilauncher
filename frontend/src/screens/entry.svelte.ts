@@ -25,6 +25,8 @@ export interface EntryOptions {
 export class Entry {
   value = $state("");
   place = $state<KeyPlace>(firstKey());
+  /** The next letter is a capital. */
+  upper = $state(false);
   readonly board: Board;
 
   constructor(private readonly options: EntryOptions) {
@@ -40,11 +42,15 @@ export class Entry {
     }
     const key = keyAt(this.board, this.place);
     if ("character" in key) {
-      if (!event.repeat) this.insert(key.character);
+      if (event.repeat) return;
+      this.insert(this.upper ? key.character.toLocaleUpperCase() : key.character);
+      this.upper = false;
     } else if (key.action === "delete") {
       this.erase();
     } else if (event.repeat) {
       // Holding the button must not submit twice.
+    } else if (key.action === "shift") {
+      this.upper = !this.upper;
     } else if (key.action === "space") {
       this.insert(" ");
     } else if (key.action === "voice") {

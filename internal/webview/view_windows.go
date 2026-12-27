@@ -103,6 +103,7 @@ const (
 	StatusOK        Status = -1
 	StatusCertFirst Status = 1 // to StatusCertLast, a certificate that proves nothing
 	StatusCertLast  Status = 5
+	StatusAborted   Status = 9
 	StatusTimeout   Status = 7
 	StatusOffline   Status = 11 // DISCONNECTED
 	StatusNotFound  Status = 13 // no such name
@@ -147,7 +148,6 @@ func Open(o Options, ready func(*View, error)) error {
 			ready(nil, err)
 			return
 		}
-		_ = env.call(slotAddRef)
 		err = with(func(result uintptr, created unsafe.Pointer) {
 			if err := check(result); err != nil || created == nil {
 				ready(nil, errors.Join(errors.New("no page in this window"), err))

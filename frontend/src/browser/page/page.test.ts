@@ -1,3 +1,4 @@
+// @ts-nocheck: the types of Node are not among the dependencies.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";

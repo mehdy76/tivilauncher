@@ -216,7 +216,7 @@ const en: Messages = {
   },
   keyboard: {
     placeholder: "tv.example.com",
-    labels: { space: "Space", voice: "Speak", delete: "Delete", done: "Done" },
+    labels: { shift: "Capital", space: "Space", voice: "Speak", delete: "Delete", done: "Done" },
     states: {
       "": "Left empty, the address is forgotten. The home screen starts again afterwards.",
       checking: "Looking for the server…",

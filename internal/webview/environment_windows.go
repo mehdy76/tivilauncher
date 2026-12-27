@@ -86,7 +86,7 @@ func allocated(text string) unsafe.Pointer {
 // kept are the options in use, for the collector to leave them.
 var kept []*options
 
-// environment starts the browser of a data folder. done gets an object to release.
+// environment starts the browser of a data folder. done gets it to keep.
 func environment(dataDir, arguments, language string, done func(*object, error)) error {
 	path, err := runtimeDLL()
 	if err != nil {
@@ -112,7 +112,7 @@ func environment(dataDir, arguments, language string, done func(*object, error))
 			done(nil, errors.Join(errors.New("the browser does not start"), err))
 			return
 		}
-		done((*object)(created), nil)
+		done((*object)(created).as(&iidEnvironment))
 	}, func(h uintptr) error {
 		const checkRunning, installed = 1, 0
 		return check(invoke(create, checkRunning, installed, uintptr(unsafe.Pointer(folder)), uintptr(unsafe.Pointer(o)), h))

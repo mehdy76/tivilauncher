@@ -54,7 +54,10 @@ export class Marks {
 
   push(direction: Direction, held: boolean): void {
     if (!held) this.held.delete(direction);
-    else if (!this.held.has(direction)) this.held.set(direction, performance.now());
+    else {
+      if (this.arrow.style.display !== "block") this.pointer(true);
+      if (!this.held.has(direction)) this.held.set(direction, performance.now());
+    }
     if (this.frame === 0 && this.held.size) {
       this.time = performance.now();
       this.frame = requestAnimationFrame(this.step);

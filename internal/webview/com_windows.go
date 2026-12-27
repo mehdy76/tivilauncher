@@ -13,9 +13,12 @@ import (
 )
 
 var (
-	ole32               = windows.NewLazySystemDLL("ole32.dll")
-	procCoTaskMemAlloc  = ole32.NewProc("CoTaskMemAlloc")
-	iidUnknown          = windows.GUID{Data4: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
+	ole32              = windows.NewLazySystemDLL("ole32.dll")
+	procCoTaskMemAlloc = ole32.NewProc("CoTaskMemAlloc")
+	iidUnknown         = windows.GUID{Data4: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
+	iidEnvironment     = windows.GUID{Data1: 0xB96D755E, Data2: 0x0319, Data3: 0x4E92, Data4: [8]byte{0xA2, 0x96, 0x23, 0x43, 0x6F, 0x46, 0xA1, 0xFC}}
+	// iidEnvironmentMade is the only handler whose identity WebView2 asks.
+	iidEnvironmentMade  = windows.GUID{Data1: 0x4E8A3389, Data2: 0xC9D8, Data3: 0x4BD2, Data4: [8]byte{0xB6, 0xB5, 0x12, 0x4F, 0xEE, 0x6C, 0xC1, 0x4D}}
 	iidOptions          = windows.GUID{Data1: 0x2FDE08A8, Data2: 0x1E9A, Data3: 0x4766, Data4: [8]byte{0x8C, 0x05, 0x95, 0xA9, 0xCE, 0xB9, 0xD1, 0xC5}}
 	iidWebView22        = windows.GUID{Data1: 0xDB75DFC7, Data2: 0xA857, Data3: 0x4632, Data4: [8]byte{0xA3, 0x98, 0x69, 0x69, 0xDD, 0xE2, 0x6C, 0x0A}}
 	iidController4      = windows.GUID{Data1: 0x97D418D5, Data2: 0xA426, Data3: 0x4E49, Data4: [8]byte{0xA1, 0x51, 0xE1, 0xA1, 0x0F, 0x32, 0x7D, 0x9E}}
@@ -114,7 +117,7 @@ var (
 	handlerTable = sync.OnceValue(func() *[4]uintptr {
 		return &[4]uintptr{
 			windows.NewCallback(func(h *handler, iid *windows.GUID, out *unsafe.Pointer) uintptr {
-				if *iid != iidUnknown {
+				if *iid != iidUnknown && *iid != iidEnvironmentMade {
 					*out = nil
 					return uintptr(windows.E_NOINTERFACE)
 				}

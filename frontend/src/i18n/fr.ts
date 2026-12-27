@@ -216,7 +216,7 @@ const fr = {
   },
   keyboard: {
     placeholder: "tv.exemple.fr",
-    labels: { space: "Espace", voice: "Dicter", delete: "Effacer", done: "Valider" },
+    labels: { shift: "Majuscule", space: "Espace", voice: "Dicter", delete: "Effacer", done: "Valider" },
     states: {
       "": "Vide, l’adresse est oubliée. L’accueil se relance après la validation.",
       checking: "Recherche du serveur…",
