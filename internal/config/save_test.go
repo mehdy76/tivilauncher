@@ -8,6 +8,32 @@ import (
 	"testing"
 )
 
+func TestEditSaver(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "launcher.json")
+	choose := func(saver string, delay int) error {
+		return EditLauncher(path, func(l *Launcher) error {
+			l.UI.Saver, l.UI.SaverDelay = saver, delay
+			return nil
+		})
+	}
+	// Left out, older versions still read the file.
+	if err := choose("", 0); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(path); err != nil || strings.Contains(string(data), "saver") {
+		t.Errorf("written %s, %v", data, err)
+	}
+	if err := choose("dvd", 10); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := LoadLauncher(path); err != nil || got.UI.Saver != "dvd" || got.UI.SaverDelay != 10 {
+		t.Errorf("read %+v, %v", got.UI, err)
+	}
+	if choose("../x", 10) == nil || choose("dvd", 31) == nil || choose("dvd", -1) == nil {
+		t.Error("accepted an invalid choice")
+	}
+}
+
 func TestEditLauncher(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "new", "launcher.json")
 	edit := func(change func(*Launcher)) error {

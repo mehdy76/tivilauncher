@@ -7,13 +7,9 @@ import (
 
 	"tivilauncher/internal/assistant"
 	"tivilauncher/internal/config"
+	"tivilauncher/internal/voice"
 	"tivilauncher/internal/weather"
 )
-
-// webBrowser is the part of the launcher that opens the browser of the TV.
-type webBrowser interface {
-	Browse(text string) error // an address, or words to look for
-}
 
 // world is what the assistant knows and opens besides what there is to watch.
 func (l *Launcher) world(language string) (w assistant.World) {
@@ -27,8 +23,8 @@ func (l *Launcher) world(language string) (w assistant.World) {
 	if len(l.Snapshot().News.Articles) > 0 {
 		w.News = l.headlines
 	}
-	if browser, ok := any(l).(webBrowser); ok && l.shows(config.ViewBrowser) {
-		w.Browse = browser.Browse
+	if l.shows(config.ViewBrowser) {
+		w.Browse = l.browseByName
 	}
 	return w
 }
@@ -49,4 +45,12 @@ func (l *Launcher) headlines() (list []assistant.Headline) {
 		list = append(list, assistant.Headline{Title: a.Title, Summary: a.Summary, Source: a.Name, Topic: a.Topic, Published: published})
 	}
 	return list
+}
+
+// browseByName opens a favourite, another site, or a search.
+func (l *Launcher) browseByName(text string) error {
+	if address, ok := voice.FavouriteNamed(text, l.favourites()); ok {
+		return l.OpenSite(address)
+	}
+	return l.Browse(text)
 }

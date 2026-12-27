@@ -128,7 +128,17 @@ func (l *Launcher) understand(text string) voice.Intent {
 			names = append(names, voice.App{ID: app.ID, Name: app.Name})
 		}
 	}
-	return voice.Parse(text, names)
+	return voice.Parse(text, names, l.favourites()...)
+}
+
+// favourites are the sites kept in the browser, to open them by name.
+func (l *Launcher) favourites() (list []voice.Favourite) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, site := range l.web.kept.Sites {
+		list = append(list, voice.Favourite{Name: site.Name, Address: site.URL})
+	}
+	return list
 }
 
 // CloseVoice gives up on listening, or forgets why nothing was understood. With

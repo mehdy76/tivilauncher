@@ -8,7 +8,7 @@ import type { Exchange } from "./screens/assistant";
 import type { OpenApp, Snapshot, Stage } from "./types";
 import { buildTileMenu, buildView } from "./view";
 
-const app = (id: string, mode: OpenApp["mode"], heard = false): OpenApp => ({ id, app: id, name: id.toUpperCase(), icon: "", hue: 0, mode, heard });
+const app = (id: string, mode: OpenApp["mode"], heard = false): OpenApp => ({ id, app: id, name: id.toUpperCase(), icon: "", image: "", hue: 0, mode, heard });
 const stage = (more: Partial<Stage> = {}): Stage => ({
   layer: "switcher", open: [app("a", "main", true), app("b", "corner"), app("c", "paused")], place: "bottom-right", pending: null, undo: null, ...more,
 });
@@ -64,7 +64,7 @@ const snapshot = (more: { stage?: Partial<Stage>; assistant?: Partial<Snapshot["
   }) as unknown as Snapshot;
 
 describe("home screen", () => {
-  const tile = { id: "b", name: "B", icon: "", hue: 0, view: "", source: "", status: "running", reason: "" };
+  const tile = { id: "b", name: "B", icon: "", image: "", hue: 0, view: "", source: "", status: "running", reason: "" };
   const view = (more: Partial<Stage>) => buildView(snapshot({ stage: more, apps: [tile] }), 0, new Date(), fr);
 
   test("the icon replaces the words", () => {

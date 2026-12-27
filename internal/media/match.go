@@ -2,14 +2,15 @@ package media
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 )
 
-const (
-	twitchPlayer = "tivilauncher-twitch"
-	webView      = "msedgewebview2"
-)
+const webView = "msedgewebview2"
+
+// ours show their pages with Edge.
+var ours = []string{"tivilauncher-twitch", "tivilauncher-browser"}
 
 // matches reports whether a media session belongs to the program exe. Windows
 // identifies the application by the name of its program, or by a name that it
@@ -18,8 +19,8 @@ func matches(appID, exe string) bool {
 	name := filepath.Base(exe)
 	name = strings.ToLower(strings.TrimSuffix(name, filepath.Ext(name)))
 	appID = strings.ToLower(appID)
-	// Edge plays for our own player, and does not tell for whom.
-	return hasWord(appID, name) || (name == twitchPlayer && hasWord(appID, webView))
+	// Edge plays for our own programs, and does not tell for which.
+	return hasWord(appID, name) || (slices.Contains(ours, name) && hasWord(appID, webView))
 }
 
 // hasWord looks for a name that is not a part of a longer one: "msedge" is not

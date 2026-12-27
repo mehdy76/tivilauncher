@@ -17,4 +17,6 @@ type State struct {
 	Recent []Site `json:"recent"`
 	// Blocker hides advertisements and trackers, except on the sites allowed.
 	Blocker bool `json:"blocker"`
+	// Search is the engine in use, one of Engines.
+	Search string `json:"search"`
 }

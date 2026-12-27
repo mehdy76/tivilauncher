@@ -56,6 +56,8 @@ export interface AppEntry {
   exe: string;
   args: string;
   view: string;
+  /** Of a pinned site. */
+  url: string;
   source: string;
   icon: string;
   hue: number;

@@ -54,8 +54,11 @@ func exePath(app config.App) string {
 	return filepath.Clean(path)
 }
 
-// Installed reports whether the program of an application exists.
-func Installed(app config.App) bool { return app.View != "" || windowsSystem{}.installed(app) }
+// Installed reports whether the program of an application exists. Ours shows the views
+// and the sites.
+func Installed(app config.App) bool {
+	return app.View != "" || app.URL != "" || windowsSystem{}.installed(app)
+}
 
 func (windowsSystem) installed(app config.App) bool {
 	info, err := os.Stat(exePath(app))

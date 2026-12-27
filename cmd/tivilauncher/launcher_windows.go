@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -53,8 +54,10 @@ type AppView struct {
 	ID     string      `json:"id"`
 	Name   string      `json:"name"`
 	Icon   string      `json:"icon"`
+	Image  string      `json:"image"` // of a site, as a data: address
 	Hue    int         `json:"hue"`
 	View   string      `json:"view"`
+	URL    string      `json:"url"` // of a pinned site
 	Source string      `json:"source"`
 	Status apps.Status `json:"status"`
 	Reason apps.Reason `json:"reason"`
@@ -85,6 +88,8 @@ type Snapshot struct {
 	Stage     StageView                    `json:"stage"`
 	News      news.State                   `json:"news"`
 	Browser   browser.State                `json:"browser"`
+	// Reading: an answer is being read aloud.
+	Reading bool `json:"reading,omitempty"`
 }
 
 // Settings are those that the settings screen shows, besides UI.
@@ -210,6 +215,7 @@ type Launcher struct {
 	spoken     *phone.Microphone  // the next one to listen to, instead of the usual ones
 	line       phone.Line         // that the page has to fill
 	multi      multitask
+	web        web
 	stats      stats.Session // releases itself when not asked any more
 
 	livesMu   sync.Mutex // not with mu
@@ -231,11 +237,14 @@ type paths struct {
 
 func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logger) *Launcher {
 	l := &Launcher{cfg: cfg, configPath: at.config, configError: configError, log: log, started: time.Now(), stopPlay: func() {}, stopVoice: func() {}, tell: func(string, any) {}, openFirewall: func() error { return nil }, line: phone.Line{Mode: phone.ModeOrder}, unsaved: make(map[string]bool), configTime: modified(at.config), multi: newMultitask()}
-	external := []config.App{{ID: playerID, Name: "Twitch", Exe: filepath.Join(at.programs, programs.TwitchPlayer), Disposable: true}}
+	external := []config.App{
+		{ID: playerID, Name: "Twitch", Exe: filepath.Join(at.programs, programs.TwitchPlayer), Disposable: true},
+		{ID: browserID, Name: "Internet", Exe: filepath.Join(at.programs, programs.Browser), Disposable: true},
+	}
 	l.installed = make(map[string]bool)
 	for _, app := range cfg.Apps {
 		l.installed[app.ID] = apps.Installed(app)
-		if app.View == "" {
+		if app.Exe != "" {
 			external = append(external, app)
 		}
 	}
@@ -263,6 +272,7 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 		log.With("source", "twitch"), l.twitchChanged)
 	l.weather = weather.New(log.With("source", "weather"), l.publish)
 	l.newNews(at.data)
+	l.newBrowser(at.data)
 	l.newAssistant(at.data)
 	l.newVoice(at.data)
 	l.newPhone(at.data)
@@ -308,8 +318,9 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.Player.Channel = l.channel
 	s.Twitch.Adding = l.isAdding()
 	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
-	s.Voice = l.heard
-	list := l.cfg.Apps
+	s.Voice, s.Reading = l.heard, l.multi.voices > 0
+	list, images, shown := l.cfg.Apps, l.siteImages(), l.siteTile()
+	s.Browser, s.Stage = l.browserState(), l.stageView()
 	l.revision++
 	s.Revision = l.revision
 	l.mu.Unlock()
@@ -317,22 +328,24 @@ func (l *Launcher) Snapshot() Snapshot {
 	for _, state := range l.apps.States() {
 		states[state.ID] = state
 	}
-	for _, app := range list {
-		s.Settings.Apps = append(s.Settings.Apps, AppSetting{app.ID, app.Name, app.Hidden, l.installed[app.ID]})
+	for i, app := range list {
+		s.Settings.Apps = append(s.Settings.Apps, AppSetting{app.ID, app.Name, app.Hidden, app.URL != "" || l.installed[app.ID]})
 		if app.Hidden {
 			continue
 		}
 		state, external := states[app.ID]
+		if i == shown {
+			state, external = states[browserID]
+		}
 		if !external {
 			state.Status = apps.StatusIdle
 		}
-		s.Apps = append(s.Apps, AppView{app.ID, app.Name, app.Icon, app.Hue, app.View, app.Source, state.Status, state.Reason})
+		s.Apps = append(s.Apps, AppView{app.ID, app.Name, app.Icon, images[app.ID], app.Hue, app.View, app.URL, app.Source, state.Status, state.Reason})
 	}
 	s.Twitch.State, s.Jellyfin, s.YouTube = l.twitch.State(), l.jellyfin.State(), l.youtube.State()
 	s.Update, s.Weather, s.Assistant = l.update.State(), l.weather.State(), l.assistant.State()
 	s.Phone = l.phone.State()
 	s.News = l.news.State()
-	s.Stage = l.stageView()
 	s.Twitch.Player = player(s.Twitch.Player.Channel, states[playerID])
 	return s
 }
@@ -347,15 +360,21 @@ func (l *Launcher) appList() []config.App {
 // Open starts an application or brings it back, or shows a built-in screen.
 func (l *Launcher) Open(id string) error {
 	for _, app := range l.appList() {
-		if app.ID == id && app.View != "" {
+		if app.ID != id {
+			continue
+		}
+		if opened, err := l.openTile(app); opened {
+			return err
+		}
+		if app.View != "" {
 			if app.View == config.ViewTwitch && l.isOpen(playerID) {
 				return l.SwitchTo(playerID)
 			}
 			return l.Show(app.View)
 		}
 	}
-	if id == playerID {
-		return apps.ErrUnknown // it needs a channel
+	if id == playerID || id == browserID {
+		return apps.ErrUnknown // it needs a channel, or an address
 	}
 	l.hush()
 	return l.bring(id)
@@ -513,16 +532,24 @@ func (l *Launcher) findModels() {
 
 // SetOption changes a setting now, and for the next times if it can be saved.
 func (l *Launcher) SetOption(name, value string) error {
+	minutes, err := strconv.Atoi(value)
+	if name == "saverDelay" && err != nil {
+		return fmt.Errorf("saverDelay: %q is not a number of minutes", value)
+	}
 	set := map[string]func(*config.Launcher){
 		"language":    func(c *config.Launcher) { c.UI.Language = value },
 		"theme":       func(c *config.Launcher) { c.UI.Theme = value },
 		"layout":      func(c *config.Launcher) { c.UI.Layout = value },
 		"keyboard":    func(c *config.Launcher) { c.UI.Keyboard = value },
+		"saver":       func(c *config.Launcher) { c.UI.Saver = value },
+		"saverDelay":  func(c *config.Launcher) { c.UI.SaverDelay = minutes },
 		"chat":        func(c *config.Launcher) { c.Twitch.Chat = value == "true" },
 		"streams":     func(c *config.Launcher) { c.Twitch.Language = value },
 		"voice":       func(c *config.Launcher) { c.Assistant.Voice = value },
 		"recognition": func(c *config.Launcher) { c.Assistant.Recognition = value },
 		"engine":      func(c *config.Launcher) { c.Assistant.Engine = value },
+		"ads":         func(c *config.Launcher) { c.Browser.ShowAds = value != "true" }, // blocked or not
+		"search":      func(c *config.Launcher) { c.Browser.Search = value },
 		"model": func(c *config.Launcher) {
 			if c.Assistant.Engine == config.EngineClaude {
 				c.Assistant.ClaudeModel = value
@@ -540,6 +567,9 @@ func (l *Launcher) SetOption(name, value string) error {
 		set(c)
 		return nil
 	})
+	if name == "ads" {
+		l.keepWeb()
+	}
 	l.mu.Unlock()
 	switch name {
 	case "engine":

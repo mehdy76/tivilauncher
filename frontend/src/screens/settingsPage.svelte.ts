@@ -2,6 +2,7 @@ import type { Backend } from "../backend";
 import type { Messages } from "../i18n";
 import type { Direction } from "../layouts";
 import { locate, moveInGrid, type Place } from "../layouts/grid";
+import { trial } from "../saver/trial.svelte";
 import type { Snapshot } from "../types";
 import type { Choices, MenuId, Setting } from "./build";
 import type { Press } from "./entry.svelte";
@@ -154,6 +155,7 @@ export class SettingsPage {
       } else if (setting.values.length > 1) this.choosing = { option: setting.id, value: { id: setting.value, index: 0 } };
     } else if ("screen" in setting) void backend.show(setting.screen);
     else if (opening) return;
+    else if ("trial" in setting) trial.on = true;
     else if ("next" in setting) {
       if (setting.next) void backend.continueUpdate();
     } else if (setting.account === "out") void backend.show(setting.id);

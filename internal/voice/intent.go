@@ -149,7 +149,7 @@ func phrases(list ...string) [][]string {
 
 // Parse tells what a sentence in French or English asks for. Whatever is not
 // clearly an order is a question for the assistant.
-func Parse(text string, apps []App) Intent {
+func Parse(text string, apps []App, favourites ...Favourite) Intent {
 	text = strings.TrimSpace(text)
 	ask := Intent{Kind: Ask, Text: text}
 	said := trimPolite(words(text))
@@ -177,7 +177,7 @@ func Parse(text string, apps []App) Intent {
 	if id, ok := appToOpen(said, apps); ok {
 		return Intent{Kind: Open, App: id}
 	}
-	if intent, ok := siteToOpen(text, said); ok {
+	if intent, ok := siteToOpen(text, said, favourites); ok {
 		return intent
 	}
 	for _, r := range rules {

@@ -70,7 +70,7 @@ export const linesOf = (snapshot: Snapshot, choices: Choices, menu: MenuId): Set
 export const isSwitch = ({ values }: Values): boolean => values.join() === "false,true";
 
 /** Those whose values are shown as pictures, and how many of these in a row. */
-export const pictureColumns: Partial<Record<Setting["id"], number>> = { theme: 3, layout: 2 };
+export const pictureColumns: Partial<Record<Setting["id"], number>> = { theme: 3, layout: 2, saver: 4 };
 
 /** The menu that opens a screen, for its title. */
 export function pathTo(screen: Screen | "", snapshot: Snapshot, choices: Choices, t: Messages): string {
@@ -131,7 +131,8 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, state: Setti
   const chosen = lines.find(({ id }) => id === option);
   if (chosen && "values" in chosen) {
     const items = chosen.values.map((value) => ({ id: value, label: wordOf(chosen, value, choices, t), used: value === chosen.value }));
-    const note = (value: string) => (chosen.id === "model" ? t.desktop.config.modelNotes[value] : words.values[value]) ?? "";
+    const notes = chosen.id === "model" ? t.desktop.config.modelNotes : chosen.id === "saver" ? words.savers : words.values;
+    const note = (value: string) => notes[value] ?? "";
     const columns = pictureColumns[chosen.id];
     const values = { ...view, id: chosen.id, title: text[chosen.id], path: pathOf(t, menu) };
     if (columns) return { ...values, pictures: { of: chosen.id, columns, items }, help: note(items[focused]?.id ?? "") };
@@ -163,6 +164,8 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, state: Setti
 function wordOf(setting: Values, value: string, choices: Choices, { settings: text }: Messages): string {
   if (setting.id === "language") return choices.language[value] ?? value;
   if (setting.id === "streams") return text.streamLanguages[value] ?? value;
+  if (setting.id === "saver") return text.saverNames[value] ?? value;
+  if (setting.id === "saverDelay") return text.minutes(Number(value));
   if (isSwitch(setting)) return value === "true" ? text.yes : text.no;
   return text.names[value] ?? value;
 }
@@ -176,6 +179,7 @@ function rowOf(setting: Setting, snapshot: Snapshot, choices: Choices, t: Messag
     const action = setting.next === "install" ? text.install(available) : setting.next === "check" ? text.check : "";
     return { ...row, value: text.updateState[status](current, available), action, problem: status === "failed" || status === "offline" };
   }
+  if ("trial" in setting) return { ...row, action: text.tryNow };
   if ("screen" in setting) return { ...row, value: stateOf(setting.id, snapshot, text), opens: true };
   if ("account" in setting) {
     const { status } = snapshot[setting.id];

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+  <meta charset="utf-8" />
+  <title>Article</title>
+  <style>
+    body { margin: 0; font: 18px/1.5 sans-serif; }
+    header { position: sticky; top: 0; z-index: 5; display: flex; gap: 20px; height: 70px; padding: 0 40px; align-items: center; background: #ddd; }
+    main { width: 800px; margin: 40px; }
+    .row { display: flex; gap: 20px; width: 700px; overflow-x: auto; }
+    .row a { flex: none; width: 300px; height: 120px; background: #cde; }
+    iframe { display: block; width: 600px; height: 240px; border: 0; }
+    .gone { opacity: 0; }
+    #banner { position: fixed; inset: auto 0 0; height: 220px; padding: 20px; background: #fed; }
+  </style>
+  <header><a id="home" href="#home">Accueil</a><a id="news" href="#news">Infos</a><button id="search">Rechercher</button></header>
+  <main>
+    <h1>Un titre</h1>
+    <p><a id="first" href="#first">Premier lien</a> puis du texte, <a class="gone" id="ghost" href="#ghost">invisible</a>.</p>
+    <input id="hidden" type="hidden" /><button id="off" disabled>Éteint</button>
+    <p id="long"></p>
+    <p><a id="deep" href="#deep">Un lien loin dans l’article</a></p>
+    <div class="row"><a id="r1" href="#r1">1</a><a id="r2" href="#r2">2</a><a id="r3" href="#r3">3</a><a id="r4" href="#r4">4</a></div>
+    <p><label>Ville <input id="city" name="city" /></label></p>
+    <p><select id="pick"><option>Un</option><option>Deux</option><option>Trois</option></select></p>
+    <p><label><input id="tick" type="checkbox" style="opacity: 0; position: absolute" /> D’accord</label></p>
+    <my-box id="box"></my-box>
+    <iframe id="inner" src="frame.html"></iframe>
+    <p><a id="end" href="#end">La fin</a></p>
+  </main>
+  <script>
+    document.getElementById("long").textContent = "Du texte à lire sans aucun lien. ".repeat(260);
+    const shadow = document.getElementById("box").attachShadow({ mode: "open" });
+    shadow.innerHTML = "<button>Dans l’ombre</button>";
+    shadow.querySelector("button").onclick = () => (document.title = "shadow");
+    window.addBanner = () => {
+      document.body.insertAdjacentHTML("beforeend", '<div id="banner"><p>Des cookies ?</p><button id="refuse" onclick="this.parentNode.remove()">Tout refuser</button> <button id="accept">Accepter</button></div>');
+    };
+  </script>
+</html>

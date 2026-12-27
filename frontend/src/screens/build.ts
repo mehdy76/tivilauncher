@@ -1,5 +1,6 @@
 import type { Messages } from "../i18n";
 import type { Entry } from "./entry.svelte";
+import { delayOf, saverDelays, saverNames, saverOf } from "../saver/options";
 import { pick } from "../registry";
 import { assistantLanguages } from "./assistant";
 import { boardFor, firstKey } from "./keyboard";
@@ -271,17 +272,21 @@ export type Setting = {
   /** Heading above it, in a menu that has several. */
   group?: GroupId;
 } & (
-  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "search"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
+  | { id: "saverTry"; trial: true }
   | { id: "apps" | "server" | "city" | "phone" | "feeds" | "stats"; screen: "apps" | "server" | "city" | "phone" | "feeds" | "stats" }
 );
+
+/** The search engines that Go knows, the default one first. */
+const engines = ["duckduckgo", "qwant", "startpage", "brave"];
 
 /**
  * Every option, in the order of the TV. To add one: a line here, its name in
  * settings of i18n, and what it does in help of screens/settings.*.ts.
  */
-export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube, update }: Snapshot, choices: Choices): Setting[] {
+export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, youtube, update, browser }: Snapshot, choices: Choices): Setting[] {
   const account = (status: string) =>
     status === "unconfigured" ? status : ["ready", "offline", "loading"].includes(status) ? "in" : "out";
   const models = settings.models ?? [];
@@ -291,7 +296,10 @@ export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube,
     { menu: "look", id: "theme", values: choices.theme, value: ui.theme },
     { menu: "look", id: "layout", values: choices.layout, value: ui.layout },
     { menu: "look", id: "language", values: Object.keys(choices.language), value: ui.language },
-    // Those of the screensaver go after, in the group "saver".
+    { menu: "look", group: "saver", id: "saver", values: saverNames, value: saverOf(ui) },
+    { menu: "look", group: "saver", id: "saverDelay", values: saverDelays.map(String), value: String(delayOf(ui)) },
+    // Never over an application, which has a picture of its own.
+    ...(saverOf(ui) === "off" || stage?.layer ? [] : [{ menu: "look", group: "saver", id: "saverTry", trial: true } as const]),
 
     { menu: "home", id: "apps", screen: "apps" },
     { menu: "home", id: "city", screen: "city" },
@@ -310,8 +318,9 @@ export function settingsOf({ ui, settings, assistant, twitch, jellyfin, youtube,
     { menu: "voice", group: "voice", id: "voice", values: ui.language === "fr" ? [...(settings.voices ?? []), "off"] : ["off"], value: settings.voice },
     ...(settings.recognitions ? [{ menu: "voice" as const, group: "voice" as const, id: "recognition" as const, values: settings.recognitions, value: settings.recognition }] : []),
 
-    // Those of the web browser go after, in the group "browser".
     { menu: "web", group: "news", id: "feeds", screen: "feeds" },
+    { menu: "web", group: "browser", id: "ads", values: ["false", "true"], value: String(browser.blocker) },
+    { menu: "web", group: "browser", id: "search", values: engines, value: browser.search },
 
     { menu: "remote", id: "phone", screen: "phone" },
     { menu: "remote", id: "keyboard", values: choices.keyboard, value: ui.keyboard },

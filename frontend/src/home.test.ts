@@ -8,7 +8,8 @@ import { buildYouTubeChannel } from "./screens/youtube";
 import { moveInGrid } from "./layouts/grid";
 import { Entry } from "./screens/entry.svelte";
 import { actionPlace, boardFor, keyAt, keyboardNames, moveKey, type Board } from "./screens/keyboard";
-import { edges, nameSizes } from "./layouts/columns/geometry";
+import { edges, nameSizes, range } from "./layouts/columns/geometry";
+import { rowShift } from "./layouts/shelf/geometry";
 import { pick } from "./registry";
 import type { LiveStream } from "./screens/twitch/api";
 import type { Item, Snapshot, TwitchSnapshot, Video } from "./types";
@@ -24,7 +25,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   revision: 0,
   stage: { layer: "", open: [], place: "bottom-right", pending: null, undo: null },
   news: { status: "empty", articles: null, feeds: null, updated: "" },
-  browser: { sites: null, recent: null, blocker: true },
+  browser: { sites: null, recent: null, blocker: true, search: "duckduckgo" },
   weather: { place: null, forecast: null, failed: false },
   screen: "",
   jellyfin: { status: "unconfigured", code: "", url: "", items: { resume: null, latest: null, suggested: null } },
@@ -135,18 +136,43 @@ describe("options of an application", () => {
 });
 
 describe("columns", () => {
-  test.each([1, 2, 3, 4, 5, 8])("%i columns fit, the focused one being the widest", (count) => {
+  test.each(Array.from({ length: 20 }, (_, i) => i + 1))("%i columns fit, the focused one being the widest", (count) => {
     for (let focused = 0; focused < count; focused++) {
+      const { start, end } = range(count, focused);
       const lefts = [...edges(count, focused, false), 1];
       const widths = lefts.slice(1).map((edge, i) => edge - lefts[i]!);
+      expect(end - start).toBe(Math.min(count, 5));
+      expect(focused).toBeGreaterThanOrEqual(start);
+      expect(focused).toBeLessThan(end);
       expect(lefts[0]).toBeCloseTo(0);
-      expect(Math.min(...widths)).toBeGreaterThan(0.05);
-      if (count > 1) expect(widths[focused]).toBe(Math.max(...widths));
+      expect(Math.min(...widths.slice(start, end))).toBeGreaterThan(0.13);
+      expect(widths[focused]).toBe(Math.max(...widths));
+      // An edge of the next one on each side, and nothing of those after.
+      if (start > 0) expect(widths[start - 1]).toBeCloseTo(0.025);
+      if (end < count) expect(1 - lefts[end]!).toBeCloseTo(0.025);
+      expect(lefts.slice(0, Math.max(0, start)).every((left) => left === 0)).toBe(true);
+      expect(lefts.slice(end + 1, count).every((left) => left > 1)).toBe(true);
+    }
+  });
+
+  test("one more application is always next to the focused one", () => {
+    expect([0, 2, 3, 10, 18, 19].map((focused) => range(20, focused).start)).toEqual([0, 0, 1, 8, 15, 15]);
+  });
+
+  // Measured in synthwave, the widest: YouTube, Jellyfin, Assistant, Actualités, Navigateur.
+  test.each([5, 7, 20])("no name of a built-in application is cut among %i", (count) => {
+    const widths = Array.from({ length: count }, (_, i) => [629, 649, 764, 849, 881][i % 5]!);
+    for (let focused = 0; focused < count; focused++) {
+      for (const [i, { room }] of nameSizes(widths, focused).entries()) expect(room).toBeGreaterThanOrEqual(widths[i]! - 0.001);
     }
   });
 
   test("the opened column covers the screen", () => {
     expect(edges(3, 1, true)).toEqual([0, 0, 1.05]);
+  });
+
+  test("a long name is cut rather than tiny once it has the focus", () => {
+    expect(nameSizes([600, 600, 2400, 600, 600, 600], 2)[2]!.scale).toBe(0.4);
   });
 
   test("names at rest share one size and every name fits", () => {
@@ -158,6 +184,15 @@ describe("columns", () => {
       expect(sizes[focused]!.scale).toBeGreaterThan(rest[0]!);
       expect(widths[focused]! * sizes[focused]!.scale).toBeLessThanOrEqual(1920 * 0.46);
     });
+  });
+});
+
+describe("shelf", () => {
+  test("the row follows the focus, and stops at both ends", () => {
+    expect(rowShift(0, 300, 5000, 1728)).toBe(0);
+    expect(rowShift(2000, 300, 5000, 1728)).toBe(1286);
+    expect(rowShift(4700, 300, 5000, 1728)).toBe(3272);
+    expect(rowShift(900, 300, 1200, 1728)).toBe(0);
   });
 });
 

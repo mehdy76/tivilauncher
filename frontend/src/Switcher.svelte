@@ -51,7 +51,7 @@
       >
         <div class={["plate", { home: !card.id }]}>
           <div class="picture" data-picture={card.id && onScreen(i) ? card.id : undefined}>
-            <span>{#if card.id}<AppIcon icon={card.icon} name={card.name} />{:else}<StateIcon sign="home" />{/if}</span>
+            <span>{#if card.id}<AppIcon icon={card.icon} image={card.image} name={card.name} />{:else}<StateIcon sign="home" />{/if}</span>
           </div>
         </div>
         <h3>{card.name}</h3>

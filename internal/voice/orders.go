@@ -152,7 +152,7 @@ var endings = set("fr com org net tv eu io be ch ca info gouv")
 
 // siteToOpen finds "va sur arte.tv", "ouvre Wikipédia" and "ouvre le site de…". A
 // site that is not known is looked for on the web.
-func siteToOpen(text string, said []word) (Intent, bool) {
+func siteToOpen(text string, said []word, favourites []Favourite) (Intent, bool) {
 	rest, ok := cutVerb(said, openVerbs, openPhrases)
 	if !ok {
 		return Intent{}, false
@@ -164,6 +164,9 @@ func siteToOpen(text string, said []word) (Intent, bool) {
 	}
 	if len(rest) == 0 {
 		return Intent{}, false
+	}
+	if address, ok := favouriteNamed(rest, favourites); ok {
+		return Intent{Kind: Site, Text: address}, true
 	}
 	if host, ok := hostOf(text, rest); ok {
 		for _, site := range siteNames { // "art.tv"

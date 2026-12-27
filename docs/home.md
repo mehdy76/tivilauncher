@@ -59,3 +59,4 @@ which section each one shows. One that is not listed there shows in the last sec
 | 10 | Settings > Apparence > Thème, try each | The whole screen changes at once; every text is readable |
 | 11 | Leave the TV asleep a night, then wake it | The rows are those of the morning within a minute |
 | 12 | Walk down and up all the rows on the mini PC | It stays smooth |
+| 13 | Apps with more than five applications, in both layouts, then move one across | The others wait behind an edge with a number, or run past the side; no built-in name is cut |

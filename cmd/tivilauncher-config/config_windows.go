@@ -63,6 +63,7 @@ type App struct {
 	Exe    string `json:"exe"`
 	Args   string `json:"args"`
 	View   string `json:"view"`
+	URL    string `json:"url"` // of a pinned site
 	Source string `json:"source"`
 	Icon   string `json:"icon"`
 	Hue    int    `json:"hue"`
@@ -120,7 +121,7 @@ func fromLauncher(l config.Launcher) Settings {
 	for _, a := range l.Apps {
 		s.Apps = append(s.Apps, App{
 			ID: a.ID, Name: a.Name, Exe: a.Exe, Args: windows.ComposeCommandLine(a.Args),
-			View: a.View, Source: a.Source, Icon: a.Icon, Hue: a.Hue, Hidden: a.Hidden,
+			View: a.View, URL: a.URL, Source: a.Source, Icon: a.Icon, Hue: a.Hue, Hidden: a.Hidden,
 		})
 	}
 	for _, p := range l.Startup {
@@ -142,7 +143,7 @@ func installed() bool {
 func missing(s Settings) []string {
 	ids := []string{}
 	for _, a := range s.Apps {
-		if !apps.Installed(config.App{Exe: a.Exe, View: a.View}) {
+		if !apps.Installed(config.App{Exe: a.Exe, View: a.View, URL: a.URL}) {
 			ids = append(ids, a.ID)
 		}
 	}
@@ -196,13 +197,13 @@ func save(path string, last, s Settings) string {
 	shown := false
 	for _, a := range s.Apps {
 		args, err := split(a.Args)
-		if err != nil || strings.TrimSpace(a.Name) == "" || (a.Exe == "" && a.View == "") {
+		if err != nil || strings.TrimSpace(a.Name) == "" || (a.Exe == "" && a.View == "" && a.URL == "") {
 			return fieldApps
 		}
 		shown = shown || !a.Hidden
 		list = append(list, config.App{
 			ID: a.ID, Name: strings.TrimSpace(a.Name), Exe: a.Exe, Args: args,
-			View: a.View, Source: a.Source, Icon: a.Icon, Hue: a.Hue, Hidden: a.Hidden,
+			View: a.View, URL: a.URL, Source: a.Source, Icon: a.Icon, Hue: a.Hue, Hidden: a.Hidden,
 		})
 	}
 	if !shown {
