@@ -1,5 +1,9 @@
 # TiviLauncher
 
+<p align="center">
+  <img src="docs/screenshots/discover.webp" width="100%" alt="The Discover tab: a series to resume, and the rows below it">
+</p>
+
 Turns a Windows 11 PC into a TV box driven by a Xiaomi `2717:32B2` Bluetooth
 remote. Current stage: **batch 6**. Seven installed programs. Keys are the only contract
 between the first two (Home is F24, Power is F23, the microphone is F21):
@@ -29,6 +33,37 @@ Checklists: [batch 0](docs/batch-0.md), [batch 1](docs/batch-1.md),
 
 The home screen also shows the photos of folders chosen on the PC, read only, see
 [photos](docs/photos.md).
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/apps.webp" width="100%" alt="The applications, in columns"><br>The applications, in columns</td>
+    <td width="50%"><img src="docs/screenshots/mosaic.webp" width="100%" alt="Discover as a mosaic, in the synthwave theme"><br>Discover as a mosaic, in the synthwave theme</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/player.webp" width="100%" alt="Several Twitch streams at once"><br>Several Twitch streams at once</td>
+    <td width="50%"><img src="docs/screenshots/switcher.webp" width="100%" alt="The applications that are open"><br>The applications that are open</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/twitch.webp" width="100%" alt="The followed channels that are live"><br>The followed channels that are live</td>
+    <td width="50%"><img src="docs/screenshots/seerr.webp" width="100%" alt="Films and series to request, with Seerr"><br>Films and series to request, with Seerr</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/assistant.webp" width="100%" alt="The assistant looks for something to watch"><br>The assistant looks for something to watch</td>
+    <td width="50%"><img src="docs/screenshots/weather.webp" width="100%" alt="The weather, hour by hour"><br>The weather, hour by hour</td>
+  </tr>
+</table>
+
+A phone as a remote, and to choose what to watch:
+
+<p align="center">
+  <img src="docs/screenshots/phone-remote.webp" width="280" alt="The remote on a phone">
+  <img src="docs/screenshots/phone-watch.webp" width="280" alt="What to watch, on a phone">
+</p>
+
+The films, channels and pictures are invented. The interface is in French here, and also
+exists in English, see [languages, themes and layouts](#languages-themes-and-layouts).
 
 ## Build and test
 
