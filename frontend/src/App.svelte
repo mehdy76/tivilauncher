@@ -60,7 +60,7 @@
   import { applyHighlight, applyTheme, themeNames } from "./themes";
   import type { AppSnapshot, Intent, ModuleId, Shelf, Snapshot } from "./types";
   import VoicePanel from "./VoicePanel.svelte";
-  import { buildConfirmation, buildMenu, buildPowerMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, menuActions, menuColumns, moveInRows, needsConfirmation, powerActions, powerColumns, timerColumns, timerMinutes } from "./view";
+  import { buildConfirmation, buildMenu, buildPowerMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, menuActions, menuColumns, moveInRows, needsConfirmation, powerActions, powerColumns, timerColumns, timerMinutes, withRight } from "./view";
 
   const directions: Record<string, Direction> = {
     ArrowLeft: "left",
@@ -147,7 +147,7 @@
   let answered = $state(freshPage());
   // svelte-ignore state_referenced_locally
   const context = { backend, snapshot: () => snapshot, t: () => t, now: () => now };
-  const home = new HomePage({ ...context, firstApplication: () => (homeFocused = 0), openEntry });
+  const home = new HomePage({ ...context, firstApplication: () => (homeFocused = 0), openEntry, layout: () => layout, room: () => discoverHome });
   const switcher = new SwitcherPage(context);
   const card = new CardPage({ ...context, ask, searchTwitch, openModule, discover });
   const stats = new StatsPage(context);
@@ -177,8 +177,8 @@
 
   const t = $derived(messagesFor(snapshot.ui.language));
   const layout = $derived(layoutFor(snapshot.ui.layout));
-  const view = $derived(buildView({ ...snapshot, apps }, focused, now, t, moving));
-  const tileOptions = $derived(buildTileMenu(apps[focused]?.name ?? "", apps.length, tileFocused, t, openAs(snapshot.stage, apps[focused]?.id ?? ""), Boolean(apps[focused]?.url)));
+  const Discovery = $derived(home.own?.component ?? Discover);
+  const view = $derived(withRight(buildView({ ...snapshot, apps }, focused, now, t, moving), layout.more === "right", t));
   const rows = $derived.by(() => {
     const { jellyfin, youtube } = snapshot;
     const lists = shelf === "youtube" ? [youtube.items.recent, youtube.items.channels, youtube.items.earlier] : [jellyfin.items.resume, jellyfin.items.latest];
@@ -215,8 +215,11 @@
   );
   /** The menu says itself what is left. */
   const sleepNotice = $derived(snapshot.sleep.warning && !snapshot.menu.open ? buildSleepNotice(t) : undefined);
+  /** Where an arrow leads from the focused application. */
+  const moveApp = (direction: Direction): number => layout.move(focused, apps.length, direction, view);
   /** The screen under the focused application, if it has one. */
   const focusedSource = $derived(screenUnder(apps[focused]));
+  const tileOptions = $derived(buildTileMenu(apps[focused]?.name ?? "", apps.length, tileFocused, t, openAs(snapshot.stage, apps[focused]?.id ?? ""), Boolean(apps[focused]?.url), !layout.more && Boolean(focusedSource)));
   function screenUnder(app?: AppSnapshot) {
     if (app?.view === "twitch") return "twitch";
     if (app?.view === "browser") return "browser";
@@ -638,14 +641,14 @@
       // One thing at a time: Back cancels, the rest waits.
     } else if (home.press(event, direction, (tap, long) => hold.start(tap, long))) {
       // It was for the tabs or for Discover.
-    } else if (direction === "up" && layout.move(focused, apps.length, direction) === focused) {
+    } else if (direction === "up" && moveApp(direction) === focused) {
       home.toTabs(event);
-    } else if (direction === "left" && layout.move(focused, apps.length, direction) === focused) {
+    } else if (direction === "left" && moveApp(direction) === focused) {
       home.toDiscover(event);
-    } else if (direction === "down" && !event.repeat && focusedSource) {
+    } else if (direction && direction === layout.more && !event.repeat && focusedSource) {
       descend(focusedSource);
     } else if (direction) {
-      homeFocused = layout.move(focused, apps.length, direction);
+      homeFocused = moveApp(direction);
     } else if (!event.repeat) {
       const app = apps[focused];
       if (app) hold.start(() => openTile(app), openTileMenu);
@@ -686,6 +689,7 @@
       const { id, url } = apps[focused]!;
       const open = openAs(snapshot.stage, id);
       const action = tileOptions.items[tileFocused]?.action;
+      if (action === "browse") return void (focusedSource && descend(focusedSource));
       if (action === "hide") return void backend.setAppHidden(id, true);
       if (action === "unpin") return void backend.pinSite(url, false);
       if (action === "corner") return void (open && backend.putInCorner(open.id));
@@ -699,7 +703,7 @@
 
   function onmovekey(event: Press, direction?: Direction): void {
     if (direction) {
-      const to = layout.move(focused, apps.length, direction);
+      const to = moveApp(direction);
       order = moveTo(apps.map(({ id }) => id), focused, to);
       homeFocused = to;
     } else if (event.key === "Escape") {
@@ -971,7 +975,7 @@
 
   /** The key that a hint on the screen names. */
   function pressHint(button: string): void {
-    const key = { [t.ok]: "Enter", [t.back]: "Escape", [t.down]: "ArrowDown" }[button];
+    const key = { [t.ok]: "Enter", [t.back]: "Escape", [t.down]: "ArrowDown", [t.twitch.right]: "ArrowRight" }[button];
     if (key) click({ key, repeat: false });
   }
 
@@ -1041,18 +1045,18 @@
   options={() => (moving ? leaveTile() : openOptions())}
   menu={() => void backend.toggleMenu()}
   home={homeShows && !snapshot.menu.open && !tileMenu}
-  vertical={discovering}
+  vertical={discovering ? !home.own?.sideways : layout.more === "right"}
   labels={{ back: t.back, menu: t.power.title }}
 />
 
 <div class="pages" hidden={!atHome}>
   <div class={["home", { left: beneath !== "" && beneath === snapshot.screen }]}>
     <TabSlide tab={home.tab} slides={home.slides && homeShows}>
-      {#snippet left()}<Discover view={home.view} home={discoverHome} />{/snippet}
+      {#snippet left()}<Discovery view={home.view} home={discoverHome} />{/snippet}
       {#snippet right()}<layout.component view={{ ...view, away: home.onTabs }} />{/snippet}
     </TabSlide>
     {#if !moving && !(opening && homeShows)}
-      <Tabs view={home.tabs} reachable={!discovering || home.view.row === 0} />
+      <Tabs view={home.tabs} reachable={discovering ? home.view.row >= 0 && home.view.atTop : moveApp("up") === focused} />
     {/if}
   </div>
   <Screen view={{ title: "", note: "", hue: 250, ...opening }} open={homeShows && discovering && Boolean(opening)} clock={view.clock} />

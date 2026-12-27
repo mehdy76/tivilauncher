@@ -316,10 +316,11 @@ They are independent, and an unknown name falls back to the default.
 |---|---|---|
 | `language` | `fr`, `en` | Copy `src/i18n/en.ts`, list it in `src/i18n/index.ts`. A missing text is a type error |
 | `theme` | `velvet`, `graphite`, `glass`, `oled`, `cinema`, `nordic`, `synthwave`, `miami`, `console`, `daylight` (light), `contrast` | Copy `src/themes/velvet.css`, list it in `src/themes/index.ts` |
-| `layout` | `columns`, `shelf` | Create a folder in `src/layouts`, list it in `src/layouts/index.ts` |
+| `layout` | `columns`, `shelf`, `mosaic`, `summary` | Create a folder in `src/layouts`, list it in `src/layouts/index.ts` |
 
 A layout is a whole interface. It draws a `HomeView` (`src/types.ts`) and says
-where the arrows lead; it holds no state, text or launching code.
+where the arrows lead; it holds no state, text or launching code. With a `discover`
+of its own, it also arranges the Discover tab; without one, that tab is a page of rows.
 
 ### Settings of the TV
 

@@ -67,6 +67,8 @@ const fr = {
   values: {
     columns: "Une grande colonne par application. Celle qui est choisie s’ouvre et montre son contenu.",
     shelf: "Les applications sur une ligne, en bas, et le contenu de celle qui est choisie au-dessus.",
+    mosaic: "Des tuiles de plusieurs tailles, avec leur contenu, aussi dans Discover.",
+    summary: "Une liste à gauche, et le contenu de ce qui est choisi à droite, aussi dans Discover.",
     system: "Suit « Effets d’animation », dans les réglages de Windows.",
     full: "Animées, même quand Windows désactive les animations.",
     reduced: "Les écrans changent d’un coup, sans transition.",

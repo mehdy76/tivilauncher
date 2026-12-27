@@ -21,6 +21,7 @@ const (
 	paintWait = 200 * time.Millisecond
 	// stagePoll catches what starts to play, or to make noise, behind.
 	stagePoll = 2 * time.Second
+	soundPoll = 400 * time.Millisecond // of the browser, while something plays behind it
 )
 
 // StageView tells the page which applications are open, and what it is over. It is
@@ -109,6 +110,7 @@ type undo struct {
 
 func newMultitask() multitask {
 	return multitask{
+		stage: stage.Stage{Quiet: browserID},
 		place: apps.BottomRight, paint: make(chan struct{}, 1), wake: make(chan struct{}, 1), preview: func([]PreviewArea) {},
 	}
 }
@@ -127,8 +129,9 @@ func (l *Launcher) arrange(change func(s *stage.Stage)) {
 	corner := l.multi.stage.Corner()
 	change(&l.multi.stage)
 	l.multi.undo = nil
-	// An application that takes the screen, or goes to the corner, is heard.
-	heard := l.multi.stage.Layer() == stage.App || l.multi.stage.Corner() != "" && l.multi.stage.Corner() != corner
+	// An application that takes the screen, or goes to the corner, is heard. The browser
+	// may have nothing to say.
+	heard := l.multi.stage.Layer() == stage.App && l.multi.stage.Main() != browserID || l.multi.stage.Corner() != "" && l.multi.stage.Corner() != corner
 	l.mu.Unlock()
 	if heard {
 		l.radio.Stop()
@@ -235,7 +238,9 @@ func (l *Launcher) appClosed(id string, _ bool) {
 // bring opens an application, or gives it the screen if it is open. args name
 // something to show.
 func (l *Launcher) bring(id string, args ...string) error {
-	l.StopRadio() // before it makes a sound
+	if id != browserID {
+		l.StopRadio() // before it makes a sound
+	}
 	var err error
 	if len(args) == 0 {
 		err = l.apps.Open(id)
@@ -578,7 +583,8 @@ type hands interface {
 	fade(id string, corner bool, transparency int)
 	focus(id string)
 	mute(id string, muted bool)
-	pause(id string) int // how many were playing
+	sounds(id string) bool // right now
+	pause(id string) int   // how many were playing
 	resume(id string)
 	raise() // the page
 	lower()
@@ -608,6 +614,7 @@ type director struct {
 	layer stage.Layer
 	main  string
 	menu  bool
+	sound int // for how many looks in a row the browser has been making one
 }
 
 // direct runs until ctx ends.
@@ -615,6 +622,8 @@ func (l *Launcher) direct(ctx context.Context, h hands) {
 	d := &director{l: l, hands: h, apps: make(map[string]*shown)}
 	ticker := time.NewTicker(stagePoll)
 	defer ticker.Stop()
+	ear := time.NewTicker(soundPoll)
+	defer ear.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -627,8 +636,29 @@ func (l *Launcher) direct(ctx context.Context, h hands) {
 			d.follow(false)
 		case <-ticker.C:
 			d.follow(true)
+		case <-ear.C:
+			d.listen()
 		}
 	}
+}
+
+// listen pauses what goes on behind the browser, once a page makes a sound that lasts.
+func (d *director) listen() {
+	l := d.l
+	l.mu.Lock()
+	s := &l.multi.stage
+	waiting := s.Shows(browserID) && !l.multi.quiet && l.multi.voices == 0 && (s.Kept() != "" || l.radio.Playing())
+	l.mu.Unlock()
+	if !waiting || !d.hands.sounds(browserID) {
+		d.sound = 0
+		return
+	}
+	if d.sound++; d.sound < 2 {
+		return
+	}
+	d.sound = 0
+	l.StopRadio()
+	l.arrange((*stage.Stage).Alone)
 }
 
 // follow does what changed since the last time. With again, it also repeats what an

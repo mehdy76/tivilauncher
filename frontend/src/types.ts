@@ -103,7 +103,8 @@ export interface OpenApp {
   /** Of a site, as a data: address. */
   image: string;
   hue: number;
-  mode: "main" | "corner" | "paused";
+  /** "behind" is hidden like a paused one, but heard. */
+  mode: "main" | "corner" | "paused" | "behind";
   heard: boolean;
   /** Channels that the player of Twitch shows, the main one first. */
   streams?: OpenStream[];
@@ -527,7 +528,7 @@ export interface MenuView<Action = MenuAction> {
 export type MenuAction = PowerAction | "power" | "settings" | "phone" | "timer" | "after" | "cancel";
 
 /** What holding OK on an application offers. */
-export type TileAction = "corner" | "close" | "move" | "hide" | "unpin";
+export type TileAction = "browse" | "corner" | "close" | "move" | "hide" | "unpin";
 
 /** What holding OK on a site offers. */
 export type SiteAction = "keep" | "pin" | "unpin" | "rename" | "remove";

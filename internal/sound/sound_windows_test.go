@@ -46,6 +46,12 @@ func TestMuteNothing(t *testing.T) {
 	}
 }
 
+func TestHeardNothing(t *testing.T) {
+	if heard, err := Heard(`C:\nowhere\nothing.exe`); heard || err != nil {
+		t.Skipf("%v, %v: maybe no audio device", heard, err)
+	}
+}
+
 func BenchmarkMuteNothing(b *testing.B) {
 	for b.Loop() {
 		_, _ = Mute(`C:\nope\nope.exe`, false)

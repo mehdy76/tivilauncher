@@ -510,7 +510,7 @@ func (l *Launcher) Show(screen string) error {
 	if l.layer() != stage.Page {
 		l.arrange(func(s *stage.Stage) {
 			if !floats(screen) || !s.Over(stage.Menu) {
-				s.Leave()
+				s.Keep() // heard until something else is
 			}
 		})
 	}
@@ -897,7 +897,8 @@ func (l *Launcher) Cancel() {
 }
 
 // goHome is what the Home button does. Over an application, the first press shows
-// the home screen without hiding it, and the second one pauses it.
+// the home screen without hiding it, and the second one pauses it. What is heard behind
+// another screen goes on until Home is pressed on the home screen.
 func (l *Launcher) goHome() {
 	l.hush()
 	l.setMenu(Menu{})
@@ -905,9 +906,12 @@ func (l *Launcher) goHome() {
 	l.CancelPending()
 	l.Cancel()
 	over := l.layer()
+	l.mu.Lock()
+	elsewhere := l.screen != screenHome
+	l.mu.Unlock()
 	l.setScreen(screenHome)
 	l.arrange(func(s *stage.Stage) {
-		if over == stage.Home || !s.Over(stage.Home) {
+		if over == stage.Home || !s.Over(stage.Home) && !elsewhere {
 			s.Leave()
 		}
 	})

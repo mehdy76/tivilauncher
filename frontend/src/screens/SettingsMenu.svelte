@@ -4,10 +4,12 @@
   import Help from "./Help.svelte";
   import SaverPreview from "../saver/SaverPreview.svelte";
   import LayoutPreview from "./LayoutPreview.svelte";
+  import { pictureRoom, pictureScroll, windowHeight } from "./pictures";
   import Rows from "./Rows.svelte";
   import Screen from "./Screen.svelte";
   import type { SettingsView } from "./settings";
   import ThemePreview from "./ThemePreview.svelte";
+  import Window from "./Window.svelte";
 
   let { view, open, clock }: { view: SettingsView; open: boolean; clock: string } = $props();
 
@@ -35,17 +37,21 @@
       {:else if view.pictures}
         {const { columns, items } = $derived(view.pictures)}
         {const Preview = $derived(previews[view.pictures.of])}
-        <ul class={["pictures", "fits", { large: columns === 2, many: columns > 4 }]} style:--columns={columns}>
-          {#each items as item, i (item.id)}
-            <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i}>
-              {#if open && Preview}<Preview value={item.id} live={i === view.focused} />{/if}
-              <p>
-                {item.label}
-                {#if item.used}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>{/if}
-              </p>
-            </li>
-          {/each}
-        </ul>
+        {const { shift, below } = $derived(pictureScroll(items.length, columns, view.focused, pictureRoom(!!view.help)))}
+        <!-- Whole rows show, down to their names. -->
+        <Window fade={14} height={windowHeight(!!view.help)} above={shift > 0} {below}>
+          <ul class={["pictures", "fits", { large: columns === 2, many: columns > 4 }]} style:--columns={columns} style:--shift={shift}>
+            {#each items as item, i (item.id)}
+              <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i}>
+                {#if open && Preview}<Preview value={item.id} live={i === view.focused} />{/if}
+                <p>
+                  {item.label}
+                  {#if item.used}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>{/if}
+                </p>
+              </li>
+            {/each}
+          </ul>
+        </Window>
       {:else}
         <Rows rows={view.rows} focused={view.focused} height={room} />
       {/if}
@@ -140,7 +146,10 @@
     display: grid;
     grid-template-columns: repeat(var(--columns), 1fr);
     gap: calc(12 * var(--u)) calc(36 * var(--u));
-    margin: calc(-14 * var(--u)) calc(72 * var(--u)) 0;
+    margin: 0 calc(36 * var(--u));
+    padding-top: calc(16 * var(--u));
+    transform: translateY(calc(var(--shift) * -1 * var(--u)));
+    transition: transform var(--move);
   }
 
   .pictures li {
@@ -174,13 +183,10 @@
     white-space: nowrap;
   }
 
+  /* In the shape of the screen. */
   .large {
-    margin-top: calc(40 * var(--u));
-  }
-
-  .large p {
-    height: calc(72 * var(--u));
-    font-size: calc(38 * var(--u));
+    grid-template-columns: repeat(2, calc(385 * var(--u)));
+    column-gap: calc(80 * var(--u));
   }
 
   /* Most changes are over before anyone could read it. */

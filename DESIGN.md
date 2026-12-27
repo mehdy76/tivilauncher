@@ -17,6 +17,11 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   all change, so the focus never depends on colour alone. Five at most show, or the
   names would be cut: the others wait behind an edge and a number on each side. The top
   is quiet, for no seam to cross the tabs and the clock.
+- **Mosaic.** Tiles of 1 or 2 columns and lines on a grid of 400 × 266, 24 apart; the size
+  says what matters most. Words over a picture are light in every theme, on a dark veil. The
+  page slides by whole columns and the next one shows its edge.
+- **Contents.** A list of names on the left never changes size; the right belongs to the
+  chosen one, whose hue washes the page. One place has the focus, the other keeps a quiet mark.
 - **Colour.** Deep and saturated when focused, close to black at rest. Every
   field comes from one hue per source; a theme sets lightness and chroma.
   White is kept for text and the key cap. Amber means something needs attention.

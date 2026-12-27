@@ -2,6 +2,7 @@
   import AlertIcon from "../AlertIcon.svelte";
   import type { Row } from "../types";
   import Switch from "./Switch.svelte";
+  import Window from "./Window.svelte";
 
   /** height is that of the window on the list, in 1080p pixels. */
   let { rows, focused, height }: { rows: Row[]; focused: number; height: number } = $props();
@@ -16,7 +17,7 @@
   const below = $derived((ends.at(-1) ?? 0) - 6 - shift > height);
 </script>
 
-<div class={["window", { above: shift > 0, below }]} style:--height={height}>
+<Window {height} above={shift > 0} {below}>
   <ul style:--shift={shift}>
     {#each rows as row, i (row.id)}
       {#if row.heading}<li class="heading" role="presentation">{row.heading}</li>{/if}
@@ -33,31 +34,9 @@
       </li>
     {/each}
   </ul>
-</div>
-{#if shift > 0}<svg class="more up" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 7-7 7 7" /></svg>{/if}
-{#if below}<svg class="more" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" /></svg>{/if}
+</Window>
 
 <style>
-  /* With room around for the focus. */
-  .window {
-    height: calc((var(--height) + 24) * var(--u));
-    margin: calc(-12 * var(--u)) 0;
-    padding-inline: calc(36 * var(--u));
-    overflow: hidden;
-    --top: 0px;
-    --bottom: 0px;
-    mask-image: linear-gradient(transparent, black var(--top), black calc(100% - var(--bottom)), transparent);
-  }
-
-  /* The list goes on there. */
-  .above {
-    --top: calc(56 * var(--u));
-  }
-
-  .below {
-    --bottom: calc(56 * var(--u));
-  }
-
   ul {
     margin: 0;
     padding: calc(12 * var(--u)) 0 0;
@@ -148,22 +127,6 @@
     stroke-width: 2.8;
     stroke-linecap: round;
     stroke-linejoin: round;
-  }
-
-  /* Between the list and what is around it, which must be positioned. */
-  .more {
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    width: calc(34 * var(--u));
-    height: calc(34 * var(--u));
-    margin: calc(-14 * var(--u)) calc(-17 * var(--u));
-    color: var(--ink-soft);
-  }
-
-  .up {
-    top: 0;
-    margin-top: calc(-26 * var(--u));
   }
 
   .row.focused {

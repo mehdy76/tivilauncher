@@ -23,22 +23,29 @@ const (
 	Main   Mode = "main" // fills the screen
 	Corner Mode = "corner"
 	Paused Mode = "paused" // behind, and silent
+	Behind Mode = "behind" // the same, but still heard
 )
 
 // Open is an application that runs.
 type Open struct {
 	ID    string
 	Mode  Mode
-	Heard bool // at most one is
+	Heard bool // at most one is, besides Quiet
 	Plays bool // else it has to be paused
 }
 
 // Stage holds the open applications. The zero value has none. At most two of them
 // show, and the page fills the screen when there is no main one.
 type Stage struct {
+	// Quiet is an application that may have nothing to say: what was heard goes on
+	// behind it, until Alone.
+	Quiet string
+
 	layer  Layer
 	main   string
 	corner string
+	// kept is heard although something else fills the screen: the page, or Quiet.
+	kept   string
 	recent []string // every open one, the last used first
 }
 
@@ -50,6 +57,12 @@ func (s *Stage) Main() string { return s.main }
 
 // Corner returns the application in the corner, or "".
 func (s *Stage) Corner() string { return s.corner }
+
+// Kept returns what is heard although something else fills the screen, or "".
+func (s *Stage) Kept() string { return s.kept }
+
+// Shows reports whether an application fills the screen, maybe under a layer.
+func (s *Stage) Shows(id string) bool { return id != "" && s.main == id && s.layer != Page }
 
 // Has reports whether an application is open.
 func (s *Stage) Has(id string) bool { return slices.Contains(s.recent, id) }
@@ -79,7 +92,10 @@ func (s *Stage) List() []Open {
 			}
 		case Corner:
 			o.Plays = true
-			o.Heard = s.main == "" || s.layer == Page
+			o.Heard = s.heard() == id
+		}
+		if id == s.kept && o.Mode == Paused {
+			o.Mode, o.Plays, o.Heard = Behind, true, true
 		}
 		list = append(list, o)
 	}
@@ -97,9 +113,24 @@ func (s *Stage) List() []Open {
 	return list
 }
 
+// heard is the application that is listened to, or "".
+func (s *Stage) heard() string {
+	switch {
+	case s.kept != "":
+		return s.kept
+	case s.main != "" && s.layer != Page:
+		return s.main
+	}
+	return s.corner
+}
+
 // Full makes an application the main one, opening it if needed. The one in the corner
 // changes places with it.
 func (s *Stage) Full(id string) {
+	s.kept = s.heard()
+	if id != s.Quiet || id == s.kept {
+		s.kept = ""
+	}
 	if id == s.corner {
 		s.corner = ""
 		if s.main != "" && s.layer != Page {
@@ -127,6 +158,9 @@ func (s *Stage) ToCorner(id string) {
 	if !s.Has(id) {
 		s.recent = append(s.recent, id)
 	}
+	if s.corner != "" && s.corner == s.kept {
+		s.kept = "" // it loses its place
+	}
 	if id == s.main {
 		next := s.corner
 		if next == "" && s.layer != Page && s.layer != Home && s.layer != Menu {
@@ -148,6 +182,9 @@ func (s *Stage) Closed(id string) {
 		return
 	}
 	s.recent = slices.DeleteFunc(s.recent, func(other string) bool { return other == id })
+	if id == s.kept {
+		s.kept = ""
+	}
 	switch id {
 	case s.corner:
 		s.corner = ""
@@ -176,7 +213,7 @@ func (s *Stage) settle(next string) {
 		s.layer = Page
 		return
 	}
-	s.main = next
+	s.main, s.kept = next, ""
 	s.use(next)
 }
 
@@ -197,13 +234,27 @@ func (s *Stage) Over(layer Layer) bool {
 
 // Leave gives the whole screen to the page. The main application stays where it is,
 // paused, for Return.
-func (s *Stage) Leave() { s.layer = Page }
+func (s *Stage) Leave() { s.layer, s.kept = Page, "" }
+
+// Keep does the same, but what was heard goes on behind the page.
+func (s *Stage) Keep() {
+	if s.layer != Page && s.kept == "" {
+		s.kept = s.main
+	}
+	s.layer = Page
+}
+
+// Alone pauses what goes on behind: something else is heard now.
+func (s *Stage) Alone() { s.kept = "" }
 
 // Return goes back to the main application, and reports whether there is one.
 func (s *Stage) Return() bool {
 	if s.main == "" {
 		s.layer = Page
 		return false
+	}
+	if s.kept == s.main {
+		s.kept = ""
 	}
 	s.layer = App
 	return true

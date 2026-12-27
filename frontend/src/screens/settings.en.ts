@@ -64,6 +64,8 @@ const en: SettingsWords = {
   values: {
     columns: "A tall column for each application. The chosen one opens and shows its content.",
     shelf: "The applications on a line at the bottom, and the content of the chosen one above.",
+    mosaic: "Tiles of several sizes with their content, in Discover as well.",
+    summary: "A list on the left, and the content of what is chosen on the right, in Discover as well.",
     system: "Follows “Animation effects”, in the settings of Windows.",
     full: "Animated, even when Windows turns animations off.",
     reduced: "Screens change at once, without a transition.",
