@@ -1,14 +1,17 @@
 <script lang="ts">
   import { arrange, Hold, moveTo } from "./arrange";
   import type { Backend } from "./backend";
+  import Discover from "./Discover.svelte";
+  import { HomePage } from "./home.svelte";
   import { languages, messagesFor } from "./i18n";
   import PowerMenu from "./PowerMenu.svelte";
   import TileMenu from "./TileMenu.svelte";
   import { layoutFor, layoutNames, type Direction } from "./layouts";
-  import { moveInGrid, moveInRow } from "./layouts/grid";
+  import { locate, moveInGrid, moveInRow, type Place } from "./layouts/grid";
   import { buildJellyfin, buildSettings, buildApps, buildCity, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, settingsOf, step, type Choices, type CityState, type ServerState } from "./screens/build";
   import { buildAssistant, freshPage, isNewExchange, moveAssistant, playChoice } from "./screens/assistant";
   import Assistant from "./screens/Assistant.svelte";
+  import { buildOpening } from "./screens/discover";
   import Keyboard from "./screens/Keyboard.svelte";
   import { CardPage, SwitcherPage } from "./multitask.svelte";
   import { openAs } from "./multitask";
@@ -27,6 +30,7 @@
   import Weather from "./screens/Weather.svelte";
   import { buildYouTubeChannel, type OpenChannel } from "./screens/youtube";
   import YouTubeChannel from "./screens/YouTubeChannel.svelte";
+  import Tabs from "./Tabs.svelte";
   import { applyTheme, themeNames } from "./themes";
   import type { AppSnapshot, Intent, Place as Town, Shelf, Snapshot } from "./types";
   import VoicePanel from "./VoicePanel.svelte";
@@ -67,11 +71,6 @@
   /** Of the applications, until Go has saved it. */
   let order = $state.raw<string[]>();
   const apps = $derived(arrange(snapshot.apps, order));
-  // Lists change by themselves: the focus stays on an entry, not on a place.
-  interface Place {
-    id: string;
-    index: number;
-  }
   const start = (): Place => ({ id: "", index: 0 });
   /** The one on screen, or the last one that was. */
   // svelte-ignore state_referenced_locally
@@ -120,7 +119,8 @@
   /** Focus and fate of the choices of the latest one. */
   let answered = $state(freshPage());
   // svelte-ignore state_referenced_locally
-  const context = { backend, snapshot: () => snapshot, t: () => t };
+  const context = { backend, snapshot: () => snapshot, t: () => t, now: () => now };
+  const home = new HomePage(context);
   const switcher = new SwitcherPage(context);
   const card = new CardPage({ ...context, ask, searchTwitch });
   let menuFocused = $state(0);
@@ -169,18 +169,27 @@
   const voice = $derived(buildVoice(snapshot, Boolean(typing()?.dictates), t));
   const updating = $derived(snapshot.update.status === "installing");
   const starting = $derived(snapshot.apps.some((app) => app.status === "starting"));
+  /** Chosen in Discover, which says so. The layouts show their own applications start. */
+  const opening = $derived(buildOpening(snapshot, t));
 
   const layer = $derived(snapshot.stage.layer);
   /** The home screen or one of its screens shows. */
   const atHome = $derived(layer === "" || layer === "home");
   const panels = $derived(layer === "" || layer === "menu");
+  const homeShows = $derived(atHome && !snapshot.screen);
+  const discovering = $derived(home.tab === "discover");
   const twitchSide = $derived(
     atHome && snapshot.screen === "twitch" && !twitch.panel ? neededSide(buildPages(pages, 0, "", t, twitchTextsFor(snapshot.ui.language))) : "",
   );
   // An application in a corner is a window above this page.
   const side = $derived(
-    tileMenu ? "right" : voice || card.view || (switcher.open && !switcher.view.moving) ? "bottom" : twitchSide,
+    tileMenu ? "right" : voice || card.view || (switcher.open && !switcher.view.moving) ? "bottom" : homeShows && discovering ? "bottom" : twitchSide,
   );
+  /** Where the application in a corner is once it has made room for Discover. */
+  const discoverHome = $derived.by(() => {
+    if (!snapshot.stage.open.some(({ mode }) => mode === "corner")) return view;
+    return { ...view, aside: snapshot.stage.place.endsWith("left") ? "left" as const : "right" as const };
+  });
   let sideAsked = "";
   $effect(() => {
     if (side !== sideAsked) void backend.makeRoom((sideAsked = side));
@@ -226,12 +235,12 @@
     });
     backend.onHome(() => {
       leaveTile();
-      wake();
+      if (!wake()) home.home(homeShows && layer === "" && !snapshot.menu.open);
     });
     backend.onHold(() => {
       if (wake()) return;
       if (atHome && snapshot.screen === "twitch") openStreamPage();
-      else openTileMenu();
+      else openOptions();
     });
     backend.onChange(update);
     backend.onVoice(() => void listen());
@@ -245,11 +254,6 @@
     backend.onPing(() => void backend.alive());
     return () => clearInterval(timer);
   });
-
-  function locate(ids: string[], place: Place): number {
-    const index = ids.indexOf(place.id);
-    return index >= 0 ? index : Math.max(0, Math.min(place.index, ids.length - 1));
-  }
 
   function update(next: Snapshot): void {
     if (next.revision < snapshot.revision) return; // arrived late
@@ -280,6 +284,7 @@
       homeFocused = Math.max(0, next.apps.findIndex(({ id }) => id === under));
     }
     snapshot = next;
+    if (next.screen !== before.screen || next.stage.layer !== before.stage.layer || next.menu.open !== before.menu.open) home.arrive();
     if (next.stage.layer !== before.stage.layer) {
       wake(); // it may have slept for hours under an application
       leaveTile();
@@ -433,10 +438,15 @@
     } else if (moving) {
       onmovekey(event, direction);
     } else if (event.key === "Escape") {
-      if (starting) void backend.cancel();
-      else if (layer === "home" && !event.repeat) void backend.returnToApp();
-    } else if (starting) {
+      if (opening) void backend.cancel();
+      else if (layer !== "home") home.back(event);
+      else if (!event.repeat) void backend.returnToApp();
+    } else if (opening) {
       // One thing at a time: Back cancels, the rest waits.
+    } else if (home.press(event, direction, (tap, long) => hold.start(tap, long))) {
+      // It was for the tabs or for Discover.
+    } else if (direction === "up" && layout.move(focused, apps.length, direction) === focused) {
+      home.toTabs(event);
     } else if (direction === "down" && !event.repeat && focusedSource) {
       void backend.show(focusedSource);
     } else if (direction) {
@@ -452,6 +462,12 @@
     if (!open) void backend.open(id);
     else if (open.mode === "main" && layer === "home") void backend.returnToApp();
     else void backend.switchTo(open.id);
+  }
+
+  /** What holding OK does on the home screen. */
+  function openOptions(): void {
+    if (!discovering && !home.onTabs) openTileMenu();
+    else if (homeShows && !snapshot.menu.open && !updating && !opening && !voice) home.options();
   }
 
   function openTileMenu(): void {
@@ -810,7 +826,10 @@
     else if (snapshot.screen === "weather") weatherDay = index;
     else if (snapshot.screen === "city") town = index;
     else if (snapshot.screen === "assistant") answered.picked = index;
-    else if (!starting && !moving) homeFocused = index;
+    else if (!opening && !moving) {
+      home.point(index, line);
+      if (!home.onTabs && !discovering) homeFocused = index;
+    }
   }
 
   /** The key that a hint on the screen names. */
@@ -858,14 +877,19 @@
   {point}
   press={click}
   {pressHint}
-  options={() => (moving ? leaveTile() : openTileMenu())}
+  options={() => (moving ? leaveTile() : openOptions())}
   menu={() => void backend.toggleMenu()}
-  home={atHome && !snapshot.screen && !snapshot.menu.open && !tileMenu}
+  home={homeShows && !snapshot.menu.open && !tileMenu}
+  vertical={discovering}
   labels={{ back: t.back, menu: t.power.title }}
 />
 
 <div class="pages" hidden={!atHome}>
-  <layout.component {view} />
+  {#if discovering}<Discover view={home.view} home={discoverHome} />{:else}<layout.component {view} />{/if}
+  {#if !moving && !(opening && homeShows)}
+    <Tabs view={home.tabs} reachable={!discovering || home.view.row === 0} />
+  {/if}
+  <Screen view={{ title: "", note: "", hue: 250, ...opening }} open={homeShows && discovering && Boolean(opening)} clock={view.clock} />
   <TwitchScreens {pages} language={snapshot.ui.language} open={snapshot.screen === "twitch"} clock={view.clock} {...twitch} />
   <ShelfScreen view={shelfView} open={snapshot.screen === "jellyfin" || snapshot.screen === "youtube"} clock={view.clock} />
   <YouTubeChannel view={channelView} open={channelOpen} clock={view.clock} />

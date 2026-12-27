@@ -2,7 +2,7 @@ import { arrange } from "./arrange";
 import type { Backend } from "./backend";
 import { simulatedStage, simulateStage } from "./multitask.dev";
 import type { Choice } from "./screens/assistant";
-import { simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
+import { picture, simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
 import type { AppSnapshot, Condition, Intent, Item, Place, Site, Snapshot, TwitchSnapshot, Video } from "./types";
 
 // Development only. The query string selects a state to look at, for example
@@ -55,7 +55,7 @@ const row = (name: string, length: number): Item[] =>
     const [title, subtitle, season, episode, year, minutes, progress] = shows[i % shows.length]!;
     const started = name === "resume";
     return {
-      id: name + i, title, subtitle, season, episode, year, image: "",
+      id: name + i, title, subtitle, season, episode, year, image: i % 6 === 5 ? "" : picture(i + name.length, 640, 360),
       minutes: started ? minutes || 20 : 0, progress: started ? progress || 0.1 : 0,
     };
   });
@@ -71,7 +71,7 @@ const videos = (from: number, count: number, step: number): Video[] =>
   Array.from({ length: count || 0 }, (_, i) => {
     const [title, channel, seconds] = uploads[i % uploads.length]!;
     const published = new Date(Date.now() - (from + i * step) * 3_600_000).toISOString();
-    return { id: `${from}-${i}`, title, channel, seconds: seconds || 900, live: from === 1 && !seconds, published, image: "" };
+    return { id: `${from}-${i}`, title, channel, seconds: seconds || 900, live: from === 1 && !seconds, published, image: i % 7 === 6 ? "" : picture(from + i * 3, 640, 360) };
   });
 
 const channels = Array.from({ length: 23 }, (_, i) => ({ id: `c${i}`, name: `${uploads[i % 4]![1]}${i > 3 ? ` ${i}` : ""}`, image: "" }));
@@ -124,7 +124,7 @@ const news: Snapshot["news"] = {
   updated: at(0),
   articles: ["loading", "empty"].includes(wantedNews) ? null : Array.from({ length: Number(wantedNews) || 8 }, (_, i) => {
     const [title, summary, name, topic] = headlines[i % 4]!;
-    return { id: `n${i}`, title, summary, name, source: name.toLowerCase(), topic, image: "", url: `https://example.com/${i}`, published: at(-i / 2) };
+    return { id: `n${i}`, title, summary, name, source: name.toLowerCase(), topic, image: picture(i, 640, 360), url: `https://example.com/${i}`, published: at(-i / 2) };
   }),
   feeds: headlines.map(([, , name, topic], i) => ({ id: `f${i}`, name, topic, language: "fr", enabled: i < 3, custom: i === 3 })),
 };

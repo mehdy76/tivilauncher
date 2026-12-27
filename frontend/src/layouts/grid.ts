@@ -21,3 +21,15 @@ export function moveInRow(focused: number, count: number, direction: Direction):
   const step = direction === "left" ? -1 : direction === "right" ? 1 : 0;
   return Math.max(0, Math.min(count - 1, focused + step));
 }
+
+/** Lists change by themselves: the focus stays on an entry, not on a place. */
+export interface Place {
+  id: string;
+  index: number;
+}
+
+/** Where that entry is now, or else what took its place. */
+export function locate(ids: string[], place: Place): number {
+  const index = ids.indexOf(place.id);
+  return index >= 0 ? index : Math.max(0, Math.min(place.index, ids.length - 1));
+}
