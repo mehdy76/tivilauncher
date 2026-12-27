@@ -324,6 +324,10 @@ of `src/screens/settings.fr.ts` and `settings.en.ts`: a missing text is a type e
   video, three times at most. The advertisement plays as usual.
 - `internal/source` holds what services with a sign-in have in common. A new one
   only needs a `Provider`.
+- The weather is a module: the rest of the launcher knows it only through
+  `internal/module` and `frontend/src/modules/module.ts`. The two lists of modules are in
+  `internal/modules` and `frontend/src/modules/index.ts`. See
+  [the architecture](docs/architecture.md), in French.
 - The launcher asks the page for a sign of life every 5 s. Without it, the launcher reloads the page
   after 30 s in front, and exits after 60 s for the supervisor to start it again.
 - An application that nobody sees is paused, if Windows knows that it is playing.

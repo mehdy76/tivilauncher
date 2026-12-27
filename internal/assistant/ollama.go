@@ -20,6 +20,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"tivilauncher/internal/modules"
 )
 
 // The defaults of the local engine.
@@ -353,7 +355,7 @@ func (o *ollamaChat) next(ctx context.Context, w *writer) ([]call, error) {
 }
 
 var (
-	written  = regexp.MustCompile(`^\s*` + "`*" + `(search|my_list|play|choose|open_app|news|weather|browse)\((.*)\)` + "`*" + `\s*$`)
+	written  = regexp.MustCompile(`^\s*` + "`*" + `(search|my_list|play|choose|open_app|news|browse|` + strings.Join(modules.IDs(), "|") + `)\((.*)\)` + "`*" + `\s*$`)
 	argument = regexp.MustCompile(`(\w+)\s*[=:]\s*("(?:[^"\\]|\\.)*"|\[[\d,\s]*\]|\d+|true|false)`)
 )
 

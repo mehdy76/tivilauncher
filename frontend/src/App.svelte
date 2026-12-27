@@ -5,11 +5,13 @@
   import Discover from "./Discover.svelte";
   import { HomePage } from "./home.svelte";
   import { languages, messagesFor } from "./i18n";
+  import { isModule, moduleOf, modules } from "./modules";
+  import type { ModulePage } from "./modules/module";
   import PowerMenu from "./PowerMenu.svelte";
   import TileMenu from "./TileMenu.svelte";
   import { layoutFor, layoutNames, type Direction } from "./layouts";
   import { locate, moveInGrid, moveInRow, type Place } from "./layouts/grid";
-  import { buildJellyfin, buildCity, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, type Choices, type CityState, type ServerState } from "./screens/build";
+  import { buildJellyfin, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, type Choices, type ServerState } from "./screens/build";
   import { buildAssistant, freshPage, isNewExchange, moveAssistant, playChoice } from "./screens/assistant";
   import Browser from "./screens/Browser.svelte";
   import { BrowserPage } from "./screens/browserPage.svelte";
@@ -43,13 +45,11 @@
   import { twitchTextsFor } from "./screens/twitch/texts";
   import { buildPages, neededSide } from "./screens/twitch/view";
   import TwitchScreens from "./screens/twitch/TwitchScreens.svelte";
-  import { buildPlaces, buildWeather } from "./screens/weather";
-  import Weather from "./screens/Weather.svelte";
   import { buildYouTubeChannel, type OpenChannel } from "./screens/youtube";
   import YouTubeChannel from "./screens/YouTubeChannel.svelte";
   import Tabs from "./Tabs.svelte";
   import { applyTheme, themeNames } from "./themes";
-  import type { AppSnapshot, Intent, Place as Town, Shelf, Snapshot } from "./types";
+  import type { AppSnapshot, Intent, ModuleId, Shelf, Snapshot } from "./types";
   import VoicePanel from "./VoicePanel.svelte";
   import { buildConfirmation, buildMenu, buildTileMenu, buildView, buildVoice, menuActions, menuColumns, moveInRows, needsConfirmation } from "./view";
 
@@ -104,13 +104,7 @@
   let forgetting = $state<number>();
   /** Network card that has the focus on the screen of the phones. */
   let phoneCard = $state("");
-  let weatherDay = $state(0);
-  /** That of the weather once it shows. */
-  let spokenDay = 0;
   let serverState = $state<ServerState>("");
-  let cityState = $state<CityState>("");
-  let towns = $state.raw<Town[]>([]);
-  let town = $state(0);
   /** An option of the settings opened the screen: Back returns to its line. */
   let fromSettings = $state(false);
   /** The line being typed, whatever it is for. A page that reloads finds it again. */
@@ -139,11 +133,17 @@
   const context = { backend, snapshot: () => snapshot, t: () => t, now: () => now };
   const home = new HomePage(context);
   const switcher = new SwitcherPage(context);
-  const card = new CardPage({ ...context, ask, searchTwitch, showWeather, discover });
+  const card = new CardPage({ ...context, ask, searchTwitch, openModule, discover });
   const stats = new StatsPage(context);
   const newsPage = new NewsPage(context);
   const feedsPage = new FeedsPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
   const browserPage = new BrowserPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
+  const modulePages = Object.fromEntries(
+    modules.map((module) => [module.id, module.page({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate, fromSettings: () => fromSettings })]),
+  ) as Record<ModuleId, ModulePage>;
+  const modulePage = $derived(pageOf(snapshot.screen));
+  // svelte-ignore state_referenced_locally
+  pageOf(initial.screen)?.opened(initial);
   let menuFocused = $state(0);
   let confirming = $state<"restart" | "shutdown">();
   let now = $state(new Date());
@@ -174,11 +174,8 @@
   const appSettings = $derived(buildApps(snapshot, appSetting, t));
   const phone = $derived(buildPhone(snapshot, forgetting, t, phoneCard));
   const server = $derived(buildServer(entry, serverState, t));
-  const weather = $derived(buildWeather(snapshot, now, t, weatherDay));
-  const city = $derived(buildCity(entry, cityState, t));
   const assistant = $derived(buildAssistant(snapshot, exchange, t, answered));
   const question = $derived(buildQuestion(entry, snapshot, t));
-  const places = $derived(buildPlaces(towns, town, t));
   const newsView = $derived(newsPage.view(now, t));
   /** Shown above the title of a screen that the settings opened. */
   const path = $derived(fromSettings || ["apps", "server"].includes(snapshot.screen) ? pathTo(snapshot.screen, snapshot, choices, t) : "");
@@ -301,9 +298,9 @@
   function update(next: Snapshot): void {
     if (next.revision < snapshot.revision) return; // arrived late
     if (next.screen !== snapshot.screen) {
-      if (next.screen === "weather") [weatherDay, spokenDay] = [spokenDay, 0];
       fromSettings = snapshot.screen === "settings";
       entry = entryFor(next);
+      pageOf(next.screen)?.opened(next);
       if (next.screen === "feeds") feedsPage.opened(snapshot.screen);
       browserPage.reset();
       forgetting = undefined;
@@ -357,10 +354,15 @@
     await backend.goHome();
   }
 
-  async function showWeather(day: number): Promise<void> {
-    if (snapshot.screen === "weather") weatherDay = day;
-    else spokenDay = day;
-    await backend.show("weather");
+  function pageOf(screen: Snapshot["screen"]): ModulePage | undefined {
+    const module = moduleOf(screen);
+    return module && modulePages[module.id];
+  }
+
+  /** Asked aloud. */
+  async function openModule(id: ModuleId, number: number): Promise<void> {
+    modulePages[id].asked(number);
+    await backend.show(id);
   }
 
   async function searchTwitch(text: string): Promise<void> {
@@ -456,7 +458,7 @@
     else if (kind === "discover") await discover();
     else if (kind === "home") await backend.closeScreen();
     else if (kind === "back") press({ key: "Escape", repeat: false }, true);
-    else if (kind === "weather") await showWeather(number);
+    else if (isModule(kind)) await openModule(kind, number);
     else if (kind === "corner" || kind === "close") await card.arrange(kind, app);
     else if (kind === "twitch_search") await searchTwitch(text);
     else if (kind === "ask") {
@@ -510,12 +512,8 @@
       browserPage.press(event, direction, (tap, long) => hold.start(tap, long));
     } else if (snapshot.screen === "assistant") {
       onassistantkey(event, direction);
-    } else if (snapshot.screen === "weather") {
-      if (event.key === "Escape") void backend.closeScreen();
-      else if (direction === "left" || direction === "right") weatherDay = moveInRow(weather.focused, weather.days.length, direction);
-      else if (event.key === "Enter" && !event.repeat) void backend.show("city");
-    } else if (snapshot.screen === "city") {
-      ontownkey(event, direction);
+    } else if (modulePage) {
+      modulePage.press(event, direction);
     } else if (tileMenu) {
       ontilekey(event, direction);
     } else if (moving) {
@@ -789,59 +787,11 @@
   }
 
   function entryFor(next: Snapshot): Entry | undefined {
-    if (next.screen === "server") return serverEntry(next);
-    return next.screen === "city" ? cityEntry(next.ui.keyboard) : undefined;
+    return next.screen === "server" ? serverEntry(next) : undefined;
   }
 
   function dictate(): void {
     void backend.voiceButton();
-  }
-
-  function cityEntry(keyboard: string, value = ""): Entry {
-    cityState = "";
-    towns = [];
-    const typed: Entry = new Entry({
-      use: "text",
-      keyboard,
-      value,
-      maxLength: 60,
-      dictate,
-      cancel: () => void backend.show(fromSettings ? "settings" : "weather"),
-      changing: () => {
-        if (cityState === "searching") return false;
-        cityState = "";
-        return true;
-      },
-      submit: (name) => {
-        if (cityState === "searching") return;
-        if (name.length < 2) return void (cityState = "short");
-        cityState = "searching";
-        void backend.searchCity(name).then(
-          (found) => {
-            if (entry !== typed) return; // the screen was left meanwhile
-            cityState = found?.length ? "" : "none";
-            if (!found?.length) return;
-            towns = found;
-            town = 0;
-            entry = undefined;
-          },
-          () => (cityState = "failed"),
-        );
-      },
-    });
-    return typed;
-  }
-
-  function ontownkey(event: Press, direction?: Direction): void {
-    if (event.key === "Escape") {
-      entry = cityEntry(snapshot.ui.keyboard);
-    } else if (direction) {
-      const by = direction === "up" ? -1 : direction === "down" ? 1 : 0;
-      town = Math.max(0, Math.min(towns.length - 1, town + by));
-    } else if (!event.repeat) {
-      const chosen = towns[town];
-      if (chosen) void backend.setCity(chosen).then(() => backend.show(fromSettings ? "settings" : "weather"));
-    }
   }
 
   function serverEntry(next: Snapshot): Entry {
@@ -887,8 +837,7 @@
       settings.point(index, line);
     } else if (snapshot.screen === "apps") appSetting = index;
     else if (snapshot.screen === "phone") forgetting = forgetting === undefined ? undefined : index;
-    else if (snapshot.screen === "weather") weatherDay = index;
-    else if (snapshot.screen === "city") town = index;
+    else if (modulePage) modulePage.point(index);
     else if (snapshot.screen === "news") newsPage.point(index, line);
     else if (snapshot.screen === "feeds") feedsPage.point(index, line);
     else if (snapshot.screen === "browser") browserPage.point(index, line);
@@ -960,9 +909,7 @@
   <ShelfScreen view={shelfView} open={snapshot.screen === "jellyfin" || snapshot.screen === "youtube"} clock={view.clock} />
   <YouTubeChannel view={channelView} open={channelOpen} clock={view.clock} />
   <Keyboard view={{ ...server, path }} open={snapshot.screen === "server"} clock={view.clock} />
-  <Weather view={weather} open={snapshot.screen === "weather"} clock={view.clock} />
-  <Settings view={{ ...places, path }} open={snapshot.screen === "city" && !entry} clock={view.clock} />
-  <Keyboard view={{ ...city, path }} open={snapshot.screen === "city" && Boolean(entry)} clock={view.clock} />
+  {#each modules as { id, Screens } (id)}<Screens page={modulePages[id]} clock={view.clock} {path} />{/each}
   <News view={newsView} open={snapshot.screen === "news"} clock={view.clock} labels={newsTextsFor(snapshot.ui.language)} />
   <Feeds view={{ ...feedsView, path }} open={snapshot.screen === "feeds" && !entry} clock={view.clock} />
   <Keyboard view={{ ...feedsKeyboard, path }} open={snapshot.screen === "feeds" && Boolean(entry)} clock={view.clock} />

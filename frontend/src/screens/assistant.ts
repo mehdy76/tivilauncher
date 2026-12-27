@@ -182,7 +182,7 @@ export function buildAssistant(snapshot: Snapshot, focused: number, t: Messages,
     notice: `${text.notice} ${claude ? text.claude : text.local(model)}`,
     hints: busy ? hints : [{ button: t.ok, label: text.ask }, ...hints],
   };
-  if (!turn) view.empty = { title: text.empty, text: text.emptyText, examples: suggestions(snapshot, text) };
+  if (!turn) view.empty = { title: text.empty, text: text.emptyText, examples: suggestions(snapshot, text, t) };
   if (turn && latest && !busy && code && code !== "ready") {
     const problem = text.problems[code] ?? text.problems.failed;
     view.problem = problem(model, claude);

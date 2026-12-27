@@ -2,6 +2,9 @@ package voice
 
 import "testing"
 
+// Weather is the kind of the orders of a module.
+const Weather Kind = "weather"
+
 var testApps = []App{
 	{"youtube", "YouTube"}, {"jellyfin", "Jellyfin"}, {"twitch", "Twitch"},
 	{"steam", "Steam Big Picture"}, {"plex", "Plex"}, {"equipe", "L'Équipe"},

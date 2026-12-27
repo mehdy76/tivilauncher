@@ -1,12 +1,12 @@
 <script lang="ts">
   import AlertIcon from "./AlertIcon.svelte";
+  import LineIcon from "./LineIcon.svelte";
   import type { HomeView } from "./types";
-  import WeatherIcon from "./WeatherIcon.svelte";
 
   let { view }: { view: HomeView } = $props();
 
   // Next to an application in the corner, there is no room for more.
-  const facts = $derived(view.alerts.length > 0 || view.aside || view.place === "raised" ? [] : (view.weather?.facts ?? []));
+  const facts = $derived(view.alerts.length > 0 || view.aside || view.place === "raised" ? [] : (view.glance?.facts ?? []));
   /** Two of them above each other. */
   const pairs = $derived(facts.flatMap((_, i) => (i % 2 === 0 ? [facts.slice(i, i + 2)] : [])));
 </script>
@@ -33,12 +33,12 @@
   </div>
 {/if}
 <div class={["bar", view.aside]}>
-  {#if view.weather}
+  {#if view.glance}
     <section>
-      <span class="icon"><WeatherIcon condition={view.weather.condition} day={view.weather.day} /></span>
+      <span class="icon"><LineIcon path={view.glance.icon} /></span>
       <div>
-        <strong>{view.weather.temperature}</strong>
-        <p>{view.weather.words}</p>
+        <strong>{view.glance.value}</strong>
+        <p>{view.glance.words}</p>
       </div>
     </section>
   {/if}

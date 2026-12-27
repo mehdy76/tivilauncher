@@ -9,7 +9,6 @@ const en: AssistantTexts = {
   examples: ["What is the capital of Australia?", "How long does a hard-boiled egg take?", "Play the film Dune"],
   suggest: {
     news: "What is in the news today?",
-    weather: "What will the weather be like tomorrow?",
     channel: (name: string) => `Play the latest video of ${name}`,
     stream: (name: string) => `Play the stream of ${name}`,
     resume: (title: string) => `Resume ${title}`,

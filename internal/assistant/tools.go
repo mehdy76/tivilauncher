@@ -11,6 +11,7 @@ type Tool struct {
 	Name        string
 	Description string
 	Parameters  map[string]any // a JSON schema
+	Advice      string         // when to call it, of a module
 }
 
 // Toolbox carries out what a model asks for. Its methods are called one at a time.

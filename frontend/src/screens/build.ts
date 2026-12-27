@@ -4,8 +4,9 @@ import { delayOf, saverDelays, saverNames, saverOf } from "../saver/options";
 import { pick } from "../registry";
 import { assistantLanguages } from "./assistant";
 import { boardFor, firstKey } from "./keyboard";
-import { skyOf } from "./weather";
-import type { Facts, Hint, Channel, Item, KeyboardView, Panel, Question, ScreenView, Shelf, ShelfRow, ShelfView, Snapshot, Tile, Video } from "../types";
+import { modules } from "../modules";
+import type { Module } from "../modules/module";
+import type { Facts, Hint, Channel, Item, KeyboardView, ModuleScreen, Panel, Question, ScreenView, Shelf, ShelfRow, ShelfView, Snapshot, Tile, Video } from "../types";
 import type { LiveStream } from "./twitch/api";
 
 export function streamTile({ login, name, title, game, viewers, thumbnail }: LiveStream, t: Messages): Tile {
@@ -41,6 +42,8 @@ function clock(seconds: number): string {
   const [hours, minutes] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60];
   return `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
 }
+
+export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const join = (...parts: string[]): string => parts.filter(Boolean).join(" · ");
 
@@ -169,14 +172,6 @@ export function buildServer(entry: Entry | undefined, state: ServerState, t: Mes
   return { ...buildEntry(entry, t), title: t.settings.server, hue: 250, placeholder, message: states[state], alert };
 }
 
-export type CityState = "" | "searching" | "none" | "failed" | "short";
-
-export function buildCity(entry: Entry | undefined, state: CityState, t: Messages): KeyboardView {
-  const { title, placeholder, hint } = t.city;
-  const alert = state !== "" && state !== "searching";
-  return { ...buildEntry(entry, t), title, hue: 235, placeholder, message: state ? t.city[state] : hint, alert };
-}
-
 export function buildQuestion(entry: Entry | undefined, { apps, ui }: Snapshot, t: Messages): KeyboardView {
   const { ask, examples } = pick("language", assistantLanguages, ui.language, "fr");
   const hue = apps.find(({ view }) => view === "assistant")?.hue ?? 165;
@@ -185,13 +180,10 @@ export function buildQuestion(entry: Entry | undefined, { apps, ui }: Snapshot, 
 
 /** What the assistant cannot know by itself. */
 export function factsOf(snapshot: Snapshot, now: Date, t: Messages): Facts {
-  const sky = skyOf(snapshot);
-  const words = sky && (t.weather.conditions[sky.condition] ?? t.weather.conditions.unknown);
   return {
     date: now.toLocaleDateString(t.locale, { dateStyle: "full" }),
     time: now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }),
-    city: snapshot.weather.place?.name ?? "",
-    weather: sky ? `${sky.temperature}C, ${words}` : "",
+    more: modules.flatMap((module) => module.facts(snapshot, t)),
   };
 }
 
@@ -276,7 +268,8 @@ export type Setting = {
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "saverTry"; trial: true }
-  | { id: "apps" | "server" | "city" | "phone" | "feeds" | "stats"; screen: "apps" | "server" | "city" | "phone" | "feeds" | "stats" }
+  | { id: "apps" | "server" | "phone" | "feeds" | "stats"; screen: "apps" | "server" | "phone" | "feeds" | "stats" }
+  | { id: ModuleScreen; screen: ModuleScreen; module: Module }
 );
 
 /** The search engines that Go knows, the default one first. */
@@ -302,7 +295,8 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     ...(saverOf(ui) === "off" || stage?.layer ? [] : [{ menu: "look", group: "saver", id: "saverTry", trial: true } as const]),
 
     { menu: "home", id: "apps", screen: "apps" },
-    { menu: "home", id: "city", screen: "city" },
+    // Those of the modules come first in the other menus.
+    ...modules.map((module) => ({ menu: module.setting.menu, id: module.setting.id, screen: module.setting.id, module })),
 
     { menu: "services", group: "youtube", id: "youtube", account: account(youtube.status) },
     { menu: "services", group: "twitch", id: "twitch", account: account(twitch.status) },

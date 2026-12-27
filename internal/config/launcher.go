@@ -1,9 +1,10 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
+	"maps"
 	"net"
 	"net/url"
 	"os"
@@ -11,6 +12,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"tivilauncher/internal/module"
+	"tivilauncher/internal/modules"
 )
 
 // Launcher is a validated launcher configuration.
@@ -22,13 +26,21 @@ type Launcher struct {
 	Startup  []Program `json:"startup"`
 	Twitch   Twitch    `json:"twitch"`
 	Jellyfin Jellyfin  `json:"jellyfin"`
-	Weather  Weather   `json:"weather"`
 	// Assistant answers questions.
 	Assistant Assistant `json:"assistant"`
 	Phone     Phone     `json:"phone"`
 	// Left out when empty, like all that follows: older versions do not know them.
 	News    News    `json:"news,omitzero"`
 	Browser Browser `json:"browser,omitzero"`
+	// Modules are the sections of internal/modules, by ID. In the file, they are next
+	// to the others.
+	Modules map[string]module.Settings `json:"-"`
+}
+
+// SetModule changes the settings of a module. Copies of l keep theirs.
+func (l *Launcher) SetModule(id string, settings module.Settings) {
+	l.Modules = maps.Clone(l.Modules)
+	l.Modules[id] = settings
 }
 
 // News tells what to read.
@@ -117,23 +129,6 @@ func (a Assistant) validate() error {
 
 var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
 
-// Weather tells where to forecast it. Without a place, nothing is asked to
-// anybody.
-type Weather struct {
-	Place *Place `json:"place,omitempty"`
-}
-
-// Place is a town. It has the fields of weather.Place.
-type Place struct {
-	Name      string  `json:"name"`
-	Region    string  `json:"region"`
-	District  string  `json:"district"`
-	Country   string  `json:"country"`
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
-	Timezone  string  `json:"timezone"`
-}
-
 // Jellyfin tells where the server is.
 type Jellyfin struct {
 	URL string `json:"url"`
@@ -160,16 +155,15 @@ var streamLanguage = regexp.MustCompile(`^([a-z]{2}|all)$`)
 // Built-in screens that an application can stand for.
 const (
 	ViewTwitch    = "twitch"
-	ViewWeather   = "weather"
 	ViewAssistant = "assistant"
 	ViewBrowser   = "browser"
 	ViewNews      = "news"
 )
 
-var views = []string{ViewTwitch, ViewWeather, ViewAssistant, ViewBrowser, ViewNews}
+var views = append([]string{ViewTwitch, ViewAssistant, ViewBrowser, ViewNews}, modules.IDs()...)
 
 // newViews came after people had saved their list of applications.
-var newViews = []string{ViewWeather, ViewAssistant, ViewBrowser, ViewNews}
+var newViews = append([]string{ViewAssistant, ViewBrowser, ViewNews}, modules.IDs()...)
 
 // addNewViews puts the built-in screens that a saved list does not know about at
 // its end. Those that nobody wants are hidden, not removed.
@@ -253,7 +247,7 @@ type launcherFile struct {
 
 // DefaultLauncher returns the settings used when a field, or the file, is missing.
 func DefaultLauncher() Launcher {
-	return Launcher{
+	l := Launcher{
 		UI: UI{Language: "fr", Theme: "velvet", Layout: "columns", Keyboard: "azerty"},
 		Apps: []App{
 			{
@@ -268,14 +262,21 @@ func DefaultLauncher() Launcher {
 				Args: []string{"--tv", "--fullscreen"}, Source: SourceJellyfin,
 			},
 			{ID: "twitch", Name: "Twitch", Icon: "twitch", Hue: 325, View: ViewTwitch},
-			{ID: "weather", Name: "Météo", Icon: "weather", Hue: 235, View: ViewWeather},
-			{ID: "assistant", Name: "Assistant", Icon: "assistant", Hue: 165, View: ViewAssistant},
-			{ID: "news", Name: "Actualités", Icon: "news", Hue: 100, View: ViewNews},
-			{ID: "browser", Name: "Navigateur", Icon: "browser", Hue: 200, View: ViewBrowser},
 		},
 		Twitch:    Twitch{Language: "fr"},
 		Assistant: Assistant{Engine: EngineOllama},
+		Modules:   make(map[string]module.Settings),
 	}
+	for _, m := range modules.All {
+		l.Apps = append(l.Apps, App{ID: m.ID, Name: m.Name, Icon: m.ID, Hue: m.Hue, View: m.ID})
+		l.Modules[m.ID] = m.Settings()
+	}
+	l.Apps = append(l.Apps,
+		App{ID: "assistant", Name: "Assistant", Icon: "assistant", Hue: 165, View: ViewAssistant},
+		App{ID: "news", Name: "Actualités", Icon: "news", Hue: 100, View: ViewNews},
+		App{ID: "browser", Name: "Navigateur", Icon: "browser", Hue: 200, View: ViewBrowser},
+	)
+	return l
 }
 
 // LauncherPath returns where the file is expected.
@@ -305,6 +306,10 @@ func ParseLauncher(data []byte) (Launcher, error) {
 	f := launcherFile{Launcher: DefaultLauncher()}
 	defaults := f.Apps
 	f.Apps = nil
+	data, err := readModules(data, f.Modules)
+	if err != nil {
+		return Launcher{}, err
+	}
 	if err := decodeStrict(data, &f); err != nil {
 		return Launcher{}, err
 	}
@@ -315,6 +320,26 @@ func ParseLauncher(data []byte) (Launcher, error) {
 		f.Apps = defaults
 	}
 	return f.Launcher, f.validate()
+}
+
+// readModules fills the sections of the modules, and returns the rest of the
+// document: a struct cannot have fields that depend on a list.
+func readModules(data []byte, into map[string]module.Settings) ([]byte, error) {
+	var sections map[string]json.RawMessage
+	if err := decodeStrict(data, &sections); err != nil {
+		return nil, err
+	}
+	for name, section := range sections {
+		settings, ok := into[strings.ToLower(name)]
+		if !ok {
+			continue
+		}
+		if err := decodeStrict(section, settings); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		delete(sections, name)
+	}
+	return json.Marshal(sections)
 }
 
 // ValidClientID reports whether it can identify an application, or is empty.
@@ -389,8 +414,10 @@ func (l Launcher) validate() error {
 	if err := l.Assistant.validate(); err != nil {
 		errs = append(errs, err)
 	}
-	if p := l.Weather.Place; p != nil && (p.Name == "" || math.Abs(p.Latitude) > 90 || math.Abs(p.Longitude) > 180) {
-		errs = append(errs, errors.New("weather.place: expected a name and coordinates"))
+	for id, settings := range l.Modules {
+		if err := settings.Validate(); err != nil {
+			errs = append(errs, fmt.Errorf("%s.%w", id, err))
+		}
 	}
 	if l.Jellyfin.URL != "" {
 		if err := checkServer(l.Jellyfin.URL); err != nil {

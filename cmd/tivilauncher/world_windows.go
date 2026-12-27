@@ -1,24 +1,17 @@
 package main
 
 import (
-	"context"
-	"errors"
 	"time"
 
 	"tivilauncher/internal/assistant"
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/voice"
-	"tivilauncher/internal/weather"
 )
 
 // world is what the assistant knows and opens besides what there is to watch.
 func (l *Launcher) world(language string) (w assistant.World) {
-	w.Forecast = func(ctx context.Context, place string) (weather.Place, *weather.Forecast, error) {
-		found, forecast, err := l.weather.Look(ctx, place, language)
-		if errors.Is(err, weather.ErrNoPlace) {
-			err = assistant.ErrNoPlace
-		}
-		return found, forecast, err
+	for _, m := range l.modules {
+		w.Modules = append(w.Modules, m.service.Tool(language))
 	}
 	if len(l.Snapshot().News.Articles) > 0 {
 		w.News = l.headlines

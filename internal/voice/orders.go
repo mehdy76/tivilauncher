@@ -23,11 +23,6 @@ var (
 
 	units = strings.Fields("zero un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize")
 	tens  = map[string]int{"vingt": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60} //nolint:misspell // French
-
-	weekdays = [][]string{
-		set("dimanche sunday"), set("lundi monday"), set("mardi tuesday"), set("mercredi wednesday"),
-		set("jeudi thursday"), set("vendredi friday"), set("samedi saturday"),
-	}
 )
 
 func isWeb(said []word) bool {
@@ -99,38 +94,6 @@ func numberOf(said []word) (int, bool) {
 		return 0, false
 	}
 	return total + n, true
-}
-
-// dayOf is how many days from today a sentence about the weather speaks of.
-func dayOf(said []word, today time.Time) int {
-	for i, w := range said {
-		switch w.plain {
-		case "demain", "tomorrow":
-			if i >= 2 && said[i-1].plain == "apres" {
-				return 2
-			}
-			if i == 1 && said[0].plain == "apres" {
-				return 2
-			}
-			return 1
-		case "weekend":
-			return daysUntil(time.Saturday, today)
-		case "week":
-			if i+1 < len(said) && said[i+1].plain == "end" {
-				return daysUntil(time.Saturday, today)
-			}
-		}
-		for day, names := range weekdays {
-			if slices.Contains(names, w.plain) {
-				return daysUntil(time.Weekday(day), today)
-			}
-		}
-	}
-	return 0
-}
-
-func daysUntil(day time.Weekday, today time.Time) int {
-	return (int(day-today.Weekday()) + 7) % 7
 }
 
 // siteNames are the sites that can be asked for by their name.

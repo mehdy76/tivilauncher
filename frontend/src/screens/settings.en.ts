@@ -28,7 +28,6 @@ const en: SettingsWords = {
     saverDelay: "How long without a press before the screensaver starts.",
     saverTry: "Shows the chosen screensaver at once. Any button closes it.",
     apps: "Choose the applications that the home screen shows. None is uninstalled.",
-    city: "For the weather of the home screen and of the Weather screen.",
     youtube: "Shows the videos of your subscriptions on the TV.",
     twitch: "Shows the channels you follow on the TV.",
     chat: "Shows the chat too when a stream opens. The player can hide it at any time.",
@@ -85,8 +84,6 @@ const en: SettingsWords = {
   states: { loading: "Connecting…", offline: "Signed in, not answering", refused: "Refused" },
   summary: {
     apps: (n) => (n === 1 ? "1 application" : `${n} applications`),
-    city: (name) => `Weather: ${name}`,
-    noCity: "Weather: no town chosen",
     accounts: (names) => `Signed in to ${names}`,
     noAccount: "Not signed in anywhere",
     silent: "No voice",

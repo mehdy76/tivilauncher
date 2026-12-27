@@ -1,9 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { languages } from "../i18n";
-import fr from "../i18n/fr";
-import type { DayForecast, Forecast, HourForecast, Snapshot } from "../types";
+import { languages } from "../../i18n";
+import fr from "../../i18n/fr";
+import type { Snapshot } from "../../types";
+import { weatherTextsFor } from "./texts";
+import type { DayForecast, Forecast, HourForecast } from "./types";
 import { buildWeather, glanceOf } from "./weather";
 
+const texts = weatherTextsFor(fr);
 const now = new Date("2026-12-26T21:10:00Z"); // 22:10 there
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -42,7 +45,7 @@ describe("home screen", () => {
 
   test("leaves out what is unknown", () => {
     const facts = glanceOf(snapshot({ air: null, daily: [] }), now, fr)!.facts;
-    expect(facts.map(({ label }) => label)).toEqual([fr.weather.wind, fr.weather.feels]);
+    expect(facts.map(({ label }) => label)).toEqual([texts.wind, texts.feels]);
     expect(glanceOf({ ...snapshot(), weather: { place: null, forecast: null, failed: false } }, now, fr)).toBeUndefined();
   });
 });
@@ -50,7 +53,7 @@ describe("home screen", () => {
 describe("weather screen", () => {
   test("shows now and the next hours for today", () => {
     const view = buildWeather(snapshot(), now, fr);
-    expect(view.days.map(({ name }) => name).slice(0, 2)).toEqual([fr.weather.today, "Dimanche"]);
+    expect(view.days.map(({ name }) => name).slice(0, 2)).toEqual([texts.today, "Dimanche"]);
     expect(view.detail).toMatchObject({ temperature: "0°", low: "" });
     expect(find(view.detail?.facts, "Vent")).toMatchObject({ value: "14 km/h SO", note: "Rafales 32 km/h" });
     expect(find(view.detail?.facts, "Soleil")).toMatchObject({ value: "3 h 05", note: "08:21 – 17:02" });
@@ -92,6 +95,7 @@ describe("weather screen", () => {
   });
 
   test.each(Object.entries(languages))("%s names every level and wind", (_, t) => {
-    expect([t.weather.uvLevels.length, t.weather.airLevels.length, t.weather.winds.length]).toEqual([6, 6, 8]);
+    const words = weatherTextsFor(t);
+    expect([words.uvLevels.length, words.airLevels.length, words.winds.length]).toEqual([6, 6, 8]);
   });
 });

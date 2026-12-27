@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"tivilauncher/internal/module"
 	"tivilauncher/internal/plain"
 	"tivilauncher/internal/weather"
 )
@@ -95,13 +96,13 @@ func world(played *[]string) World {
 				{Title: "Rugby : Toulouse bat Toulon 24 à 17", Source: "L'Équipe", Topic: "sport", Published: at},
 			}
 		},
-		Forecast: func(_ context.Context, place string) (weather.Place, *weather.Forecast, error) {
+		Modules: []module.Tool{weather.NewTool(func(_ context.Context, place, _ string) (weather.Place, *weather.Forecast, error) {
 			if place == "" {
 				place = "Nantes"
 			} else if strings.EqualFold(place, "nantes") || strings.EqualFold(place, "marseille") {
 				place = strings.ToUpper(place[:1]) + place[1:]
 			} else {
-				return weather.Place{}, nil, ErrNoPlace
+				return weather.Place{}, nil, weather.ErrNoPlace
 			}
 			f := &weather.Forecast{Current: weather.Current{Temperature: 7, Condition: weather.Cloudy}}
 			skies := []weather.Condition{weather.Cloudy, weather.Rain, weather.Clear, weather.Thunderstorm, weather.Snow, weather.Cloudy, weather.Clear}
@@ -115,7 +116,7 @@ func world(played *[]string) World {
 				f.Current = weather.Current{Temperature: 16, Condition: weather.Clear}
 			}
 			return weather.Place{Name: place}, f, nil
-		},
+		}, "fr")},
 		Browse: func(text string) error { *played = append(*played, "web "+strings.ToLower(text)); return nil },
 	}
 }
@@ -266,7 +267,7 @@ func (p phrase) try(t *testing.T, engine Engine) (ok, shown bool, took time.Dura
 	played = nil
 	box := &spy{NewMediaTools(m, p.said, "fr"), &calls}
 	started := time.Now()
-	answer, err := engine.Ask(t.Context(), Question{Text: p.said, Language: "fr", Tools: box, Facts: Facts{Date: "samedi 26 décembre 2026", Time: "21:30", City: "Nantes", Weather: "7 °C, nuageux"}, History: p.history}, nil)
+	answer, err := engine.Ask(t.Context(), Question{Text: p.said, Language: "fr", Tools: box, Facts: Facts{Date: "samedi 26 décembre 2026", Time: "21:30", More: []Fact{{"Ville", "Nantes"}, {"Météo", "7 °C, nuageux"}}}, History: p.history}, nil)
 	took = time.Since(started)
 	offered := make([]string, len(answer.Choices))
 	for i, c := range answer.Choices {

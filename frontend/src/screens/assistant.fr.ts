@@ -13,7 +13,6 @@ const fr = {
   examples: ["Quelle est la capitale de l’Australie ?", "Combien de temps pour cuire un œuf dur ?", "Mets le dernier Squeezie"],
   suggest: {
     news: "Quelles sont les infos du jour ?",
-    weather: "Quel temps fera-t-il demain ?",
     channel: (name: string) => `Mets la dernière vidéo de ${name}`,
     stream: (name: string) => `Lance le direct de ${name}`,
     resume: (title: string) => `Reprends ${title}`,
