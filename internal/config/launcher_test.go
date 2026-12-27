@@ -51,6 +51,33 @@ func TestLauncherRejected(t *testing.T) {
 	}
 }
 
+func TestSteamJoinsSavedLists(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "launcher.json")
+	for list, want := range map[string]string{
+		`{"id":"a","name":"A","exe":"a"}`:                           "steam",
+		`{"id":"games","name":"Jeux","exe":"D:\\Steam\\Steam.exe"}`: "games",
+		`{"id":"steam","name":"Steam","exe":"C:\\other.exe"}`:       "steam",
+		`{"id":"notsteam","name":"Other","exe":"C:\\notsteam.exe"}`: "steam",
+	} {
+		if err := os.WriteFile(path, []byte(`{"version":1,"apps":[`+list+`]}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		l, err := LoadLauncher(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var found []string
+		for _, app := range l.Apps {
+			if app.Steam() || app.ID == "steam" {
+				found = append(found, app.ID)
+			}
+		}
+		if len(found) != 1 || found[0] != want {
+			t.Errorf("%s: %v, want %s", list, found, want)
+		}
+	}
+}
+
 func TestOldListsGetTheSourceOfYouTube(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "launcher.json")
 	for exe, want := range map[string]string{

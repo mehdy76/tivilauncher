@@ -150,11 +150,11 @@ func TestNewViews(t *testing.T) {
 		}
 		return l.Apps
 	}
-	if got := load(`{"id":"a","name":"A","exe":"a"}`); got[0].ID != "a" || len(got) != 1+len(newViews) {
+	if got := load(`{"id":"a","name":"A","exe":"a"}`); got[0].ID != "a" || len(got) != 2+len(newViews) { // and Steam
 		t.Errorf("an old list became %+v", got)
 	}
 	got := load(`{"id":"a","name":"A","exe":"a"},{"id":"sky","name":"Sky","view":"weather","hidden":true}`)
-	if len(got) != 1+len(newViews) || !got[1].Hidden {
+	if len(got) != 2+len(newViews) || !got[1].Hidden {
 		t.Errorf("a hidden screen came back: %+v", got)
 	}
 }

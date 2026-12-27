@@ -282,6 +282,43 @@ func TestAppOrder(t *testing.T) {
 	}
 }
 
+func TestSteamShowsOnceInstalled(t *testing.T) {
+	at := testPaths(t)
+	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
+	l.emit = func(Snapshot) {}
+	look := func() (ids []string, setting AppSetting) {
+		s := l.Snapshot()
+		for _, app := range s.Apps {
+			ids = append(ids, app.ID)
+		}
+		i := slices.IndexFunc(s.Settings.Apps, func(a AppSetting) bool { return a.ID == "steam" })
+		return ids, s.Settings.Apps[i]
+	}
+	l.installed["steam"] = false
+	ids, setting := look()
+	if slices.Contains(ids, "steam") || setting.Installed || setting.Hidden {
+		t.Errorf("not installed: %v, %+v", ids, setting)
+	}
+	// The page only knows those that show.
+	slices.Reverse(ids)
+	if err := l.SetAppOrder(ids); err != nil {
+		t.Error(err)
+	}
+	if got, _ := look(); !slices.Equal(got, ids) {
+		t.Errorf("sorted %v, want %v", got, ids)
+	}
+	l.installed["steam"] = true
+	if ids, setting = look(); !slices.Contains(ids, "steam") || !setting.Installed {
+		t.Errorf("installed: %v, %+v", ids, setting)
+	}
+	if err := l.SetAppHidden("steam", true); err != nil {
+		t.Error(err)
+	}
+	if ids, setting = look(); slices.Contains(ids, "steam") || !setting.Hidden {
+		t.Errorf("hidden: %v, %+v", ids, setting)
+	}
+}
+
 func TestPowerMenu(t *testing.T) {
 	shown, quit := 0, false
 	l := newLauncher(config.DefaultLauncher(), false, testPaths(t), slog.New(slog.DiscardHandler))

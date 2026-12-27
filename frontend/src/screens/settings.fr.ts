@@ -43,7 +43,7 @@ const fr = {
     eveningTheme: "Le thème montré pendant la soirée. Un thème choisi à la main pendant la soirée reste jusqu’au matin.",
     weatherOff: "Choisir ce que l’accueil dit de la météo, en plus de la température. OK affiche ou masque une information.",
     discoverOff: "Choisir les rangées de la page Discover. OK en affiche ou en masque une.",
-    apps: "Choisir les applications qui se montrent sur l’accueil. Aucune n’est désinstallée.",
+    apps: "Choisir les applications qui se montrent sur l’accueil. Aucune n’est désinstallée. Steam ne se montre que s’il est installé, et s’ouvre en mode Big Picture.",
     youtube: "Montre sur la TV les vidéos de vos abonnements.",
     twitch: "Montre sur la TV les chaînes que vous suivez.",
     chat: "Montre aussi le chat quand un direct s’ouvre. Il se masque à tout moment dans le lecteur.",

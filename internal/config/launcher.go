@@ -199,12 +199,14 @@ var views = append([]string{ViewTwitch, ViewAssistant, ViewBrowser, ViewNews, Vi
 // newViews came after people had saved their list of applications.
 var newViews = append([]string{ViewAssistant, ViewBrowser, ViewNews, ViewPhotos, ViewRadio}, modules.IDs()...)
 
-// addNewViews puts the built-in screens that a saved list does not know about at
-// its end. Those that nobody wants are hidden, not removed.
-func addNewViews(list []App) []App {
+// addNewApps puts Steam and the built-in screens that a saved list does not know about
+// at its end. Those that nobody wants are hidden, not removed.
+func addNewApps(list []App) []App {
 	for _, app := range DefaultLauncher().Apps {
-		known := func(a App) bool { return a.View == app.View || a.ID == app.ID }
-		if slices.Contains(newViews, app.View) && !slices.ContainsFunc(list, known) {
+		known := func(a App) bool {
+			return a.ID == app.ID || app.View != "" && a.View == app.View || app.Steam() && a.Steam()
+		}
+		if (app.Steam() || slices.Contains(newViews, app.View)) && !slices.ContainsFunc(list, known) {
 			list = append(list, app)
 		}
 	}
@@ -301,6 +303,12 @@ type App struct {
 	Hue        int    `json:"hue"`  // 0-359; themes derive the actual colours from it
 }
 
+// Steam reports whether the application is Steam, which internal/apps handles apart.
+func (a App) Steam() bool {
+	exe := strings.ToLower(a.Exe)
+	return exe == "steam.exe" || strings.HasSuffix(exe, `\steam.exe`)
+}
+
 type launcherFile struct {
 	Version int `json:"version"`
 	Launcher
@@ -323,6 +331,12 @@ func DefaultLauncher() Launcher {
 				Args: []string{"--tv", "--fullscreen"}, Source: SourceJellyfin,
 			},
 			{ID: "twitch", Name: "Twitch", Icon: "twitch", Hue: 325, View: ViewTwitch},
+			{
+				ID: "steam", Name: "Steam", Icon: "steam", Hue: 215,
+				Exe: `%ProgramFiles(x86)%\Steam\steam.exe`,
+				// The first one when Steam starts, the second one when it runs already.
+				Args: []string{"-bigpicture", "steam://open/bigpicture"},
+			},
 		},
 		Twitch:    Twitch{Language: "fr"},
 		Assistant: Assistant{Engine: EngineOllama},
@@ -358,7 +372,7 @@ func LoadLauncher(path string) (Launcher, error) {
 	if err != nil {
 		return Launcher{}, fmt.Errorf("%s: %w", path, err)
 	}
-	l.Apps = addNewViews(l.Apps)
+	l.Apps = addNewApps(l.Apps)
 	addNewSources(l.Apps)
 	return l, nil
 }

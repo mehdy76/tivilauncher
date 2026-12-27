@@ -7,7 +7,7 @@ OK or right goes down, Back or left goes up. The settings window of the PC,
 | Menu | Options |
 |---|---|
 | Appearance and language | theme, home screen layout, animations, display size, transparency of the small pictures, highlight, language, screensaver and its delay |
-| Home and applications | applications shown, content of Discover, town for the weather and what the home screen tells of it |
+| Home and applications | applications shown ([Steam](steam.md) included), content of Discover, town for the weather and what the home screen tells of it |
 | Accounts and services | YouTube, Twitch, its streams and their cards in the open applications, Jellyfin and its server, qBittorrent, Seerr |
 | Voice and assistant | who answers, with which model, the voice |
 | News and browser | news sources, advertisements, search engine |

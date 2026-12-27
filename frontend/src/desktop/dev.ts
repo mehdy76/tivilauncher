@@ -56,6 +56,7 @@ const state: ConfigState = {
       { ...app, id: "youtube", name: "YouTube", icon: "youtube", hue: 25, exe: "%LOCALAPPDATA%\\Programs\\VacuumTube\\VacuumTube.exe", args: "--fullscreen", source: "youtube" },
       { ...app, id: "jellyfin", name: "Jellyfin", icon: "jellyfin", hue: 295, exe: "%ProgramFiles%\\Jellyfin\\Jellyfin Media Player\\JellyfinMediaPlayer.exe", args: "--tv --fullscreen", source: "jellyfin" },
       { ...app, id: "twitch", name: "Twitch", icon: "twitch", hue: 325, view: "twitch" },
+      { ...app, id: "steam", name: "Steam", icon: "steam", hue: 215, exe: "%ProgramFiles(x86)%\\Steam\\steam.exe", args: "-bigpicture steam://open/bigpicture" },
       { ...app, id: "site-arte-tv", name: "Arte", icon: "", hue: 91, url: "https://www.arte.tv/fr/" },
     ],
     startup: [],

@@ -63,7 +63,7 @@ func (n *spokenNames) forget() {
 func (l *Launcher) voiceNames() voice.Names {
 	var n voice.Names
 	for _, app := range l.appList() {
-		if !app.Hidden {
+		if !app.Hidden && !l.absent(app) {
 			n.Apps = append(n.Apps, app.Name)
 		}
 	}

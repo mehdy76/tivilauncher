@@ -33,7 +33,7 @@ func (l *Launcher) assistantTools(question, language string) assistant.Toolbox {
 		case app.View == config.ViewTwitch && l.twitch.State().Status != source.StatusUnconfigured:
 			m.Sources = append(m.Sources, assistant.SourceTwitch)
 		}
-		if !app.Hidden && app.View != config.ViewAssistant {
+		if !app.Hidden && !l.absent(app) && app.View != config.ViewAssistant {
 			m.Apps = append(m.Apps, assistant.App{ID: app.ID, Name: app.Name})
 		}
 	}

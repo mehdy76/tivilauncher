@@ -124,7 +124,7 @@ func (l *Launcher) Command(ctx context.Context) voice.Intent {
 func (l *Launcher) understand(text string) voice.Intent {
 	var names []voice.App
 	for _, app := range l.appList() {
-		if !app.Hidden {
+		if !app.Hidden && !l.absent(app) {
 			names = append(names, voice.App{ID: app.ID, Name: app.Name})
 		}
 	}

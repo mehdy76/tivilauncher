@@ -242,7 +242,12 @@ func (l *Launcher) appClosed(id string, _ bool) {
 		l.videos.playing = nil
 	}
 	l.mu.Unlock()
-	l.arrange(func(s *stage.Stage) { s.Closed(id) })
+	l.arrange(func(s *stage.Stage) {
+		if l.tile(id).Steam() && s.Main() == id && s.Layer() == stage.App {
+			s.Over(stage.Home) // rather than another application, left open before the game
+		}
+		s.Closed(id)
+	})
 	l.refreshItems()
 }
 

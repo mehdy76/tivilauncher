@@ -29,6 +29,8 @@ type fakeSystem struct {
 	asked     int
 	adopted   int
 	placed    Place
+	asks      window // needs an answer first
+	playing   bool
 }
 
 func (f *fakeSystem) installed(config.App) bool { return !f.missing }
@@ -62,11 +64,37 @@ func (f *fakeSystem) find(config.App) window {
 	return f.win
 }
 
-func (f *fakeSystem) focus(window) bool { f.focused++; return true }
-func (f *fakeSystem) kill()             { f.killed = true; f.set(0) }
-func (f *fakeSystem) release()          { f.released = true }
+func (f *fakeSystem) focus(window) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.focused++
+	return true
+}
+
+func (f *fakeSystem) focusedTimes() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.focused
+}
+
+func (f *fakeSystem) kill()    { f.killed = true; f.set(0) }
+func (f *fakeSystem) release() { f.released = true }
 
 func (f *fakeSystem) exited() bool { return f.exits || (f.asked > 0 && f.obeys && !f.lingers) }
+
+func (f *fakeSystem) prompt(config.App) window { return f.asks }
+
+func (f *fakeSystem) busy(config.App) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.playing
+}
+
+func (f *fakeSystem) play(yes bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.playing = yes
+}
 
 func (*fakeSystem) strays(window, Place) bool       { return false }
 func (f *fakeSystem) place(_ window, p Place) error { f.placed = p; return nil }
@@ -346,6 +374,57 @@ func TestCloseHowItGoes(t *testing.T) {
 			})
 		}
 	}
+}
+
+// Steam hands over to the one already running, may ask to sign in, and is not closed
+// while a game hides it.
+func TestSteam(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sys := &fakeSystem{exits: true, obeys: true, asks: 5, appearsIn: 20 * time.Second}
+		m, closed := setup(sys)
+		m.apps[0].Exe = `C:\Steam\steam.exe`
+		_ = m.Open("a")
+		time.Sleep(19 * time.Second)
+		expect(t, m, StatusStarting, "")
+		if n := sys.focusedTimes(); n != 1 {
+			t.Errorf("the question came to the front %d times", n)
+		}
+		time.Sleep(2 * time.Second)
+		expect(t, m, StatusRunning, "")
+
+		sys.play(true)
+		sys.set(0)
+		time.Sleep(time.Minute)
+		expect(t, m, StatusRunning, "")
+		sys.play(false)
+		time.Sleep(3 * time.Second)
+		expect(t, m, StatusIdle, "")
+		if *closed != 1 || sys.killed {
+			t.Errorf("closed = %d, killed = %v", *closed, sys.killed)
+		}
+
+		_ = m.Open("a")
+		time.Sleep(21 * time.Second)
+		m.Close("a")
+		expect(t, m, StatusIdle, "")
+		if sys.asked != 1 || sys.adopted != 1 || sys.killed {
+			t.Errorf("asked = %d, adopted = %d, killed = %v", sys.asked, sys.adopted, sys.killed)
+		}
+	})
+}
+
+func TestSteamThatNeverShowsIsNotKilled(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sys := &fakeSystem{}
+		m, _ := setup(sys)
+		m.apps[0].Exe = "steam.exe"
+		_ = m.Open("a")
+		time.Sleep(4 * time.Minute)
+		expect(t, m, StatusError, ReasonTimeout)
+		if sys.killed || !sys.released {
+			t.Errorf("killed = %v, released = %v", sys.killed, sys.released)
+		}
+	})
 }
 
 // An application that nobody opened from here.

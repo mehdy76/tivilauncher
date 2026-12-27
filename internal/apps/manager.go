@@ -47,6 +47,18 @@ const (
 	closePoll    = 50 * time.Millisecond
 )
 
+// patience is how long an application may take.
+type patience struct{ window, exit, end time.Duration }
+
+// Steam may update itself or ask to sign in before its window shows, hands over to the
+// one already running, and saves the games online before it exits.
+func patienceFor(app config.App) patience {
+	if app.Steam() {
+		return patience{window: 3 * time.Minute, exit: 30 * time.Second, end: 20 * time.Second}
+	}
+	return patience{window: windowTimeout, exit: exitGrace, end: closeTimeout}
+}
+
 var (
 	// ErrUnknown means no application has the given identifier.
 	ErrUnknown = errors.New("unknown application")
@@ -80,6 +92,8 @@ type system interface {
 	installed(app config.App) bool
 	start(app config.App) (process, error)
 	find(app config.App) window
+	prompt(app config.App) window // that needs an answer before the one of find shows
+	busy(app config.App) bool     // it goes on, even without a window
 	focus(w window) bool
 	place(w window, p Place) error // without focus
 	strays(w window, p Place) bool
@@ -381,7 +395,7 @@ func (m *Manager) end(app config.App, proc process) {
 	}
 	m.sys.ask(app)
 	gone := func() bool { return m.sys.find(app) == 0 && (app.Disposable || proc.exited()) }
-	closed := wait(gone, closeTimeout)
+	closed := wait(gone, patienceFor(app).end)
 	if closed && !app.Disposable {
 		proc.release() // it may be installing its own update
 		return
@@ -422,8 +436,10 @@ func (m *Manager) launch(ctx context.Context, app config.App) (window, process, 
 	}
 	m.log.Info("application started", "app", app.ID)
 
+	limits := patienceFor(app)
 	started := time.Now()
 	var exitedAt time.Time
+	var prompt window
 	ticker := time.NewTicker(startPoll)
 	defer ticker.Stop()
 	for {
@@ -436,21 +452,35 @@ func (m *Manager) launch(ctx context.Context, app config.App) (window, process, 
 		}
 		if w := m.sys.find(app); w != 0 {
 			m.log.Info("application window found", "app", app.ID, "after", time.Since(started).String())
+			if app.Steam() && proc.exited() {
+				// It gave way to another one, which has to be ended instead.
+				proc.release()
+				return w, nil, ""
+			}
 			return w, proc, ""
+		}
+		if w := m.sys.prompt(app); w != 0 && w != prompt {
+			prompt = w
+			m.log.Info("the application asks for something first", "app", app.ID)
+			m.focus(app, w)
 		}
 		if exitedAt.IsZero() && proc.exited() {
 			exitedAt = time.Now()
 		}
 		reason := Reason("")
 		switch {
-		case !exitedAt.IsZero() && time.Since(exitedAt) >= exitGrace:
+		case !exitedAt.IsZero() && time.Since(exitedAt) >= limits.exit:
 			reason = ReasonExited
-		case time.Since(started) >= windowTimeout:
+		case time.Since(started) >= limits.window:
 			reason = ReasonTimeout
 		}
 		if reason != "" {
 			m.log.Error("no application window", "app", app.ID, "reason", string(reason))
-			proc.kill()
+			if app.Steam() {
+				proc.release() // it may be updating itself, or waiting for a password
+			} else {
+				proc.kill()
+			}
 			return 0, nil, reason
 		}
 	}
@@ -469,7 +499,7 @@ func (m *Manager) watch(app config.App, stop <-chan struct{}) bool {
 			return true
 		case <-time.After(watchPoll):
 		}
-		if m.sys.find(app) == 0 {
+		if m.sys.find(app) == 0 && !m.sys.busy(app) {
 			missed++
 		} else {
 			missed = 0
