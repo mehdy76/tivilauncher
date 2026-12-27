@@ -452,11 +452,14 @@
   .note {
     position: absolute;
     z-index: 100;
-    top: calc(132 * var(--u));
+    top: calc(152 * var(--u));
     left: 50%;
     display: flex;
     align-items: center;
     gap: calc(14 * var(--u));
+    padding: calc(8 * var(--u)) calc(24 * var(--u));
+    border-radius: var(--round-pill);
+    background: var(--ground);
     color: var(--alert);
     font-size: calc(28 * var(--u));
     font-weight: 500;

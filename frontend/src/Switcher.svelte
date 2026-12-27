@@ -182,7 +182,7 @@
 
   .focused .plate {
     background: oklch(var(--lit-l) var(--lit-c) var(--hue));
-    outline-color: var(--ink);
+    outline-color: var(--key);
   }
 
   .focused .home {

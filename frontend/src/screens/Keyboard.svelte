@@ -96,6 +96,7 @@
     height: calc(100 * var(--u));
     border-radius: var(--round-tile);
     background: color-mix(in oklab, var(--ink) 7%, transparent);
+    box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--line);
     color: var(--ink-soft);
     font-size: calc(44 * var(--u));
     line-height: calc(100 * var(--u));

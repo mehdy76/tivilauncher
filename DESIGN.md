@@ -3,16 +3,29 @@
 Read from 3 m, used for a few seconds, in the dark. Values live in
 `frontend/src/themes`; this file explains the choices.
 
+- **Tabs.** Discover and Apps, at the top centre of any layout, between the weather and
+  the clock. The one shown is underlined; it is filled when it has the focus, and an arrow
+  above tells when Up leads there.
+- **Discover.** One page moved by the focus: a large picture for the best thing now, then
+  rows of the same `Tile`. The row with the focus always stands at the same height, and
+  says what OK does and what holding it opens. A service without anything is a name at
+  the end, never an error in the middle. Over a video there is no large picture.
 - **Columns.** Each source is a full-height field of its own colour. The focused
   one slides open like a door: size, position, brightness and the "OK" key cap
   all change, so the focus never depends on colour alone.
 - **Colour.** Deep and saturated when focused, close to black at rest. Every
   field comes from one hue per source; a theme sets lightness and chroma.
   White is kept for text and the key cap. Amber means something needs attention.
+- **Themes.** Each has a character of its own in colour, corners, type and focus, all in
+  variables that `velvet.css` documents: `oled` black and thin lines, `cinema` brass and
+  serifs, `nordic` round and cold, `synthwave` square neon, `daylight` light for the day,
+  `contrast` a border around everything. A component never has a colour of its own:
+  a veil is a share of `--ink`. The tests check the contrasts.
 - **Focus.** A theme says how it shows: a frame by default; with `glass`, in the
   manner of Apple TV, the element grows over a shadow. It goes best with the shelf,
   where the focused source also lights the background.
-- **Type.** Schibsted Grotesk, except `glass`, which uses a font of the system. At 1080p: names 148 px, messages 40, actions 38,
+- **Type.** Schibsted Grotesk, or fonts of Windows in the other themes: nothing else is
+  shipped. At 1080p: names 148 px, messages 40, actions 38,
   reminders 30, alerts 28, which is the minimum. Only the chat over a stream may be smaller, 20 at
   first and down to 12: the user chooses.
 - **Space.** 96 px at the sides and 54 px at the top, 5 % of a 1080p screen. All
@@ -24,7 +37,8 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   application, which goes on: 2 rows of 3 round buttons with their name below. The
   focused one is filled, the only bright area. It covers the small picture too.
   No reminder of the buttons: the grid is enough. Settings and Phone are larger
-  panels of the same kind.
+  panels of the same kind. Settings have their sections on the left and the lines of one
+  on the right; themes are chosen among small screens drawn with themselves.
   Restart and shut down ask again, with "Annuler" focused.
 - **Options of an application.** Holding OK for half a second opens a door that
   slides in from the right. OK alone thus acts when released. An application being moved

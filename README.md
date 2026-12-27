@@ -171,7 +171,7 @@ The screen also lists the channels: OK on one shows its latest videos.
 
 TiviLauncher only asks to read the account (`youtube.readonly`). The session is
 encrypted in `%LOCALAPPDATA%\TiviLauncher\youtube.token`. The API gives neither the
-recommendations nor the history. It does not tell Shorts apart either: videos of 3
+recommendations nor the history: the suggestions are ranked [on the PC](docs/home.md). It does not tell Shorts apart either: videos of 3
 minutes or less are left out. Google allows 10,000 requests a day and each channel
 takes one, so the rows refresh every 15 minutes with few subscriptions, and less
 often with many. At most 500 channels are followed.
@@ -183,6 +183,11 @@ VacuumTube has its own sign-in, and may ask which account to use before it plays
 Holding Home lists the applications that are open: go to one, put it in a corner
 or close it. A short press shows the home screen over the video, and a second press pauses it.
 See [docs/multitask.md](docs/multitask.md).
+
+### Discover
+
+The home screen has two tabs, reached with Up: Discover, one page with what to watch now
+from every service, and Apps. See [docs/home.md](docs/home.md).
 
 ### Arranging the home screen
 
@@ -252,7 +257,7 @@ They are independent, and an unknown name falls back to the default.
 | Setting | Values | To add one |
 |---|---|---|
 | `language` | `fr`, `en` | Copy `src/i18n/en.ts`, list it in `src/i18n/index.ts`. A missing text is a type error |
-| `theme` | `velvet`, `graphite`, `glass` | Copy `src/themes/velvet.css`, list it in `src/themes/index.ts` |
+| `theme` | `velvet`, `graphite`, `glass`, `oled`, `cinema`, `nordic`, `synthwave`, `daylight` (light), `contrast` | Copy `src/themes/velvet.css`, list it in `src/themes/index.ts` |
 | `layout` | `columns`, `shelf` | Create a folder in `src/layouts`, list it in `src/layouts/index.ts` |
 
 A layout is a whole interface. It draws a `HomeView` (`src/types.ts`) and says

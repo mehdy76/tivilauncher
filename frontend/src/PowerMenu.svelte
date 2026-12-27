@@ -113,6 +113,7 @@
     height: calc(160 * var(--u));
     border-radius: var(--round-pill);
     background: color-mix(in oklab, var(--ink) 10%, transparent);
+    box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--line);
     color: var(--ink);
     transition: transform var(--move);
   }
