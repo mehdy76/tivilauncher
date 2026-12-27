@@ -8,7 +8,7 @@
   import TileMenu from "./TileMenu.svelte";
   import { layoutFor, layoutNames, type Direction } from "./layouts";
   import { locate, moveInGrid, moveInRow, type Place } from "./layouts/grid";
-  import { buildJellyfin, buildApps, buildCity, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, type Choices, type CityState, type ServerState } from "./screens/build";
+  import { buildJellyfin, buildCity, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, type Choices, type CityState, type ServerState } from "./screens/build";
   import { buildAssistant, freshPage, isNewExchange, moveAssistant, playChoice } from "./screens/assistant";
   import Assistant from "./screens/Assistant.svelte";
   import { buildOpening } from "./screens/discover";
@@ -29,9 +29,10 @@
   import Saver from "./saver/Saver.svelte";
   import { trial } from "./saver/trial.svelte";
   import Screen from "./screens/Screen.svelte";
-  import { SettingsPage } from "./screens/sections.svelte";
   import Settings from "./screens/Settings.svelte";
-  import SettingsSections from "./screens/SettingsSections.svelte";
+  import SettingsMenu from "./screens/SettingsMenu.svelte";
+  import { buildApps, pathTo } from "./screens/settings";
+  import { SettingsPage } from "./screens/settingsPage.svelte";
   import ShelfScreen from "./screens/Shelf.svelte";
   import Stats from "./screens/Stats.svelte";
   import { StatsPage } from "./screens/statsPage.svelte";
@@ -96,7 +97,8 @@
   let channelOpen = $state(false);
   let channelIndex = $state(0);
   let appSetting = $state(0);
-  let forgetting = $state(false);
+  /** Answer that has the focus, while disconnecting the phones waits for one. */
+  let forgetting = $state<number>();
   /** Network card that has the focus on the screen of the phones. */
   let phoneCard = $state("");
   let weatherDay = $state(0);
@@ -104,8 +106,8 @@
   let cityState = $state<CityState>("");
   let towns = $state.raw<Town[]>([]);
   let town = $state(0);
-  let cityFrom: "weather" | "settings" = "weather";
-  let phoneFrom: "settings" | "" = "";
+  /** An option of the settings opened the screen: Back returns to its line. */
+  let fromSettings = $state(false);
   /** The line being typed, whatever it is for. A page that reloads finds it again. */
   // svelte-ignore state_referenced_locally
   let entry = $state.raw(entryFor(initial));
@@ -172,6 +174,8 @@
   const question = $derived(buildQuestion(entry, snapshot, t));
   const places = $derived(buildPlaces(towns, town, t));
   const newsView = $derived(newsPage.view(now, t));
+  /** Shown above the title of a screen that the settings opened. */
+  const path = $derived(fromSettings || ["apps", "server"].includes(snapshot.screen) ? pathTo(snapshot.screen, snapshot, choices, t) : "");
   const feedsView = $derived(feedsPage.view(t));
   const feedsKeyboard = $derived(feedsPage.keyboard(t));
   const menu = $derived(
@@ -290,11 +294,10 @@
     if (next.revision < snapshot.revision) return; // arrived late
     if (next.screen !== snapshot.screen) {
       if (next.screen === "weather") weatherDay = 0;
-      if (next.screen === "city") cityFrom = snapshot.screen === "settings" ? "settings" : "weather";
-      if (next.screen === "phone") phoneFrom = snapshot.screen === "settings" ? "settings" : "";
+      fromSettings = snapshot.screen === "settings";
       entry = entryFor(next);
       if (next.screen === "feeds") feedsPage.opened(snapshot.screen);
-      forgetting = false;
+      forgetting = undefined;
       phoneCard = "";
       appSetting = 0;
     }
@@ -725,11 +728,11 @@
 
   function onappskey(event: Press, direction?: Direction): void {
     const apps = snapshot.settings.apps;
-    if (event.key === "Escape") {
-      void backend.show("settings");
+    if (event.key === "Escape" || direction === "left") {
+      if (!event.repeat) void backend.show("settings");
     } else if (direction === "up" || direction === "down") {
       appSetting = Math.max(0, Math.min(apps.length - 1, appSetting + (direction === "up" ? -1 : 1)));
-    } else if (!event.repeat) {
+    } else if (!event.repeat && !direction) {
       const { id, hidden } = apps[appSetting]!;
       // The home screen cannot be empty.
       if (hidden || apps.filter((app) => !app.hidden).length > 1) void backend.setAppHidden(id, !hidden);
@@ -738,8 +741,11 @@
 
   function onphonekey(event: Press, direction: Direction | undefined): void {
     if (event.repeat) return;
-    const confirmed = forgetting;
-    forgetting = false;
+    if (forgetting !== undefined) {
+      if (direction) return void (forgetting = direction === "left" ? 0 : direction === "right" ? 1 : forgetting);
+      if (event.key === "Enter" && forgetting === 1) void backend.forgetPhones();
+      return void (forgetting = undefined);
+    }
     const other = otherAddress(snapshot, phoneCard);
     if (direction === "up" || direction === "down") {
       const all = phoneAddresses(snapshot);
@@ -749,10 +755,9 @@
       // Only now: a phone used as the remote would lose the TV by moving.
       void backend.usePhoneCard(other.card);
     } else if (event.key === "Escape") {
-      if (!confirmed) void (phoneFrom ? backend.show(phoneFrom) : backend.closeScreen());
+      void (fromSettings ? backend.show("settings") : backend.closeScreen());
     } else if (event.key === "Enter" && snapshot.phone.status === "ready") {
-      if (confirmed) void backend.forgetPhones();
-      else forgetting = true;
+      forgetting = 0;
     }
   }
 
@@ -774,7 +779,7 @@
       value,
       maxLength: 60,
       dictate,
-      cancel: () => void backend.show(cityFrom),
+      cancel: () => void backend.show(fromSettings ? "settings" : "weather"),
       changing: () => {
         if (cityState === "searching") return false;
         cityState = "";
@@ -808,7 +813,7 @@
       town = Math.max(0, Math.min(towns.length - 1, town + by));
     } else if (!event.repeat) {
       const chosen = towns[town];
-      if (chosen) void backend.setCity(chosen).then(() => backend.show(cityFrom));
+      if (chosen) void backend.setCity(chosen).then(() => backend.show(fromSettings ? "settings" : "weather"));
     }
   }
 
@@ -854,6 +859,7 @@
     } else if (snapshot.screen === "settings") {
       settings.point(index, line);
     } else if (snapshot.screen === "apps") appSetting = index;
+    else if (snapshot.screen === "phone") forgetting = forgetting === undefined ? undefined : index;
     else if (snapshot.screen === "weather") weatherDay = index;
     else if (snapshot.screen === "city") town = index;
     else if (snapshot.screen === "news") newsPage.point(index, line);
@@ -925,22 +931,22 @@
   <TwitchScreens {pages} language={snapshot.ui.language} open={snapshot.screen === "twitch"} clock={view.clock} {...twitch} />
   <ShelfScreen view={shelfView} open={snapshot.screen === "jellyfin" || snapshot.screen === "youtube"} clock={view.clock} />
   <YouTubeChannel view={channelView} open={channelOpen} clock={view.clock} />
-  <Keyboard view={server} open={snapshot.screen === "server"} clock={view.clock} />
+  <Keyboard view={{ ...server, path }} open={snapshot.screen === "server"} clock={view.clock} />
   <Weather view={weather} open={snapshot.screen === "weather"} clock={view.clock} />
-  <Settings view={places} open={snapshot.screen === "city" && !entry} clock={view.clock} />
-  <Keyboard view={city} open={snapshot.screen === "city" && Boolean(entry)} clock={view.clock} />
+  <Settings view={{ ...places, path }} open={snapshot.screen === "city" && !entry} clock={view.clock} />
+  <Keyboard view={{ ...city, path }} open={snapshot.screen === "city" && Boolean(entry)} clock={view.clock} />
   <News view={newsView} open={snapshot.screen === "news"} clock={view.clock} labels={newsTextsFor(snapshot.ui.language)} />
-  <Feeds view={feedsView} open={snapshot.screen === "feeds" && !entry} clock={view.clock} />
-  <Keyboard view={feedsKeyboard} open={snapshot.screen === "feeds" && Boolean(entry)} clock={view.clock} />
+  <Feeds view={{ ...feedsView, path }} open={snapshot.screen === "feeds" && !entry} clock={view.clock} />
+  <Keyboard view={{ ...feedsKeyboard, path }} open={snapshot.screen === "feeds" && Boolean(entry)} clock={view.clock} />
   <Assistant view={assistant} open={snapshot.screen === "assistant" && !entry} clock={view.clock} />
   <Keyboard view={question} open={snapshot.screen === "assistant" && Boolean(entry)} clock={view.clock} />
   <Screen view={buildUpdating(snapshot, t)} open={updating} clock={view.clock} />
 </div>
 <!-- Over the home screen or an application. -->
-<SettingsSections view={settings.view} open={panels && snapshot.screen === "settings"} clock={view.clock} />
-<Settings view={appSettings} open={panels && snapshot.screen === "apps"} clock={view.clock} floating />
-<Screen view={phone} open={panels && snapshot.screen === "phone"} clock={view.clock} floating />
-<Stats view={stats.view} open={statsOpen} />
+<SettingsMenu view={settings.view} open={panels && snapshot.screen === "settings"} clock={view.clock} />
+<Settings view={{ ...appSettings, path }} open={panels && snapshot.screen === "apps"} clock={view.clock} floating />
+<Screen view={{ ...phone, path }} open={panels && snapshot.screen === "phone"} clock={view.clock} floating />
+<Stats view={stats.view} {path} open={statsOpen} />
 <Switcher view={switcher.view} open={switcher.open} preview={(pictures) => void backend.preview(pictures)} />
 <VoicePanel view={voice ?? card.view} />
 <TileMenu menu={tileOptions} open={tileMenu} />

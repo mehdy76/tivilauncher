@@ -1,7 +1,7 @@
 import type { Backend } from "../backend";
 import type { Messages } from "../i18n";
 import type { Direction } from "../layouts";
-import type { KeyboardView, Snapshot } from "../types";
+import type { Feed, KeyboardView, Snapshot } from "../types";
 import { buildEntry } from "./build";
 import { Entry, type Press } from "./entry.svelte";
 import { addRow, buildFeeds, feedsOf, moveTopic, shownTopic, topicsWithFeeds } from "./feeds";
@@ -24,7 +24,8 @@ export class FeedsPage {
   private inside = $state(false);
   private feed = $state(0);
   private removing = $state(false);
-  private confirming = $state(false);
+  /** Answer that has the focus, while removing waits for one. */
+  private asking = $state<number>();
   private state = $state<AddState>("");
   /** Where Back leads: the news, or the settings. */
   private from: "news" | "settings" = "news";
@@ -41,7 +42,7 @@ export class FeedsPage {
 
   view(t: Messages) {
     const snapshot = this.context.snapshot();
-    const choice = { row: this.row, inside: this.inside, feed: this.feed, removing: this.removing, confirming: this.confirming };
+    const choice = { row: this.row, inside: this.inside, feed: this.feed, removing: this.removing, asking: this.asking };
     return buildFeeds(snapshot, choice, t, newsTextsFor(snapshot.ui.language));
   }
 
@@ -61,7 +62,9 @@ export class FeedsPage {
   press(event: Press, direction?: Direction): void {
     const { backend, snapshot } = this.context;
     const list = feedsOf(snapshot(), shownTopic(snapshot(), this.row));
-    if (event.key === "Escape") {
+    if (this.asking !== undefined) {
+      this.answer(event, direction, list);
+    } else if (event.key === "Escape") {
       if (event.repeat) return;
       if (this.inside) {
         this.inside = false;
@@ -77,30 +80,40 @@ export class FeedsPage {
       }
     } else if (direction === "up" || direction === "down") {
       const next = Math.max(0, Math.min(list.length - 1, this.feed + (direction === "up" ? -1 : 1)));
-      if (next !== this.feed) this.removing = this.confirming = false;
+      if (next !== this.feed) this.removing = false;
       this.feed = next;
     } else if (direction === "left") {
       if (!this.removing) this.inside = false;
-      this.removing = this.confirming = false;
+      this.removing = false;
     } else if (direction === "right") {
       this.removing = Boolean(list[this.feed]?.custom);
     } else if (!event.repeat) {
       const chosen = list[this.feed];
       if (!chosen) return;
       if (!this.removing) void backend.setFeed(chosen.id, !chosen.enabled);
-      else if (!this.confirming) this.confirming = true;
-      else {
-        void backend.removeFeed(chosen.id);
-        this.removing = this.confirming = false;
-        this.feed = Math.max(0, this.feed - 1);
-        this.inside = list.length > 1;
-      }
+      else this.asking = 0;
     }
+  }
+
+  private answer(event: Press, direction: Direction | undefined, list: Feed[]): void {
+    if (direction) {
+      if (direction === "left" || direction === "right") this.asking = direction === "left" ? 0 : 1;
+      return;
+    }
+    if (event.repeat) return;
+    const chosen = event.key === "Enter" && this.asking === 1 ? list[this.feed] : undefined;
+    this.asking = undefined;
+    if (!chosen) return;
+    void this.context.backend.removeFeed(chosen.id);
+    this.removing = false;
+    this.feed = Math.max(0, this.feed - 1);
+    this.inside = list.length > 1;
   }
 
   private leaveRow(): void {
     this.feed = 0;
-    this.removing = this.confirming = false;
+    this.removing = false;
+    this.asking = undefined;
   }
 
   private type(): void {
@@ -143,6 +156,10 @@ export class FeedsPage {
 
   /** The mouse: topics and the button are on the first line, sources on the second. */
   point(index: number, line: number): void {
+    if (this.asking !== undefined) {
+      if (line === 2) this.asking = index;
+      return;
+    }
     const snapshot = this.context.snapshot();
     const rows = [...topicsWithFeeds(snapshot.news.feeds ?? []), addRow];
     if (line === 0 && rows[index]) {

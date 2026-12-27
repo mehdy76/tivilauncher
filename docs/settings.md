@@ -1,0 +1,25 @@
+# Settings on the TV
+
+Power menu > Settings: seven menus, the options of each, then the values of an option.
+OK or right goes down, Back or left goes up. The settings window of the PC,
+`tivilauncher-config`, names and sorts its groups the same way.
+
+| Menu | Options |
+|---|---|
+| Appearance and language | theme, home screen layout, language, screensaver and its delay |
+| Home and applications | applications shown, town for the weather |
+| Accounts and services | YouTube, Twitch and its streams, Jellyfin and its server |
+| Voice and assistant | who answers, with which model, the voice |
+| News and browser | news sources |
+| Remote and keyboard | phone, on-screen keyboard |
+| System | update, stats for nerds |
+
+## Checklist
+
+- [ ] Each menu tells its state, and the line at the bottom what is inside.
+- [ ] Theme: the arrows change nothing, OK applies, and it is kept after a restart.
+- [ ] Voice: OK says a sentence with the chosen voice.
+- [ ] Twitch account, OK, OK: still signed in. OK, Right, OK: signed out.
+- [ ] Applications, town, phone, server, news sources, stats: Back returns to the same line.
+- [ ] Over a video, the panel floats, and Back at the first level returns to it.
+- [ ] Mouse: a click opens or applies, a click on the path or the right button goes up.

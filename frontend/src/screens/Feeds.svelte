@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { FeedsView } from "./feeds";
   import Screen from "./Screen.svelte";
+  import Switch from "./Switch.svelte";
 
   let { view, open, clock }: { view: FeedsView; open: boolean; clock: string } = $props();
 
@@ -33,7 +34,7 @@
               <div class={["source", { focused: feed.focused, off: !feed.on }]} aria-current={feed.focused} data-i={i} data-row="1">
                 <span>{feed.name}{#if feed.note}<small>{feed.note}</small>{/if}</span>
                 <small class="state">{feed.state}</small>
-                <i class={{ on: feed.on }}></i>
+                <Switch on={feed.on} />
               </div>
               {#if feed.remove}
                 <div class={["remove", { focused: feed.removing }]} aria-current={feed.removing} data-i={i} data-row="2">{feed.remove}</div>
@@ -88,7 +89,7 @@
   nav .add {
     justify-content: center;
     margin-top: calc(20 * var(--u));
-    box-shadow: inset 0 0 0 calc(3 * var(--u)) oklch(1 0 0 / 0.25);
+    box-shadow: inset 0 0 0 calc(3 * var(--u)) color-mix(in oklab, var(--ink) 24%, transparent);
     color: var(--ink);
   }
 
@@ -148,6 +149,7 @@
 
   .source.focused,
   .remove.focused {
+    --under: var(--key);
     background: var(--key);
     color: var(--key-ink);
     transform: scale(var(--row-scale));
@@ -171,41 +173,6 @@
 
   .off span {
     opacity: 0.6;
-  }
-
-  /* A switch: where the knob is tells, not only its colour. */
-  i {
-    position: relative;
-    flex: none;
-    width: calc(96 * var(--u));
-    height: calc(52 * var(--u));
-    border-radius: var(--round-pill);
-    box-shadow: inset 0 0 0 calc(4 * var(--u)) currentColor;
-  }
-
-  i::after {
-    position: absolute;
-    top: calc(12 * var(--u));
-    left: calc(12 * var(--u));
-    width: calc(28 * var(--u));
-    height: calc(28 * var(--u));
-    border-radius: 50%;
-    background: currentColor;
-    content: "";
-    transition: transform var(--move);
-  }
-
-  i.on {
-    background: currentColor;
-  }
-
-  i.on::after {
-    background: var(--ground);
-    transform: translateX(calc(44 * var(--u)));
-  }
-
-  .focused i.on::after {
-    background: var(--key);
   }
 
   .empty {

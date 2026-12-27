@@ -36,7 +36,7 @@
 {#snippet card(story: Story, i: number, kind: string)}
   <li class={[kind, { focused: i === view.focused, plain: !pictured(story) }]} style:--topic={story.hue} aria-current={i === view.focused} data-i={i} data-row="0">
     {#if pictured(story) && seen && near(i)}<div class="picture">{@render image(story)}</div>{/if}
-    <div class="words">
+    <div class="words" data-over={i === 0 || !pictured(story) ? "" : undefined}>
       <h2>{story.title}</h2>
       {#if !pictured(story) && story.summary}<p class="summary">{story.summary}</p>{/if}
       {@render meta(story)}
@@ -45,7 +45,7 @@
 {/snippet}
 
 {#snippet page(story: NonNullable<NewsView["reading"]>)}
-    <article style:--topic={story.hue} class={{ plain: !pictured(story) }}>
+    <article data-over style:--topic={story.hue} class={{ plain: !pictured(story) }}>
       <div class="text">
         {@render meta(story)}
         <h2>{story.title}</h2>
@@ -114,7 +114,7 @@
 
   nav .last {
     margin-left: auto;
-    box-shadow: inset 0 0 0 calc(3 * var(--u)) oklch(1 0 0 / 0.22);
+    box-shadow: inset 0 0 0 calc(3 * var(--u)) color-mix(in oklab, var(--ink) 24%, transparent);
   }
 
   /* Room around the cards for the focus, which grows. */
@@ -171,6 +171,14 @@
       0 0 0 calc(6 * var(--u)) var(--ring),
       var(--focus-shadow);
     transform: scale(var(--tile-scale));
+  }
+
+  /* A dark frame needs room around a dark card. */
+  :global([data-theme="daylight"]) li.focused {
+    box-shadow:
+      0 0 0 calc(5 * var(--u)) var(--ground),
+      0 0 0 calc(12 * var(--u)) var(--ring),
+      var(--focus-shadow);
   }
 
   /* Glass has no frame: it comes closer, and lights up. */
@@ -249,6 +257,11 @@
     text-overflow: ellipsis;
     color: oklch(0.86 0.09 var(--topic));
     font-weight: 700;
+  }
+
+  /* On a light card, the name of the source is dark. */
+  :global([data-theme="daylight"]) .words:not([data-over]) strong {
+    color: oklch(0.45 0.11 var(--topic));
   }
 
   /* The large one: its picture fills it, and the words are over it. */

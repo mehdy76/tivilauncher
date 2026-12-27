@@ -14,7 +14,7 @@
   const moved = $derived(bodies(apps.length));
   let last = 0;
   const places = $derived.by(() => {
-    if (motion === "fade") {
+    if (motion !== "move") {
       const i = Math.floor(clock.t / stay);
       const opacity = fade(clock.t - i * stay, stay);
       return apps.map((_, n) => ({ ...spot(i * apps.length + n, iconSize, iconSize), opacity }));

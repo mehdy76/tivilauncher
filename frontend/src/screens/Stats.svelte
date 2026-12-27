@@ -2,12 +2,13 @@
   import type { StatsView } from "./stats";
   import StatsChart from "./StatsChart.svelte";
 
-  let { view, open }: { view: StatsView; open: boolean } = $props();
+  let { view, path, open }: { view: StatsView; /** In the settings. */ path: string; open: boolean } = $props();
 </script>
 
 <div class={["scrim", { open }]} data-key="Escape"></div>
 <main class={{ open }} aria-hidden={!open}>
   <header>
+    {#if path}<p class="path" data-key="Escape">{path} ›</p>{/if}
     <h1>{view.title}</h1>
     {#if view.message}<p class="message" role="status">{view.message}</p>{:else}<p>{view.subtitle}</p>{/if}
   </header>
@@ -163,11 +164,23 @@
   }
 
   h1 {
+    font-family: var(--display);
     font-size: calc(52 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.025em;
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-space);
+    text-transform: var(--display-case);
     line-height: 1.1;
     white-space: nowrap;
+  }
+
+  /* On one line, for the panel to keep its height. */
+  header .path {
+    flex: none;
+    margin-right: calc(-24 * var(--u));
+  }
+
+  .path + h1 {
+    margin-right: auto;
   }
 
   header p {

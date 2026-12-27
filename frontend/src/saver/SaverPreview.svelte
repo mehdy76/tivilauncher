@@ -4,8 +4,10 @@
   import SaverBox from "./SaverBox.svelte";
 
   // A saver in a tile of the settings, which takes the width it is given. Only the
-  // focused one should be live.
-  let { saver, live = false, data }: { saver: string; live?: boolean; data?: SaverData } = $props();
+  // focused one is live.
+  let { value, live = false, data }: { value: string; live?: boolean; data?: SaverData } = $props();
+
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const sample: SaverData = {
     apps: [
@@ -18,23 +20,25 @@
     date: "",
     temperature: "",
   };
-  const drawn = $derived(drawnNames.find((name): name is Drawn => name === saver));
+  const drawn = $derived(drawnNames.find((name): name is Drawn => name === value));
 </script>
 
 <div class="tile">
   {#if drawn}
-    <SaverBox name={drawn} data={data ?? sample} motion={live ? "move" : "frozen"} />
+    <SaverBox name={drawn} data={data ?? sample} motion={live && !still ? "move" : "frozen"} />
   {:else}
     <!-- "dim" and "off" leave the page: lines of it, darkened or not. -->
-    <div class={["page", { dim: saver === "dim" }]}><i></i><i></i><i></i></div>
+    <div class={["page", { dim: value === "dim" }]}><i></i><i></i><i></i></div>
   {/if}
 </div>
 
 <style>
   .tile {
     overflow: hidden;
+    /* As high as the other previews of the settings. */
+    height: calc(164 * var(--u));
     border-radius: var(--round-tile);
-    aspect-ratio: 16 / 9;
+    box-shadow: 0 0 0 calc(3 * var(--u)) color-mix(in oklab, var(--ink) 16%, transparent);
   }
 
   .page {

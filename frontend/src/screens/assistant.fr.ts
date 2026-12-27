@@ -3,7 +3,7 @@ import type { AssistantCode } from "./assistant";
 /** What to say when a question got no complete answer, and what to do. */
 type Problem = { title: string; text: string };
 
-const inSettings = "Sur le PC, ouvrez « Configurer TiviLauncher », partie « Assistant ».";
+const inSettings = "Sur le PC, ouvrez « Configurer TiviLauncher », partie « Voix et assistant ».";
 
 /** The reference, like ../i18n/fr.ts. */
 const fr = {

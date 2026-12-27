@@ -1,5 +1,5 @@
 import type { Messages } from "../i18n";
-import type { DayForecast, Fact, Forecast, Glance, HourForecast, HourView, Level, Place, SettingsView, Sky, Snapshot, WeatherView } from "../types";
+import type { DayForecast, Fact, Forecast, Glance, HourForecast, HourView, Level, Place, ListView, Sky, Snapshot, WeatherView } from "../types";
 
 const hoursShown = 12;
 const daysShown = 7;
@@ -210,17 +210,18 @@ function dayName(date: string, t: Messages): string {
 }
 
 /** Tells apart the towns that share a name. */
-export function buildPlaces(places: Place[], focused: number, t: Messages): SettingsView {
+export function buildPlaces(places: Place[], focused: number, t: Messages): ListView {
   return {
     title: t.city.title,
     hue: 235,
     note: "",
-    items: places.map(({ name, region, district, country }, i) => ({
+    rows: places.map(({ name, region, district, country }, i) => ({
       id: String(i),
       label: name,
       value: [...new Set([district, region, country])].filter((part) => part && part !== name).join(", "),
-      choice: false,
     })),
     focused,
+    help: "",
+    alert: false,
   };
 }

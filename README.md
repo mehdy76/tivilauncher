@@ -75,6 +75,9 @@ the TV in Power menu > Settings. Both write
 }
 ```
 
+After 5 minutes without a press, the TV shows a screensaver, to spare an OLED
+screen: see [screensaver](docs/screensaver.md).
+
 Missing `ui` fields keep their default; `apps` replaces the default list. An
 invalid file is reported on the home screen and the defaults are used. A `hidden`
 application keeps its settings but does not show. `hue`
@@ -171,7 +174,7 @@ The screen also lists the channels: OK on one shows its latest videos.
 
 TiviLauncher only asks to read the account (`youtube.readonly`). The session is
 encrypted in `%LOCALAPPDATA%\TiviLauncher\youtube.token`. The API gives neither the
-recommendations nor the history. It does not tell Shorts apart either: videos of 3
+recommendations nor the history: the suggestions are ranked [on the PC](docs/home.md). It does not tell Shorts apart either: videos of 3
 minutes or less are left out. Google allows 10,000 requests a day and each channel
 takes one, so the rows refresh every 15 minutes with few subscriptions, and less
 often with many. At most 500 channels are followed.
@@ -183,6 +186,11 @@ VacuumTube has its own sign-in, and may ask which account to use before it plays
 Holding Home lists the applications that are open: go to one, put it in a corner
 or close it. A short press shows the home screen over the video, and a second press pauses it.
 See [docs/multitask.md](docs/multitask.md).
+
+### Discover
+
+The home screen has two tabs, reached with Up: Discover, one page with what to watch now
+from every service, and Apps. See [docs/home.md](docs/home.md).
 
 ### Arranging the home screen
 
@@ -213,7 +221,7 @@ Phone. See [phone](docs/phone.md).
 
 ### Stats for nerds
 
-Menu > Settings > Stats for nerds shows the processor, memory, graphics card,
+Menu > Settings > System > Stats for nerds shows the processor, memory, graphics card,
 network, disk and programs of the PC, and can end a program of yours. It costs
 nothing when closed, see [stats](docs/stats.md).
 
@@ -236,7 +244,7 @@ With Claude, what was last played and the titles found are sent along with the
 question. Google
 allows 100 YouTube searches a day, so the subscriptions are looked at first.
 
-The model is chosen in Settings on the TV, among those that are downloaded, or in
+The model is chosen in Settings > Voice and assistant on the TV, among those that are downloaded, or in
 `tivilauncher-config`, which can also download one. It matters: with Ollama,
 `qwen3.5:4b` uses these tools far better than the default `ministral-3:3b`. The
 advised ones are listed in `internal/assistant/models.go`. To compare models on this PC:
@@ -264,11 +272,20 @@ They are independent, and an unknown name falls back to the default.
 | Setting | Values | To add one |
 |---|---|---|
 | `language` | `fr`, `en` | Copy `src/i18n/en.ts`, list it in `src/i18n/index.ts`. A missing text is a type error |
-| `theme` | `velvet`, `graphite`, `glass` | Copy `src/themes/velvet.css`, list it in `src/themes/index.ts` |
+| `theme` | `velvet`, `graphite`, `glass`, `oled`, `cinema`, `nordic`, `synthwave`, `daylight` (light), `contrast` | Copy `src/themes/velvet.css`, list it in `src/themes/index.ts` |
 | `layout` | `columns`, `shelf` | Create a folder in `src/layouts`, list it in `src/layouts/index.ts` |
 
 A layout is a whole interface. It draws a `HomeView` (`src/types.ts`) and says
 where the arrows lead; it holds no state, text or launching code.
+
+### Settings of the TV
+
+An option is one line of `settingsOf` (`src/screens/build.ts`), which says its menu, its
+group and its values. Its name goes in `settings` of `src/i18n`, what it does in `help`
+of `src/screens/settings.fr.ts` and `settings.en.ts`: a missing text is a type error.
+`"false"` and `"true"` make a switch. To show its values as pictures, add it to
+`pictureColumns` (`src/screens/settings.ts`) and its drawing to `previews`
+(`SettingsMenu.svelte`). See [settings](docs/settings.md).
 
 ### Rules to keep
 

@@ -39,7 +39,7 @@ function colour(css: string, name: string): Lch {
 
 describe.each(themeNames)("%s", (theme) => {
   const css = files[`./${theme}.css`]!.replace(/\/\*[^]*?\*\//g, "");
-  const [own, player] = css.split("[data-over]") as [string, string?];
+  const [own, player] = css.split(/^[^{}]*\[data-over\][^{]*/m) as [string, string?];
 
   test("sets every variable", () => {
     expect(css).toContain(`[data-theme="${theme}"]`);

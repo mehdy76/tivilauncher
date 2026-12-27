@@ -30,6 +30,9 @@ const all: AppSnapshot[] = [
   { id: "news", name: "Actualités", icon: "news", hue: 100, status: "idle", view: "news", source: "", reason: "" },
   { id: "browser", name: "Navigateur", icon: "browser", hue: 200, status: "idle", view: "browser", source: "", reason: "" },
   { id: "other", name: "Médiathèque", icon: "", hue: 160, status: "idle", view: "", source: "", reason: "" },
+  // Sites kept on the home screen: ?apps=20 for all of them.
+  ...["Arte", "France Télévisions", "Allociné", "Le site d’une chaîne au nom très long", "Molotov", "Le Monde", "Wikipédia", "Marmiton", "Deezer", "Crunchyroll", "GitHub", "OpenStreetMap"]
+    .map((name, i): AppSnapshot => ({ id: `site${i}`, name, icon: "", hue: (i * 47 + 20) % 360, status: "idle", view: "", source: "", reason: "" })),
 ];
 
 const wanted = query.get("twitch") ?? "8";
@@ -497,6 +500,6 @@ export const simulated: Backend = {
   toggleMenu: async () => setMenu(!state.menu.open),
   closeMenu: async () => setMenu(false),
   power: async () => setMenu(true, true),
-  onHome: () => {},
+  onHome: (listener) => addEventListener("keydown", ({ key }) => key === "F7" && listener()),
   onChange: (listener) => (notify = listener),
 };
