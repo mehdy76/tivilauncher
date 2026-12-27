@@ -50,6 +50,7 @@ func (l *Launcher) readPages() {
 // keepWeb saves the favourites, with the settings that the browser needs. It needs
 // l.mu, once the launcher runs.
 func (l *Launcher) keepWeb() {
+	l.web.kept.Sites = l.sites()
 	l.web.kept.ShowAds, l.web.kept.Allowed = l.cfg.Browser.ShowAds, l.cfg.Browser.Allowed
 	if err := l.web.kept.Save(l.web.data); err != nil {
 		l.log.Error("cannot save the favourites", "error", err)
@@ -58,11 +59,16 @@ func (l *Launcher) keepWeb() {
 
 // browserState is what the page shows. It needs l.mu.
 func (l *Launcher) browserState() browser.State {
-	state := browser.State{Sites: slices.Clone(l.web.kept.Sites), Recent: l.web.kept.Shown(l.web.pages.Recent), Blocker: !l.cfg.Browser.ShowAds, Search: l.engine()}
-	for i := range state.Sites {
-		state.Sites[i].Pinned = pinnedAt(l.cfg.Apps, state.Sites[i].URL) >= 0
+	return browser.State{Sites: l.sites(), Recent: l.web.kept.Shown(l.web.pages.Recent), Blocker: !l.cfg.Browser.ShowAds, Search: l.engine()}
+}
+
+// sites are the favourites. Those on the home screen are the ones of the settings.
+func (l *Launcher) sites() []browser.Site {
+	sites := slices.Clone(l.web.kept.Sites)
+	for i := range sites {
+		sites[i].Pinned = pinnedAt(l.cfg.Apps, sites[i].URL) >= 0
 	}
-	return state
+	return sites
 }
 
 func (l *Launcher) engine() string {

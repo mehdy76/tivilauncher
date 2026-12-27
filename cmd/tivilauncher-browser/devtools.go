@@ -62,6 +62,16 @@ func (d *devtools) call(session, method string, p params, out any) error {
 	}
 }
 
+// input sends what the user does without waiting for the page, which may ask something
+// with a dialog before it answers.
+func (d *devtools) input(session, method string, p params) error {
+	data, err := json.Marshal(p)
+	if err == nil {
+		d.send(session, method, string(data), func(string, error) {})
+	}
+	return err
+}
+
 // main finds the page itself.
 func (d *devtools) main() (*frame, error) {
 	var tree struct {
@@ -220,17 +230,15 @@ func (d *devtools) mouse(kind string, x, y, zoom float64, more params) error {
 }
 
 func (d *devtools) click(x, y, zoom float64) error {
-	left := params{"button": "left", "clickCount": 1}
-	return errors.Join(
-		d.mouse("mouseMoved", x, y, zoom, nil),
-		d.mouse("mousePressed", x, y, zoom, left),
-		d.mouse("mouseReleased", x, y, zoom, left),
-	)
+	press := func(kind string) error {
+		return d.input("", "Input.dispatchMouseEvent", params{"type": kind, "x": x * zoom, "y": y * zoom, "button": "left", "clickCount": 1})
+	}
+	return errors.Join(d.mouse("mouseMoved", x, y, zoom, nil), press("mousePressed"), press("mouseReleased"))
 }
 
 // submit presses Enter in the field that has the focus.
 func (d *devtools) submit(session string) error {
 	down := params{"type": "keyDown", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "text": "\r"}
 	up := params{"type": "keyUp", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13}
-	return errors.Join(d.call(session, "Input.dispatchKeyEvent", down, nil), d.call(session, "Input.dispatchKeyEvent", up, nil))
+	return errors.Join(d.input(session, "Input.dispatchKeyEvent", down), d.input(session, "Input.dispatchKeyEvent", up))
 }

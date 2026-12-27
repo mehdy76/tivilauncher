@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/base64"
+	"errors"
 	"math"
 	"net/url"
 	"sync"
@@ -129,10 +130,24 @@ func (s *screen) attach(host *application.WebviewWindow) error {
 	if s.driver.request.mute {
 		arguments += " --mute-audio"
 	}
-	return webview.Open(webview.Options{
+	return s.show(webview.Options{
 		Window: handle, DataDir: s.dataDir, Arguments: arguments,
 		Language: s.driver.request.language, Muted: s.driver.request.mute, Script: noPrint, Events: s.events(),
-	}, func(view *webview.View, err error) {
+	}, time.Now().Add(leaving))
+}
+
+// leaving is how long the browser of the last time may take to go. It keeps the data
+// folder meanwhile.
+const leaving = 8 * time.Second
+
+func (s *screen) show(options webview.Options, until time.Time) error {
+	return webview.Open(options, func(view *webview.View, err error) {
+		if errors.Is(err, windows.ERROR_BUSY) && time.Now().Before(until) {
+			time.AfterFunc(300*time.Millisecond, func() {
+				application.InvokeAsync(func() { s.driver.warn("open the page again", s.show(options, until)) })
+			})
+			return
+		}
 		if err != nil {
 			s.driver.log.Error("no browser", "error", err)
 			s.app.Quit()
@@ -185,6 +200,7 @@ func (s *screen) events() webview.Events {
 			return true
 		},
 		Completed: func(status webview.Status) {
+			d.log.Debug("completed", "status", status, "address", s.view.Address())
 			d.post(func() { d.completed(failure(status)) })
 			if status == webview.StatusOK {
 				s.remember()
@@ -233,8 +249,10 @@ func (s *screen) events() webview.Events {
 // failure names what to tell the user, "" when the page shows.
 func failure(status webview.Status) string {
 	switch {
-	case status == webview.StatusOK, status == webview.StatusCanceled, status == webview.StatusAborted, status == 0:
+	case status == webview.StatusOK, status == 0:
 		return "" // a page that says no by itself is one
+	case status == webview.StatusCanceled, status == webview.StatusAborted:
+		return givenUp
 	case status >= webview.StatusCertFirst && status <= webview.StatusCertLast:
 		return "certificate"
 	case status == webview.StatusOffline:

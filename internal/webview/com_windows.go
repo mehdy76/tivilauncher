@@ -47,7 +47,11 @@ func (o *object) call(slot int, args ...uintptr) error {
 
 func check(result uintptr) error {
 	if int32(uint32(result)) < 0 {
-		return fmt.Errorf("WebView2: %w", syscall.Errno(uint32(result)))
+		code := uint32(result)
+		if code>>16 == 0x8007 { // an error of Windows
+			code &= 0xFFFF
+		}
+		return fmt.Errorf("WebView2: %w", syscall.Errno(code))
 	}
 	return nil
 }

@@ -42,6 +42,9 @@ func TestPinnedSite(t *testing.T) {
 	if err := l.KeepSite(address, "Arte TV"); err != nil {
 		t.Fatal(err)
 	}
+	if kept, _ := browser.LoadKept(at.data); len(kept.Sites) != 1 || !kept.Sites[0].Pinned {
+		t.Errorf("the browser does not know: %+v", kept)
+	}
 	saved, err := config.LoadLauncher(at.config)
 	if i := pinnedAt(saved.Apps, address); err != nil || i < 0 || saved.Apps[i].Name != "Arte TV" {
 		t.Fatalf("saved %+v, %v", saved.Apps, err)

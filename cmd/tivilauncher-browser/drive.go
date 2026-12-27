@@ -72,6 +72,7 @@ type driver struct {
 	hold       *time.Timer
 	held       bool // the press of OK has already done something
 	barTimer   *time.Timer
+	failed     string                      // address that does not show, while it is said
 	answer     func(ok bool, value string) // to a dialog of the page
 	pages      browser.Pages
 	kept       browser.Kept
@@ -475,6 +476,9 @@ func (d *driver) publish() {
 	d.page.Show(d.modal() || d.scene.Bar.Number != 0)
 }
 
+// givenUp is a page that something else replaced before it showed.
+const givenUp = "given-up"
+
 const barTime = 2500 * time.Millisecond
 
 // note shows the bar for a moment, or as long as the page loads.
@@ -573,8 +577,14 @@ func (d *driver) chosen(o order) {
 	case "leave":
 		d.page.Close()
 	case "close":
-		if was.Show == showError { // nothing is behind it
-			d.back()
+		if was.Show == showError {
+			_, address, _, _ := d.page.State()
+			if address == d.failed || !d.request.allowed(address, false) { // nothing is behind it
+				d.back()
+				return
+			}
+			d.address.Store(address)
+			d.setBlocking(browser.Host(address))
 			return
 		}
 		d.leaveField()
@@ -734,19 +744,27 @@ func (d *driver) starting(address string) {
 	d.pointing = slices.Contains(d.pages.Pointer, host)
 	d.setBlocking(host)
 	d.page.SetZoom(d.zoomOf(host))
-	if d.scene.Show == showError || d.scene.Show == showArticle {
+	// The browser tries by itself what failed, and gives up at once.
+	if d.scene.Show == showError && address != d.failed || d.scene.Show == showArticle {
 		d.scene = scene{Bar: d.scene.Bar}
 	}
 	d.note(bar{Host: host, Loading: true})
 }
 
-// completed gets what kept the page from showing, or "".
+// completed gets what kept the page from showing, "" when it shows, or givenUp.
 func (d *driver) completed(failure string) {
 	d.note(bar{})
-	if failure != "" {
-		_, address, _, _ := d.page.State()
-		d.show(scene{Show: showError, Kind: failure, Label: browser.Host(address)})
+	if failure == givenUp {
 		return
+	}
+	if failure != "" {
+		d.failed, _ = d.address.Load().(string)
+		d.show(scene{Show: showError, Kind: failure, Label: browser.Host(d.failed)})
+		return
+	}
+	d.failed = ""
+	if d.scene.Show == showError {
+		d.show(scene{})
 	}
 	if d.pointing {
 		d.tell("tv.pointer(true)")
@@ -765,7 +783,8 @@ func (d *driver) seen(image string) {
 }
 
 func (d *driver) question(kind, message, value string, reply func(ok bool, value string)) {
-	d.show(scene{Show: showDialog, Kind: kind, Label: message, Value: value})
+	_, address, _, _ := d.page.State()
+	d.show(scene{Show: showDialog, Kind: kind, Label: message, Value: value, Page: &pageState{Host: browser.Host(address)}})
 	d.answer = reply
 }
 

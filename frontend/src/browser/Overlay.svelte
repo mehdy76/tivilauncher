@@ -36,7 +36,7 @@
   });
 </script>
 
-{#if bar.number > 0 && scene.show !== "error"}
+{#if bar.number > 0 && !["error", "keyboard", "article"].includes(scene.show)}
   <div class={["bar", { loading: bar.loading }]} role="status">
     {#if bar.video}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={bar.video.playing ? "M8 5v14 M16 5v14" : "M8 5l11 7-11 7Z"} /></svg>
@@ -92,7 +92,7 @@
     <Keys entry={session.entry} title={scene.label ?? ""} labels={session.t.keyboard.labels} />
   {:else}
     <div class="question" role="alertdialog" aria-label={scene.label}>
-      <p class="host">{w.says(bar.host)}</p>
+      <p class="host">{w.says(scene.page?.host ?? "")}</p>
       <p class="message">{scene.label}</p>
       {@render buttons()}
     </div>

@@ -22,7 +22,7 @@ const (
 // scene is what the overlay draws. Its texts come from pages: it shows them as such.
 type scene struct {
 	Show string `json:"show"`
-	// Page tells the menu about the page.
+	// Page tells the menu about the page, or who asks with a dialog.
 	Page *pageState `json:"page,omitempty"`
 	// For the keyboard, a list or a dialog.
 	Purpose  string   `json:"purpose,omitempty"` // "address" or "field"; "select" or "sites"

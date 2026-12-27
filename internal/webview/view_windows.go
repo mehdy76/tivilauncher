@@ -135,6 +135,7 @@ const (
 type View struct {
 	environment, controller, web *object
 	receivers                    []*object
+	going, refused               string // address asked last, and one whose certificate is wrong
 }
 
 func invoke(proc uintptr, args ...uintptr) uintptr {
@@ -242,6 +243,8 @@ func (v *View) listen(e Events) error {
 		return func(args *object) { // address 3, cancel 8
 			if e.Starting != nil && !e.Starting(args.text(3), frame) {
 				_ = args.set(8, true)
+			} else if !frame {
+				v.going, v.refused = args.text(3), ""
 			}
 		}
 	}
@@ -265,6 +268,9 @@ func (v *View) listen(e Events) error {
 			status := StatusOK
 			if args.number(3) == 0 {
 				status = Status(args.number(4))
+				if v.refused != "" && v.refused == v.going {
+					status = StatusCertFirst // refusing it looks like giving up
+				}
 			}
 			if e.Completed != nil {
 				e.Completed(status)
@@ -289,7 +295,10 @@ func (v *View) listen(e Events) error {
 			tell(e.Download)(nil)
 		}),
 		on(slotOnPassword, func(args *object) { _ = args.set(7, true) }),
-		on(slotOnCertificate, func(args *object) { _ = args.call(7, certificateCancel) }),
+		on(slotOnCertificate, func(args *object) {
+			v.refused = args.text(4)
+			_ = args.call(7, certificateCancel)
+		}),
 		on(slotOnScheme, func(args *object) { _ = args.set(7, true) }),
 		on(slotOnMenu, func(args *object) {
 			_ = args.set(8, true)
