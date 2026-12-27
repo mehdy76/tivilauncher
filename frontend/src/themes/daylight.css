@@ -1,0 +1,57 @@
+/* For a room full of sun, where a dark screen is a mirror: dark words on a light
+   ground, and pale fields. The only theme that OLED screens may not like. */
+[data-theme="daylight"] {
+  --font: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --display: "Schibsted Grotesk Variable", "Segoe UI", sans-serif;
+  --display-weight: 800;
+  --display-space: -0.035em;
+  --display-case: none;
+  --ground: oklch(0.965 0.006 240);
+  --page: linear-gradient(170deg, oklch(1 0 0 / 0.9), transparent 46%);
+  --ink: oklch(0.23 0.025 260);
+  --ink-soft: oklch(0.42 0.025 260);
+  --alert: oklch(0.47 0.14 40);
+
+  --rest-l: 0.91;
+  --rest-c: 0.035;
+  --lit-l: 0.82;
+  --lit-c: 0.095;
+  --deep: 0.97;
+  --line: oklch(0.23 0.025 260 / 0.1);
+  --key: var(--ink);
+  --key-ink: oklch(0.98 0.004 240);
+
+  --rest-opacity: 1;
+  --ring: var(--ink);
+  --ring-width: calc(8 * var(--u));
+  --ring-gap: calc(5 * var(--u));
+  --tile-scale: 1.02;
+  --row-scale: 1;
+  --focus-shadow: 0 calc(16 * var(--u)) calc(38 * var(--u)) oklch(0.3 0.04 260 / 0.3);
+  --glow: 0.7;
+
+  --round-tile: calc(20 * var(--u));
+  --round-row: calc(22 * var(--u));
+  --round-panel: calc(44 * var(--u));
+  --round-pill: calc(999 * var(--u));
+
+  --panel: oklch(0.985 0.003 240);
+  --panel-edge: oklch(0.23 0.025 260 / 0.16);
+  --panel-filter: none;
+
+  --metric-cpu: #1f66b8;
+  --metric-memory: #b04510;
+  --metric-gpu: #007a62;
+  --metric-network: #8a5b00;
+  --metric-network-second: #b52a66;
+  --metric-disk: #6450c4;
+  --metric-disk-second: #8a5b00;
+}
+
+/* Over a video, words stay light whatever the theme: see player/main.ts. */
+[data-theme="daylight"][data-over] {
+  --ground: oklch(0.16 0.02 260);
+  --ink: oklch(0.97 0.004 240);
+  --ink-soft: oklch(0.82 0.012 250);
+  --key-ink: oklch(0.2 0.025 260);
+}

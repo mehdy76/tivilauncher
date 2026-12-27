@@ -46,10 +46,10 @@
     inset: auto calc(96 * var(--u)) calc(54 * var(--u));
     z-index: 170;
     padding: calc(36 * var(--u)) calc(44 * var(--u));
-    border-radius: calc(32 * var(--u));
+    border-radius: var(--round-panel);
     background: var(--panel);
     backdrop-filter: var(--panel-filter);
-    box-shadow: 0 0 0 calc(3 * var(--u)) oklch(1 0 0 / 0.16), 0 calc(20 * var(--u)) calc(80 * var(--u)) oklch(0 0 0 / 0.7);
+    box-shadow: 0 0 0 calc(3 * var(--u)) var(--panel-edge), 0 calc(20 * var(--u)) calc(80 * var(--u)) oklch(0 0 0 / 0.7);
     color: var(--ink);
     animation: rise 240ms cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -76,7 +76,7 @@
     border-radius: 50%;
     background: var(--key);
     color: var(--key-ink);
-    box-shadow: 0 0 0 calc(var(--level) * 34 * var(--u)) oklch(1 0 0 / 0.2);
+    box-shadow: 0 0 0 calc(var(--level) * 34 * var(--u)) color-mix(in oklab, var(--ink) 20%, transparent);
     transition: box-shadow 100ms linear;
   }
 

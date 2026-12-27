@@ -19,6 +19,7 @@ const value = query.get(kind) ?? "";
 const chat = query.get("chat") === "true";
 
 applyTheme(query.get("theme") ?? "");
+document.documentElement.dataset.over = "";
 document.documentElement.lang = t.locale;
 
 if (import.meta.env.DEV && !query.has("role")) {

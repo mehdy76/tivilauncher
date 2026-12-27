@@ -1,7 +1,12 @@
 /* Near-neutral, for those who find colour fields tiring late at night. */
 [data-theme="graphite"] {
   --font: "Schibsted Grotesk Variable", "Segoe UI", sans-serif;
+  --display: "Schibsted Grotesk Variable", "Segoe UI", sans-serif;
+  --display-weight: 700;
+  --display-space: -0.03em;
+  --display-case: none;
   --ground: oklch(0.09 0.004 250);
+  --page: none;
   --ink: oklch(0.93 0.006 250);
   --ink-soft: oklch(0.75 0.01 250);
   --alert: oklch(0.85 0.12 80);
@@ -10,16 +15,27 @@
   --rest-c: 0.008;
   --lit-l: 0.29;
   --lit-c: 0.03;
+  --deep: 0.6;
+  --line: transparent;
   --key: var(--ink);
   --key-ink: oklch(0.18 0.01 250);
 
   --rest-opacity: 0.72;
   --ring: var(--ink);
+  --ring-width: calc(7 * var(--u));
+  --ring-gap: calc(6 * var(--u));
   --tile-scale: 1;
   --row-scale: 1;
   --focus-shadow: 0 0 transparent;
   --glow: 0;
+
+  --round-tile: calc(16 * var(--u));
+  --round-row: calc(20 * var(--u));
+  --round-panel: calc(48 * var(--u));
+  --round-pill: calc(999 * var(--u));
+
   --panel: var(--ground);
+  --panel-edge: oklch(1 0 0 / 0.16);
   --panel-filter: none;
   --metric-cpu: #338ced;
   --metric-memory: #e76624;

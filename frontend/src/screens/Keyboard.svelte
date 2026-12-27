@@ -53,8 +53,8 @@
     justify-content: flex-end;
     height: calc(100 * var(--u));
     padding: 0 calc(36 * var(--u));
-    border-radius: calc(20 * var(--u));
-    background: oklch(1 0 0 / 0.1);
+    border-radius: var(--round-row);
+    background: color-mix(in oklab, var(--ink) 10%, transparent);
     font-size: calc(48 * var(--u));
     font-weight: 600;
     line-height: calc(100 * var(--u));
@@ -94,8 +94,8 @@
 
   .keys span {
     height: calc(100 * var(--u));
-    border-radius: calc(16 * var(--u));
-    background: oklch(1 0 0 / 0.07);
+    border-radius: var(--round-tile);
+    background: color-mix(in oklab, var(--ink) 7%, transparent);
     color: var(--ink-soft);
     font-size: calc(44 * var(--u));
     line-height: calc(100 * var(--u));

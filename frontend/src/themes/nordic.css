@@ -1,0 +1,50 @@
+/* A cold evening by the window: slate blue, snow, and northern lights far away. All is
+   round and quiet, and the focus only comes a little closer. */
+[data-theme="nordic"] {
+  --font: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --display: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --display-weight: 600;
+  --display-space: -0.02em;
+  --display-case: none;
+  --ground: oklch(0.235 0.028 245);
+  --page: radial-gradient(ellipse 60% 48% at 78% -8%, oklch(0.7 0.13 170 / 0.26), transparent 70%),
+    radial-gradient(ellipse 55% 42% at 38% -14%, oklch(0.65 0.12 285 / 0.24), transparent 70%);
+  --ink: oklch(0.96 0.01 230);
+  --ink-soft: oklch(0.81 0.025 235);
+  --alert: oklch(0.86 0.11 80);
+
+  --rest-l: 0.3;
+  --rest-c: 0.035;
+  --lit-l: 0.42;
+  --lit-c: 0.075;
+  --deep: 0.78;
+  --line: transparent;
+  --key: oklch(0.86 0.065 215);
+  --key-ink: oklch(0.24 0.035 245);
+
+  --rest-opacity: 0.85;
+  --ring: oklch(0.86 0.065 215);
+  --ring-width: calc(6 * var(--u));
+  --ring-gap: calc(0 * var(--u));
+  --tile-scale: 1.05;
+  --row-scale: 1.01;
+  --focus-shadow: 0 calc(14 * var(--u)) calc(36 * var(--u)) oklch(0.12 0.03 245 / 0.55);
+  --glow: 0.3;
+
+  --round-tile: calc(30 * var(--u));
+  --round-row: calc(34 * var(--u));
+  --round-panel: calc(64 * var(--u));
+  --round-pill: calc(999 * var(--u));
+
+  --panel: oklch(0.28 0.032 245);
+  --panel-edge: oklch(0.86 0.065 215 / 0.22);
+  --panel-filter: none;
+
+  --metric-cpu: #338ced;
+  --metric-memory: #e76624;
+  --metric-gpu: #00a888;
+  --metric-network: #d28e05;
+  --metric-network-second: #e24d8b;
+  --metric-disk: #9887ef;
+  --metric-disk-second: #d28e05;
+}

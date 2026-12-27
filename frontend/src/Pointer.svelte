@@ -5,7 +5,7 @@
   // code: data-i (and data-row) is a place that can have the focus, data-key a key
   // of the remote, data-button the name of a button on the screen. With data-pick,
   // a click only moves the focus.
-  let { wake, point, press, pressHint, options, menu, home, labels }: {
+  let { wake, point, press, pressHint, options, menu, home, vertical, labels }: {
     wake: () => boolean;
     point: (index: number, row: number) => void;
     press: (event: Press) => void;
@@ -14,6 +14,8 @@
     options: () => void;
     menu: () => void;
     home: boolean;
+    /** The home screen is a page rather than a line. */
+    vertical: boolean;
     labels: { back: string; menu: string };
   } = $props();
 
@@ -82,7 +84,7 @@
     if (event.ctrlKey || event.deltaY === 0) return;
     if (show() || event.timeStamp - lastWheel < wheelInterval) return;
     lastWheel = event.timeStamp;
-    const keys = home ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
+    const keys = home && !vertical ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
     press({ key: keys[event.deltaY < 0 ? 0 : 1]!, repeat: true });
   }
 </script>
@@ -114,8 +116,8 @@
     height: calc(68 * var(--u));
     padding: 0;
     border: 0;
-    border-radius: calc(20 * var(--u));
-    background: oklch(1 0 0 / 0.14);
+    border-radius: var(--round-row);
+    background: color-mix(in oklab, var(--ink) 14%, transparent);
     color: var(--ink);
     cursor: pointer;
   }

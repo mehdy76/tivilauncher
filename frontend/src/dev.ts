@@ -3,7 +3,7 @@ import type { Backend } from "./backend";
 import { simulatedStage, simulateStage } from "./multitask.dev";
 import type { Choice } from "./screens/assistant";
 import { simulatedEnd, simulatedStats } from "./screens/stats.dev";
-import { simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
+import { picture, simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
 import type { AppSnapshot, Condition, Intent, Item, Place, Site, Snapshot, TwitchSnapshot, Video } from "./types";
 
 // Development only. The query string selects a state to look at, for example
@@ -57,7 +57,7 @@ const row = (name: string, length: number): Item[] =>
     const [title, subtitle, season, episode, year, minutes, progress] = shows[i % shows.length]!;
     const started = name === "resume";
     return {
-      id: name + i, title, subtitle, season, episode, year, image: "",
+      id: name + i, title, subtitle, season, episode, year, image: i % 6 === 5 ? "" : picture(i + name.length, 640, 360),
       minutes: started ? minutes || 20 : 0, progress: started ? progress || 0.1 : 0,
     };
   });
@@ -73,7 +73,7 @@ const videos = (from: number, count: number, step: number): Video[] =>
   Array.from({ length: count || 0 }, (_, i) => {
     const [title, channel, seconds] = uploads[i % uploads.length]!;
     const published = new Date(Date.now() - (from + i * step) * 3_600_000).toISOString();
-    return { id: `${from}-${i}`, title, channel, seconds: seconds || 900, live: from === 1 && !seconds, published, image: "" };
+    return { id: `${from}-${i}`, title, channel, seconds: seconds || 900, live: from === 1 && !seconds, published, image: i % 7 === 6 ? "" : picture(from + i * 3, 640, 360) };
   });
 
 const channels = Array.from({ length: 23 }, (_, i) => ({ id: `c${i}`, name: `${uploads[i % 4]![1]}${i > 3 ? ` ${i}` : ""}`, image: "" }));

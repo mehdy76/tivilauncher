@@ -1,0 +1,340 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { Backend } from "../backend";
+import { HomePage } from "../home.svelte";
+import fr from "../i18n/fr";
+import type { Article, Item, Snapshot, Video } from "../types";
+import { age, buildMessage, buildOpening, buildRows, choiceAt, discoverLanguages, failureOf, focusOn, moveFocus, placeRows, rowAt, startFocus, type Focus, type Row } from "./discover";
+import type { LiveStream } from "./twitch/api";
+
+const now = new Date("2026-01-01T21:00:00Z");
+const film = (id: string, progress = 0): Item => ({ id, title: `Film ${id}`, subtitle: "", season: 0, episode: 0, year: 2024, image: "", minutes: 0, progress });
+const video = (id: string): Video => ({ id, title: `Video ${id}`, channel: "Une chaîne", seconds: 600, live: false, published: "2026-01-01T20:00:00Z", image: "" });
+const stream = (login: string) => ({ login, name: login, title: "Un direct", game: "Chess", viewers: 10, thumbnail: "", labels: [], tags: [] }) as unknown as LiveStream;
+const article = (id: string): Article => ({ id, title: `Titre ${id}`, summary: "", source: "a", name: "Le Journal", topic: "general", image: "", url: `https://example.com/${id}`, published: "2026-01-01T20:30:00Z" });
+
+const app = (id: string, more = {}) => ({ id, name: id, icon: id, hue: 10, status: "idle", reason: "", view: id === "twitch" ? id : "", source: id === "twitch" ? "" : id, ...more });
+
+/** Every service answers, with a little of everything. */
+const full = (): Snapshot =>
+  ({
+    ui: { language: "fr" },
+    apps: ["jellyfin", "youtube", "twitch"].map((id) => app(id)),
+    stage: { layer: "", open: [] },
+    menu: { open: false },
+    screen: "",
+    jellyfin: { status: "ready", items: { resume: [film("r1", 0.5), film("r2", 0.2)], suggested: [film("s1")], latest: [film("l1"), film("l2")] } },
+    youtube: { status: "ready", items: { recent: [video("v1")], earlier: [video("v2"), video("v3")], suggested: [video("i1")], channels: [] } },
+    twitch: { status: "ready", items: [stream("un"), stream("deux")], player: { channel: "", status: "idle", reason: "" } },
+    news: { status: "ready", articles: ["a", "b", "c", "d", "e", "f", "g"].map(article) },
+  }) as unknown as Snapshot;
+
+const nothing = (status: string): Snapshot => {
+  const snapshot = full();
+  Object.assign(snapshot.jellyfin, { status, items: { resume: null, suggested: null, latest: null } });
+  Object.assign(snapshot.youtube, { status, items: { recent: null, earlier: null, suggested: null, channels: null } });
+  Object.assign(snapshot.twitch, { status, items: null });
+  Object.assign(snapshot.news, { status: status === "loading" ? status : "empty", articles: null });
+  return snapshot;
+};
+
+const rowsOf = (snapshot: Snapshot) => buildRows(snapshot, now, fr);
+const ids = (rows: Row[]) => rows.map(({ id }) => id);
+
+describe("rows", () => {
+  test("come in order, the best thing first", () => {
+    const rows = rowsOf(full());
+    expect(ids(rows)).toEqual(["hero", "resume", "live", "videos", "video-ideas", "news", "item-ideas", "latest"]);
+    expect(rows[0]!.choices.map(({ id }) => id)).toEqual(["resume:r1", "live:un", "video:v1"]);
+    expect(rows.find(({ id }) => id === "news")!.choices).toHaveLength(6);
+    expect(buildMessage(full(), rows)).toBeUndefined();
+  });
+
+  test("the top of the page follows what there is", () => {
+    const snapshot = full();
+    snapshot.jellyfin.items.resume = [];
+    expect(rowsOf(snapshot)[0]!.choices[0]!.id).toBe("live:un");
+    snapshot.twitch.items = [];
+    expect(rowsOf(snapshot)[0]!.choices[0]!.id).toBe("video:v1");
+    // Nothing new: an idea instead.
+    snapshot.youtube.items.recent = [];
+    expect(rowsOf(snapshot)[0]!.choices.map(({ id }) => id)).toEqual(["idea:s1"]);
+    expect(ids(rowsOf(snapshot))).not.toContain("resume");
+  });
+
+  test("asks for a larger picture at the top only", () => {
+    const snapshot = full();
+    snapshot.jellyfin.items.resume![0]!.image = "http://tv:8096/Items/1/Images/Thumb?fillHeight=360&fillWidth=640&quality=85&tag=a";
+    const [hero, resume] = rowsOf(snapshot);
+    expect(hero!.choices[0]!.tile.image).toContain("fillHeight=720&fillWidth=1280&quality");
+    expect(resume!.choices[0]!.tile.image).toContain("fillWidth=640");
+  });
+
+  test("the news alone still fill the top", () => {
+    const snapshot = nothing("signed-out");
+    snapshot.news.articles = [article("a")];
+    expect(rowsOf(snapshot)[0]!.choices[0]).toMatchObject({ act: { kind: "site", id: "https://example.com/a" } });
+  });
+
+  test("a broken service hides no other and leaves one entry", () => {
+    const snapshot = full();
+    Object.assign(snapshot.youtube, { status: "signed-out", items: { recent: null, earlier: null, suggested: null, channels: null } });
+    const rows = rowsOf(snapshot);
+    expect(ids(rows)).toEqual(["hero", "resume", "live", "news", "item-ideas", "latest", "connect"]);
+    expect(rows.at(-1)!.choices.map(({ act }) => act)).toEqual([{ kind: "screen", screen: "youtube" }]);
+    // An application that the user hid asks for nothing.
+    snapshot.apps = snapshot.apps.filter(({ id }) => id !== "youtube");
+    expect(ids(rowsOf(snapshot))).not.toContain("connect");
+  });
+
+  test("what an offline service gave earlier stays", () => {
+    const snapshot = full();
+    snapshot.youtube.status = "offline";
+    expect(ids(rowsOf(snapshot))).toContain("videos");
+    expect(ids(rowsOf(snapshot))).not.toContain("connect");
+  });
+
+  test("the same entry given twice is shown once", () => {
+    const snapshot = full();
+    snapshot.youtube.items.earlier = [video("v1"), video("v2"), video("v2")];
+    expect(rowsOf(snapshot).find(({ id }) => id === "videos")!.choices.map(({ id }) => id)).toEqual(["v1", "v2"]);
+  });
+
+  test.each(Object.entries(discoverLanguages))("%s words them", (language) => {
+    const snapshot = nothing("signed-out");
+    snapshot.ui.language = language;
+    const rows = rowsOf(snapshot);
+    expect(rows[0]!.choices).toHaveLength(3);
+    expect(rows[0]!.choices.every(({ tile, ok }) => tile.name && ok)).toBe(true);
+    expect(buildMessage(snapshot, rows)!.text).toBeTruthy();
+  });
+
+  test("wait for the services", () => {
+    const snapshot = nothing("loading");
+    expect(buildMessage(snapshot, rowsOf(snapshot))).toMatchObject({ busy: true });
+  });
+
+  test("tell the age of the news", () => {
+    const text = discoverLanguages.en!;
+    expect(age("2026-01-01T20:59:50Z", now, text)).toBe("just now");
+    expect(age("2026-01-01T20:30:00Z", now, text)).toBe("30 min ago");
+    expect(age("2026-01-01T18:30:00Z", now, text)).toBe("2 h ago");
+    expect(age("2025-12-30T18:30:00Z", now, text)).toBe("2 d ago");
+    expect(age("2026-01-01T21:10:00Z", now, text)).toBe("just now");
+    expect(age("", now, text)).toBe("");
+  });
+
+  test("tell what starts and what failed", () => {
+    const snapshot = full();
+    expect(buildOpening(snapshot, fr)).toBeUndefined();
+    expect(failureOf(snapshot, fr)).toBe("");
+    snapshot.twitch.player = { channel: "un", status: "starting", reason: "" };
+    expect(buildOpening(snapshot, fr)!.panel.title).toContain("un");
+    snapshot.twitch.player.status = "error";
+    expect(failureOf(snapshot, fr)).toContain("Twitch");
+    snapshot.apps[1] = app("youtube", { status: "starting" }) as never;
+    expect(buildOpening(snapshot, fr)!.panel.title).toContain("youtube");
+  });
+});
+
+describe("focus", () => {
+  const at = (rows: Row[], focus: Focus) => {
+    const row = rows[rowAt(rows, focus)]!;
+    return `${row.id}/${row.choices[choiceAt(row, focus)]!.id}`;
+  };
+  const walk = (rows: Row[], ...directions: ("up" | "down" | "left" | "right")[]) =>
+    directions.reduce((focus, direction) => {
+      const next = moveFocus(rows, focus, direction);
+      return next === "tabs" ? focus : next;
+    }, startFocus());
+
+  test("moves between rows and comes back to the same entry", () => {
+    const rows = rowsOf(full());
+    expect(moveFocus(rows, startFocus(), "up")).toBe("tabs");
+    expect(at(rows, walk(rows, "down", "right"))).toBe("resume/r2");
+    expect(at(rows, walk(rows, "down", "right", "down", "up"))).toBe("resume/r2");
+    expect(at(rows, walk(rows, "down", "left"))).toBe("resume/r1");
+    expect(at(rows, walk(rows, ...Array<"down">(20).fill("down")))).toBe("latest/l1");
+  });
+
+  test("walks the headlines as two columns", () => {
+    const rows = rowsOf(full());
+    const news = focusOn(rows, startFocus(), 5, 0);
+    expect(at(rows, moveFocus(rows, news, "right") as Focus)).toBe("news/b");
+    expect(at(rows, moveFocus(rows, news, "down") as Focus)).toBe("news/c");
+    expect(at(rows, moveFocus(rows, news, "up") as Focus)).toBe("video-ideas/i1");
+    expect(at(rows, moveFocus(rows, focusOn(rows, news, 5, 5), "down") as Focus)).toBe("item-ideas/s1");
+  });
+
+  test("follows its entry when the lists change", () => {
+    const snapshot = full();
+    const focus = walk(rowsOf(snapshot), "down", "down", "right");
+    expect(at(rowsOf(snapshot), focus)).toBe("live/deux");
+    snapshot.twitch.items = [stream("trois"), stream("un"), stream("deux")];
+    snapshot.jellyfin.items.resume = [];
+    expect(at(rowsOf(snapshot), focus)).toBe("live/deux");
+    // Its entry left, then its row.
+    snapshot.twitch.items = [stream("trois")];
+    expect(at(rowsOf(snapshot), focus)).toBe("live/trois");
+    snapshot.twitch.items = [];
+    expect(at(rowsOf(snapshot), focus)).toBe("videos/v1");
+  });
+
+  test("stays on the best thing until it is moved", () => {
+    const snapshot = full();
+    snapshot.jellyfin.items.resume = [];
+    expect(at(rowsOf(snapshot), startFocus())).toBe("hero/live:un");
+    snapshot.jellyfin.items.resume = [film("r9", 0.1)];
+    expect(at(rowsOf(snapshot), startFocus())).toBe("hero/resume:r9");
+  });
+
+  test("scrolls the page under the clock, and stops at its end", () => {
+    const rows = rowsOf(full());
+    expect(placeRows(rows, 0, 178)[0]).toBe(0);
+    expect(placeRows(rows, 2, 178)[2]).toBe(178);
+    const end = placeRows(rows, rows.length - 1, 178);
+    expect(end.at(-1)).toBeGreaterThan(178);
+    expect(end.at(-1)! + 416).toBeLessThanOrEqual(1080);
+    // Without a large picture, its place is left for the message.
+    expect(placeRows([{ shape: "links" }], 0, 178)).toEqual([690]);
+  });
+});
+
+describe("home", () => {
+  const press = { key: "", repeat: false } as const;
+  const held = { key: "", repeat: true } as const;
+  const calls: string[] = [];
+  let snapshot: Snapshot;
+  let page: HomePage;
+  let tap = true;
+  const hold = (short: () => void, long: () => void) => (tap ? short() : long());
+  const focused = () => {
+    const { rows, row } = page.view;
+    return row < 0 ? "tabs" : `${rows[row]!.id}/${rows[row]!.choices[rows[row]!.focused]!.id}`;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now });
+    calls.length = 0;
+    tap = true;
+    snapshot = full();
+    const log = (name: string) => (...args: unknown[]) => (calls.push([name, ...args].join(" ")), Promise.resolve());
+    const backend = {
+      playItem: log("item"), playVideo: log("video"), show: log("show"), twitch: { play: log("twitch") },
+      openSite: (url: string) => (calls.push(`site ${url}`), Promise.reject(new Error("no browser"))),
+    } as unknown as Backend;
+    page = new HomePage({ backend, snapshot: () => snapshot, t: () => fr, now: () => now });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  test("starts on Discover, the tabs one press above", () => {
+    expect(page.tab).toBe("discover");
+    expect(focused()).toBe("hero/resume:r1");
+    page.press(press, "up", hold);
+    expect(page.tabs).toMatchObject({ selected: "discover", focused: true });
+    page.press(press, "right", hold);
+    page.press(press, "right", hold);
+    expect(page.tabs).toMatchObject({ selected: "apps", focused: true });
+    page.press(press, "down", hold);
+    expect(page.onTabs).toBe(false);
+    // From there, the layout has the arrows and OK.
+    expect(page.press(press, "left", hold)).toBe(false);
+    expect(page.press(press, undefined, hold)).toBe(false);
+  });
+
+  test("OK enters a tab, and a held arrow stops before them", () => {
+    page.press(held, "up", hold);
+    expect(page.onTabs).toBe(false);
+    page.press(press, "up", hold);
+    page.press(press, undefined, hold);
+    expect(page.onTabs).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  test("OK plays, holding it opens the screen of the service", () => {
+    page.press(press, undefined, hold);
+    page.press(press, "right", hold);
+    page.press(press, undefined, hold);
+    page.press(press, "right", hold);
+    page.press(press, undefined, hold);
+    page.press(held, undefined, hold);
+    expect(calls).toEqual(["item r1", "twitch channel un", "video v1"]);
+    tap = false;
+    page.press(press, undefined, hold);
+    expect(calls.at(-1)).toBe("show youtube");
+  });
+
+  test("a headline opens its page, or the news without the browser", async () => {
+    page.point(1, 5);
+    page.press(press, undefined, hold);
+    await vi.runAllTimersAsync();
+    expect(calls).toEqual(["site https://example.com/b", "show news"]);
+  });
+
+  test("Back goes to the top, never further", () => {
+    page.press(press, "down", hold);
+    page.press(press, "right", hold);
+    page.back(held);
+    expect(focused()).toBe("resume/r2");
+    page.back(press);
+    expect(focused()).toBe("hero/resume:r1");
+    page.back(press);
+    expect(focused()).toBe("hero/resume:r1");
+    page.press(press, "up", hold);
+    page.back(press);
+    expect(focused()).toBe("hero/resume:r1");
+    // What was left below is remembered.
+    page.press(press, "down", hold);
+    expect(focused()).toBe("resume/r2");
+  });
+
+  test("Home resets the home screen, but not when it just brought it back", () => {
+    page.press(press, "down", hold);
+    page.arrive();
+    page.home(true);
+    expect(focused()).toBe("resume/r1");
+    vi.advanceTimersByTime(1500);
+    page.home(false);
+    expect(focused()).toBe("resume/r1");
+    page.point(1, -1);
+    expect(page.tab).toBe("apps");
+    page.home(true);
+    expect(page.tab).toBe("discover");
+    expect(focused()).toBe("hero/resume:r1");
+  });
+
+  test("keeps the tab and the entry while something else shows", () => {
+    page.press(press, "down", hold);
+    page.press(press, "right", hold);
+    page.arrive();
+    expect(focused()).toBe("resume/r2");
+    page.press(press, "up", hold);
+    page.press(press, "up", hold);
+    page.press(press, "right", hold);
+    page.arrive();
+    expect(page.tab).toBe("apps");
+    expect(page.onTabs).toBe(false);
+  });
+
+  test("with nothing to show, the tabs have the focus", () => {
+    snapshot = nothing("signed-out");
+    snapshot.apps = [];
+    page = new HomePage({ backend: {} as Backend, snapshot: () => snapshot, t: () => fr, now: () => now });
+    expect(page.onTabs).toBe(true);
+    page.press(press, "down", hold);
+    expect(page.onTabs).toBe(true);
+    page.press(press, "right", hold);
+    page.press(press, "down", hold);
+    expect(page.onTabs).toBe(false);
+  });
+
+  test("the mouse points at tabs and entries", () => {
+    page.point(1, 2);
+    expect(focused()).toBe("live/deux");
+    page.point(0, -1);
+    expect(focused()).toBe("tabs");
+    page.point(0, 0);
+    expect(focused()).toBe("hero/resume:r1");
+    page.options();
+    expect(calls).toEqual(["show jellyfin"]);
+  });
+});

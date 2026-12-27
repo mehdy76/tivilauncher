@@ -57,7 +57,7 @@
     gap: calc(48 * var(--u));
     height: calc(104 * var(--u));
     padding: 0 calc(36 * var(--u));
-    border-radius: calc(20 * var(--u));
+    border-radius: var(--round-row);
     color: var(--ink-soft);
     font-size: calc(38 * var(--u));
     white-space: nowrap;
@@ -80,7 +80,7 @@
 
   kbd {
     padding: calc(9 * var(--u)) calc(22 * var(--u));
-    border-radius: calc(999 * var(--u));
+    border-radius: var(--round-pill);
     background: var(--key-ink);
     color: var(--key);
     font: inherit;

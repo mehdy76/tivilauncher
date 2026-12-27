@@ -93,7 +93,7 @@
 
   nav span {
     padding: 0 calc(28 * var(--u));
-    border-radius: calc(999 * var(--u));
+    border-radius: var(--round-pill);
     color: var(--ink-soft);
     font-size: calc(30 * var(--u));
     font-weight: 600;
@@ -102,7 +102,7 @@
   }
 
   nav .current {
-    background: oklch(1 0 0 / 0.14);
+    background: color-mix(in oklab, var(--ink) 14%, transparent);
     color: var(--ink);
   }
 
@@ -156,7 +156,7 @@
     flex-direction: column;
     min-height: 0;
     border-radius: calc(24 * var(--u));
-    background: oklch(1 0 0 / 0.07);
+    background: color-mix(in oklab, var(--ink) 7%, transparent);
     overflow: hidden;
     transition: transform var(--move);
   }
@@ -175,7 +175,7 @@
 
   /* Glass has no frame: it comes closer, and lights up. */
   :global([data-theme="glass"]) li.focused {
-    background-color: oklch(1 0 0 / 0.2);
+    background-color: color-mix(in oklab, var(--ink) 20%, transparent);
     transform: scale(1.04);
   }
 

@@ -81,7 +81,7 @@
   }
 
   nav .current {
-    background: oklch(1 0 0 / 0.1);
+    background: color-mix(in oklab, var(--ink) 10%, transparent);
     color: var(--ink);
   }
 
@@ -128,7 +128,7 @@
     display: flex;
     align-items: center;
     border-radius: calc(20 * var(--u));
-    background: oklch(1 0 0 / 0.07);
+    background: color-mix(in oklab, var(--ink) 7%, transparent);
     font-size: calc(40 * var(--u));
     font-weight: 600;
     white-space: nowrap;
@@ -179,7 +179,7 @@
     flex: none;
     width: calc(96 * var(--u));
     height: calc(52 * var(--u));
-    border-radius: calc(999 * var(--u));
+    border-radius: var(--round-pill);
     box-shadow: inset 0 0 0 calc(4 * var(--u)) currentColor;
   }
 

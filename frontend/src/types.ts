@@ -345,6 +345,15 @@ export interface AppSnapshot {
   reason: Reason;
 }
 
+export type HomeTab = "discover" | "apps";
+
+/** At the top of the home screen, over any layout. */
+export interface TabsView {
+  items: { id: HomeTab; label: string }[];
+  selected: HomeTab;
+  focused: boolean;
+}
+
 /**
  * Everything a layout needs, already worded and decided. A layout only draws:
  * it holds no state, calls no backend and contains no text of its own.
@@ -362,8 +371,8 @@ export interface HomeView {
   over: boolean;
   /** Where the names go, away from the application in a corner. */
   place: "" | "low" | "raised";
-  /** The corner of the clock is taken. */
-  aside: boolean;
+  /** The side of the top that an application in a corner covers. */
+  aside: "" | "left" | "right";
 }
 
 /** The weather in a glance. */

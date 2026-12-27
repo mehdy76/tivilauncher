@@ -94,7 +94,8 @@ var errNoText = errors.New("nothing to search for")
 // Service follows the subscriptions of one account.
 type Service struct {
 	*source.Service[Items]
-	client *client // nil without credentials
+	client   *client   // nil without credentials
+	provider *provider // as well
 
 	mu       sync.Mutex
 	channels map[string]remembered // those opened lately
@@ -115,11 +116,11 @@ func New(c Credentials, store source.Store, log *slog.Logger, changed func()) *S
 	if !c.Valid() {
 		return &Service{Service: source.New[Items](nil, store, refreshInterval, log, changed)}
 	}
-	return newService(&provider{client: newClient(c)}, store, log, changed)
+	return newService(&provider{client: newClient(c), log: log}, store, log, changed)
 }
 
 func newService(p *provider, store source.Store, log *slog.Logger, changed func()) *Service {
-	return &Service{Service: source.New(p, store, refreshInterval, log, changed), client: p.client}
+	return &Service{Service: source.New(p, store, refreshInterval, log, changed), client: p.client, provider: p}
 }
 
 // Channel returns the latest videos of a channel that the user is subscribed to.
@@ -298,7 +299,7 @@ func (s *Service) Search(ctx context.Context, text string) ([]Video, error) {
 // it may still be on screen.
 func (s *Service) Find(id string) (Video, bool) {
 	items := s.State().Items
-	for _, row := range [][]Video{items.Recent, items.Earlier} {
+	for _, row := range [][]Video{items.Recent, items.Earlier, items.Suggested} {
 		for _, video := range row {
 			if video.ID == id {
 				return video, true
@@ -322,9 +323,16 @@ func (s *Service) Find(id string) (Video, bool) {
 // Address is where a video is.
 func (v Video) Address() string { return "https://www.youtube.com/watch?v=" + v.ID }
 
-// provider is never used concurrently, except for Renew, which only reads client.
+// provider is never used concurrently, except for Renew, which only reads client,
+// and for its history.
 type provider struct {
-	client *client
+	client  *client
+	log     *slog.Logger
+	region  string
+	history history
+
+	popular      []Video
+	popularUntil time.Time
 
 	// What Fetch gave last, given again until the quota allows to ask.
 	items Items
@@ -370,11 +378,13 @@ func (p *provider) Fetch(ctx context.Context, data []byte, _ func([]byte)) (Item
 	if err != nil {
 		return Items{}, err
 	}
-	now := time.Now()
+	// Without the clock that stops while the PC sleeps: what was fetched before the
+	// night is old.
+	now := time.Now().Round(0)
 	if now.Before(p.next) {
 		return p.items, p.err
 	}
-	items, cost, err := p.client.latest(ctx, s, now)
+	items, cost, err := p.latest(ctx, s, now)
 	if errors.Is(err, source.ErrExpired) || ctx.Err() != nil {
 		return Items{}, err // to do again at once
 	}
@@ -424,4 +434,7 @@ func (p *provider) read(data []byte) (session, error) {
 }
 
 // forget is for another account not to see the videos of this one.
-func (p *provider) forget() { p.items, p.err, p.next = Items{}, nil, time.Time{} }
+func (p *provider) forget() {
+	p.items, p.err, p.next = Items{}, nil, time.Time{}
+	p.popular, p.popularUntil = nil, time.Time{} // chosen by its categories
+}

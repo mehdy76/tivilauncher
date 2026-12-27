@@ -199,7 +199,7 @@
   }
 
   .tabs .selected {
-    background: oklch(1 0 0 / 0.12);
+    background: color-mix(in oklab, var(--ink) 12%, transparent);
     color: var(--ink);
     font-weight: 700;
   }
@@ -259,7 +259,7 @@
   .meter {
     padding: calc(20 * var(--u)) calc(24 * var(--u));
     border-radius: calc(24 * var(--u));
-    background: oklch(1 0 0 / 0.055);
+    background: color-mix(in oklab, var(--ink) 5.5%, transparent);
   }
 
   .meter p {
@@ -276,7 +276,7 @@
     height: calc(20 * var(--u));
     margin-top: calc(14 * var(--u));
     border-radius: calc(10 * var(--u));
-    background: oklch(1 0 0 / 0.14);
+    background: color-mix(in oklab, var(--ink) 14%, transparent);
     overflow: hidden;
   }
 
@@ -365,7 +365,7 @@
   }
 
   .list li:nth-child(odd) {
-    background: oklch(1 0 0 / 0.045);
+    background: color-mix(in oklab, var(--ink) 4.5%, transparent);
   }
 
   .list li.focused {
@@ -391,7 +391,7 @@
     gap: calc(8 * var(--u)) calc(32 * var(--u));
     padding: 0 calc(26 * var(--u));
     border-radius: calc(24 * var(--u));
-    background: oklch(1 0 0 / 0.08);
+    background: color-mix(in oklab, var(--ink) 8%, transparent);
     font-size: calc(28 * var(--u));
   }
 
@@ -425,7 +425,7 @@
 
   kbd {
     padding: calc(8 * var(--u)) calc(20 * var(--u));
-    border-radius: calc(999 * var(--u));
+    border-radius: var(--round-pill);
     background: var(--key);
     color: var(--key-ink);
     font: inherit;
@@ -469,8 +469,8 @@
 
   .ask li {
     padding: calc(28 * var(--u)) 0;
-    border-radius: calc(999 * var(--u));
-    background: oklch(1 0 0 / 0.1);
+    border-radius: var(--round-pill);
+    background: color-mix(in oklab, var(--ink) 10%, transparent);
     font-size: calc(40 * var(--u));
     font-weight: 600;
   }

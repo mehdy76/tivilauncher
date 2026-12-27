@@ -54,6 +54,7 @@
   main {
     position: absolute;
     inset: 0;
+    background: var(--page) var(--ground);
     --move: 200ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
@@ -103,8 +104,10 @@
     bottom: calc(310 * var(--u));
   }
 
+  /* Under what the bar says. */
   .raised .stage {
-    top: calc(110 * var(--u));
+    top: calc(150 * var(--u));
+    gap: calc(24 * var(--u));
   }
 
   .raised ul {
@@ -129,9 +132,11 @@
   }
 
   h2 {
+    font-family: var(--display);
     font-size: calc(148 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.035em;
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-space);
+    text-transform: var(--display-case);
     line-height: 1;
   }
 
@@ -163,13 +168,14 @@
     gap: calc(24 * var(--u));
     height: calc(150 * var(--u));
     padding: 0 calc(44 * var(--u));
-    border-radius: calc(20 * var(--u));
+    border-radius: var(--round-row);
     background: oklch(var(--rest-l) var(--rest-c) var(--hue));
     color: var(--ink-soft);
     font-size: calc(40 * var(--u));
     font-weight: 600;
-    outline: calc(6 * var(--u)) solid transparent;
-    outline-offset: calc(8 * var(--u));
+    outline: var(--ring-width) solid transparent;
+    outline-offset: var(--ring-gap);
+    box-shadow: 0 0 0 calc(3 * var(--u)) var(--line);
     transition: transform var(--move);
   }
 

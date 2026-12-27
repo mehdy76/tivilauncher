@@ -86,7 +86,7 @@
   nav span {
     position: relative;
     padding: 0 calc(28 * var(--u));
-    border-radius: calc(20 * var(--u));
+    border-radius: var(--round-row);
     color: var(--ink-soft);
     font-size: calc(36 * var(--u));
     font-weight: 600;
@@ -178,9 +178,11 @@
 
   .message h2 {
     max-width: calc(1400 * var(--u));
+    font-family: var(--display);
     font-size: calc(72 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.03em;
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-space);
+    text-transform: var(--display-case);
     line-height: 1.05;
     text-wrap: balance;
   }
@@ -196,7 +198,7 @@
     width: calc(420 * var(--u));
     height: calc(6 * var(--u));
     border-radius: calc(3 * var(--u));
-    background: oklch(1 0 0 / 0.18);
+    background: color-mix(in oklab, var(--ink) 18%, transparent);
     overflow: hidden;
   }
 

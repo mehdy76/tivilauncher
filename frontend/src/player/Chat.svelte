@@ -50,7 +50,7 @@
   }
 
   .over {
-    border-radius: calc(24 * var(--u));
+    border-radius: var(--round-row);
     background: oklch(0 0 0 / var(--behind));
     /* Readable on any picture, even without anything behind the text. */
     text-shadow: 0 0 calc(4 * var(--u)) black, 0 calc(2 * var(--u)) calc(6 * var(--u)) black;
