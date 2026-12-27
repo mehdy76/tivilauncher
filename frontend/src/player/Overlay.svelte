@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { renderSVG } from "uqr";
   import ActionHint from "../ActionHint.svelte";
   import AlertIcon from "../AlertIcon.svelte";
   import type { Messages } from "../i18n";
@@ -53,6 +54,8 @@
   const showing = $derived(session.panel === "bar" || session.welcome);
   // What is written stops where the chat next to the video starts.
   const column = $derived(session.settings.chat.mode === "beside" && session.chat ? `${session.chat.width * 100}%` : null);
+  // The page of the channel has both buttons, and the application of Twitch opens it.
+  const code = $derived(session.panel === "phone" && main ? renderSVG(`https://www.twitch.tv/${encodeURIComponent(main.value)}`, { border: 2 }) : "");
   const chatLogin = $derived(session.chatShown && main?.kind === "channel" ? main.value : "");
 
   async function refresh(): Promise<void> {
@@ -154,6 +157,7 @@
     tune: "M4 7h9 M19 7h1 M4 17h1 M11 17h9 M16 4.5v5 M8 14.5v5",
     ads: "M4 10v4h3l8 4.5v-13L7 10Z M18.5 9.5a4 4 0 0 1 0 5",
     quality: "M3 5h18v14H3Z M7 9v6 M7 12h3.5 M10.5 9v6 M14 9v6h1a2.5 3 0 0 0 0-6Z",
+    phone: "M12 20 4.7 12.6a4.6 4.6 0 0 1 7.3-5.5 4.6 4.6 0 0 1 7.3 5.5Z",
     close: "M6 6l12 12 M18 6 6 18",
   };
 
@@ -359,6 +363,15 @@
     </ol>
     <ActionHint action={{ button: "◀ ▲ ▼ ▶", label: words.tuneKeys[session.tuning] }} />
     <ActionHint action={{ button: t.ok, label: session.tuning === tuneSteps.at(-1) ? words.done : words.next }} />
+  </section>
+{:else if code}
+  <section class="phone" style:right={column}>
+    <div class="code">{@html code}</div>
+    <div>
+      <h2>{session.nameOf(main)}</h2>
+      <p>{words.phone}</p>
+      <ActionHint action={{ button: t.back, label: words.close }} />
+    </div>
   </section>
 {/if}
 
@@ -647,6 +660,46 @@
     padding: calc(24 * var(--u)) calc(36 * var(--u));
     border-radius: var(--round-row);
     background: color-mix(in oklch, var(--ground) 94%, transparent);
+  }
+
+  .phone {
+    inset: auto 0 0;
+    display: flex;
+    align-items: center;
+    gap: calc(56 * var(--u));
+    padding: calc(48 * var(--u)) calc(96 * var(--u)) calc(54 * var(--u));
+    background: color-mix(in oklch, var(--ground) 94%, transparent);
+  }
+
+  .phone > :last-child {
+    display: grid;
+    justify-items: start;
+    gap: calc(20 * var(--u));
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .phone p {
+    max-width: calc(800 * var(--u));
+    font-size: calc(36 * var(--u));
+    line-height: 1.35;
+  }
+
+  /* Phones need dark modules on a light ground. */
+  .code {
+    flex: none;
+    width: calc(400 * var(--u));
+    height: calc(400 * var(--u));
+    border-radius: var(--round-row);
+    background: oklch(0.95 0.012 90);
+    overflow: hidden;
+  }
+
+  .code :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    mix-blend-mode: multiply;
   }
 
   .tune.top {

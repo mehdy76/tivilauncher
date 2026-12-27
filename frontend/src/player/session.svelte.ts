@@ -38,7 +38,7 @@ export interface Order {
 
 export type Command = { do: "play" | "pause" | "retry" } | { do: "seek"; to: number } | { do: "sound"; muted: boolean; low: boolean } | { do: "quality"; quality: Quality };
 
-export type BarAction = "pause" | "add" | "lives" | "next" | "layout" | "corner" | "chat" | "tune" | "ads" | "quality" | "close";
+export type BarAction = "pause" | "add" | "lives" | "next" | "layout" | "corner" | "chat" | "tune" | "ads" | "quality" | "phone" | "close";
 export type LiveAction = "watch" | "beside" | "front" | "close";
 /** What a break for advertisements offers. */
 export type BreakAction = "switch" | "next" | "ads" | "stay";
@@ -90,7 +90,7 @@ export class Session {
   lives = $state.raw<Live[]>([]);
   /** Channels on the screen that are not followed: not offered once closed. */
   others = $state.raw<Live[]>([]);
-  panel = $state<"" | "bar" | "lives" | "choice" | "tune" | "break">("");
+  panel = $state<"" | "bar" | "lives" | "choice" | "tune" | "phone" | "break">("");
   /** Of the buttons, of the pictures, and of what one of these offers. */
   focus = $state({ bar: 0, lives: 0, choice: 0, break: 0 });
   tuning = $state<TuneStep>("place");
@@ -147,6 +147,7 @@ export class Session {
     if (live && this.chatShown && this.settings.chat.mode === "over") actions.push("tune");
     if (live) actions.push("ads");
     if (this.qualities.length > 2) actions.push("quality");
+    if (live) actions.push("phone");
     if (several) actions.push("close");
     return actions;
   }
@@ -351,6 +352,8 @@ export class Session {
     else if (this.panel === "choice") this.pressChoice(name);
     else if (this.panel === "tune") this.pressTune(name);
     else if (this.panel === "break") this.pressBreak(name, repeat);
+    // There is nothing to choose: a phone reads the code, and it stays until then.
+    else if (this.panel === "phone") this.panel = name === "Enter" || name === "Escape" ? "" : "phone";
     else this.pressVideo(name, repeat);
     return true;
   }
@@ -468,6 +471,8 @@ export class Session {
       case "tune":
         this.tuning = "place";
         return this.open("tune");
+      case "phone":
+        return this.open("phone");
       case "close":
         this.remove(this.main);
         if (this.streams.length < 2) this.panel = "";

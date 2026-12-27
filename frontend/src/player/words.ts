@@ -12,7 +12,7 @@ const fr = {
   left: "Gauche",
   bar: {
     pause: "Pause", add: "Ajouter un direct", lives: "Autres directs", next: "Direct suivant", layout: "Disposition", corner: "Déplacer les vignettes",
-    chat: "Chat", tune: "Régler le chat", ads: "Son des publicités", quality: "Qualité", close: "Fermer ce direct",
+    chat: "Chat", tune: "Régler le chat", ads: "Son des publicités", quality: "Qualité", phone: "Suivre ou s’abonner", close: "Fermer ce direct",
   } satisfies Record<BarAction, string>,
   layouts: { corner: "vignettes", side: "colonne", grid: "mosaïque" } satisfies Record<Layout, string>,
   chat: { off: "masqué", over: "sur la vidéo", beside: "à côté" },
@@ -31,6 +31,7 @@ const fr = {
   next: "Suivant",
   done: "Terminer",
   connecting: "Connexion au chat…",
+  phone: "Scannez ce code avec votre téléphone pour suivre la chaîne ou vous y abonner.",
   notices: {
     coming: (name: string) => `${name} arrive dès la fin de la publicité`,
     offline: (name: string) => `${name} n’est pas en direct`,
@@ -49,7 +50,7 @@ const en: typeof fr = {
   left: "Left",
   bar: {
     pause: "Pause", add: "Add a stream", lives: "Other streams", next: "Next stream", layout: "Layout", corner: "Move the small pictures",
-    chat: "Chat", tune: "Adjust the chat", ads: "Sound of the ads", quality: "Quality", close: "Close this stream",
+    chat: "Chat", tune: "Adjust the chat", ads: "Sound of the ads", quality: "Quality", phone: "Follow or subscribe", close: "Close this stream",
   },
   layouts: { corner: "small pictures", side: "column", grid: "mosaic" },
   chat: { off: "hidden", over: "over the video", beside: "next to it" },
@@ -68,6 +69,7 @@ const en: typeof fr = {
   next: "Next",
   done: "Done",
   connecting: "Connecting to the chat…",
+  phone: "Scan this code with your phone to follow the channel or subscribe to it.",
   notices: {
     coming: (name) => `${name} comes right after the ad`,
     offline: (name) => `${name} is not live`,

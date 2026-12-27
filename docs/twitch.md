@@ -17,6 +17,9 @@ stream, twice too.
 With the buttons, and when a live stream starts, its title, category and viewers
 show, followed or not. They are at most about a minute old.
 
+"Suivre ou s'abonner" shows a QR code of the page of the channel, where a phone has both
+buttons: Twitch lets no other application do either.
+
 While the player is open, OK on Twitch on the home screen goes back to it. Down on
 Twitch opens the Twitch screens, to choose another channel or add one beside.
 

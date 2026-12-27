@@ -447,6 +447,26 @@ describe("Back", () => {
   });
 });
 
+describe("the code for a phone", () => {
+  test("stays until OK or Back, on a channel only", () => {
+    const { session, watch, press, play, report } = start();
+    watch("a");
+    for (const key of ["o", "b"]) {
+      press("o");
+      session.focus.bar = session.bar.indexOf("phone");
+      press("o");
+      vi.advanceTimersByTime(60_000);
+      press("lrud");
+      expect(session.panel).toBe("phone");
+      press(key);
+      expect(session.panel).toBe("");
+    }
+    play("1", false, "video");
+    report("1", "playing");
+    expect(session.bar).not.toContain("phone");
+  });
+});
+
 describe("quality", () => {
   const qualities = [{ quality: "auto" as const, name: "" }, { quality: "best" as const, name: "1080p60" }, { quality: 720, name: "720p60" }, { quality: 480, name: "480p" }];
 
