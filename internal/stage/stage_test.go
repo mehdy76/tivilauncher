@@ -149,6 +149,38 @@ func TestStage(t *testing.T) {
 			{closed("b"), "page: a paused"},
 			{back, "page: a paused"},
 		},
+		"the list over the page, with nothing open": {
+			{over(Switcher), "switcher: "},
+			{over(Switcher), "switcher: "},
+			{back, "page: "},
+			{over(Menu), "page: "},
+			{over(Card), "page: "},
+		},
+		"the list over the page changes nothing that is heard": {
+			{full("a"), "app: a main heard"},
+			{corner("a"), "page: a corner heard"},
+			{over(Switcher), "switcher: a corner heard"},
+			{back, "page: a corner heard"},
+			{over(Switcher), "switcher: a corner heard"},
+			{full("a"), "app: a main heard"},
+		},
+		"the list over the page, with what is heard behind": {
+			{full("a"), "app: a main heard"},
+			{full("web"), "app: web main heard, a behind heard"},
+			{keep, "page: web paused, a behind heard"},
+			{closed("web"), "page: a behind heard"},
+			{over(Switcher), "switcher: a behind heard"},
+			{back, "page: a behind heard"},
+		},
+		"the last one closed from the list": {
+			{full("a"), "app: a main heard"},
+			{corner("a"), "page: a corner heard"},
+			{func(s *Stage) { s.Add("b") }, "page: a corner heard, b paused"},
+			{over(Switcher), "switcher: a corner heard, b paused"},
+			{corner("b"), "switcher: b corner heard, a paused"},
+			{closed("a"), "switcher: b corner heard"},
+			{closed("b"), "page: "},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := Stage{Quiet: "web"}

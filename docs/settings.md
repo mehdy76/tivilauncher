@@ -1,19 +1,58 @@
 # Settings on the TV
 
-Power menu > Settings: eight menus, the options of each, then the values of an option.
-OK or right goes down, Back or left goes up. The settings window of the PC,
-`tivilauncher-config`, names and sorts its groups the same way.
+Power menu > Settings: lists that open over one another, as on a phone. OK or right goes
+down, Back or left goes up by one, on the line that was left. LB and RB go from group to
+group, then from page to page.
 
-| Menu | Options |
+```
+[PC name, version, badge when an update waits]  -> About
+Repair the settings (broken file) / Restart to apply (something waits for it)
+Wi-Fi, Bluetooth, Ethernet, Phone remote
+General       About (update, automatic updates), stats, language, on-screen keyboard,
+              Startup (session on TiviLauncher, programs), reset, uninstall
+Display       theme, display size, animations, highlight, transparency, evening
+Home screen   Applications, layout, content of Discover
+Screensaver   which one, delay, preview
+Assistant     engine, model, Groq and Claude keys, voice, speech recognition
+Applications  YouTube, Twitch, Jellyfin, qBittorrent, Seerr, weather, news, browser,
+              Photos (folders), Files (access from phones)
+```
+
+`settingsOf` in `frontend/src/screens/build.ts` lists every line; `settingsPc*.ts` has the
+pages about programs, folders and keys, `cmd/tivilauncher/settings_windows.go` their half in Go.
+
+## What the window of the PC does, and where it is on the TV
+
+"Configurer TiviLauncher" (`tivilauncher-config`) stays as a way back when the TV cannot be
+used. Nothing requires it. Both use `internal/preferences`.
+
+| In the window | On the TV |
 |---|---|
-| Appearance and language | theme, home screen layout, animations, display size, transparency of the small pictures, highlight, language, screensaver and its delay |
-| Home and applications | applications shown ([Steam](steam.md) included), content of Discover, town for the weather and what the home screen tells of it |
-| Accounts and services | YouTube, Twitch, its streams and their cards in the open applications, Jellyfin and its server, qBittorrent, Seerr |
-| Voice and assistant | who answers, with which model, the voice |
-| News and browser | news sources, advertisements, search engine |
-| Remote and keyboard | phone, on-screen keyboard |
-| Network and Bluetooth | Wi-Fi, Ethernet, Bluetooth |
-| System | update, stats for nerds |
+| Theme, layout, language | Display, Home screen, General |
+| Applications: show, order, name, colour, program, options, add, remove | Home screen > Applications |
+| On-screen keyboard | General |
+| Photo folders, shares included | Photos |
+| Google identifier and secret | YouTube |
+| Twitch identifier, chat | Twitch |
+| Jellyfin server | Jellyfin |
+| qBittorrent: address, user, password, check | qBittorrent |
+| Engine, keys, model, download | Assistant and voice |
+| Session on the launcher, programs started with it | General > Startup |
+| Broken file | Repair the settings, at the top |
+| Reset, uninstall, version | General, and the card at the top |
+
+- **At once**: applications, keys, model, and all that the TV had already. **After a restart**:
+  photo folders, Google and Twitch identifiers. The TV asks once, and keeps a line at the top if
+  the answer is "Later". **At the next logon**: the startup.
+- **Two writers.** Each change reads `launcher.json` again under a lock (`launcher.json.lock`)
+  and writes only what it changes. The window merges its lists with what the TV did meanwhile.
+- **Secrets** are encrypted for the Windows account. The page never gets one back, phones never
+  see the line where one is typed, and only its last sign shows.
+- **Uninstalling** ends on the question of Windows (UAC), which a remote cannot answer: it takes
+  a mouse or a keyboard. It is refused while an account still starts on the launcher.
+
+Simulator: `?screen=settings&settings=page-home,apps,steam` opens these lines one after the
+other, by their id. The other parameters are in `frontend/src/screens/settingsPc.dev.ts`.
 
 Animations follow the “Animation effects” of Windows, which many TV PCs have turned off:
 the line then says so. `Always` shows the transitions nonetheless, `Reduced` removes them.
@@ -21,7 +60,11 @@ The player and the menus of the browser follow Windows only.
 
 ## Checklist
 
-- [ ] Each menu tells its state, and the line at the bottom what is inside.
+- [ ] Each page tells its state, and the line at the bottom what is inside.
+- [ ] Applications: add a program, move it, hide it, remove it: the home screen follows at once.
+- [ ] A key pasted from a phone is accepted, and the assistant uses it without a restart.
+- [ ] A folder of photos, a share typed by hand: the TV asks to restart, and shows them after.
+- [ ] Startup: on, log off, log on; then off again. Reset and uninstall: on a spare PC only.
 - [ ] Theme: the arrows change nothing, OK applies, and it is kept after a restart.
 - [ ] Animations: with those of Windows off, `Always` brings the transitions back at once,
       and it is kept after a restart.
@@ -29,7 +72,7 @@ The player and the menus of the browser follow Windows only.
       player and of the browser when they next open.
 - [ ] Voice: OK says a sentence with the chosen voice.
 - [ ] Twitch account, OK, OK: still signed in. OK, Right, OK: signed out.
-- [ ] Applications, town, phone, server, news sources, stats: Back returns to the same line.
+- [ ] Town, phone, server, news sources, stats: Back returns to the same line.
 - [ ] Wi-Fi: turning it off, disconnecting and forgetting ask first, with Cancel focused.
 - [ ] Wi-Fi: a wrong password says so, and the PC returns to the network it was on.
 - [ ] Bluetooth: a keyboard shows its code here, a phone asks to compare one.

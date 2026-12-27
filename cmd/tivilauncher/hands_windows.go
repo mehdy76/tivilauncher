@@ -65,7 +65,7 @@ func (h *windowHands) fade(id string, corner bool, transparency int) {
 
 func (h *windowHands) focus(id string) {
 	keyboard.WaitReleased(releaseWait) // YouTube obeys a key that is released
-	if w := h.l.apps.Window(id); w != 0 {
+	if w := h.l.apps.Front(id); w != 0 {
 		h.warn("focus "+id, apps.Focus(w))
 	}
 }
@@ -115,6 +115,12 @@ func (h *windowHands) onTop(id string) {
 	}
 }
 
+func (h *windowHands) keepOnTop(id string) {
+	if w := h.l.apps.Window(id); w != 0 {
+		h.warn("keep "+id+" above", apps.KeepOnTop(w))
+	}
+}
+
 func (h *windowHands) under(id string) {
 	if w := h.l.apps.Window(id); w != 0 {
 		h.warn("lay the page over "+id, apps.Under(w, h.handle()))
@@ -142,7 +148,11 @@ func (h *windowHands) previewing() func([]PreviewArea) {
 		var list []apps.Preview
 		for _, a := range areas {
 			id, login, _ := strings.Cut(a.ID, ":")
-			if w := h.l.apps.Window(id); w != 0 {
+			w := h.l.apps.Front(id)
+			if w != 0 && apps.Minimised(w) {
+				w = h.l.apps.Window(id) // Big Picture, rather than a game without a picture
+			}
+			if w != 0 {
 				list = append(list, apps.Preview{Source: apps.Picture(w, h.l.streamIndex(login)), X: a.X, Y: a.Y, Width: a.Width, Height: a.Height})
 			}
 		}

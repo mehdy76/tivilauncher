@@ -97,6 +97,10 @@ type system interface {
 	focus(w window) bool
 	place(w window, p Place) error // without focus
 	strays(w window, p Place) bool
+	game(app config.App) window   // that Steam runs
+	lift(w window) error          // above the others, once
+	sink(w window) error          // below them
+	onTop(w window) error         // above them, for good
 	ask(app config.App)           // to close, all its windows
 	owner(app config.App) process // of its window, never nil
 }
@@ -111,14 +115,14 @@ type process interface {
 
 // Manager runs applications. Its methods are safe for concurrent use.
 type Manager struct {
-	apps []config.App
-	sys  system
-	log  *slog.Logger
+	sys system
+	log *slog.Logger
 	// changed and closed are called without any lock held.
 	changed func()
 	closed  func(id string, wasActive bool)
 
 	mu     sync.Mutex
+	apps   []config.App
 	states map[string]State
 	runs   map[string]*run // applications starting or running
 	active string          // application last brought to the front
@@ -151,6 +155,23 @@ func newManager(list []config.App, sys system, log *slog.Logger, changed func(),
 	return m
 }
 
+// Replace changes the applications. One that is open goes on as it was started: the
+// caller closes it first when its program is another one.
+func (m *Manager) Replace(list []config.App) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.apps = list
+	states := make(map[string]State)
+	for _, app := range list {
+		state, known := m.states[app.ID]
+		if !known {
+			state = State{ID: app.ID, Status: StatusIdle}
+		}
+		states[app.ID] = state
+	}
+	m.states = states
+}
+
 // States returns the state of every application, in configuration order.
 func (m *Manager) States() []State {
 	m.mu.Lock()
@@ -177,7 +198,7 @@ func (m *Manager) Open(id string, extraArgs ...string) error {
 		m.mu.Unlock()
 		return nil
 	case StatusRunning:
-		if w := m.sys.find(app); w != 0 {
+		if w := m.front(app); w != 0 {
 			m.active = id
 			m.mu.Unlock()
 			m.log.Info("application brought back", "app", id)
@@ -265,17 +286,29 @@ func (m *Manager) Active() string {
 }
 
 // Place moves the window of an application, without giving it the focus. In a
-// corner it stays above the others.
+// corner it stays above the others. A game of Steam keeps its size: it comes above in
+// full screen, and only Big Picture goes to a corner.
 func (m *Manager) Place(id string, p Place) error {
 	app, ok := m.lookup(id)
 	if !ok {
 		return ErrUnknown
 	}
-	w := m.sys.find(app)
-	if w == 0 {
+	w, game := m.sys.find(app), m.sys.game(app)
+	if w == 0 && game == 0 {
 		return ErrNoWindow
 	}
-	return m.sys.place(w, p)
+	var errs []error
+	if w != 0 {
+		errs = append(errs, m.sys.place(w, p))
+	}
+	switch {
+	case game == 0:
+	case p == Full:
+		errs = append(errs, m.sys.lift(game))
+	default: // it would hide what takes the screen next
+		errs = append(errs, m.sys.sink(game))
+	}
+	return errors.Join(errs...)
 }
 
 // Strays reports whether the window of an application left the place it was given.
@@ -295,6 +328,23 @@ func (m *Manager) Window(id string) uintptr {
 		return 0
 	}
 	return uintptr(m.sys.find(app))
+}
+
+// Front returns the window that the user looks at, 0 when there is none: the game that
+// Steam runs, else the one of Window.
+func (m *Manager) Front(id string) uintptr {
+	app, ok := m.lookup(id)
+	if !ok {
+		return 0
+	}
+	return uintptr(m.front(app))
+}
+
+func (m *Manager) front(app config.App) window {
+	if w := m.sys.game(app); w != 0 {
+		return w
+	}
+	return m.sys.find(app)
 }
 
 // Exe returns the path of the program of an application.
@@ -320,6 +370,8 @@ func (m *Manager) LeaveApp() (id string) {
 }
 
 func (m *Manager) lookup(id string) (config.App, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	for _, app := range m.apps {
 		if app.ID == id {
 			return app, true
@@ -462,6 +514,9 @@ func (m *Manager) launch(ctx context.Context, app config.App) (window, process, 
 		if w := m.sys.prompt(app); w != 0 && w != prompt {
 			prompt = w
 			m.log.Info("the application asks for something first", "app", app.ID)
+			if err := m.sys.onTop(w); err != nil { // the home screen is above everything
+				m.log.Warn("cannot show what it asks", "app", app.ID, "error", err)
+			}
 			m.focus(app, w)
 		}
 		if exitedAt.IsZero() && proc.exited() {

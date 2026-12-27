@@ -43,6 +43,8 @@ const fr = {
   install2: "Choisissez « Sur l’écran d’accueil ».",
   install3: "Laissez « Ouvrir comme app web » activé s’il est proposé, puis touchez Ajouter.",
   choose: "Choisir la présentation",
+  files: "Fichiers du PC",
+  surface: { swipe: "Pavé tactile : glisser pour les flèches, toucher pour OK", mouse: "Pavé tactile : la souris du PC, toucher pour cliquer" },
   whole: "Télécommande entière",
   tv: {
     video: {
@@ -76,10 +78,17 @@ const fr = {
     days: (n) => `${n}\u00a0j`,
     left: (time) => `reste ${time}`,
     episode: (season, number) => (number ? `S${season} É${number}` : `Saison ${season}`),
+    looks: {
+      title: "Thème",
+      asTV: "Comme la TV",
+      names: { velvet: "Velours", graphite: "Graphite", glass: "Verre givré", oled: "Noir OLED", cinema: "Cinéma", nordic: "Aurore boréale", synthwave: "Synthwave", miami: "Ocean Drive", console: "Manette", daylight: "Plein jour", contrast: "Contraste élevé" },
+    },
     modes: {
       title: "Votre télécommande",
       text: "Ce choix ne vaut que pour ce téléphone.",
       simple: ["Simple", "Les touches, rien d’autre."],
+      swipe: ["Glissé", "Un pavé tactile pour les flèches, un toucher valide."],
+      mouse: ["Souris", "Un pavé tactile qui déplace la souris du PC."],
       tabs: ["Onglets", "Les touches, puis un onglet pour regarder, demander et télécharger."],
       drawer: ["Tiroir", "Les touches, et un tiroir à tirer du bas."],
       doors: ["Portes", "Vos applications comme sur la TV, avec de petites touches."],
@@ -304,6 +313,8 @@ const en = {
   install2: "Choose “Add to Home Screen”.",
   install3: "Leave “Open as Web App” on if it shows, then tap Add.",
   choose: "Choose the layout",
+  files: "Files of the PC",
+  surface: { swipe: "Touch pad: slide for the arrows, tap for OK", mouse: "Touch pad: the mouse of the PC, tap to click" },
   whole: "Whole remote",
   tv: {
     video: {
@@ -337,10 +348,17 @@ const en = {
     days: (n) => `${n}\u00a0d`,
     left: (time) => `${time} left`,
     episode: (season, number) => (number ? `S${season} E${number}` : `Season ${season}`),
+    looks: {
+      title: "Theme",
+      asTV: "Same as the TV",
+      names: { velvet: "Velvet", graphite: "Graphite", glass: "Frosted glass", oled: "OLED black", cinema: "Cinema", nordic: "Northern lights", synthwave: "Synthwave", miami: "Ocean Drive", console: "Gamepad", daylight: "Daylight", contrast: "High contrast" },
+    },
     modes: {
       title: "Your remote",
       text: "This choice is for this phone only.",
       simple: ["Simple", "The keys, nothing else."],
+      swipe: ["Swipe", "A touch pad for the arrows, a tap is OK."],
+      mouse: ["Mouse", "A touch pad that moves the mouse of the PC."],
       tabs: ["Tabs", "The keys, then a tab to watch, to request and to download."],
       drawer: ["Drawer", "The keys, and a drawer to pull from the bottom."],
       doors: ["Doors", "Your applications as on the TV, with small keys."],
@@ -521,4 +539,5 @@ const en = {
 };
 
 export const language = navigator.language.startsWith("fr") ? "fr" : "en";
-export const words = { fr, en }[language];
+export const all = { fr, en };
+export const words = all[language];

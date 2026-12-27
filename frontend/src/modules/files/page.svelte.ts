@@ -1,10 +1,12 @@
 import type { Direction } from "../../layouts";
-import { locate, type Place } from "../../layouts/grid";
+import { locate, moveInGrid, type Place } from "../../layouts/grid";
 import { pageWidth } from "../../scale.svelte";
 import type { Press } from "../../screens/entry.svelte";
 import type { ModuleContext, ModulePage } from "../module";
 import { Entry } from "../../screens/entry.svelte";
-import { actionOf, buildDeletion, buildFolder, buildOptions, buildRename, buildStart, canForget, detailIds, hue, isFavourite, joined, letterOf, moveInGroups, optionsFor, parts, phonesId, refusalOf, shorten, sorted, stride, type Deletion, type OptionId } from "./files";
+import type { Explorer } from "./explorers";
+import { actionOf, atEndOf, buildDeletion, buildFolder, buildOptions, buildPhoto, buildRename, buildStart, canForget, detailIds, isFavourite, joined, keep, letterOf, moveInGroups, onlyHidden, optionsFor, parts, phonesId, refusalOf, shorten, sorted, stride, type Deletion, type OptionId } from "./files";
+import { infoFor, slideLimit, slideSeconds } from "./pictures";
 import { filesTextsFor } from "./texts";
 import type { FileEntry, Listing, Outcome, Sort, Start, Status, Volume } from "./types";
 
@@ -32,7 +34,10 @@ const top = (): Place => ({ id: "", index: 0 });
 /** Cards in a row of the first screen. */
 export const startColumns = (): number => (pageWidth() - 192 >= 1500 ? 3 : 2);
 
-/** The drives, then the folders, which are only looked at. */
+/** Photos in a line of the grid, all of about the same width. */
+export const gridColumns = (): number => Math.max(3, Math.min(7, Math.round((pageWidth() - 192) / 345)));
+
+/** The drives, then the folders: one of the applications of the explorer. */
 export class FilesPage implements ModulePage {
   private start = $state.raw<Start | "failed">();
   private volumes = $state.raw<Record<string, Volume>>({});
@@ -40,7 +45,7 @@ export class FilesPage implements ModulePage {
   private levels = $state.raw<Level[]>([]);
   private late = $state(false);
   /** Kept until the launcher stops, for all the folders. */
-  private sort = $state.raw<Sort>({ by: "name", reversed: false });
+  private sort = $state.raw<Sort>({ by: "name", reversed: false }); // that of the explorer
   private hidden = $state(false);
   /** What the panel on the right lists. Undefined while it is closed. */
   private options = $state.raw<readonly OptionId[]>();
@@ -64,30 +69,72 @@ export class FilesPage implements ModulePage {
   private timers: ReturnType<typeof setTimeout>[] = [];
   private held = { direction: "" as Direction | "", since: 0, last: 0 };
 
+  /** The focused photo is alone on the screen. */
+  private viewing = $state(false);
+  /** The slideshow. */
+  private sliding = $state(false);
+  private info = $state(false);
+  private infoTimer: ReturnType<typeof setTimeout> | undefined;
+  /** When a key was last pressed over a photo. */
+  private pressed = 0;
+  /** When the last photo was taken, by its id. */
+  private date = $state.raw({ id: "", taken: 0 });
+  private dating = false;
+  /** Pictures of the folders, by their path, "" for none. */
+  private covers = $state.raw<Record<string, string>>({});
+  private covering = false;
+
   private looks = 0;
   /** The drives that have not answered yet. */
   private readonly asking = new Set<string>();
 
   private readonly level = $derived(this.levels.at(-1));
   private readonly listing = $derived(this.level?.listing);
-  private readonly entries = $derived.by(() => sorted(this.listing?.entries ?? [], this.sort, this.context.t()));
+  private readonly kept = $derived.by(() => keep(this.listing?.entries ?? [], this.explorer));
+  private readonly entries = $derived.by(() => sorted(this.kept.entries, this.sort, this.context.t(), this.grid));
   private readonly names = $derived(this.entries.map(({ name }) => name));
   private readonly focused = $derived(this.level ? locate(this.names, this.level.place) : 0);
   private readonly favourites = $derived(this.start && this.start !== "failed" ? this.start.favourites : []);
-  private readonly drawn = $derived.by(() => buildStart(this.start, this.volumes, this.startPlace.id === phonesId ? this.startPlace.index : 0, this.context.snapshot().files.phones, this.context.t()));
+  private readonly photos = $derived(this.entries.filter(({ picture }) => picture));
+  /** The one that is alone on the screen. */
+  private readonly photo = $derived.by(() => {
+    const entry = this.viewing ? this.entries[this.focused] : undefined;
+    return entry?.picture ? entry : undefined;
+  });
+  /** What the page asks a picture for: the nearest folder of the grid without one. */
+  private readonly bare = $derived.by(() => {
+    if (!this.grid || !this.level) return "";
+    const { path } = this.level;
+    const near = 4 * gridColumns();
+    let [found, away] = ["", Infinity];
+    for (let i = Math.max(0, this.focused - near); i <= Math.min(this.entries.length - 1, this.focused + near); i++) {
+      const { kind, name } = this.entries[i]!;
+      const folder = joined(path, name);
+      if (kind === "folder" && Math.abs(i - this.focused) < away && this.covers[folder] === undefined) [found, away] = [folder, Math.abs(i - this.focused)];
+    }
+    return found;
+  });
+  private readonly drawn = $derived.by(() => buildStart(this.explorer, this.start, this.volumes, this.startPlace.id === phonesId ? this.startPlace.index : 0, this.context.snapshot().files.phones, this.context.t()));
   private readonly cards = $derived(this.drawn.groups.flatMap(({ cards }) => cards));
   private readonly startFocused = $derived(locate(this.cards.map(({ id }) => id), this.startPlace));
 
   readonly first = $derived.by(() => ({ ...this.drawn, focused: this.startFocused, hue: this.hue, note: this.unsaved }));
+  readonly one = $derived.by(() => {
+    if (!this.photo) return undefined;
+    const { photo, date } = this;
+    const taken = photo.taken || (date.id === photo.picture ? date.taken || photo.modified : 0);
+    return buildPhoto({ photos: this.photos, focused: this.photos.indexOf(photo), taken, playing: this.sliding, info: this.info }, this.context.t());
+  });
   /** Undefined on the first screen. */
   readonly folder = $derived.by(() => {
     if (!this.level) return undefined;
     const { path, listing } = this.level;
     const names = this.levels.map(({ name }) => name);
-    const state = { path, names, listing, entries: this.entries, focused: this.focused, sort: this.sort, favourites: this.favourites, late: this.late };
+    const { explorer, covers } = this;
+    const state = { ...this.kept, explorer, columns: gridColumns(), covers, path, names, listing, entries: this.entries, focused: this.focused, sort: this.sort, favourites: this.favourites, late: this.late };
     const view = buildFolder(state, this.context.t());
     const asks = this.deletion && buildDeletion(this.deletion, this.context.t());
-    return { ...view, note: this.said || view.note || this.unsaved, asks, hue: this.hue, leaping: this.leaping };
+    return { ...view, note: this.said || view.note || this.unsaved, asks, one: this.one, hue: this.hue, leaping: this.leaping };
   });
   /** Undefined while its panel is closed. */
   readonly door = $derived.by(() => {
@@ -98,11 +145,20 @@ export class FilesPage implements ModulePage {
 
   readonly keyboard = $derived.by(() => buildRename(this.context.entry(), this.renamed?.entry, this.problem, this.hue, this.context.t()));
 
-  constructor(private readonly context: ModuleContext) {}
+  private readonly context: ModuleContext;
+  private readonly explorer: Explorer;
+
+  constructor(context: ModuleContext, explorer: Explorer) {
+    [this.context, this.explorer, this.sort] = [context, explorer, explorer.sort];
+  }
+
+  private get grid(): boolean {
+    return this.explorer.only === "picture";
+  }
 
   /** That of the tile, which can be changed. */
   private get hue(): number {
-    return this.context.snapshot().apps.find(({ view }) => view === "files")?.hue ?? hue;
+    return this.context.snapshot().apps.find(({ view }) => view === this.explorer.id)?.hue ?? this.explorer.hue;
   }
 
   /** The favourites are settings, which could not be written. */
@@ -112,7 +168,7 @@ export class FilesPage implements ModulePage {
   }
 
   get open(): boolean {
-    return this.context.snapshot().screen === "files";
+    return this.context.snapshot().screen === this.explorer.id;
   }
 
   get typing(): boolean {
@@ -124,8 +180,28 @@ export class FilesPage implements ModulePage {
     return this.open && ["", "home"].includes(this.context.snapshot().stage.layer);
   }
 
+  /** The slideshow may go on. */
+  get slides(): boolean {
+    return this.showing && !this.context.snapshot().menu.open;
+  }
+
+  /** A folder in sight has no picture yet. */
+  get uncovered(): boolean {
+    return this.showing && this.bare !== "";
+  }
+
+  get playing(): boolean {
+    return this.sliding;
+  }
+
+  get sideways(): boolean {
+    return Boolean(this.photo);
+  }
+
   opened(): void {
     this.forget();
+    this.leavePhoto();
+    this.covers = {};
     this.levels = [];
     this.options = this.deletion = undefined;
     this.said = "";
@@ -206,6 +282,7 @@ export class FilesPage implements ModulePage {
 
   private lose(): void {
     this.forget();
+    this.leavePhoto();
     this.options = this.deletion = undefined;
     if (this.renamed) this.leaveName();
     this.change({ listing: { status: "unplugged", entries: [], hidden: 0, cut: false } });
@@ -254,7 +331,9 @@ export class FilesPage implements ModulePage {
     const ask = this.request;
     void this.call<Listing>("list", level.path).then(
       (listing) => {
-        if (ask === this.request && listing.status !== "slow") this.change({ listing });
+        if (ask !== this.request || listing.status === "slow") return;
+        this.change({ listing });
+        if (!this.photo) this.leavePhoto();
       },
       () => {},
     );
@@ -264,6 +343,7 @@ export class FilesPage implements ModulePage {
     if (!this.changing) this.said = "";
     if (this.deletion) this.onquestionkey(event, direction);
     else if (this.options) this.ondoorkey(event, direction);
+    else if (this.photo) this.onphotokey(event, direction);
     else if (this.level) this.onfolderkey(event, direction);
     else this.onstartkey(event, direction);
   }
@@ -292,10 +372,13 @@ export class FilesPage implements ModulePage {
     const ready = this.listing?.status === "ready";
     if (event.key === "Escape") {
       if (!event.repeat) this.up();
-    } else if (direction === "right") {
+    } else if (direction === "right" && (!this.grid || atEndOf(this.focused, this.entries.length, gridColumns()))) {
       if (!ready || event.repeat) return;
       this.option = 0;
-      this.options = optionsFor(level.path, this.entries[this.focused]);
+      this.options = optionsFor(level.path, this.entries[this.focused], this.explorer.sorts);
+    } else if (this.grid && (direction === "left" || direction === "right")) {
+      this.leaping = false;
+      this.go(moveInGrid(this.focused, this.entries.length, gridColumns(), direction));
     } else if (direction === "up" || direction === "down") {
       this.move(direction, event.repeat);
     } else if (direction || event.repeat || !this.listing) {
@@ -316,7 +399,7 @@ export class FilesPage implements ModulePage {
 
   private choose(entry: FileEntry | undefined): void {
     if (!entry) {
-      if (this.listing?.hidden) this.toggleHidden();
+      if (this.listing && onlyHidden(this.listing)) this.toggleHidden();
       return;
     }
     // Known again on the way back, wherever it is then.
@@ -326,6 +409,10 @@ export class FilesPage implements ModulePage {
       if (path !== this.pending) this.load({ path, name: entry.name, listing: undefined, place: top() });
     } else if (action === "play") {
       void this.play(path, entry.name);
+    } else if (action === "view") {
+      this.viewing = true;
+      this.pressed = Date.now();
+      this.tell();
     } else {
       this.option = 0;
       this.options = detailIds;
@@ -359,10 +446,90 @@ export class FilesPage implements ModulePage {
     const now = Date.now();
     if (!repeat || this.held.direction !== direction || now - this.held.last > heldGap) this.held = { direction, since: now, last: now };
     this.held.last = now;
-    const by = stride(now - this.held.since, count);
-    const index = Math.max(0, Math.min(count - 1, this.focused + (direction === "up" ? -by : by)));
+    const columns = this.grid ? gridColumns() : 1;
+    const by = stride(now - this.held.since, count / columns);
     this.leaping = by > 1;
-    this.change({ place: { id: this.names[index]!, index } });
+    let index = this.focused;
+    for (let i = 0; i < by; i++) index = moveInGrid(index, count, columns, direction);
+    this.go(index);
+  }
+
+  private go(index: number): void {
+    this.change({ place: { id: this.names[index] ?? "", index } });
+  }
+
+  /** LB and RB of a controller. */
+  turn(by: -1 | 1): void {
+    if (this.photo) this.onphotokey({ key: "", repeat: false }, by < 0 ? "left" : "right");
+  }
+
+  private onphotokey(event: Press, direction?: Direction): void {
+    this.pressed = Date.now();
+    if (event.key === "Escape") {
+      if (!event.repeat) this.leavePhoto();
+      return;
+    }
+    if (direction === "left" || direction === "right") this.step(direction === "left" ? -1 : 1);
+    else if (!direction && !event.repeat) this.sliding = !this.sliding;
+    this.tell();
+  }
+
+  /** To another photo of the folder, which goes round. */
+  private step(by: -1 | 1): void {
+    const { photo, photos } = this;
+    if (!photo) return;
+    const next = photos[(photos.indexOf(photo) + by + photos.length) % photos.length]!;
+    this.leaping = true; // the grid is not seen meanwhile
+    this.go(this.entries.indexOf(next));
+    void this.tellDate();
+  }
+
+  private leavePhoto(): void {
+    this.viewing = this.sliding = false;
+  }
+
+  private tell(): void {
+    this.info = true;
+    clearTimeout(this.infoTimer);
+    this.infoTimer = setTimeout(() => (this.info = false), infoFor);
+    void this.tellDate();
+  }
+
+  /** Reads when the photo was taken, one at a time: only the one that shows matters. */
+  private async tellDate(): Promise<void> {
+    if (this.dating) return;
+    this.dating = true;
+    for (let photo = this.photo; photo && !photo.taken && this.level && this.date.id !== photo.picture; photo = this.photo) {
+      const taken = await this.call<number>("taken", joined(this.level.path, photo.name)).catch(() => 0);
+      this.date = { id: photo.picture!, taken };
+    }
+    this.dating = false;
+  }
+
+  /** While it plays: shows the next photo after a while. Returns what stops it. */
+  run(): () => void {
+    void this.photo?.picture; // read here, for each photo to have its own wait
+    const timer = setTimeout(() => {
+      if (Date.now() - this.pressed >= slideLimit) this.sliding = false;
+      else this.step(1);
+    }, slideSeconds * 1000);
+    return () => clearTimeout(timer);
+  }
+
+  pause(): void {
+    this.sliding = false;
+  }
+
+  /** Asks for the pictures of the folders in sight, one at a time: a disk takes few requests at once. */
+  async cover(): Promise<void> {
+    if (this.covering) return;
+    this.covering = true;
+    while (this.uncovered) {
+      const folder = this.bare;
+      const id = await this.call<string>("cover", folder).catch(() => "");
+      this.covers = { ...this.covers, [folder]: id };
+    }
+    this.covering = false;
   }
 
   private ondoorkey(event: Press, direction?: Direction): void {
@@ -483,9 +650,10 @@ export class FilesPage implements ModulePage {
 
   /** The mouse. */
   point(index: number): void {
+    if (this.photo) return;
     if (this.deletion) this.deletion = { ...this.deletion, focused: index };
     else if (this.options) this.option = index;
-    else if (this.level) this.change({ place: { id: this.names[index] ?? "", index } });
+    else if (this.level) this.go(index);
     else this.startPlace = { id: this.cards[index]?.id ?? "", index };
   }
 }

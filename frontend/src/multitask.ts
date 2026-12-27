@@ -6,6 +6,10 @@ import type { VoiceView } from "./view";
 
 export const corners: Corner[] = ["top-left", "top-right", "bottom-left", "bottom-right"];
 
+/** The list without a main application under it: the home screen stays behind, and
+    the page opaque. */
+export const listedOverPage = (stage: Stage): boolean => stage.layer === "switcher" && !hasMain(stage);
+
 /** The open application of a place on the home screen. */
 export const openAs = ({ open }: Stage, app: string): OpenApp | undefined => open.find((one) => one.app === app);
 
@@ -59,6 +63,8 @@ export interface SwitcherFocus {
 
 export interface SwitcherView {
   title: string;
+  /** Said instead of the cards when nothing is open, else "". */
+  empty: string;
   /** The last one, with an empty id, is the home screen. */
   cards: { id: string; name: string; icon: string; image: string; hue: number; state: string; sign: "sound" | "mute" | "corner" | "paused" | ""; focused: boolean; /** The application of a stream. */ badge: string; /** What plays, up to four. */ pictures: string[]; /** Of a video already seen, from 0 to 1. */ progress: number }[];
   /** To choose one, above its card. */
@@ -118,11 +124,13 @@ export function buildSwitcher(stage: Stage, focus: SwitcherFocus, t: Messages, g
       focused: i === card,
     };
   });
-  cards.push({ id: "", name: t.home, badge: "", pictures: [], icon: "", image: "", hue: 0, progress: 0, state: text.other, sign: "", focused: !app });
+  const none = all.length === 0;
+  if (!none) cards.push({ id: "", name: t.home, badge: "", pictures: [], icon: "", image: "", hue: 0, progress: 0, state: text.other, sign: "", focused: !app });
   const choosing = focus.stream !== undefined && app && !chosen.stream;
-  const ok = !app ? text.home : choosing || !chosen.first ? text.full : app.mode === "main" ? text.return : app.mode === "corner" && hasMain(stage) ? text.swap : text.full;
+  const ok = none ? text.backHome : !app ? text.home : choosing || !chosen.first ? text.full : app.mode === "main" ? text.return : app.mode === "corner" && hasMain(stage) ? text.swap : text.full;
   return {
     title: text.title,
+    empty: none ? text.nothing : "",
     cards,
     streams: choosing ? (app.streams ?? []).map(({ login, name }, i) => ({ login, name, state: stateOf(app, i === 0), focused: i === focus.stream })) : [],
     first: Math.max(0, card + 1 - cardsShown),

@@ -1,6 +1,7 @@
 package photos
 
 import (
+	"cmp"
 	"context"
 	"io/fs"
 	"os"
@@ -16,15 +17,23 @@ const (
 	maxPhotos = 100_000
 )
 
-// extensions that WebView2 shows, with their types.
+// extensions of the photos, with their types.
 var extensions = map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+
+// drawings are the other pictures that WebView2 shows. The screensaver leaves them out.
+var drawings = map[string]string{".gif": "image/gif", ".bmp": "image/bmp", ".avif": "image/avif"}
+
+func typeOf(name string) string {
+	extension := strings.ToLower(filepath.Ext(name))
+	return cmp.Or(extensions[extension], drawings[extension])
+}
 
 // Folders that hold copies or deleted pictures, on a PC or on a NAS.
 var ignored = []string{"$recycle.bin", "system volume information", "@eadir", "#recycle", "@recycle"}
 
 // file is a photo found in a folder.
 type file struct {
-	root string // the chosen folder
+	root string // the folder that was chosen, or listed
 	path string
 	size int64
 	mod  time.Time
@@ -58,9 +67,9 @@ func kind(info fs.FileInfo) (dir, regular, cloud bool) {
 	return false, mode&(fs.ModeDevice|fs.ModeNamedPipe|fs.ModeSocket) == 0, cloud
 }
 
-// walk lists the photos of a folder and of those under it. It counts the HEIC
-// ones, and reports whether the folder itself could be read.
-func walk(ctx context.Context, root string, found []file) (list []file, skipped int, reached bool) {
+// walk lists the photos of a folder and of those under it, and reports whether the
+// folder itself could be read.
+func walk(ctx context.Context, root string, found []file) (list []file, reached bool) {
 	type pending struct {
 		path  string
 		depth int
@@ -90,14 +99,12 @@ func walk(ctx context.Context, root string, found []file) (list []file, skipped 
 					queue = append(queue, pending{path, at.depth + 1})
 				}
 			case !regular:
-			case extension == ".heic" || extension == ".heif":
-				skipped++
 			case extensions[extension] != "" && len(list) < maxPhotos:
 				list = append(list, file{root: root, path: path, size: info.Size(), mod: info.ModTime(), cloud: cloud})
 			}
 		}
 	}
-	return list, skipped, reached
+	return list, reached
 }
 
 // within reports whether path is still a file under root with no link on the way:

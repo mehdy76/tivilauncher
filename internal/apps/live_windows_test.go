@@ -29,13 +29,33 @@ func TestMain(m *testing.M) {
 		showWindow(name == "stubborn.exe", func(uintptr) {})
 		return
 	}
-	os.Exit(m.Run())
+	switch name := filepath.Base(os.Args[0]); name {
+	case steamHelper: // Big Picture, in a language that translates its name
+		showUnseen("Steam Geniş Ekran Modu")
+	case "game.exe", "player.exe":
+		showUnseen(name)
+	default:
+		os.Exit(m.Run())
+	}
+}
+
+// showUnseen shows a window that nobody sees, without taking the focus.
+func showUnseen(title string) {
+	showWindowAs(title, 0, false, func(handle uintptr) {
+		_ = Fade(handle, 100)
+		ShowBehind(handle)
+	})
 }
 
 // showWindow shows an empty window until it closes.
 func showWindow(stubborn bool, ready func(handle uintptr)) {
+	showWindowAs("tivilauncher-test", wsVisible, stubborn, ready)
+}
+
+func showWindowAs(name string, visible uintptr, stubborn bool, ready func(handle uintptr)) {
 	runtime.LockOSThread()
 	class, _ := windows.UTF16PtrFromString("tivilauncher-test")
+	title, _ := windows.UTF16PtrFromString(name)
 	wc := struct {
 		size, style                        uint32
 		proc                               uintptr
@@ -56,8 +76,8 @@ func showWindow(stubborn bool, ready func(handle uintptr)) {
 	})}
 	wc.size = uint32(unsafe.Sizeof(wc))
 	_, _, _ = user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc)))
-	handle, _, _ := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(class)),
-		wsPopup|wsVisible, 0, 0, 640, 360, 0, 0, 0, 0)
+	handle, _, _ := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)),
+		wsPopup|visible, 0, 0, 640, 360, 0, 0, 0, 0)
 	ready(handle)
 	var message [64]byte
 	for {

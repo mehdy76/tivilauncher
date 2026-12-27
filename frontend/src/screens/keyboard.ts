@@ -1,7 +1,7 @@
 import type { Direction } from "../layouts";
 
-/** What is typed: an address needs its signs, a sentence its accents, a page of the web all of them, a password every sign. */
-export type KeyboardUse = "address" | "text" | "web" | "secret";
+/** What is typed: an address needs its signs, a sentence its accents, a page of the web all of them, a password every sign, the path of a file those that Windows allows. */
+export type KeyboardUse = "address" | "text" | "web" | "secret" | "path";
 export type KeyAction = "shift" | "space" | "voice" | "delete" | "done";
 
 /** The buttons of a controller that do the same from anywhere: see Entry.shortcut. */
@@ -26,11 +26,12 @@ const letters: Record<string, [string, string, string]> = {
   qwerty: ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
   abc: ["abcdefghij", "klmnopqrst", "uvwxyz"],
 };
-const signs: Record<KeyboardUse, string> = { address: ".-:/", text: "'-?!", web: ".-@/", secret: ".-_@" };
+const signs: Record<KeyboardUse, string> = { address: ".-:/", text: "'-?!", web: ".-@/", secret: ".-_@", path: ".-_\\" };
 const moreSigns = "_:!?'&#+=%";
 /** With those above, all the signs of a keyboard. */
 const secretSigns = ["!?#$%&*+=/", ":;,'\"()[]\\", "<>{}|~^`€£"];
 const accents = "éèêàâçùîôû";
+const more: Partial<Record<KeyboardUse, string[]>> = { web: [moreSigns, accents], secret: secretSigns, path: [":/#$%&+=!,", "()[]{}'\"~@", accents] };
 
 /** The first one is the default. */
 export const keyboardNames = Object.keys(letters);
@@ -43,8 +44,8 @@ export function boardFor(name: string, use: KeyboardUse, voice = false): Board {
   if (use === "address") {
     return { rows, actions: [{ id: "delete", span: 5 }, { id: "done", span: 5 }] };
   }
-  if (use === "web" || use === "secret") {
-    rows.push(...(use === "web" ? [moreSigns, accents] : secretSigns).map((row) => [...row]));
+  if (more[use]) {
+    rows.push(...more[use].map((row) => [...row]));
     return { rows, actions: [{ id: "shift", span: 2 }, { id: "space", span: 3 }, { id: "delete", span: 2 }, { id: "done", span: 3 }] };
   }
   rows.push([...accents]);

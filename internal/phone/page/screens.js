@@ -3,6 +3,7 @@
 
 import { el, icon } from "./dom.js";
 import { clock, date, duration, left, many, percent, release, score, size, speed } from "./format.js";
+import { chosen, themes, tvTheme } from "./look.js";
 import { words } from "./words.js";
 
 const text = words.tv;
@@ -13,7 +14,7 @@ export const picture = (address, name = "wide") =>
   address ? el("img", { class: name, src: address, alt: "", loading: "lazy", decoding: "async" }) : el("span", { class: `${name} blank` });
 const bar = (share, name = "bar") => el("span", { class: name, "--share": `${Math.max(0, Math.min(1, share)) * 100}%` });
 
-const logos = ["youtube", "jellyfin", "twitch", "qbittorrent", "seerr", "weather", "radio", "news", "browser", "photos", "assistant", "files"];
+const logos = ["youtube", "jellyfin", "twitch", "qbittorrent", "seerr", "weather", "radio", "news", "browser", "photos", "videos", "assistant", "files"];
 function logo(app) {
   if (app.image) return el("img", { class: "logo", src: app.image, alt: "" });
   return logos.includes(app.icon) ? icon(app.icon, "logo") : el("span", { class: "logo letter" }, app.name.slice(0, 1));
@@ -280,6 +281,9 @@ function inside(app, state, act) {
       if (text.twitchStatus[tv.twitch.status]) return [message(text.twitchStatus[tv.twitch.status]), open];
       return [first(rowsOf(state, act, "twitch")),
         el("div", { class: "links" }, button("cap wide", { onclick: () => act.go("twitch") }, text.seeTwitch), button("link", { onclick: () => act.open(app.id) }, text.openOnTV))];
+    // The TV has its own screens for these: here, they are files of the PC.
+    case "videos":
+    case "photos":
     case "files":
       return [el("div", { class: "links" }, button("cap wide", { onclick: () => act.go("files") }, text.files.look), button("link", { onclick: () => act.open(app.id) }, text.openOnTV))];
     case "seerr":
@@ -333,12 +337,22 @@ export function starting(sheet, login, tv, act) {
   ];
 }
 
+/** A theme of the chooser, drawn with itself. name is "" for that of the TV. */
+function look(name, act) {
+  const { looks } = text;
+  return button("theme", { "aria-pressed": String(name === chosen()), onclick: () => act.look(name) },
+    el("span", { class: "swatch", "data-theme": name || tvTheme(), "aria-hidden": "true" },
+      el("b", {}, "Aa"), el("i"), el("span", {}, el("i"), el("i"))),
+    name ? looks.names[name] : looks.asTV);
+}
+
 export const sheets = {
   /** How this phone looks. */
   modes: (_, state, act) => el("div", { class: "page" }, top(text.modes.title, act), el("p", { class: "summary" }, text.modes.text),
-    ["simple", "tabs", "drawer", "doors"].map((mode) =>
+    ["simple", "swipe", "mouse", "tabs", "drawer", "doors"].map((mode) =>
       button("mode", { "aria-pressed": String(mode === state.mode), onclick: () => act.use(mode) }, icon(`mode-${mode}`, "shape"),
-        el("span", { class: "facts" }, el("b", {}, text.modes[mode][0]), el("small", {}, text.modes[mode][1])), mode === state.mode && icon("check")))),
+        el("span", { class: "facts" }, el("b", {}, text.modes[mode][0]), el("small", {}, text.modes[mode][1])), mode === state.mode && icon("check"))),
+    el("h2", {}, text.looks.title), el("div", { class: "themes" }, ["", ...themes].map((name) => look(name, act)))),
 
   media: ({ source, what, item, details }, _, act) => el("div", { class: "page" }, el("span", { class: "frame" }, picture(item.image), closing(act)),
     el("div", {}, el("h1", {}, item.title), el("p", { class: "summary" }, [item.subtitle, details].filter(Boolean).join(" · "))),

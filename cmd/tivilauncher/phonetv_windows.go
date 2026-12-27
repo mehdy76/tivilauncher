@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -37,6 +38,22 @@ type PhoneView struct {
 	Modules  map[string]any               `json:"modules"`
 	// Video is the file of the PC that plays, or null.
 	Video *PhoneVideo `json:"video"`
+	// Theme is the one that the page of the TV shows now.
+	Theme string `json:"theme"`
+}
+
+// ShownTheme is told by the page: only it knows when the evening theme takes over.
+func (l *Launcher) ShownTheme(theme string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.shownTheme = theme
+}
+
+// theme is what the TV shows, or what was chosen until its page has said.
+func (l *Launcher) theme(chosen string) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return cmp.Or(l.shownTheme, chosen)
 }
 
 // phoneSource is a service without what signs in.
@@ -74,7 +91,8 @@ func (l *Launcher) phoneStats() PhoneStats {
 func (l *Launcher) phoneShow(looked string) any {
 	s := l.Snapshot()
 	view := PhoneView{
-		Apps: s.Apps, Open: s.Stage.Open, Channel: s.Twitch.Player.Channel, Modules: make(map[string]any),
+		Theme: l.theme(s.UI.Theme),
+		Apps:  s.Apps, Open: s.Stage.Open, Channel: s.Twitch.Player.Channel, Modules: make(map[string]any),
 		Twitch:   phoneSource[[]twitch.Stream]{s.Twitch.Status, s.Twitch.Items},
 		Jellyfin: phoneSource[jellyfin.Items]{s.Jellyfin.Status, s.Jellyfin.Items},
 		YouTube:  phoneSource[youtube.Items]{s.YouTube.Status, s.YouTube.Items},

@@ -1,10 +1,19 @@
+// @ts-expect-error: there are no types of Node here
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { themeNames } from "./themes";
+// @ts-expect-error: the page of the phone has no types, nor any build
+import { shown, themes } from "../../internal/phone/page/look.js";
+// @ts-expect-error: the same
+import { all } from "../../internal/phone/page/words.js";
 // @ts-expect-error: the page of the phone has no types, nor any build
 import { clock, left, percent, release, size } from "../../internal/phone/page/format.js";
 // @ts-expect-error: the same
 import { arranged, cleaned, parts } from "../../internal/phone/page/files.js";
 // @ts-expect-error: the same
 import { looked, trace } from "../../internal/phone/page/pc.js";
+// @ts-expect-error: the same
+import { mouser, swiper } from "../../internal/phone/page/touch.js";
 
 test("the names of downloads", () => {
   expect(release("The.Bear.S03E01.1080p.WEB-GRP").title).toBe("The Bear");
@@ -56,4 +65,195 @@ test("the graphs of the PC on the phone", () => {
   // What is gone is forgotten, and a pause starts again.
   expect(Object.keys(looked(second, { networks: [], disks: sample.disks }, 6000).lines)).toEqual(["d0"]);
   expect(looked(second, sample, 60_000).lines.na).toEqual([[1], [2]]);
+});
+
+test("a slide on the surface gives arrows", () => {
+  const pad = swiper();
+  pad.down(1, 100, 100, 0);
+  expect(pad.move(1, 110, 102, 50)).toEqual([]);
+  expect(pad.move(1, 150, 104, 100)).toEqual(["right"]);
+  // Each step chooses its direction, and the finger that goes on gives more.
+  expect(pad.move(1, 152, 154, 250)).toEqual(["down"]);
+  expect(pad.move(1, 152, 204, 400)).toEqual(["down"]);
+  // Too soon: lost, not sent later.
+  expect(pad.move(1, 152, 260, 420)).toEqual([]);
+  expect(pad.up(1, 450)).toEqual([]);
+});
+
+test("a tap on the surface is OK, held it is the long one", () => {
+  const pad = swiper();
+  pad.down(1, 50, 50, 0);
+  expect(pad.up(1, 90)).toEqual(["ok"]);
+  pad.down(2, 50, 50, 1000);
+  expect(pad.due()).toBe(1500);
+  expect(pad.tick(1500)).toEqual(["ok-long"]);
+  expect(pad.up(2, 1600)).toEqual([]);
+  // A second finger, or a finger taken away, does nothing.
+  pad.down(3, 50, 50, 2000);
+  pad.down(4, 90, 50, 2010);
+  expect([...pad.up(4, 2050), ...pad.up(3, 2060)]).toEqual([]);
+  pad.down(5, 50, 50, 3000);
+  expect([...pad.cancel(5), ...pad.tick(4000)]).toEqual([]);
+  pad.down(6, 50, 50, 5000);
+  expect(pad.up(6, 5050)).toEqual(["ok"]);
+});
+
+test("the mouse moves, faster for a faster finger, and keeps the fractions", () => {
+  const total = (time: number) => {
+    const pad = mouser();
+    pad.down(1, 0, 0, 0);
+    let x = 0;
+    for (let i = 1; i <= 100; i++) for (const action of pad.move(1, i, 0, i * time)) x += action.x;
+    expect(pad.up(1, 101 * time)).toEqual([]);
+    return x;
+  };
+  // Slow: 1.21 pixels for one, the first 8 being the slop of a tap.
+  expect(total(100)).toBeGreaterThan(105);
+  expect(total(100)).toBeLessThan(120);
+  expect(total(1)).toBeGreaterThan(200);
+});
+
+test("the mouse clicks, twice too", () => {
+  const pad = mouser();
+  pad.down(1, 10, 10, 0);
+  expect(pad.up(1, 50)).toEqual([]);
+  expect(pad.tick(pad.due())).toEqual([{ click: "left" }]);
+  expect(pad.due()).toBeNull();
+  pad.down(1, 10, 10, 1000);
+  pad.up(1, 1050);
+  pad.down(2, 12, 10, 1100);
+  expect(pad.up(2, 1150)).toEqual([{ click: "left" }, { click: "left" }]);
+  // Two fingers.
+  pad.down(1, 10, 10, 2000);
+  pad.down(2, 90, 10, 2020);
+  expect([...pad.up(1, 2080), ...pad.up(2, 2090)]).toEqual([{ click: "right" }]);
+});
+
+test("the mouse drags, after a tap or a long press, and lets go", () => {
+  const pad = mouser();
+  pad.down(1, 10, 10, 0);
+  pad.up(1, 50);
+  pad.down(2, 10, 10, 100);
+  const dragged = pad.move(2, 60, 10, 150);
+  expect(dragged[0]).toEqual({ hold: true });
+  expect(dragged[1].x).toBeGreaterThan(0);
+  expect(pad.up(2, 200)).toEqual([{ hold: false }]);
+  expect(pad.due()).toBeNull();
+
+  pad.down(3, 10, 10, 1000);
+  expect(pad.tick(1450)).toEqual([{ hold: true }]);
+  expect(pad.cancel(3)).toEqual([{ hold: false }]);
+  pad.down(4, 10, 10, 2000);
+  pad.tick(2450);
+  expect(pad.reset()).toEqual([{ hold: false }]);
+});
+
+test("two fingers turn the wheel, along one direction", () => {
+  const pad = mouser();
+  pad.down(1, 100, 200, 0);
+  pad.down(2, 160, 200, 10);
+  const turned: object[] = [];
+  for (let i = 1; i <= 6; i++) {
+    turned.push(...pad.move(1, 100 + i, 200 - 10 * i, 20 * i), ...pad.move(2, 160 + i, 200 - 10 * i, 20 * i + 1));
+  }
+  // Fingers up: the page follows them, so the wheel turns down.
+  expect(turned).toEqual([{ w: -120 }, { w: -120 }]);
+  expect([...pad.up(1, 200), ...pad.up(2, 210)]).toEqual([]);
+});
+
+const sheet = readFileSync(new URL("../../internal/phone/page/phone.css", import.meta.url), "utf8").replaceAll("\r", "");
+
+/** The variables of a theme of the phone, over those that all share. */
+function variables(name: string) {
+  const found: Record<string, string> = {};
+  for (const [, selectors, body] of sheet.matchAll(/^((?::root|\[data-theme)[^{]*)\{([^}]*)\}/gm)) {
+    if (selectors!.includes(`="${name}"`) || selectors!.trim() === ":root,\n[data-theme]") {
+      for (const [, key, value] of body!.matchAll(/^\s*(--[\w-]+|color-scheme): (.*);$/gm)) found[key!] = value!;
+    }
+  }
+  return found;
+}
+
+/** oklch(l c h) on a screen of sRGB: the three parts, without their gamma. */
+function linear(l: number, c: number, h: number) {
+  const [a, b] = [c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)];
+  const [x, y, z] = [l + 0.3963377774 * a + 0.2158037573 * b, l - 0.1055613458 * a - 0.0638541728 * b, l - 0.0894841775 * a - 1.291485548 * b].map((v) => v ** 3);
+  return [
+    4.0767416621 * x! - 3.3077115913 * y! + 0.2309699292 * z!,
+    -1.2684380046 * x! + 2.6097574011 * y! - 0.3413193965 * z!,
+    -0.0041960863 * x! - 0.7034186147 * y! + 1.707614701 * z!,
+  ].map((v) => Math.min(1, Math.max(0, v)));
+}
+const light = ([r, g, b]: number[]) => 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+const luminance = (l: number, c: number, h: number) => light(linear(l, c, h));
+/** One colour over another, as a browser mixes them: with their gamma. */
+function over(top: number[], bottom: number[], alpha: number) {
+  const encoded = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  const decoded = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return top.map((v, i) => decoded(alpha * encoded(v) + (1 - alpha) * encoded(bottom[i]!)));
+}
+
+const rgb = (value: string) => {
+  const [l, c, h = 0] = /oklch\(([^)/]+)/.exec(value)![1]!.trim().split(/\s+/).map(Number);
+  return linear(l!, c!, h);
+};
+const colour = (value: string) => light(rgb(value));
+const contrast = (one: number, other: number) => (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
+
+test("the phone has every theme of the TV, by its name", () => {
+  expect(themes).toEqual(themeNames);
+  const required = Object.keys(variables("velvet"));
+  for (const name of themeNames) {
+    const block = sheet.match(new RegExp(`\\[data-theme="${name}"\\] \\{[^}]*\\}`))?.[0] ?? "";
+    for (const key of ["color-scheme", "--ground", "--ink", "--ok", "--voice", "--lit-l"]) expect(block, `${name} ${key}`).toContain(`${key}:`);
+    for (const key of required) expect(variables(name), `${name} ${key}`).toHaveProperty([key]);
+    for (const language of ["fr", "en"]) expect(all[language].tv.looks.names[name], `${name} in ${language}`).toBeTruthy();
+  }
+});
+
+test.each(themeNames)("what is written is read in %s", (name) => {
+  const theme = variables(name);
+  const low = (ink: string, grounds: string[], least = 4.5) => {
+    for (const ground of grounds) {
+      expect(contrast(colour(theme[`--${ink}`]!), colour(theme[`--${ground}`]!)), `--${ink} on --${ground}`).toBeGreaterThanOrEqual(least);
+    }
+  };
+  low("ink", ["ground", "body-high", "body-low", "key", "key-low"]);
+  low("ink-soft", ["ground", "body-high", "body-low"]);
+  low("wrong", ["ground", "body-high", "body-low"]);
+  low("ok-ink", ["ok", "ok-low"]);
+  low("voice-ink", ["voice", "voice-low"]);
+  // Big signs: the OK key and an arrow that lights up, on the pad.
+  low("ok", ["ground", "body-low", "key-low"], 3);
+  // The arrows and the pointer at rest, which let their ground show.
+  const faint = Number(sheet.match(/\.touch > svg \{[^}]*opacity: ([\d.]+)/)![1]);
+  for (const ground of ["body-low", "key-low"]) {
+    const under = rgb(theme[`--${ground}`]!);
+    expect(contrast(light(over(rgb(theme["--ink-soft"]!), under, faint)), light(under)), `an arrow on --${ground}`).toBeGreaterThanOrEqual(3);
+  }
+  // The wide buttons of a sheet have a share of the ink over its ground.
+  const share = Number(sheet.match(/--press: color-mix\(in oklab, var\(--ink\) (\d+)%/)![1]) / 100;
+  const button = light(over(rgb(theme["--ink"]!), rgb(theme["--body-low"]!), share));
+  for (const written of ["ink", "wrong"]) expect(contrast(colour(theme[`--${written}`]!), button), `--${written} on a button`).toBeGreaterThanOrEqual(4.5);
+  // The soft words of a screen lie on what the theme draws over its ground.
+  for (const [wash, alpha] of (theme["--page"] ?? "").matchAll(/oklch\([^)/]+\/ ([\d.]+)\)/g)) {
+    const there = light(over(rgb(wash), rgb(theme["--ground"]!), Number(alpha)));
+    expect(contrast(colour(theme["--ink-soft"]!), there), `--ink-soft on ${wash}`).toBeGreaterThanOrEqual(4.5);
+  }
+  // The doors and the tiles of the applications, whatever their hue.
+  const ink = colour(theme["--ink"]!);
+  const [rest, restC, lit, litC, deep] = ["--rest-l", "--rest-c", "--lit-l", "--lit-c", "--deep"].map((key) => Number(theme[key]));
+  for (let hue = 0; hue < 360; hue += 15) {
+    for (const field of [luminance(rest!, restC!, hue), luminance(lit!, litC!, hue), luminance((lit! * (1 + deep!)) / 2, litC!, hue)]) {
+      expect(contrast(ink, field), `ink on the field of ${hue}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
+test("a theme that the phone does not know gives the usual one", () => {
+  expect(shown("", "nordic")).toBe("nordic");
+  expect(shown("daylight", "nordic")).toBe("daylight");
+  expect(shown("", "autumn")).toBe("velvet");
+  expect(shown("gone", "oled")).toBe("oled");
+  expect(shown("", "")).toBe("velvet");
 });

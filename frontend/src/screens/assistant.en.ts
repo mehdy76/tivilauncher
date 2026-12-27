@@ -1,6 +1,6 @@
 import type { AssistantTexts } from "./assistant.fr";
 
-const inSettings = "On the PC, open \"Configure TiviLauncher\", \"Voice and assistant\".";
+const inSettings = "It is in Settings › Assistant and voice.";
 
 const en: AssistantTexts = {
   title: "Assistant",
@@ -32,7 +32,7 @@ const en: AssistantTexts = {
       title: "The model is missing",
       text: cloud
         ? `${cloud} does not know the model "${model}". ${inSettings}`
-        : `On the PC, run "ollama pull ${model}", then ask again.`,
+        : `Download "${model}", or choose another one. ${inSettings}`,
     }),
     key_missing: (_model, cloud) => ({ title: `The ${cloud} key is missing`, text: `Enter it. ${inSettings}` }),
     key_refused: (_model, cloud) => ({ title: `The ${cloud} key is refused`, text: `Enter a valid key. ${inSettings}` }),
@@ -40,8 +40,8 @@ const en: AssistantTexts = {
     quota: (_model, cloud) => ({
       title: cloud === "Groq" ? "Limit of the day reached" : "Credit or limit reached",
       text: cloud === "Groq"
-        ? "Groq takes no more requests for now. Try later, or choose the model of the PC in \"Configure TiviLauncher\"."
-        : "Check the account on console.anthropic.com, or choose the model of the PC in \"Configure TiviLauncher\".",
+        ? "Groq takes no more requests for now. Try later, or choose the model of the PC in Settings › Assistant and voice."
+        : "Check the account on console.anthropic.com, or choose the model of the PC in Settings › Assistant and voice.",
     }),
     offline: (_model, cloud) => ({
       title: "No connection",

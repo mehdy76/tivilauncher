@@ -58,6 +58,33 @@ func TestRunsTheEngineOfThePlayer(t *testing.T) {
 	}
 }
 
+// The programs that some publishers put between Steam and a game end before it.
+func TestRunsTheGamesOfSteam(t *testing.T) {
+	const steam = `C:\Program Files (x86)\Steam\steam.exe`
+	list := map[uint32]process{
+		10: {steam, 4, 100},
+		11: {`C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe`, 10, 110},
+		20: {`D:\SteamLibrary\steamapps\common\Game\game.exe`, 99, 200}, // orphan
+		21: {`D:\Emulator\emulator.exe`, 10, 210},                       // added to Steam by the user
+		30: {`D:\Games\other.exe`, 99, 300},
+	}
+	look := func(pid uint32) (process, error) {
+		p, ok := list[pid]
+		if !ok {
+			return p, errors.New("gone")
+		}
+		return p, nil
+	}
+	for pid, want := range map[uint32]bool{10: true, 11: true, 20: true, 21: true, 30: false} {
+		if got := runs(pid, steam, look); got != want {
+			t.Errorf("process %d: %v", pid, got)
+		}
+	}
+	if runs(20, `C:\VacuumTube\VacuumTube.exe`, look) {
+		t.Error("a game belongs to another application")
+	}
+}
+
 // Goes through the real sessions without changing any.
 func TestMuteNothing(t *testing.T) {
 	sessions := 0

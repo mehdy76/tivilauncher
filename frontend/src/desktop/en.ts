@@ -105,7 +105,7 @@ const en: DesktopMessages = {
     args: "Launch options",
     color: "Colour",
     remove: "Remove",
-    photosHelp: "The folders that the Photos application shows on the TV, with their subfolders. Nothing is ever changed there.",
+    photosHelp: "The folders that the Photos application shows first on the TV, and those of the screensaver, with their subfolders.",
     addFolder: "Add a folder…",
     folderPath: "Or the path of a folder on the network",
     addPath: "Add",

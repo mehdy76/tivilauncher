@@ -2,7 +2,7 @@ import { playingStation } from "./radio/radio";
 import { radioTextsFor } from "./radio/radio.texts";
 import { browserTextsFor } from "./screens/browser.texts";
 import type { Messages } from "./i18n";
-import { iconOf, openAs } from "./multitask";
+import { iconOf, listedOverPage, openAs } from "./multitask";
 import { modules } from "./modules";
 import { capital, itemTile, streamTile, videoTile } from "./screens/build";
 import type { Direction } from "./layouts";
@@ -15,7 +15,7 @@ export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Mes
   if (!snapshot.online) alerts.push(t.alerts.offline);
   if (snapshot.configError) alerts.push(t.alerts.config);
   const { layer, open, place } = snapshot.stage;
-  const over = layer !== "";
+  const over = layer !== "" && !listedOverPage(snapshot.stage);
   const corner = open.some(({ mode }) => mode === "corner") ? place : "";
   const cards = snapshot.apps.map((app) => buildTile(app, snapshot, t));
   return {

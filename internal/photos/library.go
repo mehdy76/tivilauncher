@@ -1,7 +1,6 @@
 package photos
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -12,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -26,10 +24,9 @@ const (
 	// Enough for half an hour of screensaver, after which the screen is black.
 	sampleSize = 90
 	saveEvery  = 2000 // files whose date was read, not to lose them all if stopped
-	takenForm  = "2006-01-02T15:04:05"
 )
 
-// Library knows the photos of the chosen folders.
+// Library knows the photos of the chosen folders, and the pictures listed lately.
 type Library struct {
 	log     *slog.Logger
 	folders []string
@@ -42,8 +39,7 @@ type Library struct {
 	mu      sync.Mutex
 	state   State
 	byID    map[string]*photo
-	albums  []Album
-	lists   map[string][]Photo // by album
+	listed  [2]map[string]*photo // the latest ones first, see keep
 	scanned time.Time
 }
 
@@ -66,9 +62,9 @@ func New(log *slog.Logger, dir string, folders []string, changed func()) *Librar
 		workers = 2
 	}
 	l := &Library{
-		log: log, folders: folders, index: filepath.Join(dir, "index.json"), changed: changed,
+		log: log, folders: cleaned(folders), index: filepath.Join(dir, "index.json"), changed: changed,
 		cache: cache{dir: filepath.Join(dir, "small"), limit: cacheLimit}, gate: gate{free: workers},
-		refresh: make(chan struct{}, 1), byID: map[string]*photo{}, lists: map[string][]Photo{},
+		refresh: make(chan struct{}, 1), byID: map[string]*photo{}, listed: [2]map[string]*photo{{}, {}},
 		state: State{Status: StatusScanning, Sample: []string{}},
 	}
 	if len(folders) == 0 {
@@ -113,20 +109,6 @@ func (l *Library) State() State {
 	return l.state
 }
 
-// Albums are those with the latest photos first.
-func (l *Library) Albums() []Album {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return slices.Clone(l.albums)
-}
-
-// Photos are those of an album, in the order they were taken.
-func (l *Library) Photos(album string) []Photo {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return slices.Clone(l.lists[album])
-}
-
 func idOf(parts ...any) string {
 	sum := sha256.Sum256([]byte(fmt.Sprint(parts...)))
 	return hex.EncodeToString(sum[:12])
@@ -134,18 +116,15 @@ func idOf(parts ...any) string {
 
 func (l *Library) scan(ctx context.Context) {
 	l.mu.Lock()
-	l.state.Busy = true
 	first := l.scanned.IsZero()
 	l.mu.Unlock()
-	l.changed()
 
 	var files []file
-	skipped, reached := 0, false
+	reached := false
 	for _, root := range l.folders {
-		var n int
 		var ok bool
-		files, n, ok = walk(ctx, filepath.Clean(root), files)
-		skipped, reached = skipped+n, reached || ok
+		files, ok = walk(ctx, root, files)
+		reached = reached || ok
 	}
 	if ctx.Err() != nil {
 		return
@@ -153,8 +132,8 @@ func (l *Library) scan(ctx context.Context) {
 	if !reached {
 		l.log.Warn("no photo folder answers")
 		l.mu.Lock()
-		l.state = State{Status: StatusUnreachable, Revision: l.state.Revision + 1, Sample: []string{}}
-		l.byID, l.albums, l.lists = map[string]*photo{}, nil, map[string][]Photo{}
+		l.state = State{Status: StatusUnreachable, Sample: []string{}}
+		l.byID = map[string]*photo{}
 		l.mu.Unlock()
 		l.changed()
 		return
@@ -178,10 +157,9 @@ func (l *Library) scan(ctx context.Context) {
 		}
 		all = append(all, p)
 	}
-	// The dates take long on a network share: what is there shows at once, by
-	// the dates of the files.
+	// The dates take long on a network share: what is there can show at once.
 	if first && len(unread) > 0 {
-		l.publish(all, skipped, true)
+		l.publish(all, false)
 	}
 	done := make(map[*photo]bool, len(unread))
 	for i, p := range unread {
@@ -199,7 +177,7 @@ func (l *Library) scan(ctx context.Context) {
 	if ctx.Err() != nil {
 		return
 	}
-	l.publish(all, skipped, false)
+	l.publish(all, true)
 	l.cache.sweep()
 }
 
@@ -241,47 +219,19 @@ func (l *Library) writeIndex(all, unread []*photo, done map[*photo]bool) {
 	}
 }
 
-func (p *photo) date() time.Time {
-	if p.taken.IsZero() {
-		return p.mod
-	}
-	return p.taken
-}
-
-// publish makes the albums, one for each folder that holds photos.
-func (l *Library) publish(all []*photo, skipped int, busy bool) {
-	slices.SortFunc(all, func(a, b *photo) int {
-		return cmp.Or(a.date().Compare(b.date()), strings.Compare(a.path, b.path))
-	})
+// publish makes the photos known by their ids, and chooses those of the screensaver.
+func (l *Library) publish(all []*photo, over bool) {
 	byID := make(map[string]*photo, len(all))
-	lists := map[string][]Photo{}
-	albums := map[string]*Album{}
-	latest := map[string]time.Time{}
+	ids := make([]string, 0, len(all))
 	for _, p := range all {
 		id := idOf(p.path, p.size, p.mod.UnixNano())
 		copied := *p // the reading of the dates goes on
 		byID[id] = &copied
-		dir := filepath.Dir(p.path)
-		key := idOf(dir)
-		album := albums[key]
-		if album == nil {
-			album = &Album{ID: key, Name: albumName(p.root, dir)}
-			albums[key] = album
-		}
-		album.Count++
-		album.Cover, latest[key] = id, p.date() // the latest, the list being sorted
-		lists[key] = append(lists[key], Photo{ID: id, Taken: p.date().Local().Format(takenForm)})
+		ids = append(ids, id)
 	}
-	sorted := make([]Album, 0, len(albums))
-	for _, a := range albums {
-		sorted = append(sorted, *a)
-	}
-	slices.SortFunc(sorted, func(a, b Album) int {
-		return cmp.Or(latest[b.ID].Compare(latest[a.ID]), strings.Compare(a.Name, b.Name))
-	})
 	sample := []string{}
-	for _, i := range rand.Perm(len(all))[:min(len(all), sampleSize)] { //nolint:gosec // which photos the screensaver shows
-		sample = append(sample, idOf(all[i].path, all[i].size, all[i].mod.UnixNano()))
+	for _, i := range rand.Perm(len(ids))[:min(len(ids), sampleSize)] { //nolint:gosec // which photos the screensaver shows
+		sample = append(sample, ids[i])
 	}
 	status := StatusReady
 	if len(all) == 0 {
@@ -289,20 +239,10 @@ func (l *Library) publish(all []*photo, skipped int, busy bool) {
 	}
 
 	l.mu.Lock()
-	l.byID, l.albums, l.lists = byID, sorted, lists
-	l.state = State{Status: status, Revision: l.state.Revision + 1, Count: len(all), Skipped: skipped, Busy: busy, Sample: sample}
-	if !busy {
+	l.byID, l.state = byID, State{Status: status, Sample: sample}
+	if over {
 		l.scanned = time.Now()
 	}
 	l.mu.Unlock()
 	l.changed()
-}
-
-// albumName is the name of a folder, with those above it up to the chosen one.
-func albumName(root, dir string) string {
-	rest, err := filepath.Rel(root, dir)
-	if err != nil || rest == "." {
-		return cmp.Or(strings.Trim(filepath.Base(dir), `\/.`), root)
-	}
-	return strings.ReplaceAll(rest, string(filepath.Separator), " / ")
 }

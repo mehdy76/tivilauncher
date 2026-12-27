@@ -13,12 +13,3 @@ const photosDir = "photos" // the small pictures and what was read, in the data 
 func (l *Launcher) newPhotos(data string) {
 	l.photos = photos.New(l.log.With("source", "photos"), filepath.Join(data, photosDir), l.cfg.Photos.Folders, l.publish)
 }
-
-// PhotoAlbums are the folders that hold photos.
-func (l *Launcher) PhotoAlbums() []photos.Album { return l.photos.Albums() }
-
-// PhotoList are the photos of an album, which the snapshot is too small for.
-func (l *Launcher) PhotoList(album string) []photos.Photo { return l.photos.Photos(album) }
-
-// RefreshPhotos reads the folders again.
-func (l *Launcher) RefreshPhotos() { l.photos.Refresh() }

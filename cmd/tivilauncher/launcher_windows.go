@@ -28,6 +28,7 @@ import (
 	"tivilauncher/internal/phone"
 	"tivilauncher/internal/photos"
 	"tivilauncher/internal/power"
+	"tivilauncher/internal/preferences"
 	"tivilauncher/internal/programs"
 	"tivilauncher/internal/radio"
 	"tivilauncher/internal/secret"
@@ -140,7 +141,6 @@ const (
 	screenJellyfin  = config.SourceJellyfin
 	screenYouTube   = config.SourceYouTube
 	screenSettings  = "settings"
-	screenApps      = "apps"
 	screenServer    = "server"
 	screenAssistant = config.ViewAssistant
 	screenPhone     = "phone"
@@ -189,6 +189,7 @@ type Launcher struct {
 	cfg          config.Launcher // UI, Apps and Twitch.Chat change, under mu
 	configPath   string
 	configError  bool
+	shownTheme   string // by the page, for phones; under mu
 	log          *slog.Logger
 	apps         *apps.Manager
 	twitch       *twitch.Service
@@ -224,10 +225,20 @@ type Launcher struct {
 	askVoice     func()                       // lets the page say what to listen for
 	tell         func(event string, data any) // to the page
 	quit         func(exitCode int)
-	installed    map[string]bool // when the launcher started
+	installed    map[string]bool // when the launcher started, or since an application changed
+	installedMu  sync.Mutex
+	external     []config.App // our own programs, which the home screen does not list
 	started      time.Time
 
+	// Shared with the window of the PC, see settings_windows.go. main gives those that
+	// change Windows, so that no test can reach them.
+	secrets   preferences.Secrets
+	download  preferences.Download
+	setBoots  func(on bool) string
+	uninstall func() string
+
 	mu         sync.Mutex
+	pending    bool // something saved only applies once the launcher has started again
 	online     health
 	bridge     health
 	menu       Menu
@@ -277,19 +288,15 @@ type paths struct {
 
 func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logger) *Launcher {
 	l := &Launcher{cfg: cfg, configPath: at.config, configError: configError, log: log, started: time.Now(), stopPlay: func() {}, stopVoice: func() {}, tell: func(string, any) {}, openFirewall: func() error { return nil }, line: phone.Line{Mode: phone.ModeOrder}, unsaved: make(map[string]bool), looked: make(map[string]time.Time), configTime: modified(at.config), multi: newMultitask()}
-	external := []config.App{
+	l.secrets = preferences.Secrets(at.data)
+	l.external = []config.App{
 		{ID: playerID, Name: "Twitch", Exe: filepath.Join(at.programs, programs.TwitchPlayer), Disposable: true},
 		{ID: browserID, Name: "Internet", Exe: filepath.Join(at.programs, programs.Browser), Disposable: true},
 		{ID: videoID, Name: "Vidéo", Exe: filepath.Join(at.programs, programs.VideoPlayer), Disposable: true},
 	}
-	l.installed = make(map[string]bool)
-	for _, app := range cfg.Apps {
-		l.installed[app.ID] = apps.Installed(app)
-		if app.Exe != "" {
-			external = append(external, app)
-		}
-	}
-	l.apps = apps.NewManager(external, log, l.appsChanged, l.appClosed)
+	list, installed := l.programs(cfg.Apps)
+	l.installed = installed
+	l.apps = apps.NewManager(list, log, l.appsChanged, l.appClosed)
 	host := update.Host{
 		Changed: l.publish,
 		Automatic: func() bool {
@@ -318,9 +325,9 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 		log.With("source", "twitch"), l.twitchChanged)
 	l.newSleeper()
 	l.newVideos(at.data)
+	l.newPhotos(at.data)
 	l.newModules(at.data)
 	l.newNews(at.data)
-	l.newPhotos(at.data)
 	l.newRadio(at.data)
 	l.newConnections()
 	l.newBrowser(at.data, at.programs)
@@ -370,7 +377,7 @@ func (l *Launcher) Snapshot() Snapshot {
 		states[state.ID] = state
 	}
 	for i, app := range list {
-		s.Settings.Apps = append(s.Settings.Apps, AppSetting{app.ID, app.Name, app.Hidden, app.URL != "" || l.installed[app.ID]})
+		s.Settings.Apps = append(s.Settings.Apps, AppSetting{app.ID, app.Name, app.Hidden, app.URL != "" || l.has(app.ID)})
 		if app.Hidden || l.absent(app) {
 			continue
 		}
@@ -397,7 +404,7 @@ func (l *Launcher) Snapshot() Snapshot {
 
 // absent reports whether an application is left out of the home screen until it is
 // installed. Only Steam is: the installer offers the others.
-func (l *Launcher) absent(app config.App) bool { return app.Steam() && !l.installed[app.ID] }
+func (l *Launcher) absent(app config.App) bool { return app.Steam() && !l.has(app.ID) }
 
 // appList returns every application, hidden ones included.
 func (l *Launcher) appList() []config.App {
@@ -526,7 +533,7 @@ func (l *Launcher) PlayVideo(id string) error {
 
 // Show opens a built-in screen, from the home screen or the Power menu.
 func (l *Launcher) Show(screen string) error {
-	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenApps, screenServer, screenAssistant, screenPhone, screenNews, screenFeeds, screenBrowser, screenStats, screenPhotos, screenRadio, screenWiFi, screenEthernet, screenBluetooth}, screen) && !l.ofModule(screen) {
+	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenServer, screenAssistant, screenPhone, screenNews, screenFeeds, screenBrowser, screenStats, screenPhotos, screenRadio, screenWiFi, screenEthernet, screenBluetooth}, screen) && !l.ofModule(screen) {
 		return fmt.Errorf("unknown screen %q", screen)
 	}
 	if screen == screenPhone {
@@ -586,6 +593,9 @@ func (l *Launcher) findModels() {
 
 // SetOption changes a setting now, and for the next times if it can be saved.
 func (l *Launcher) SetOption(name, value string) error {
+	if name == "model" && value != "" && !preferences.ValidModel(value) {
+		return fmt.Errorf("%q is not the name of a model", value)
+	}
 	number, err := strconv.Atoi(value)
 	if (name == "saverDelay" || name == "scale" || name == "transparency") && err != nil {
 		return fmt.Errorf("%s: %q is not a number", name, value)
@@ -668,9 +678,12 @@ func (l *Launcher) SetOption(name, value string) error {
 
 // save changes the file, and remembers whether it could. l.mu is held.
 func (l *Launcher) save(name string, change func(*config.Launcher) error) error {
-	// A change made elsewhere must still be noticed.
-	current := modified(l.configPath).Equal(l.configTime)
-	err := config.EditLauncher(l.configPath, change)
+	current := false
+	err := config.EditLauncher(l.configPath, func(c *config.Launcher) error {
+		// A change made elsewhere must still be noticed.
+		current = modified(l.configPath).Equal(l.configTime)
+		return change(c)
+	})
 	if delete(l.unsaved, name); err != nil {
 		l.unsaved[name] = true
 		l.log.Error("cannot save a setting", "option", name, "error", err)
@@ -873,7 +886,7 @@ func (l *Launcher) quiet() bool {
 // floats reports whether a screen is a panel in the middle, which leaves the
 // application under it.
 func floats(screen string) bool {
-	return screen == screenSettings || screen == screenApps || screen == screenPhone || screen == screenStats
+	return screen == screenSettings || screen == screenPhone || screen == screenStats
 }
 
 // CloseScreen goes back to the home screen, or to the application under a panel.
@@ -950,7 +963,10 @@ func (l *Launcher) goHome() {
 	l.mu.Unlock()
 	l.setScreen(screenHome)
 	l.arrange(func(s *stage.Stage) {
-		if over == stage.Home || !s.Over(stage.Home) && !elsewhere {
+		switch {
+		case listedOverPage(s):
+			s.Return() // only the list closes: what is heard goes on
+		case over == stage.Home || !s.Over(stage.Home) && !elsewhere:
 			s.Leave()
 		}
 	})
@@ -983,6 +999,7 @@ func (l *Launcher) togglePower() {
 	l.CloseVoice(false)
 	l.CancelPending()
 	l.Cancel()
+	l.closeList()
 	l.setMenu(Menu{Open: true})
 	l.closePanel()
 	l.arrange(func(s *stage.Stage) { s.Over(stage.Menu) })

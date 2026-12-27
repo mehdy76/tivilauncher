@@ -210,7 +210,7 @@ describe.each(Object.entries(languages))("%s", (_, t) => {
     }
     const none = { ...snapshotOf(), seerr: { address: "", status: "unconfigured" } } as Snapshot;
     expect(cardOf(card, none, t).action.label).toBeTruthy();
-    expect(settingOf(none, t)).toMatchObject({ value: seerrTextsFor(t).setting.none, summary: "" });
+    expect(settingOf(none, t)).toMatchObject({ value: seerrTextsFor(t).setting.none });
   });
 });
 

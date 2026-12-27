@@ -3,7 +3,7 @@ import type { AssistantCode } from "./assistant";
 /** What to say when a question got no complete answer, and what to do. */
 type Problem = { title: string; text: string };
 
-const inSettings = "Sur le PC, ouvrez « Configurer TiviLauncher », partie « Voix et assistant ».";
+const inSettings = "C’est dans Réglages › Assistant et voix.";
 
 /** The reference, like ../i18n/fr.ts. */
 const fr = {
@@ -39,7 +39,7 @@ const fr = {
       title: "Le modèle est absent",
       text: cloud
         ? `${cloud} ne connaît pas le modèle « ${model} ». ${inSettings}`
-        : `Sur le PC, lancez « ollama pull ${model} », puis reposez la question.`,
+        : `Téléchargez « ${model} », ou choisissez-en un autre. ${inSettings}`,
     }),
     key_missing: (_model: string, cloud: string) => ({ title: `Il manque la clé ${cloud}`, text: `Saisissez-la. ${inSettings}` }),
     key_refused: (_model: string, cloud: string) => ({ title: `La clé ${cloud} est refusée`, text: `Saisissez une clé valide. ${inSettings}` }),
@@ -47,8 +47,8 @@ const fr = {
     quota: (_model: string, cloud: string) => ({
       title: cloud === "Groq" ? "Limite du jour atteinte" : "Crédit ou plafond atteint",
       text: cloud === "Groq"
-        ? "Groq n’accepte plus de demandes pour l’instant. Réessayez plus tard, ou choisissez le modèle du PC dans « Configurer TiviLauncher »."
-        : "Vérifiez le compte sur console.anthropic.com, ou choisissez le modèle du PC dans « Configurer TiviLauncher ».",
+        ? "Groq n’accepte plus de demandes pour l’instant. Réessayez plus tard, ou choisissez le modèle du PC dans Réglages › Assistant et voix."
+        : "Vérifiez le compte sur console.anthropic.com, ou choisissez le modèle du PC dans Réglages › Assistant et voix.",
     }),
     offline: (_model: string, cloud: string) => ({
       title: "Connexion impossible",

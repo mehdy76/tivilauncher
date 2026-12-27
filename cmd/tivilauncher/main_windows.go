@@ -26,6 +26,7 @@ import (
 	"tivilauncher/internal/hotkey"
 	"tivilauncher/internal/logfile"
 	"tivilauncher/internal/power"
+	"tivilauncher/internal/preferences"
 	"tivilauncher/internal/remote"
 	"tivilauncher/internal/shell"
 	"tivilauncher/internal/speech"
@@ -186,6 +187,8 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	}
 
 	launcher.openFirewall = func() error { return openFirewall(uintptr(home.NativeWindow())) }
+	launcher.setBoots = preferences.SetBoots
+	launcher.uninstall = func() string { return preferences.Uninstall(uintptr(home.NativeWindow())) }
 	launcher.askVoice = func() { app.Event.Emit("voice") }
 	launcher.tell = func(event string, data any) { app.Event.Emit(event, data) }
 	launcher.quit = func(code int) {

@@ -270,19 +270,14 @@ func (l *Launcher) bring(id string, args ...string) error {
 }
 
 // holdHome is the Home button held: the list of the open applications, from
-// anywhere. Without an application to show it over, it is Home.
+// anywhere. Without a main one, it shows over the page, even empty.
 func (l *Launcher) holdHome() {
 	if l.updating() || l.layer() == stage.Switcher {
 		return
 	}
 	l.mu.Lock()
-	none := l.multi.stage.Main() == ""
 	leaves := floats(l.screen) || l.multi.stage.Layer() == stage.Page
 	l.mu.Unlock()
-	if none {
-		l.goHome()
-		return
-	}
 	l.hush()
 	l.CancelVideoEngine()
 	l.setMenu(Menu{})
@@ -297,6 +292,20 @@ func (l *Launcher) holdHome() {
 		s.Over(stage.Switcher)
 	})
 	l.showHome()
+}
+
+// listedOverPage reports whether the list of the applications shows over the page.
+func listedOverPage(s *stage.Stage) bool { return s.Layer() == stage.Switcher && s.Main() == "" }
+
+// closeList closes that list, for what only goes over an application to find the home
+// screen.
+func (l *Launcher) closeList() {
+	l.mu.Lock()
+	listed := listedOverPage(&l.multi.stage)
+	l.mu.Unlock()
+	if listed {
+		l.arrange(func(s *stage.Stage) { s.Return() })
+	}
 }
 
 // GoHome is the Home button, for the page.
@@ -609,7 +618,8 @@ type hands interface {
 	raise() // the page
 	lower()
 	onTop(id string)
-	under(id string) // right below the page
+	keepOnTop(id string) // if another program went over it
+	under(id string)     // right below the page
 }
 
 // shown is what direct last did for an application.
@@ -714,8 +724,12 @@ func (d *director) follow(again bool) {
 	if again {
 		// The small picture may have gone back to full screen by itself.
 		for id, s := range d.apps {
-			if s.place != apps.Full && d.hands.strays(id, s.place) {
+			switch {
+			case s.place == apps.Full:
+			case d.hands.strays(id, s.place):
 				s.place = ""
+			case layer == stage.App:
+				d.hands.keepOnTop(id) // over a game, which may have taken its height
 			}
 		}
 	}
@@ -814,7 +828,10 @@ func (d *director) change(layer stage.Layer, main string, raise, menu bool) {
 func (d *director) stack(layer stage.Layer, menu bool) {
 	for id, s := range d.apps {
 		switch {
-		case s.place == apps.Full || layer == stage.Switcher:
+		// The list over an application: the page, transparent, lies above the small
+		// picture. Over the page, which is opaque, it stays above, away from the list
+		// (see MakeRoom).
+		case s.place == apps.Full || layer == stage.Switcher && d.main != "":
 		case menu:
 			d.hands.under(id)
 		default:

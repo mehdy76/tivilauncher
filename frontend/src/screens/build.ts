@@ -12,8 +12,9 @@ import { rowOrder, type RowId } from "./discover";
 import { boardFor, firstKey } from "./keyboard";
 import { modules } from "../modules";
 import type { Module } from "../modules/module";
-import type { Facts, Hint, Channel, Item, KeyboardView, ModuleScreen, Panel, Question, ScreenView, Shelf, ShelfRow, ShelfView, Snapshot, Tile, Video } from "../types";
-import { connectionScreens, type ConnectionScreen } from "./connections";
+import type { Facts, Hint, Channel, Item, KeyboardView, ModuleId, ModuleScreen, Panel, Question, ScreenView, Shelf, ShelfRow, ShelfView, Snapshot, Tile, Video } from "../types";
+import type { ConnectionScreen } from "./connections";
+import type { PcId, PcState } from "./settingsPc";
 import type { LiveStream } from "./twitch/api";
 
 export function streamTile({ login, name, title, game, viewers, thumbnail }: LiveStream, t: Messages): Tile {
@@ -306,16 +307,20 @@ export interface Choices {
 /** Of the Twitch channels to discover. */
 const streamLanguages = ["fr", "en", "es", "de", "it", "pt", "all"];
 
+/** A page of the settings. */
 export type MenuId = keyof Messages["settings"]["menu"]["names"];
 export type GroupId = keyof Messages["settings"]["menu"]["groups"];
 
 /**
  * Where it shows, and what it is. An "account" setting signs in or out, a "screen"
- * one opens it, one with "switches" lists them, the others have values; "false" and "true" make a switch.
+ * one opens it, one with "switches" lists them, one with "opens" leads to another page,
+ * one with "pc" is that of settingsPc.ts, the others have values; "false" and "true"
+ * make a switch.
  */
 export type Setting = {
-  menu: MenuId;
-  /** Heading above it, in a menu that has several. */
+  /** The page, or the list that shows first. */
+  menu: MenuId | "root";
+  /** Those of a group are together, with its heading if it has one. */
   group?: GroupId;
 } & (
   | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "transparency" | "keyboard" | "chat" | "streams" | "streamCards" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme" | "autoUpdate"; values: string[]; value: string }
@@ -325,12 +330,17 @@ export type Setting = {
   | { id: "weatherOff"; switches: ShownName[]; off: string }
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "saverTry"; trial: true }
-  | { id: "apps" | "server" | "phone" | "feeds" | "stats"; screen: "apps" | "server" | "phone" | "feeds" | "stats" }
+  | { id: PageLink; opens: MenuId }
+  /** Its models are on this PC, and may be downloaded. */
+  | { id: "localModel"; model: string }
+  | { id: PcId; pc: true }
+  | { id: "server" | "phone" | "feeds" | "stats"; screen: "server" | "phone" | "feeds" | "stats" }
   | { id: ConnectionScreen; screen: ConnectionScreen }
-  | { id: ModuleScreen; screen: ModuleScreen; words: NonNullable<Module["setting"]>["words"] }
+  | { id: ModuleScreen; screen: ModuleScreen; hue: number; app: ModuleId; words: NonNullable<Module["setting"]>["words"] }
 );
 
-const moduleLine = ({ menu, group }: NonNullable<Module["setting"]>): { menu: MenuId; group?: GroupId } => (group ? { menu, group } : { menu });
+/** The line that leads to a page. The card at the top leads to the same one as "about". */
+export type PageLink = `page-${MenuId}` | "card";
 
 /** Of the small pictures, in percent. Go accepts up to 80. */
 const transparencies = [0, 10, 20, 30, 40, 50, 60];
@@ -339,71 +349,103 @@ const transparencies = [0, 10, 20, 30, 40, 50, 60];
 const engines = ["duckduckgo", "qwant", "startpage", "brave"];
 
 /**
- * Every option, in the order of the TV. To add one: a line here, its name in
- * settings of i18n, and what it does in help of screens/settings.*.ts.
+ * Every option, in the order of the TV. pc is what only the PC knows, once it has
+ * answered. To add one: a line here, its name in settings of i18n, and what it does in
+ * help of screens/settings.*.ts.
  */
-export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, youtube, update, browser, photos }: Snapshot, choices: Choices): Setting[] {
+export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, youtube, update, browser, photos, configError }: Snapshot, choices: Choices, pc?: PcState): Setting[] {
   const account = (status: string) =>
     status === "unconfigured" ? status : ["ready", "offline", "loading"].includes(status) ? "in" : "out";
   const models = settings.models ?? [];
   const installable = isInstallable({ update } as Snapshot);
   const checkable = update.status === "current" || update.status === "offline";
+  const yesNo = ["false", "true"];
+  const link = (group: GroupId, ...pages: MenuId[]): Setting[] => pages.map((opens) => ({ menu: "root", group, id: `page-${opens}`, opens }));
+  const some = (condition: unknown, ...list: Setting[]): Setting[] => (condition ? list : []);
+  const ofModules = (menu: Setting["menu"]) =>
+    modules.flatMap(({ id: app, setting, hue }): Setting[] => (setting?.menu === menu ? [{ menu, ...(setting.group ? { group: setting.group } : {}), id: setting.id, screen: setting.id, hue, app, words: setting.words }] : []));
   return [
-    { menu: "look", id: "theme", values: choices.theme, value: ui.theme },
-    { menu: "look", id: "layout", values: choices.layout, value: ui.layout },
-    { menu: "look", id: "motion", values: motionNames, value: motionOf(ui.motion) },
-    { menu: "look", id: "scale", values: scales.map(String), value: String(scaleOf(ui.scale)) },
-    { menu: "look", id: "highlight", values: highlightNames, value: highlightOf(ui.highlight) },
-    { menu: "look", id: "transparency", values: transparencies.map(String), value: String(ui.transparency ?? 0) },
-    { menu: "look", id: "language", values: Object.keys(choices.language), value: ui.language },
-    { menu: "look", group: "saver", id: "saver", values: hasPhotos(photos) ? saverNames : saverNames.filter((name) => name !== "photos"), value: saverOf(ui, photos) },
-    { menu: "look", group: "saver", id: "saverDelay", values: saverDelays.map(String), value: String(delayOf(ui)) },
-    // Never over an application, which has a picture of its own.
-    ...(saverOf(ui, photos) === "off" || stage?.layer ? [] : [{ menu: "look", group: "saver", id: "saverTry", trial: true } as const]),
+    { menu: "root", group: "card", id: "card", opens: "about" },
+    ...some(configError, { menu: "root", group: "attention", id: "repair", pc: true }),
+    ...some(pc?.pending, { menu: "root", group: "attention", id: "restart", pc: true }),
+    { menu: "root", group: "links", id: "wifi", screen: "wifi" },
+    { menu: "root", group: "links", id: "bluetooth", screen: "bluetooth" },
+    { menu: "root", group: "links", id: "ethernet", screen: "ethernet" },
+    { menu: "root", group: "links", id: "phone", screen: "phone" },
+    ...link("tv", "general", "display", "home", "saver", "assistant"),
+    ...link("apps", "youtube", "twitch", "jellyfin"),
+    ...ofModules("root"),
+    ...link("apps", "weather"),
+    { menu: "root", group: "apps", id: "feeds", screen: "feeds" },
+    ...link("apps", "browser"),
+    { menu: "root", group: "apps", id: "photos", pc: true },
+    ...link("apps", "files"),
 
-    { menu: "look", group: "evening", id: "evening", values: ["false", "true"], value: String(Boolean(ui.evening)) },
+    { menu: "about", group: "version", id: "update", next: installable ? "install" : checkable ? "check" : "" },
+    { menu: "about", group: "version", id: "autoUpdate", values: yesNo, value: String(settings.autoUpdate) },
+
+    { menu: "general", group: "version", id: "page-about", opens: "about" },
+    { menu: "general", group: "version", id: "stats", screen: "stats" },
+    { menu: "general", group: "language", id: "language", values: Object.keys(choices.language), value: ui.language },
+    { menu: "general", group: "language", id: "keyboard", values: choices.keyboard, value: ui.keyboard },
+    { menu: "general", group: "start", id: "start", pc: true },
+    { menu: "general", group: "leave", id: "reset", pc: true },
+    ...some(pc?.installed, { menu: "general", group: "leave", id: "uninstall", pc: true }),
+
+    { menu: "display", group: "look", id: "theme", values: choices.theme, value: ui.theme },
+    { menu: "display", group: "look", id: "scale", values: scales.map(String), value: String(scaleOf(ui.scale)) },
+    { menu: "display", group: "look", id: "motion", values: motionNames, value: motionOf(ui.motion) },
+    { menu: "display", group: "look", id: "highlight", values: highlightNames, value: highlightOf(ui.highlight) },
+    { menu: "display", group: "look", id: "transparency", values: transparencies.map(String), value: String(ui.transparency ?? 0) },
+    { menu: "display", group: "evening", id: "evening", values: yesNo, value: String(Boolean(ui.evening)) },
     // The rest only matters once it is on.
-    ...(ui.evening
-      ? ([
-          { menu: "look", group: "evening", id: "eveningFrom", values: eveningStarts, value: startOf(ui) },
-          { menu: "look", group: "evening", id: "eveningUntil", values: eveningEnds, value: endOf(ui) },
-          { menu: "look", group: "evening", id: "eveningTheme", values: choices.theme, value: eveningThemeOf(ui) },
-        ] as const)
-      : []),
+    ...some(
+      ui.evening,
+      { menu: "display", group: "evening", id: "eveningFrom", values: eveningStarts, value: startOf(ui) },
+      { menu: "display", group: "evening", id: "eveningUntil", values: eveningEnds, value: endOf(ui) },
+      { menu: "display", group: "evening", id: "eveningTheme", values: choices.theme, value: eveningThemeOf(ui) },
+    ),
 
-    { menu: "home", id: "apps", screen: "apps" },
-    { menu: "home", id: "weatherOff", switches: [...shownNames], off: ui.weatherOff ?? "" },
-    { menu: "home", id: "discoverOff", switches: rowOrder(), off: ui.discoverOff ?? "" },
+    { menu: "home", group: "tiles", id: "apps", pc: true },
+    { menu: "home", group: "look", id: "layout", values: choices.layout, value: ui.layout },
+    { menu: "home", group: "look", id: "discoverOff", switches: rowOrder(), off: ui.discoverOff ?? "" },
 
-    { menu: "services", group: "youtube", id: "youtube", account: account(youtube.status) },
-    { menu: "services", group: "twitch", id: "twitch", account: account(twitch.status) },
-    { menu: "services", group: "twitch", id: "chat", values: ["false", "true"], value: String(settings.chat) },
-    { menu: "services", group: "twitch", id: "streams", values: streamLanguages, value: settings.streams },
-    { menu: "services", group: "twitch", id: "streamCards", values: ["each", "one"], value: settings.streamCards },
-    { menu: "services", group: "jellyfin", id: "server", screen: "server" },
-    { menu: "services", group: "jellyfin", id: "jellyfin", account: account(jellyfin.status) },
-    // Those of the modules: after these two menus, and first in the next ones.
-    ...modules.flatMap(({ setting }) => (setting ? [{ ...moduleLine(setting), id: setting.id, screen: setting.id, words: setting.words }] : [])),
+    { menu: "saver", id: "saver", values: hasPhotos(photos) ? saverNames : saverNames.filter((name) => name !== "photos"), value: saverOf(ui, photos) },
+    { menu: "saver", id: "saverDelay", values: saverDelays.map(String), value: String(delayOf(ui)) },
+    // Never over an application, which has a picture of its own.
+    ...some(saverOf(ui, photos) !== "off" && !stage?.layer, { menu: "saver", id: "saverTry", trial: true }),
 
-    { menu: "voice", group: "assistant", id: "engine", values: ["ollama", "groq", "claude"], value: settings.engine },
-    // The one in use may be one that is not downloaded.
-    { menu: "voice", group: "assistant", id: "model", values: models.includes(assistant.model) ? models : [assistant.model, ...models], value: assistant.model },
+    { menu: "assistant", group: "assistant", id: "engine", values: ["ollama", "groq", "claude"], value: settings.engine },
+    settings.engine === "ollama"
+      ? { menu: "assistant", group: "assistant", id: "localModel", model: assistant.model }
+      : // The one in use may be one that is no longer advised.
+        { menu: "assistant", group: "assistant", id: "model", values: models.includes(assistant.model) ? models : [assistant.model, ...models], value: assistant.model },
+    { menu: "assistant", group: "keys", id: "groqKey", pc: true },
+    { menu: "assistant", group: "keys", id: "claudeKey", pc: true },
     // Speaking and listening. The voices only speak French.
-    { menu: "voice", group: "voice", id: "voice", values: ui.language === "fr" ? [...(settings.voices ?? []), "off"] : ["off"], value: settings.voice },
-    ...(settings.recognitions ? [{ menu: "voice" as const, group: "voice" as const, id: "recognition" as const, values: settings.recognitions, value: settings.recognition }] : []),
+    { menu: "assistant", group: "voice", id: "voice", values: ui.language === "fr" ? [...(settings.voices ?? []), "off"] : ["off"], value: settings.voice },
+    ...some(settings.recognitions, { menu: "assistant", group: "voice", id: "recognition", values: settings.recognitions ?? [], value: settings.recognition }),
 
-    { menu: "web", group: "news", id: "feeds", screen: "feeds" },
-    { menu: "web", group: "browser", id: "ads", values: ["false", "true"], value: String(browser.blocker) },
-    ...(browser.cookies ? [{ menu: "web" as const, group: "browser" as const, id: "cookies" as const, values: ["hidden", "shown"], value: browser.cookies }] : []),
-    { menu: "web", group: "browser", id: "search", values: engines, value: browser.search },
+    { menu: "youtube", group: "account", id: "youtube", account: account(youtube.status) },
+    { menu: "youtube", group: "own", id: "ownYouTube", pc: true },
+    ...some(pc?.youtube, { menu: "youtube", group: "own", id: "forgetYouTube", pc: true }),
 
-    { menu: "remote", id: "phone", screen: "phone" },
-    { menu: "remote", id: "keyboard", values: choices.keyboard, value: ui.keyboard },
+    { menu: "twitch", group: "account", id: "twitch", account: account(twitch.status) },
+    { menu: "twitch", group: "streams", id: "chat", values: yesNo, value: String(settings.chat) },
+    { menu: "twitch", group: "streams", id: "streams", values: streamLanguages, value: settings.streams },
+    { menu: "twitch", group: "streams", id: "streamCards", values: ["each", "one"], value: settings.streamCards },
+    { menu: "twitch", group: "own", id: "ownTwitch", pc: true },
 
-    ...connectionScreens.map((id) => ({ menu: "network" as const, id, screen: id })),
+    { menu: "jellyfin", id: "server", screen: "server" },
+    { menu: "jellyfin", id: "jellyfin", account: account(jellyfin.status) },
 
-    { menu: "system", id: "update", next: installable ? "install" : checkable ? "check" : "" },
-    { menu: "system", id: "autoUpdate", values: ["false", "true"], value: String(settings.autoUpdate) },
-    { menu: "system", id: "stats", screen: "stats" },
+    ...ofModules("weather"),
+    { menu: "weather", id: "weatherOff", switches: [...shownNames], off: ui.weatherOff ?? "" },
+
+    { menu: "browser", group: "sites", id: "ads", values: yesNo, value: String(browser.blocker) },
+    ...some(browser.cookies, { menu: "browser", group: "sites", id: "cookies", values: ["hidden", "shown"], value: browser.cookies }),
+    { menu: "browser", group: "search", id: "search", values: engines, value: browser.search },
+
+    { menu: "files", id: "phoneFiles", pc: true },
   ];
 }

@@ -164,7 +164,6 @@ const en: SeerrTexts = {
     title: "Seerr server",
     none: "None",
     help: "To request films and series from the TV.",
-    summary: "Seerr connected",
   },
 };
 

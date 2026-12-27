@@ -31,6 +31,10 @@ type fakeSystem struct {
 	placed    Place
 	asks      window // needs an answer first
 	playing   bool
+	running   window // of a game
+	lifted    int
+	raised    int
+	sunk      int
 }
 
 func (f *fakeSystem) installed(config.App) bool { return !f.missing }
@@ -97,6 +101,10 @@ func (f *fakeSystem) play(yes bool) {
 }
 
 func (*fakeSystem) strays(window, Place) bool       { return false }
+func (f *fakeSystem) game(config.App) window        { return f.running }
+func (f *fakeSystem) lift(window) error             { f.lifted++; return nil }
+func (f *fakeSystem) onTop(window) error            { f.raised++; return nil }
+func (f *fakeSystem) sink(window) error             { f.sunk++; return nil }
 func (f *fakeSystem) place(_ window, p Place) error { f.placed = p; return nil }
 
 func (f *fakeSystem) ask(config.App) {
@@ -376,6 +384,29 @@ func TestCloseHowItGoes(t *testing.T) {
 	}
 }
 
+// The game is what the user goes back to, and its size is not ours to change.
+func TestPlaceAGame(t *testing.T) {
+	sys := &fakeSystem{win: 7, running: 9}
+	m, _ := setup(sys)
+	if err := m.Place("a", Full); err != nil || sys.placed != Full || sys.lifted != 1 || sys.sunk != 0 {
+		t.Errorf("full screen: %v, %+v", err, sys)
+	}
+	if m.Front("a") != 9 || m.Window("a") != 7 || m.Front("x") != 0 {
+		t.Errorf("in front: %d, %d", m.Front("a"), m.Window("a"))
+	}
+	if err := m.Place("a", TopLeft); err != nil || sys.placed != TopLeft || sys.lifted != 1 || sys.sunk != 1 {
+		t.Errorf("corner: %v, %+v", err, sys)
+	}
+	sys.win = 0
+	if err := m.Place("a", Full); err != nil || sys.lifted != 2 {
+		t.Errorf("Big Picture hidden: %v, %+v", err, sys)
+	}
+	sys.win, sys.running = 7, 0
+	if m.Front("a") != 7 {
+		t.Errorf("without the game: %d", m.Front("a"))
+	}
+}
+
 // Steam hands over to the one already running, may ask to sign in, and is not closed
 // while a game hides it.
 func TestSteam(t *testing.T) {
@@ -386,7 +417,7 @@ func TestSteam(t *testing.T) {
 		_ = m.Open("a")
 		time.Sleep(19 * time.Second)
 		expect(t, m, StatusStarting, "")
-		if n := sys.focusedTimes(); n != 1 {
+		if n := sys.focusedTimes(); n != 1 || sys.raised != 1 {
 			t.Errorf("the question came to the front %d times", n)
 		}
 		time.Sleep(2 * time.Second)

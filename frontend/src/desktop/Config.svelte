@@ -251,7 +251,7 @@
     </header>
 
     <section>
-      <h2>{groups.look}</h2>
+      <h2>{groups.display}</h2>
       <div class="fields">
         <label>
           {t.theme}
@@ -479,7 +479,7 @@
 
     <section>
       <div>
-        <h2>{groups.voice}</h2>
+        <h2>{groups.assistant}</h2>
         <p class="soft">{t.assistantHelp}</p>
       </div>
       <label>
@@ -550,7 +550,7 @@
     </section>
 
     <section>
-      <h2>{groups.remote}</h2>
+      <h2>{groups.general}</h2>
       <div class="fields">
         <label>
           {t.keyboard}

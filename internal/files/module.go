@@ -34,7 +34,9 @@ var Module = module.Module{
 	}},
 	Phone: []string{"phone-start", "phone-drive", "phone-list", "phone-offer", "phone-room", "phone-rename", "phone-delete"},
 	New: func(host module.Host) module.Service {
-		return &hosted{service: newService(windowsSystem{}), host: host}
+		s := newService(windowsSystem{})
+		s.pictures = host.Pictures
+		return &hosted{service: s, host: host}
 	},
 }
 
@@ -122,7 +124,7 @@ func (h *hosted) Call(ctx context.Context, method string, argument json.RawMessa
 	}
 	switch method {
 	case "start":
-		return h.start(), nil
+		return h.start(phone), nil
 	case "drive":
 		return h.service.drive(ctx, a.Path), nil
 	case "list":
@@ -130,7 +132,7 @@ func (h *hosted) Call(ctx context.Context, method string, argument json.RawMessa
 		if phone {
 			listing = h.service.listForPhone(ctx, a.Path)
 		} else {
-			listing = h.service.list(ctx, a.Path, a.Hidden)
+			listing = h.service.list(ctx, a.Path, a.Hidden, false)
 		}
 		if listing.Status == Failed { // the others are ordinary, and the log does not need names
 			h.host.Log.Warn("cannot list a folder", "error", listing.cause)
@@ -156,6 +158,10 @@ func (h *hosted) Call(ctx context.Context, method string, argument json.RawMessa
 		return h.service.room(ctx, a.Path, a.Name, a.Size), nil
 	case !phone && method == "check":
 		return h.service.check(ctx, a.Path), nil
+	case !phone && method == "cover":
+		return h.service.cover(ctx, a.Path), nil
+	case !phone && method == "taken":
+		return h.service.taken(ctx, a.Path), nil
 	case !phone && method == "favourite":
 		return h.favourite(a.Path, a.On)
 	case !phone && method == "phones":
@@ -248,9 +254,16 @@ func (h *hosted) moved(path, name string) {
 	h.host.Save(&saved)
 }
 
-func (h *hosted) start() Start {
+func (h *hosted) start(phone bool) Start {
 	start := h.service.start()
-	start.Favourites = append([]string{}, h.settings().Favourites...)
+	if !phone {
+		start.Photos = h.service.chosen()
+	}
+	// One of a share that was chosen for the photos, and is not any more, comes back with it.
+	start.Favourites = slices.DeleteFunc(append([]string{}, h.settings().Favourites...), func(path string) bool {
+		_, err := h.service.allowed(path, phone)
+		return err != nil
+	})
 	return start
 }
 
@@ -264,7 +277,7 @@ func (h *hosted) favourite(path string, on bool) (Start, error) {
 	list := saved.Favourites
 	switch found := slices.ContainsFunc(list, same); {
 	case on && !found:
-		if _, err := h.service.validate(path); err != nil {
+		if _, err := h.service.allowed(path, false); err != nil {
 			return Start{}, err
 		}
 		if len(list) >= maxFavourites {
@@ -274,5 +287,5 @@ func (h *hosted) favourite(path string, on bool) (Start, error) {
 	case !on && found:
 		h.host.Save(&Settings{Favourites: slices.DeleteFunc(slices.Clone(list), same), Phones: saved.Phones})
 	}
-	return h.start(), nil
+	return h.start(false), nil
 }

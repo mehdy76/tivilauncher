@@ -125,7 +125,7 @@ func TestExif(t *testing.T) {
 	}
 }
 
-func TestAlbumsAndDates(t *testing.T) {
+func TestScanAndDates(t *testing.T) {
 	root := t.TempDir()
 	old, recent := time.Date(2010, 1, 1, 12, 0, 0, 0, time.Local), time.Date(2025, 1, 1, 12, 0, 0, 0, time.Local)
 	// The camera says 2024, whatever the date of the file.
@@ -140,19 +140,24 @@ func TestAlbumsAndDates(t *testing.T) {
 
 	l := scanned(t, root, root) // chosen twice
 	state := l.State()
-	if state.Status != StatusReady || state.Count != 3 || state.Skipped != 2 || len(state.Sample) != 3 || state.Busy {
-		t.Fatalf("%+v", state)
+	if state.Status != StatusReady || len(l.byID) != 3 || len(state.Sample) != 3 {
+		t.Fatalf("%d photos, %+v", len(l.byID), state)
 	}
-	albums := l.Albums()
-	if len(albums) != 2 || albums[0].Name != "Été" || albums[0].Count != 2 || albums[1].Name != "Vieux / Sépia" {
-		t.Fatalf("%+v", albums)
+	for _, id := range state.Sample {
+		if l.find(id) == nil {
+			t.Error("the screensaver shows an unknown photo")
+		}
 	}
-	list := l.Photos(albums[0].ID)
-	if list[0].Taken != "2024-07-14T18:30:05" || list[1].Taken != "2025-01-01T12:00:00" || albums[0].Cover != list[1].ID {
-		t.Errorf("%+v", list)
+	taken := func() map[string]time.Time {
+		dates := map[string]time.Time{}
+		for _, p := range l.byID {
+			dates[filepath.Base(p.path)] = p.taken
+		}
+		return dates
 	}
-	if len(l.Photos("nothing")) != 0 {
-		t.Error("an unknown album has photos")
+	dates := taken()
+	if !dates["b.JPG"].Equal(time.Date(2024, 7, 14, 18, 30, 5, 0, time.Local)) || !dates["a.jpg"].IsZero() {
+		t.Errorf("%v", dates)
 	}
 	// The next reading takes the dates from the index.
 	data, err := os.ReadFile(l.index)
@@ -160,8 +165,8 @@ func TestAlbumsAndDates(t *testing.T) {
 		t.Errorf("index: %s %v", data, err)
 	}
 	l.scan(context.Background())
-	if again := l.Photos(albums[0].ID); !slices.Equal(again, list) || l.State().Revision <= state.Revision {
-		t.Errorf("%+v", again)
+	if again := taken(); len(again) != 3 || !again["b.JPG"].Equal(dates["b.JPG"]) {
+		t.Errorf("%v", again)
 	}
 }
 
@@ -204,7 +209,7 @@ func TestHandlerGivesOnlyWhatWasFound(t *testing.T) {
 	}
 
 	l := scanned(t, root)
-	if n := l.State().Count; n != 2 {
+	if n := len(l.byID); n != 2 {
 		t.Fatalf("%d photos: a link was followed", n)
 	}
 	h := l.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "page") }))
@@ -379,8 +384,8 @@ func TestManyPhotos(t *testing.T) {
 	first := time.Since(start)
 	start = time.Now()
 	l.scan(context.Background())
-	t.Logf("%d photos: %v the first time, %v then", l.State().Count, first, time.Since(start))
-	if l.State().Count != 20_000 {
-		t.Error(l.State().Count)
+	t.Logf("%d photos: %v the first time, %v then", len(l.byID), first, time.Since(start))
+	if len(l.byID) != 20_000 {
+		t.Error(len(l.byID))
 	}
 }

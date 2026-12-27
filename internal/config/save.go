@@ -15,8 +15,14 @@ import (
 )
 
 // EditLauncher changes the file at path, which it creates if needed. It refuses
-// to touch one that is not valid, before or after the change.
+// to touch one that is not valid, before or after the change. Another program that
+// changes it meanwhile waits.
 func EditLauncher(path string, change func(*Launcher) error) error {
+	release, err := lock(path)
+	if err != nil {
+		return err
+	}
+	defer release()
 	l, err := LoadLauncher(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		l = DefaultLauncher()

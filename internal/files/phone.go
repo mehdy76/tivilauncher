@@ -76,7 +76,7 @@ func (s *service) listForPhone(ctx context.Context, path string) Listing {
 	if status := s.look(ctx, path); status != Ready {
 		return refused(status)
 	}
-	listing := s.list(ctx, path, false)
+	listing := s.list(ctx, path, false, true)
 	shown := listing.Entries[:0]
 	for _, entry := range listing.Entries {
 		if !strings.HasPrefix(entry.Name, ".") && !strings.HasPrefix(entry.Name, partial) {

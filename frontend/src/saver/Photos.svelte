@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { photoURL } from "../screens/photos";
+  import { photoURL } from "../modules/files/pictures";
   import type { SaverProps } from "./index";
   import { ticker } from "./ticker.svelte";
 

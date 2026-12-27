@@ -106,11 +106,13 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   drawn as one; themes and layouts are pictures. The right of a line tells what OK
   does: an arrow opens, a switch turns, a button names its action. What cannot be
   taken back is asked, with "Annuler" focused.
-- **Photos.** Albums, then a grid of six, then one photo on black. The date and the
-  place show for a moment after a key, then leave.
-- **Files.** Cards for the drives, rows for a folder, one icon for each kind and no
+- **Files, Videos, Photos.** One explorer: the same first screen, the same keys and the same
+  panel, with what each is for. Cards for the drives, rows for a folder, one icon for each kind and no
   colour for it. What can be done is in the panel on the right, never on the row. Deleting
-  asks, and asks again when there is no recycle bin.
+  asks, and asks again when there is no recycle bin. What does not show is counted, and the
+  screen says where it is.
+- **Photos.** A grid of five without names; a folder has a cover, its icon and its name. Then
+  one photo on black. The date and the place show for a moment after a key, then leave.
 - **Built-in screens.** All in `Screen`, with the same header and the same panel
   for a code, an error or a wait.
 - **Typing.** A keyboard on the TV only for an address: 10 columns, no layers, and

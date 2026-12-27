@@ -63,8 +63,6 @@ const fr = {
     title: "Ville de la météo",
     none: "Aucune",
     help: "Pour la météo de l’accueil et celle de l’écran Météo.",
-    summary: (name: string) => `Météo : ${name}`,
-    noSummary: "Météo : ville à choisir",
   },
   /** What the home screen can tell, for the settings. */
   shown: { city: "Ville", range: "Minimum et maximum", wind: "Vent et sa direction", rain: "Risque de pluie", feels: "Température ressentie", uv: "Indice UV", air: "Qualité de l’air" },

@@ -7,10 +7,20 @@
 
   let { page, clock }: { page: FilesPage; clock: string; path: string } = $props();
 
-  // A derived value, for a new snapshot not to start the wait again.
+  // Derived values, for a new snapshot not to start the waits again.
   const showing = $derived(page.showing);
   $effect(() => {
     if (showing) return page.watch();
+  });
+  const slides = $derived(page.slides);
+  $effect(() => {
+    if (!page.playing) return;
+    if (slides) return page.run();
+    page.pause();
+  });
+  const uncovered = $derived(page.uncovered);
+  $effect(() => {
+    if (uncovered) void page.cover();
   });
 
   const folder = $derived(page.folder);

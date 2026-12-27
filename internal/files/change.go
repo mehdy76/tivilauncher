@@ -93,9 +93,13 @@ func validName(name string) bool {
 
 // change does something to a file or a folder. For a phone, only to one that it sees.
 func (s *service) change(ctx context.Context, path string, phone bool, work func() error) Status {
-	volume, err := s.validate(path)
+	volume, err := s.allowed(path, phone)
 	if err != nil {
 		return Failed
+	}
+	// The settings of the PC would lead nowhere.
+	if !phone && slices.ContainsFunc(s.chosen(), func(folder string) bool { return under(folder, path) }) {
+		return Protected
 	}
 	if !s.plugged(volume) {
 		return Unplugged

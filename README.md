@@ -32,8 +32,8 @@ Checklists: [batch 0](docs/batch-0.md), [batch 1](docs/batch-1.md),
 [batch 2](docs/batch-2.md), [batch 3](docs/batch-3.md),
 [batch 4](docs/batch-4.md), [batch 5](docs/batch-5.md), [batch 6](docs/batch-6.md).
 
-The home screen also shows the photos of folders chosen on the PC, read only, see
-[photos](docs/photos.md).
+Three tiles look through the PC the same way: [Files](docs/files.md), Videos, which shows
+the videos alone, and [Photos](docs/photos.md).
 
 ## Screenshots
 
@@ -128,7 +128,8 @@ application keeps its settings but does not show. `hue`
 are in `%LOCALAPPDATA%\TiviLauncher\logs`.
 
 An application has either an `exe` or a `view`, a screen of the launcher itself.
-They are `twitch`, `weather`, `qbittorrent`, `assistant`, `news`, `radio` and `browser`. One with a `url` is a site
+They are `twitch`, `weather`, `qbittorrent`, `seerr`, `files`, `videos`, `photos`, `assistant`,
+`news`, `radio` and `browser`. One with a `url` is a site
 pinned from the browser. `"source": "jellyfin"` marks the application that plays what the
 Jellyfin rows offer, and `"source": "youtube"` the same for YouTube: it has to be
 VacuumTube, for its `--deeplink` option. Steam is found by its `steam.exe`: see
@@ -227,7 +228,7 @@ VacuumTube has its own sign-in, and may ask which account to use before it plays
 
 ### Videos of the PC
 
-OK on a video, in [Files](docs/files.md), plays it: full screen, in the corner or behind, with
+OK on a video, in Videos or in [Files](docs/files.md), plays it: full screen, in the corner or behind, with
 its sound tracks, its subtitles and those in files next to it. It starts again where it was
 stopped. [mpv](https://mpv.io) reads the files. It is not in the installer: the first video
 asks before it downloads it (29 MB). See [docs/video.md](docs/video.md).

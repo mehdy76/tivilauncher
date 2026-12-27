@@ -3,7 +3,8 @@ import en from "../../i18n/en";
 import t from "../../i18n/fr";
 import { applyScale, pageHeight, pageWidth, scales } from "../../scale.svelte";
 import type { Card } from "../../types";
-import { actionOf, buildFolder, buildOptions, buildStart, cardOf, crumbs, joined, moveInGroups, near, optionsFor, parts, shorten, sizeText, sorted, split, stride } from "./files";
+import { actionOf, atEndOf, buildFolder, buildOptions, buildPhoto, buildStart, cardOf, crumbs, joined, keep, moveInGroups, near, nearLines, optionsFor, parts, shorten, sizeText, sorted, split, stride } from "./files";
+import { explorers } from "./explorers";
 import { driveIcons, kindIcons, placeIcons } from "./icons";
 import { startColumns } from "./page.svelte";
 import { filesTextsFor } from "./texts";
@@ -66,6 +67,7 @@ describe("words", () => {
 
   test("the tile follows the language, unless it was renamed", () => {
     expect(cardOf({ name: "Fichiers" } as Card, en).name).toBe("Files");
+    expect(cardOf({ name: "Vidéos" } as Card, en).name).toBe("Videos");
     expect(cardOf({ name: "Mes disques" } as Card, en).name).toBe("Mes disques");
   });
 
@@ -76,7 +78,8 @@ describe("words", () => {
   });
 });
 
-test("OK only goes into folders, for now", () => {
+test("what OK does", () => {
+  expect(actionOf({ kind: "picture", picture: "id" })).toBe("view");
   for (const kind of Object.keys(kindIcons) as Kind[]) expect(actionOf({ kind })).toBe(kind === "folder" ? "enter" : kind === "video" ? "play" : "details");
 });
 
@@ -88,7 +91,7 @@ describe("the first screen", () => {
   const volumes = { "C:\\": { status: "ready", label: "", total: 100, free: 25 }, "Z:\\": { status: "unreachable", label: "Archives", total: 0, free: 0 } } as const;
 
   test("names the drives as soon as it can", () => {
-    const { groups } = buildStart(start, volumes, 0, false, t);
+    const { groups } = buildStart(explorers.files, start, volumes, 0, false, t);
     expect(groups.map(({ title }) => title)).toEqual(["Favoris", "Lecteurs", "Dossiers", expect.stringMatching(/^Téléphones associés/)]);
     expect(groups[1]!.cards).toMatchObject([
       { name: "Disque local", letter: " (C:)", used: 0.75, problem: false },
@@ -98,10 +101,19 @@ describe("the first screen", () => {
   });
 
   test("a favourite tells where it is, or that its drive is away", () => {
-    expect(buildStart(start, volumes, 0, false, t).groups[0]!.cards).toMatchObject([{ name: "V", note: "C:", problem: false }, { name: "Films", note: "Lecteur absent", problem: true }]);
-    const ids = buildStart(start, volumes, 0, false, t).groups.flatMap(({ cards }) => cards.map(({ id }) => id));
+    expect(buildStart(explorers.files, start, volumes, 0, false, t).groups[0]!.cards).toMatchObject([{ name: "V", note: "C:", problem: false }, { name: "Films", note: "Lecteur absent", problem: true }]);
+    const ids = buildStart(explorers.files, start, volumes, 0, false, t).groups.flatMap(({ cards }) => cards.map(({ id }) => id));
     expect(new Set(ids).size).toBe(ids.length);
-    expect(buildStart({ ...start, favourites: [] }, volumes, 0, false, t).groups).toHaveLength(3);
+    expect(buildStart(explorers.files, { ...start, favourites: [] }, volumes, 0, false, t).groups).toHaveLength(3);
+  });
+
+  test("the videos and the photos have their own places first", () => {
+    const more: Start = { ...start, places: [{ id: "videos", path: "C:\\V" }, { id: "music", path: "C:\\M" }, { id: "pictures", path: "C:\\P" }, { id: "downloads", path: "C:\\D" }], photos: ["\\\\nas\\photos"] };
+    const titles = (id: "files" | "videos" | "photos") => buildStart(explorers[id], more, volumes, 0, false, t).groups.map(({ title, cards }) => [title, cards.length]);
+    expect(titles("videos")).toEqual([["Favoris", 2], ["Dossiers", 2], ["Lecteurs", 3]]);
+    expect(titles("photos")).toEqual([["Vos dossiers de photos", 1], ["Favoris", 2], ["Dossiers", 2], ["Lecteurs", 3]]);
+    const all = buildStart(explorers.photos, { ...more, favourites: more.photos! }, volumes, 0, false, t).groups.flatMap(({ cards }) => cards.map(({ id }) => id));
+    expect(new Set(all).size).toBe(all.length); // a favourite may be a chosen folder
   });
 
   test("arrows go through its groups", () => {
@@ -116,7 +128,7 @@ describe("the first screen", () => {
 describe("a folder", () => {
   const listing = (more: Partial<Listing> = {}): Listing => ({ status: "ready", entries: [], hidden: 0, cut: false, ...more });
   const build = (more: Partial<Listing> | undefined, entries: FileEntry[] = [], favourites: string[] = [], focused = 0) =>
-    buildFolder({ path: "E:\\Films", names: ["Clé (E:)", "Films"], listing: more && listing(more), entries, focused, sort: byName, favourites, late: false }, t);
+    buildFolder({ explorer: explorers.files, columns: 5, covers: {}, others: 0, unshown: 0, path: "E:\\Films", names: ["Clé (E:)", "Films"], listing: more && listing(more), entries, focused, sort: byName, favourites, late: false }, t);
 
   test("says where it is and what it has", () => {
     const view = build({}, [entry("A", "folder"), entry("b.mkv", "video", { size: 2048 })], ["e:\\films\\a"]);
@@ -130,7 +142,7 @@ describe("a folder", () => {
     const many = Array.from({ length: 20_000 }, (_, i) => entry(`${i}`));
     const { rows, count } = build({}, many, [], 10_000);
     expect([rows.length, rows[0]!.index, count]).toEqual([2 * near + 1, 10_000 - near, 20_000]);
-    expect(build({ cut: true }, many).note).toContain("20\u202f000");
+    expect(build({ cut: true, entries: many }, many).note).toContain("20\u202f000");
   });
 
   test.each(["denied", "gone", "unplugged", "unreachable", "slow", "failed"] as Status[])("%s: says what happened, and what OK does", (status) => {
@@ -170,6 +182,54 @@ test("a held arrow crosses any folder in a few seconds", () => {
     for (; at < count; held += 90) at += stride(held, count); // as often as the remote repeats
     expect(held).toBeLessThan(10_000);
   }
+});
+
+describe("the videos and the photos", () => {
+  const all = [entry("Été", "folder", { modified: 9 }), entry("Alpes", "folder", { modified: 1 }), entry("a.mkv", "video"), entry("b.jpg", "picture", { picture: "b", modified: 5 }), entry("c.jpg", "picture", { picture: "c", modified: 8, taken: 2 }), entry("d.heic", "picture"), entry("e.txt")];
+  const build = (id: "videos" | "photos", entries = all, focused = 0, covers = {}) => {
+    const kept = keep(entries, explorers[id]);
+    const state = { ...kept, entries: sorted(kept.entries, explorers[id].sort, t, id === "photos"), explorer: explorers[id], columns: 5, covers };
+    return buildFolder({ ...state, path: "C:\\P", names: ["P"], listing: { status: "ready", entries, hidden: 0, cut: false }, focused, sort: explorers[id].sort, favourites: [], late: false }, t);
+  };
+
+  test("only what they are for shows, and the rest is counted", () => {
+    expect(keep(all, explorers.files).entries).toHaveLength(7);
+    expect(keep(all, explorers.videos)).toMatchObject({ entries: [{ name: "Été" }, { name: "Alpes" }, { name: "a.mkv" }], others: 4, unshown: 0 });
+    expect(keep(all, explorers.photos)).toMatchObject({ others: 2, unshown: 1 });
+    expect(build("videos").summary).toContain("1 vidéo");
+    expect(build("photos").note).toBe("1 image d’un format non pris en charge (HEIC, RAW…)");
+  });
+
+  test("a folder of something else says so", () => {
+    expect(build("videos", all.slice(3)).panel).toEqual({ title: "Aucune vidéo ici", text: "4 autres fichiers sont dans l’application Fichiers." });
+    expect(build("photos", all.slice(5, 6)).panel).toMatchObject({ title: "Aucune photo ici", text: expect.stringContaining("HEIC") });
+    expect(build("photos", []).panel?.title).toBe("Ce dossier est vide");
+  });
+
+  test("the photos are in the order they were taken, after the folders by name", () => {
+    const { tiles } = build("photos", all, 0, { "C:\\P\\Alpes": "x" });
+    expect(tiles).toMatchObject([
+      { id: "Alpes", name: "Alpes", src: "/photos/small/x" }, { id: "Été", src: "" }, { id: "c.jpg", name: "", src: "/photos/small/c" }, { id: "b.jpg" },
+    ]);
+  });
+
+  test("right leads to the options at the end of a line only", () => {
+    expect([0, 3, 4, 7, 11].map((at) => atEndOf(at, 12, 5))).toEqual([false, false, true, false, true]);
+    expect(build("photos").options).toBe("Au bout de la ligne : options");
+    expect(build("photos", all, 3).options).toBe("Trier et options");
+    expect(optionsFor("C:\\P", all[3], explorers.photos.sorts)).not.toContain("kind");
+  });
+
+  test("only builds the lines near the focus", () => {
+    const { tiles, count } = build("photos", Array.from({ length: 20_000 }, (_, i) => entry(`${i}.jpg`, "picture", { picture: `${i}` })), 10_000);
+    expect([tiles!.length, tiles![0]!.index, count]).toEqual([(2 * nearLines + 1) * 5, 10_000 - nearLines * 5, 20_000]);
+  });
+
+  test("a photo alone, and the one after the last is the first", () => {
+    const photos = [all[3]!, all[4]!];
+    const one = buildPhoto({ photos, focused: 1, taken: new Date(2024, 6, 15).getTime(), playing: false, info: true }, t);
+    expect(one).toMatchObject({ src: "/photos/full/c", next: "/photos/full/b", date: "15 juillet 2024", position: "2 / 2", labels: { hint: "Diaporama" } });
+  });
 });
 
 describe("the display size", () => {

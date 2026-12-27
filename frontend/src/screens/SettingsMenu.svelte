@@ -2,6 +2,7 @@
   import { panelRoom } from "../scale.svelte";
   import type { Component } from "svelte";
   import Help from "./Help.svelte";
+  import HuePreview from "./HuePreview.svelte";
   import SaverPreview from "../saver/SaverPreview.svelte";
   import LayoutPreview from "./LayoutPreview.svelte";
   import { pictureRoom, pictureScroll, windowHeight } from "./pictures";
@@ -14,29 +15,23 @@
   let { view, open, clock }: { view: SettingsView; open: boolean; clock: string } = $props();
 
   const room = $derived(panelRoom());
-  /** From one menu to the next: all of them fit at the usual size. */
-  const pitch = 74;
-  /** The menus above the first one shown. */
-  const above = $derived(Math.max(0, view.focused + 1 - Math.floor((room + 6) / pitch)));
+
+  /** Deeper lists come from the right, and leave there. */
+  let depth = 0;
+  let from = $state(1);
+  $effect.pre(() => {
+    if (view.depth !== depth) from = view.depth > depth ? 1 : -1;
+    depth = view.depth;
+  });
 
   /** Draws a value of an option that has pictureColumns, 164 pixels high in three columns. */
-  const previews: Record<string, Component<{ value: string; live?: boolean }>> = { theme: ThemePreview, eveningTheme: ThemePreview, layout: LayoutPreview, saver: SaverPreview };
+  const previews: Record<string, Component<{ value: string; live?: boolean }>> = { theme: ThemePreview, eveningTheme: ThemePreview, layout: LayoutPreview, saver: SaverPreview, hue: HuePreview };
 </script>
 
 <Screen {view} {open} {clock} floating>
   {#key view.id}
-    <div class="level">
-      {#if view.menus}
-        <ul class="menus" data-hover style:--above={above}>
-          {#each view.menus as menu, i (menu.id)}
-            <li class={{ focused: i === view.focused, gone: i < above || i >= above + Math.floor((room + 6) / pitch) }} aria-current={i === view.focused} data-i={i}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={menu.icon} /></svg>
-              <strong>{menu.name}</strong>
-              <span>{menu.summary}</span>
-            </li>
-          {/each}
-        </ul>
-      {:else if view.pictures}
+    <div class="level" style:--from={from}>
+      {#if view.pictures}
         {const { columns, items } = $derived(view.pictures)}
         {const Preview = $derived(previews[view.pictures.of])}
         {const { shift, below } = $derived(pictureScroll(items.length, columns, view.focused, pictureRoom(!!view.help)))}
@@ -44,7 +39,7 @@
         <Window fade={14} height={windowHeight(!!view.help)} above={shift > 0} {below}>
           <ul class={["pictures", "fits", { large: columns === 2, many: columns > 4 }]} style:--columns={columns} style:--shift={shift}>
             {#each items as item, i (item.id)}
-              <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i}>
+              <li class={{ focused: i === view.focused }} aria-current={i === view.focused} data-i={i} data-id={item.id}>
                 {#if open && Preview}<Preview value={item.id} live={i === view.focused} />{/if}
                 <p>
                   {item.label}
@@ -67,7 +62,14 @@
   .level {
     position: absolute;
     inset: calc(164 * var(--u)) 0 auto;
-    animation: appear 160ms ease-out;
+    animation: slide 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @keyframes slide {
+    from {
+      opacity: 0;
+      transform: translateX(calc(var(--from) * 260 * var(--u)));
+    }
   }
 
   @keyframes appear {
@@ -83,55 +85,10 @@
     list-style: none;
   }
 
-  .menus {
-    display: grid;
-    gap: calc(6 * var(--u));
-    padding: 0 calc(36 * var(--u));
-    transform: translateY(calc(var(--above) * -74 * var(--u)));
-  }
-
-  .menus li {
-    display: grid;
-    grid-template-columns: calc(44 * var(--u)) calc(530 * var(--u)) 1fr;
-    align-items: center;
-    gap: calc(28 * var(--u));
-    height: calc(68 * var(--u));
-    padding: 0 calc(36 * var(--u));
-    border-radius: var(--round-row);
-    font-size: calc(36 * var(--u));
-    white-space: nowrap;
-  }
-
-  .menus .gone {
-    visibility: hidden;
-  }
-
-  .menus :is(strong, span) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  strong {
-    font-weight: 650;
-  }
-
-  .menus span {
-    color: var(--ink-soft);
-    font-size: calc(30 * var(--u));
-  }
-
   li.focused {
     background: var(--key);
     color: var(--key-ink);
     box-shadow: var(--focus-shadow);
-  }
-
-  .menus .focused {
-    transform: scale(var(--row-scale));
-  }
-
-  .menus .focused span {
-    color: inherit;
   }
 
   svg {

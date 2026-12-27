@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"tivilauncher/internal/files"
 	"tivilauncher/internal/media"
 	"tivilauncher/internal/remotemic"
 	"tivilauncher/internal/stage"
@@ -63,6 +64,7 @@ func (l *Launcher) VoiceButton() {
 	l.CancelPending()
 	l.setMenu(Menu{})
 	l.closePanel()
+	l.closeList()
 	if layer := l.layer(); layer != stage.Page && layer != stage.Home {
 		l.arrange(func(s *stage.Stage) { s.Over(stage.Card) })
 	}
@@ -131,7 +133,13 @@ func (l *Launcher) understand(text string) voice.Intent {
 	if intent, ok := voice.ParseRadio(text, l.stationNames()); ok {
 		return intent
 	}
-	return voice.Parse(text, names, l.favourites()...)
+	intent := voice.Parse(text, names, l.favourites()...)
+	// "Ferme la vidéo" is about the one that plays, not about the tile of the videos,
+	// which cannot be closed.
+	if (intent.Kind == voice.Close || intent.Kind == voice.Corner) && intent.App == files.Videos.ID && l.isOpen(videoID) {
+		intent.App = videoID
+	}
+	return intent
 }
 
 // favourites are the sites kept in the browser, to open them by name.

@@ -1,10 +1,13 @@
 import { Call, Events } from "@wailsio/runtime";
 import type { ConnectionsApi } from "./screens/connections";
+import type { PcApi } from "./screens/settingsPc";
 import type { EndResult, ProcessID, Sample } from "./screens/stats";
 import type { TwitchApi } from "./screens/twitch/api";
-import type { Album, Corner, Facts, Intent, LivePicture, ModuleId, Photo, PowerAction, Screen, Shelf, Snapshot, StreamAction, Video } from "./types";
+import type { Corner, Facts, Intent, LivePicture, ModuleId, PowerAction, Screen, Shelf, Snapshot, StreamAction, Video } from "./types";
 
 export interface Backend {
+  /** The settings that name programs, folders and keys. */
+  pc: PcApi;
   snapshot(): Promise<Snapshot>;
   open(id: string): Promise<void>;
   cancel(): Promise<void>;
@@ -32,10 +35,6 @@ export interface Backend {
   /** Puts a site among the applications of the home screen, or takes it away. */
   pinSite(url: string, pinned: boolean): Promise<void>;
   refreshNews(): Promise<void>;
-  photoAlbums(): Promise<Album[] | null>;
-  /** The photos of an album. */
-  photoList(album: string): Promise<Photo[] | null>;
-  refreshPhotos(): Promise<void>;
   /** "" plays the last station. */
   playRadio(id: string): Promise<void>;
   stopRadio(): Promise<void>;
@@ -82,6 +81,8 @@ export interface Backend {
   onText(listener: (typed: { text: string; done: boolean }) => void): void;
   /** What a phone writes without a line. */
   onOrder(listener: (intent: Intent) => void): void;
+  /** Tells phones which theme shows. */
+  shownTheme(theme: string): Promise<void>;
   /** Disconnects them all. */
   forgetPhones(): Promise<void>;
   /** Makes phones connect through this network card. */
@@ -141,6 +142,33 @@ export interface Backend {
 const unpack = ({ modules, ...snapshot }: { modules: object }) => ({ ...snapshot, ...modules }) as Snapshot;
 
 const wails: Backend = {
+  pc: {
+    read: async () => {
+      const state = await Call.ByName("main.Launcher.PCSettings");
+      return { ...state, apps: state.apps ?? [], startup: state.startup ?? [], photos: state.photos ?? [] };
+    },
+    changeApp: (id, field, value) => Call.ByName("main.Launcher.ChangeApp", id, field, value),
+    addApp: (app) => Call.ByName("main.Launcher.AddApp", app),
+    removeApp: (id) => Call.ByName("main.Launcher.RemoveApp", id),
+    sortApps: (ids) => Call.ByName("main.Launcher.SortApps", ids),
+    changeStartup: (from, to) => Call.ByName("main.Launcher.ChangeStartup", from, to),
+    changePhotoFolder: (from, to) => Call.ByName("main.Launcher.ChangePhotoFolder", from, to),
+    saveKey: (engine, key) => Call.ByName("main.Launcher.SaveKey", engine, key),
+    forgetKey: (engine) => Call.ByName("main.Launcher.ForgetKey", engine),
+    saveYouTube: (id, secret) => Call.ByName("main.Launcher.SaveYouTubeClient", id, secret),
+    forgetYouTube: () => Call.ByName("main.Launcher.ForgetYouTubeClient"),
+    setTwitchClient: (id) => Call.ByName("main.Launcher.SetTwitchClient", id),
+    models: () => Call.ByName("main.Launcher.AssistantModels"),
+    download: (model) => {
+      const done = Call.ByName("main.Launcher.DownloadModel", model);
+      return { done, stop: () => void done.cancel() };
+    },
+    progress: () => Call.ByName("main.Launcher.DownloadProgress"),
+    setBoots: (on) => Call.ByName("main.Launcher.SetBoots", on),
+    uninstall: () => Call.ByName("main.Launcher.Uninstall"),
+    reset: () => Call.ByName("main.Launcher.ResetSettings"),
+    restart: () => Call.ByName("main.Launcher.Restart"),
+  },
   snapshot: async () => unpack(await Call.ByName("main.Launcher.Snapshot")),
   open: (id) => Call.ByName("main.Launcher.Open", id),
   cancel: () => Call.ByName("main.Launcher.Cancel"),
@@ -167,9 +195,6 @@ const wails: Backend = {
   forgetSite: (url) => Call.ByName("main.Launcher.ForgetSite", url),
   pinSite: (url, pinned) => Call.ByName("main.Launcher.PinSite", url, pinned),
   refreshNews: () => Call.ByName("main.Launcher.RefreshNews"),
-  photoAlbums: () => Call.ByName("main.Launcher.PhotoAlbums"),
-  photoList: (album) => Call.ByName("main.Launcher.PhotoList", album),
-  refreshPhotos: () => Call.ByName("main.Launcher.RefreshPhotos"),
   playRadio: (id) => Call.ByName("main.Launcher.PlayRadio", id),
   stopRadio: () => Call.ByName("main.Launcher.StopRadio"),
   setRadioFavourite: (id, favourite) => Call.ByName("main.Launcher.SetRadioFavourite", id, favourite),
@@ -217,6 +242,7 @@ const wails: Backend = {
   typing: (active, value, address) => Call.ByName("main.Launcher.Typing", active, value, address),
   onText: (listener) => void Events.On("text", (event) => listener(event.data)),
   onOrder: (listener) => void Events.On("order", (event) => listener(event.data)),
+  shownTheme: (theme) => Call.ByName("main.Launcher.ShownTheme", theme),
   forgetPhones: () => Call.ByName("main.Launcher.ForgetPhones"),
   usePhoneCard: (card) => Call.ByName("main.Launcher.UsePhoneCard", card),
   onVoice: (listener) => void Events.On("voice", listener),

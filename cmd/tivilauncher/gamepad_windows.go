@@ -260,7 +260,7 @@ func (l *Launcher) watchPads(ctx context.Context, press func(PadPress)) {
 // listApps shows the open applications, like Home held, when there are some.
 func (l *Launcher) listApps() {
 	l.mu.Lock()
-	open := l.multi.stage.Main() != ""
+	open := len(l.multi.stage.List()) > 0
 	l.mu.Unlock()
 	if open {
 		l.holdHome()

@@ -65,6 +65,7 @@ func (l *Launcher) host(m module.Module, data string) module.Host {
 			layer := l.multi.stage.Layer()
 			return layer == stage.Home || l.screen == screenHome && layer == stage.Page
 		},
+		Pictures: l.photos,
 	}
 }
 

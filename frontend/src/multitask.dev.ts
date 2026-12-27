@@ -6,6 +6,7 @@ import type { Corner, OpenApp, Snapshot, Stage } from "./types";
 // Development only: applications behind the page, as pictures.
 // ?layer=home (or switcher, card, app) plays YouTube, or &main=jellyfin, or &main=none
 // &paused=jellyfin,twitch and &corner=twitch (&place=top-left) are other open applications
+// ?layer=switcher&main=none is the list over the home screen, empty without &corner or &paused
 // &streams=Domingo,Kamet0,Zerator are what the player of Twitch shows, &cards=one groups them
 // &pending=open (or close, play), &undo, &voice and &say as elsewhere, &answer=long
 // F7 stands for the Home button, F9 for a long press on it, F8 for OK held on a phone.
@@ -124,7 +125,7 @@ export function simulateStage(state: Snapshot, publish: () => void, open: (id: s
   }
 
   const methods: Methods = {
-    goHome: async () => show(["app", "switcher", "card", "menu"].includes(stage.layer) ? "home" : ""),
+    goHome: async () => show(["app", "switcher", "card", "menu"].includes(stage.layer) && stage.open.some(({ mode }) => mode === "main") ? "home" : ""),
     returnToApp: async () => settle(),
     switchTo: async (id) => fill(id, "corner"),
     fillScreen: async (id) => fill(id, "paused"),
@@ -192,7 +193,7 @@ export function simulateStage(state: Snapshot, publish: () => void, open: (id: s
   addEventListener("keydown", ({ key }) => {
     if (key === "F7") void methods.goHome();
     if (key === "F8") hold();
-    if (key === "F9" && stage.open.length > 0) show("switcher");
+    if (key === "F9") show("switcher");
   });
   draw();
   return methods;

@@ -11,6 +11,7 @@ import (
 	"tivilauncher/internal/module"
 	"tivilauncher/internal/secret"
 	"tivilauncher/internal/stage"
+	"tivilauncher/internal/voice"
 )
 
 type fakeModule struct{ asked string }
@@ -69,5 +70,26 @@ func TestModuleHost(t *testing.T) {
 	}
 	if data, err := secret.File(filepath.Join(at.data, "tides.secret")).Load(); err != nil || string(data) != "x" {
 		t.Errorf("kept %q, %v", data, err)
+	}
+}
+
+// The tile of the videos is not the one that plays, whose name is nearly the same.
+func TestVideosAreNotTheVideo(t *testing.T) {
+	l := newLauncher(config.DefaultLauncher(), false, testPaths(t), slog.New(slog.DiscardHandler))
+	l.emit, l.showHome = func(Snapshot) {}, func() {}
+	if got := l.understand("ouvre les vidéos"); got != (voice.Intent{Kind: voice.Open, App: "videos"}) {
+		t.Errorf("opens %+v", got)
+	}
+	l.arrange(func(s *stage.Stage) { s.Full(videoID) })
+	for text, want := range map[string]voice.Intent{
+		"ferme la vidéo":              {Kind: voice.Close, App: videoID},
+		"mets la vidéo dans un coin":  {Kind: voice.Corner, App: videoID},
+		"mets la vidéo en pause":      {Kind: voice.Pause},
+		"montre les vidéos":           {Kind: "videos"},
+		"cherche des vidéos de chats": {Kind: voice.Ask, Text: "cherche des vidéos de chats"},
+	} {
+		if got := l.understand(text); got != want {
+			t.Errorf("%q: %+v", text, got)
+		}
 	}
 }

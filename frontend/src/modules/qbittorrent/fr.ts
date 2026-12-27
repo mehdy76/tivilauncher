@@ -132,7 +132,7 @@ const fr = {
       connect: "Essaie la connexion, et l’enregistre seulement si elle marche.",
       forget: "Oublie l’adresse et le mot de passe. Vos téléchargements continuent dans qBittorrent.",
     },
-    tip: "Pas envie d’écrire à la télécommande ? Utilisez « Configurer TiviLauncher » sur le PC, ou un téléphone relié à la TV, qui écrit dans la ligne ouverte.",
+    tip: "Pas envie d’écrire à la télécommande ? Un téléphone relié à la TV écrit dans la ligne ouverte.",
     checking: "Connexion en cours…",
     results: {
       invalid: "Cette adresse n’est pas valable. Écrivez-la comme 192.168.1.20:8080. Hors de votre réseau, il faut https:// devant.",
@@ -153,7 +153,6 @@ const fr = {
   setting: {
     none: "Non relié",
     help: "Pour voir vos téléchargements sur la TV, les mettre en pause et les reprendre.",
-    summary: "qBittorrent relié",
   },
   discover: { title: "Téléchargements", missing: "qBittorrent n’est pas relié" },
   /** What the assistant is told, and what it may be asked. */

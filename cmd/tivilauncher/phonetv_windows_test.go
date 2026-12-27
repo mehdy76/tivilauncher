@@ -43,6 +43,20 @@ func TestTVForPhones(t *testing.T) {
 	}
 }
 
+func TestThemeForPhones(t *testing.T) {
+	cfg := config.DefaultLauncher()
+	cfg.UI.Theme = "nordic"
+	l := newLauncher(cfg, false, testPaths(t), slog.New(slog.DiscardHandler))
+	l.emit, l.showHome = func(Snapshot) {}, func() {}
+	// The evening theme is only known to the page, which tells it.
+	for _, want := range []string{"nordic", "oled"} {
+		if got := l.phoneShow("").(PhoneView).Theme; got != want {
+			t.Errorf("theme = %q, want %q", got, want)
+		}
+		l.ShownTheme("oled")
+	}
+}
+
 // Looks at this PC, as a phone does.
 func TestStatsForPhones(t *testing.T) {
 	l := newLauncher(config.DefaultLauncher(), false, testPaths(t), slog.New(slog.DiscardHandler))

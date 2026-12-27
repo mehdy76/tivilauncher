@@ -1,5 +1,5 @@
-// Package photos shows the pictures of the folders that the user chose. It only
-// reads them: nothing is ever written, renamed or deleted there.
+// Package photos serves the pictures of the PC to the page: those of the folders chosen
+// for the screensaver, and those that internal/files lists. It only reads them.
 package photos
 
 // Statuses of the library.
@@ -11,32 +11,9 @@ const (
 	StatusUnreachable  = "unreachable" // none of the folders answers
 )
 
-// State is what the snapshot tells of the library. The lists are asked for.
+// State is what the snapshot tells of the chosen folders, for the screensaver.
 type State struct {
 	Status string `json:"status"`
-	// Revision grows when the lists have changed.
-	Revision int `json:"revision"`
-	Count    int `json:"count"`
-	// Skipped are the HEIC photos, which WebView2 cannot show.
-	Skipped int `json:"skipped"`
-	// Busy while the folders are being read.
-	Busy bool `json:"busy"`
-	// Sample are some photos taken at random, for the screensaver.
+	// Sample are some photos taken at random.
 	Sample []string `json:"sample"`
-}
-
-// Album is a folder that holds photos.
-type Album struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Count int    `json:"count"`
-	Cover string `json:"cover"` // the id of a photo
-}
-
-// Photo is one of an album.
-type Photo struct {
-	ID string `json:"id"`
-	// Taken is when, as "2026-12-27T21:30:00" in the time of the place: from the
-	// camera, else from the file.
-	Taken string `json:"taken"`
 }

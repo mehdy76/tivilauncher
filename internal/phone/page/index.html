@@ -7,6 +7,7 @@
     <title>TiviLauncher</title>
     <link rel="icon" href="icon.png" />
     <link rel="apple-touch-icon" href="icon.png" />
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="phone.css" />
     <script type="module" src="phone.js"></script>
   </head>
@@ -35,6 +36,7 @@
       <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 6.5 12 3l4 3.500M8 10H5.500v11h13V10H16" /></symbol>
       <symbol id="i-add" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8.5 12h7M12 8.500v7" /></symbol>
       <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></symbol>
+      <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M6 3.500v15l4-3.500 2.500 5.500 3-1.400L13 13.800h5.500Z" /></symbol>
       <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13" /></symbol>
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13L18.5 12Z" /></symbol>
       <symbol id="i-previous" viewBox="0 0 24 24"><path d="M6 5.5v13M18.5 5.5 9 12l9.5 6.5Z" /></symbol>
@@ -78,9 +80,12 @@
       <symbol id="a-mode-tabs" viewBox="0 0 40 48"><rect class="soft" x="8" y="2" width="24" height="44" rx="5" /><circle cx="20" cy="17" r="7" /><rect x="11" y="39" width="4" height="4" rx="1" /><rect x="18" y="39" width="4" height="4" rx="1" /><rect x="25" y="39" width="4" height="4" rx="1" /></symbol>
       <symbol id="a-mode-drawer" viewBox="0 0 40 48"><rect class="soft" x="8" y="2" width="24" height="44" rx="5" /><circle cx="20" cy="14" r="6" /><path d="M8 28a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4v13a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5Z" /></symbol>
       <symbol id="a-mode-doors" viewBox="0 0 40 48"><rect class="soft" x="8" y="2" width="24" height="44" rx="5" /><rect x="11" y="6" width="18" height="4" rx="1" /><rect x="11" y="12" width="18" height="13" rx="1" /><rect x="11" y="27" width="18" height="4" rx="1" /><circle cx="20" cy="38" r="4" /></symbol>
+      <symbol id="a-mode-swipe" viewBox="0 0 40 48"><rect class="soft" x="8" y="2" width="24" height="44" rx="5" /><path fill-rule="evenodd" d="M11 9a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v22a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3ZM20 9.500 16.500 14h7ZM20 30.500 23.500 26h-7ZM13 20l4.500 3.500v-7ZM27 20l-4.500-3.500v7Z" /><rect x="14" y="38" width="12" height="4" rx="2" /></symbol>
+      <symbol id="a-mode-mouse" viewBox="0 0 40 48"><rect class="soft" x="8" y="2" width="24" height="44" rx="5" /><path fill-rule="evenodd" d="M11 9a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v22a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3ZM16 12v15l3.8-3.4 2.4 5.2 3-1.4-2.4-5.100H28Z" /><rect x="14" y="38" width="12" height="4" rx="2" /></symbol>
       <symbol id="a-way-full" viewBox="0 0 48 28"><rect x="2" y="2" width="44" height="24" rx="3" /></symbol>
       <symbol id="a-way-beside" viewBox="0 0 48 28"><rect class="soft" x="2" y="2" width="21" height="24" rx="3" /><rect x="25" y="2" width="21" height="24" rx="3" /></symbol>
       <symbol id="a-files" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 6a2.500 2.500 0 0 1 2.500-2.500h4.300a2 2 0 0 1 1.500.700L12 6h7.500A2.500 2.500 0 0 1 22 8.500H2ZM2 10.500h20V18a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 18Z" /></symbol>
+      <symbol id="a-videos" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M5 3h14a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM4.500 5.500v2.500H7V5.500ZM4.500 10.750v2.500H7v-2.500ZM4.500 16v2.500H7V16ZM17 5.500v2.500h2.500V5.500ZM17 10.750v2.500h2.500v-2.500ZM17 16v2.500h2.500V16ZM9.500 7.500v9L16 12Z" /></symbol>
       <symbol id="a-youtube" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" /></symbol>
       <symbol id="a-jellyfin" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 .002C8.826.002-1.398 18.537.16 21.666c1.56 3.129 22.14 3.094 23.682 0C25.384 18.573 15.177 0 12 0zm7.76 18.949c-1.008 2.028-14.493 2.05-15.514 0C3.224 16.9 9.92 4.755 12.003 4.755c2.081 0 8.77 12.166 7.759 14.196zM12 9.198c-1.054 0-4.446 6.15-3.93 7.189.518 1.04 7.348 1.027 7.86 0 .511-1.027-2.874-7.19-3.93-7.19z" /></symbol>
       <symbol id="a-twitch" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z" /></symbol>
@@ -107,6 +112,7 @@
       <div id="remote">
         <div class="top" id="top">
           <button class="round" data-key="power" data-label="menu"><svg><use href="#i-power" /></svg></button>
+          <button class="folder" type="button" data-label="files"><svg><use href="#i-folder" /></svg></button>
           <button id="sign" type="button" hidden><svg><use href="#i-tv" /></svg></button>
           <button id="choose" type="button" data-label="choose"><svg><use href="#i-layout" /></svg></button>
           <button class="round" id="keyboard" type="button" aria-expanded="false" aria-controls="writing" data-label="keyboard"><svg><use href="#i-keyboard" /></svg></button>
@@ -120,6 +126,14 @@
           </div>
           <button data-key="ok" data-hold="ok-long" class="ok" data-label="ok"></button>
         </div>
+        <!-- In place of the ring: pad.js. It is labelled by its mode. -->
+        <button id="surface" class="touch" type="button">
+          <svg class="edge up" aria-hidden="true"><use href="#i-arrow" /></svg>
+          <svg class="edge right" aria-hidden="true"><use href="#i-arrow" /></svg>
+          <svg class="edge down" aria-hidden="true"><use href="#i-arrow" /></svg>
+          <svg class="edge left" aria-hidden="true"><use href="#i-arrow" /></svg>
+          <svg class="cursor" aria-hidden="true"><use href="#i-cursor" /></svg>
+        </button>
         <div class="middle" id="middle">
           <button class="round" data-key="back" data-label="back"><svg><use href="#i-back" /></svg></button>
           <button id="enable" class="voice" data-label="enable"><svg><use href="#i-mic-off" /></svg></button>

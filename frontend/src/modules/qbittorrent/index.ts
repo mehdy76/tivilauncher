@@ -14,12 +14,12 @@ export const qbittorrent: Module<QBittorrentPage> = {
   icon: tileIcon,
   screens: ["qbittorrent", "qbittorrent-setup"],
   setting: {
-    menu: "services",
-    group: "qbittorrent",
+    menu: "root",
+    group: "apps",
     id: "qbittorrent-setup",
     words({ qbittorrent: { url } }, t) {
       const { form, setting } = qbittorrentTextsFor(t);
-      return { label: form.title, value: url ? bare(url) : setting.none, help: setting.help, summary: url ? setting.summary : "" };
+      return { label: "qBittorrent", value: url ? bare(url) : setting.none, help: setting.help };
     },
   },
   card: cardOf,

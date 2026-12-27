@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { arrange, Hold, moveTo } from "./arrange";
   import { carryOut } from "./orders";
   import { Evening, sunsetOf } from "./evening";
@@ -31,8 +32,6 @@
   import { NewsPage } from "./screens/newsPage.svelte";
   import News from "./screens/News.svelte";
   import { newsTextsFor } from "./screens/news.texts";
-  import Photos from "./screens/Photos.svelte";
-  import { PhotosPage } from "./screens/photosPage.svelte";
   import Radio from "./radio/Radio.svelte";
   import UpdateLine from "./UpdateLine.svelte";
   import UpdateNote from "./UpdateNote.svelte";
@@ -40,7 +39,7 @@
   import RadioLine from "./radio/RadioLine.svelte";
   import { RadioPage } from "./radio/radioPage.svelte";
   import { CardPage, SwitcherPage } from "./multitask.svelte";
-  import { openAs } from "./multitask";
+  import { listedOverPage, openAs } from "./multitask";
   import Switcher from "./Switcher.svelte";
   import { Entry, type Press } from "./screens/entry.svelte";
   import { keyboardNames } from "./screens/keyboard";
@@ -52,7 +51,7 @@
   import Screen from "./screens/Screen.svelte";
   import Settings from "./screens/Settings.svelte";
   import SettingsMenu from "./screens/SettingsMenu.svelte";
-  import { buildApps, pathTo } from "./screens/settings";
+  import { pathTo } from "./screens/settings";
   import { SettingsPage } from "./screens/settingsPage.svelte";
   import ShelfScreen from "./screens/Shelf.svelte";
   import Stats from "./screens/Stats.svelte";
@@ -119,7 +118,6 @@
   let channel = $state.raw<OpenChannel>();
   let channelOpen = $state(false);
   let channelIndex = $state(0);
-  let appSetting = $state(0);
   /** Answer that has the focus, while disconnecting the phones waits for one. */
   let forgetting = $state<number>();
   /** Network card that has the focus on the screen of the phones. */
@@ -163,7 +161,6 @@
   const card = new CardPage({ ...context, ask, searchTwitch, openModule, discover });
   const stats = new StatsPage(context);
   const newsPage = new NewsPage(context);
-  const photosPage = new PhotosPage(context);
   const radio = new RadioPage(context);
   const feedsPage = new FeedsPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
   const connectionsPage = new ConnectionsPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next) });
@@ -208,15 +205,13 @@
   const channelView = $derived(buildYouTubeChannel(channel, channelIndex, snapshot, t));
   const evening = new Evening();
   const settings = new SettingsPage({ ...context, themeChosen: () => evening.chosen() }, choices);
-  const appSettings = $derived(buildApps(snapshot, appSetting, t));
   const phone = $derived(buildPhone(snapshot, forgetting, t, phoneCard));
   const server = $derived(buildServer(entry, serverState, t));
   const assistant = $derived(buildAssistant(snapshot, exchange, t, answered));
   const question = $derived(buildQuestion(entry, snapshot, t));
   const newsView = $derived(newsPage.view(now, t));
-  const photosView = $derived(photosPage.view(t));
   /** Shown above the title of a screen that the settings opened. */
-  const path = $derived(fromSettings || ["apps", "server"].includes(snapshot.screen) || isConnection(snapshot.screen) ? pathTo(snapshot.screen, snapshot, choices, t) : "");
+  const path = $derived(fromSettings || snapshot.screen === "server" || isConnection(snapshot.screen) ? pathTo(snapshot.screen, snapshot, choices, t) : "");
   const feedsView = $derived(feedsPage.view(t));
   const feedsKeyboard = $derived(feedsPage.keyboard(t));
   const browserView = $derived(browserPage.view(t));
@@ -253,6 +248,8 @@
   /** The home screen or one of its screens shows. */
   const atHome = $derived(layer === "" || layer === "home");
   const panels = $derived(layer === "" || layer === "menu");
+  /** The list of the applications without one under it: the home screen stays behind. */
+  const overPage = $derived(listedOverPage(snapshot.stage));
   /** What is new, read before it is installed. */
   let noteAnswer = $state(1);
   let noteScreen = $state<UpdateNote>();
@@ -277,22 +274,13 @@
     atHome && snapshot.screen === "twitch" && !twitch.panel ? neededSide(buildPages(pages, 0, "", t, twitchTextsFor(snapshot.ui.language))) : "",
   );
   // The PC is only looked at while the panel shows.
+  const settingsOpen = $derived(panels && snapshot.screen === "settings");
+  $effect(() => {
+    if (settingsOpen) untrack(() => settings.shown());
+  });
   const statsOpen = $derived(panels && snapshot.screen === "stats");
   $effect(() => {
     if (statsOpen) return stats.watch();
-  });
-  const photosOpen = $derived(snapshot.screen === "photos");
-  const photosRevision = $derived(snapshot.photos.revision);
-  $effect(() => {
-    if (photosOpen && photosRevision >= 0) void photosPage.load();
-  });
-  // The slideshow only goes on where it shows. A derived value, not to start the
-  // wait of a photo again with each snapshot.
-  const photosShow = $derived(photosOpen && atHome && !snapshot.menu.open);
-  $effect(() => {
-    if (!photosPage.playing) return;
-    if (photosShow) return photosPage.run();
-    photosPage.pause();
   });
   // An application in a corner is a window above this page.
   const side = $derived(
@@ -307,7 +295,7 @@
   $effect(() => {
     if (side !== sideAsked) void backend.makeRoom((sideAsked = side));
   });
-  $effect.pre(() => void document.documentElement.classList.toggle("clear", layer !== ""));
+  $effect.pre(() => void document.documentElement.classList.toggle("clear", layer !== "" && !overPage));
   $effect(() => {
     const painted = layer;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -330,12 +318,16 @@
   $effect(() => radio.follow(snapshot));
   $effect(() => () => radio.stop());
 
+  // Phones take the theme that shows, that of the evening included.
+  let themeShown = $state("");
+  $effect(() => void (themeShown && backend.shownTheme(themeShown)));
+
   // Before the first paint, which would otherwise have no colours.
   $effect.pre(() => {
     // Under an application, or left alone for a while.
     const quiet = layer === "app" || idle >= 10_000;
     const { theme, dim } = evening.next(snapshot.ui, now, sunsetOf(snapshot, now), quiet);
-    applyTheme(theme);
+    applyTheme((themeShown = theme));
     document.documentElement.classList.toggle("evening", dim);
   });
   $effect.pre(() => applyMotion(snapshot.ui.motion));
@@ -384,7 +376,7 @@
     const timer = setInterval(() => {
       now = new Date();
       // The wait starts once nothing else holds the screen.
-      if (blocked(snapshot) || photosPage.playing) lastInput = Date.now();
+      if (blocked(snapshot) || modulePage?.playing) lastInput = Date.now();
       idle = Date.now() - lastInput;
     }, 1000);
     void backend.alive();
@@ -401,10 +393,8 @@
       pageOf(next.screen)?.opened(next);
       if (next.screen === "feeds") feedsPage.opened(snapshot.screen);
       browserPage.reset();
-      photosPage.reset();
       forgetting = undefined;
       phoneCard = "";
-      appSetting = 0;
     }
     if (next.screen === "jellyfin" || next.screen === "youtube") shelf = next.screen;
     if (next.screen !== "youtube" || !next.youtube.items.channels?.length) channelOpen = false;
@@ -561,6 +551,8 @@
 
   /** The line that receives what is typed or said. */
   function typing(): Entry | undefined {
+    // Its panel also shows over an application.
+    if (settingsOpen) return settings.entry;
     if (!atHome) return undefined;
     if (entry) return entry;
     return snapshot.screen === "twitch" && !twitch.panel ? pages.entry : undefined;
@@ -589,8 +581,8 @@
   const sideways = $derived.by(() => {
     if (layer === "switcher") return true;
     if (snapshot.menu.open || !atHome) return false;
-    if (snapshot.screen === "photos") return Boolean(photosView.one);
     if (snapshot.screen === "twitch") return pages.page?.kind === "channel" || pages.page?.kind === "results";
+    if (modulePage) return Boolean(modulePage.sideways);
     if (snapshot.screen) return shelf === snapshot.screen && !channelOpen;
     if (home.onTabs) return false;
     return discovering ? Boolean(home.own?.sideways) : layout.move(0, apps.length, "down", view) === 0;
@@ -607,9 +599,7 @@
     else if (snapshot.screen === "stats") stats.turn(by);
     else if (snapshot.screen === "news") newsPage.turn(by);
     else if (snapshot.screen === "feeds") feedsPage.turn(by);
-    else if (snapshot.screen === "photos") {
-      if (photosView.one) press({ key: by < 0 ? "ArrowLeft" : "ArrowRight", repeat: false });
-    } else modulePage?.turn?.(by);
+    else modulePage?.turn?.(by);
   }
 
   /** Writes what the user says if there is a line to fill, else obeys. */
@@ -683,8 +673,6 @@
       settings.press(event, direction);
     } else if (snapshot.screen === "stats") {
       stats.press(event, direction);
-    } else if (snapshot.screen === "apps") {
-      onappskey(event, direction);
     } else if (snapshot.screen === "phone") {
       onphonekey(event, direction);
     } else if (entry) {
@@ -697,8 +685,6 @@
       radio.press(event, direction, (tap, long) => hold.start(tap, long));
     } else if (snapshot.screen === "feeds") {
       feedsPage.press(event, direction);
-    } else if (snapshot.screen === "photos") {
-      photosPage.press(event, direction);
     } else if (snapshot.screen === "browser") {
       browserPage.press(event, direction, (tap, long) => hold.start(tap, long));
     } else if (snapshot.screen === "assistant") {
@@ -959,19 +945,6 @@
     }
   }
 
-  function onappskey(event: Press, direction?: Direction): void {
-    const apps = snapshot.settings.apps;
-    if (event.key === "Escape" || direction === "left") {
-      if (!event.repeat) void backend.show("settings");
-    } else if (direction === "up" || direction === "down") {
-      appSetting = Math.max(0, Math.min(apps.length - 1, appSetting + (direction === "up" ? -1 : 1)));
-    } else if (!event.repeat && !direction) {
-      const { id, hidden } = apps[appSetting]!;
-      // The home screen cannot be empty.
-      if (hidden || apps.filter((app) => !app.hidden).length > 1) void backend.setAppHidden(id, !hidden);
-    }
-  }
-
   function onenginekey(event: Press, direction?: Direction): void {
     if (direction) {
       if (direction === "left" || direction === "right") engineAnswer = direction === "left" ? 0 : 1;
@@ -1062,14 +1035,12 @@
       focus.items[line] = { id: rows[line]![index] ?? "", index };
     } else if (snapshot.screen === "settings") {
       settings.point(index, line);
-    } else if (snapshot.screen === "apps") appSetting = index;
-    else if (snapshot.screen === "phone") forgetting = forgetting === undefined ? undefined : index;
+    } else if (snapshot.screen === "phone") forgetting = forgetting === undefined ? undefined : index;
     else if (modulePage) modulePage.point(index, line);
     else if (isConnection(snapshot.screen)) connectionsPage.point(index, line);
     else if (snapshot.screen === "news") newsPage.point(index, line);
     else if (snapshot.screen === "radio") radio.point(index);
     else if (snapshot.screen === "feeds") feedsPage.point(index, line);
-    else if (snapshot.screen === "photos") photosPage.point(index);
     else if (snapshot.screen === "browser") browserPage.point(index, line);
     else if (snapshot.screen === "assistant") answered.picked = index;
     else if (!opening && !moving) {
@@ -1159,7 +1130,7 @@
   labels={{ back: t.back, menu: t.power.title }}
 />
 
-<div class="pages" hidden={!atHome}>
+<div class="pages" hidden={!atHome && !overPage}>
   <div class={["home", { left: beneath !== "" && beneath === snapshot.screen }]}>
     <TabSlide tab={home.tab} slides={home.slides && homeShows}>
       {#snippet left()}<Discovery view={home.view} home={discoverHome} />{/snippet}
@@ -1176,7 +1147,6 @@
   <Keyboard view={{ ...server, path }} open={snapshot.screen === "server"} clock={view.clock} />
   {#each modules as { id, Screens } (id)}<Screens page={modulePages[id]} clock={view.clock} {path} />{/each}
   <News view={newsView} open={snapshot.screen === "news"} clock={view.clock} labels={newsTextsFor(snapshot.ui.language)} />
-  <Photos view={photosView} open={snapshot.screen === "photos"} clock={view.clock} />
   <Radio view={radio.view()} open={snapshot.screen === "radio"} clock={view.clock} />
   <Feeds view={{ ...feedsView, path }} open={snapshot.screen === "feeds" && !entry} clock={view.clock} />
   <Keyboard view={{ ...feedsKeyboard, path }} open={snapshot.screen === "feeds" && Boolean(entry)} clock={view.clock} />
@@ -1188,8 +1158,8 @@
   <Keyboard view={question} open={snapshot.screen === "assistant" && Boolean(entry)} clock={view.clock} />
 </div>
 <!-- Over the home screen or an application. -->
-<SettingsMenu view={settings.view} open={panels && snapshot.screen === "settings"} clock={view.clock} />
-<Settings view={{ ...appSettings, path }} open={panels && snapshot.screen === "apps"} clock={view.clock} floating />
+<SettingsMenu view={settings.view} open={settingsOpen} clock={view.clock} />
+<Keyboard view={settings.pc.keyboard()} open={settingsOpen && Boolean(settings.entry)} clock={view.clock} />
 <Screen view={{ ...phone, path }} open={panels && snapshot.screen === "phone"} clock={view.clock} floating />
 <Stats view={stats.view} {path} open={statsOpen} />
 <EnginePanel view={engineView} open={engineOpen} />

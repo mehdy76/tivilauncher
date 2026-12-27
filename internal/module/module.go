@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"time"
@@ -56,6 +57,26 @@ type Host struct {
 	Secret   Secret          // of this module alone
 	Shown    func() bool     // one of its own screens is, with no application over it
 	AtHome   func() bool     // the home screen is, where it may have a row
+	Pictures Pictures
+}
+
+// Pictures are those of the PC that the page can show. It asks for them by an ID, and
+// never tells a path. The methods wait for the disk, but Folders and Picture.
+type Pictures interface {
+	// Folders of photos were chosen on the PC. Shares of the network may be among them.
+	Folders() []string
+	// Picture gives an ID to a file of a folder.
+	Picture(folder string, file fs.FileInfo) Picture
+	// Cover is the ID of a picture that stands for a folder, or "".
+	Cover(ctx context.Context, folder string) string
+	// Taken is when a picture was taken, else the date of its file.
+	Taken(path string) time.Time
+}
+
+// Picture is a file that the page can show.
+type Picture struct {
+	ID    string    // "" when it cannot
+	Taken time.Time // zero unless it is known already
 }
 
 // Secret is a small encrypted file. secret.File is one.

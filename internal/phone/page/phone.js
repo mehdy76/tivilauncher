@@ -1,3 +1,4 @@
+import { apply } from "./look.js";
 import { startTV } from "./tv.js";
 import { language, words } from "./words.js";
 
@@ -5,6 +6,7 @@ const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const post = (path, body) => fetch(path, { method: "POST", body });
 
+apply();
 document.documentElement.lang = language;
 for (const element of document.querySelectorAll("[data-text]")) element.textContent = words[element.dataset.text];
 for (const element of document.querySelectorAll("[data-label]")) element.ariaLabel = words[element.dataset.label];
@@ -87,23 +89,26 @@ function start() {
   // The steps are those of an iPhone.
   $("install").hidden = navigator.standalone !== false;
   follow();
-  startTV(order);
+  startTV(order, press);
 }
 
 // --- Keys
 
+/** Sends a key, and reports whether the TV took it. */
+async function press(key) {
+  try {
+    await order(`key/${key}`);
+    if ($("sign").classList.contains("wrong")) sign();
+    return true;
+  } catch (error) {
+    complain(error);
+    return false;
+  }
+}
+
 for (const button of document.querySelectorAll("[data-key]")) {
   let held = 0; // changes with each press, which ends the previous one
-  const press = async (key = button.dataset.key) => {
-    try {
-      await order(`key/${key}`);
-      if ($("sign").classList.contains("wrong")) sign();
-      return true;
-    } catch (error) {
-      complain(error);
-      return false;
-    }
-  };
+  const own = button.dataset.key;
   const long = button.dataset.hold;
   let pending; // of a button that can be held: neither press is sent yet
   button.addEventListener("pointerdown", async (event) => {
@@ -118,18 +123,18 @@ for (const button of document.querySelectorAll("[data-key]")) {
       }, 500);
       return;
     }
-    let ok = await press();
+    let ok = await press(own);
     if (!("repeat" in button.dataset)) return;
     await wait(400);
     while (ok && held === mine) {
-      ok = await press(); // one at a time: nothing piles up on a slow network
+      ok = await press(own); // one at a time: nothing piles up on a slow network
       await wait(80);
     }
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
     button.addEventListener(type, () => {
       // Still pending on release: a short press. A cancelled one sends nothing.
-      if (type === "pointerup" && pending) press();
+      if (type === "pointerup" && pending) press(own);
       clearTimeout(pending);
       pending = undefined;
       held++;
@@ -137,7 +142,7 @@ for (const button of document.querySelectorAll("[data-key]")) {
     });
   }
   // From a keyboard or a screen reader, without a pointer.
-  button.addEventListener("click", (event) => event.detail === 0 && press());
+  button.addEventListener("click", (event) => event.detail === 0 && press(own));
 }
 document.addEventListener("contextmenu", (event) => event.target.tagName !== "INPUT" && event.preventDefault());
 

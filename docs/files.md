@@ -2,7 +2,12 @@
 
 A tile of the home screen looks through the files of the PC, on the TV and on a phone.
 Files can be renamed and deleted there, and go from the PC to a phone and back. Nothing is
-copied or moved. OK plays a [video](video.md), and tells about any other file.
+copied or moved. OK plays a [video](video.md), shows a [picture](photos.md), and tells about any
+other file.
+
+**Videos** and **Photos** are the same explorer: one page, `FilesPage`, with a description of each
+in `frontend/src/modules/files/explorers.ts` (places, kind of file, order). The favourites are the
+same in the three, and all of them ask the module `files` in Go. The phones are in Files only.
 
 ## What shows
 
@@ -15,7 +20,7 @@ copied or moved. OK plays a [video](video.md), and tells about any other file.
 | Key | On the TV |
 |---|---|
 | Arrows | move; held, faster and faster |
-| OK | open the folder, play the video, or the details of another file |
+| OK | open the folder, play the video, show the picture, or the details of another file |
 | Right | details, sort, hidden files, favourite, rename, delete |
 | Back | up one level, on the folder that was left |
 
@@ -29,7 +34,8 @@ and follow a folder renamed here.
   there is none (network drive, most USB drives, a file too big for it), a second question
   says that it is **for good**.
 - Drives, Windows, the programs, `ProgramData`, `AppData`, the folders of the accounts and the
-  usual folders themselves cannot be changed, nor a folder that holds one of them.
+  usual folders themselves cannot be changed, nor a folder that holds one of them. On the TV, the
+  folders chosen for the photos neither.
 
 ## Phones
 

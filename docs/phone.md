@@ -23,9 +23,50 @@ stays on that phone.
 | Layout | What it adds to the keys |
 |---|---|
 | Simple | Nothing |
+| Swipe | A touch pad in place of the ring, for the arrows and OK |
+| Mouse | The same pad, as the mouse of the PC |
 | Tabs | A tab to watch, to request and to download, and what is on the TV |
 | Drawer | The same, in a drawer pulled from the bottom, under small keys |
 | Doors | The applications as on the home screen, above small keys, and Discover |
+
+The files of the PC are one tap away in every layout: the folder at the top of the
+remote, and in Doors a folder next to Discover and Apps, for when their door is hidden
+on the TV. Back at the first level returns where you came from. In Doors, Videos and
+Photos open them too.
+
+## Themes
+
+The page has every theme of the TV, under the same names, in all layouts. It follows the TV,
+the evening theme included: the page of the TV tells Go which one it shows (`ShownTheme`),
+and a paired phone gets the name with the rest (`theme` in `/tv`). Nothing is told before
+pairing. The squares at the top of the remote also choose another theme for that phone only.
+The last theme is kept on the phone, and `theme.js` applies it before the first paint.
+
+`phone.css` holds one block of variables for each theme, and no colour outside them but
+those of the content. `look.js` chooses the block and colours the bars of the browser.
+Fonts are those of the phone: nothing is loaded. To add a theme to the TV, add its block,
+its name in `look.js` and in both languages of `words.js`: `phone.test.ts` checks it, and
+the contrasts.
+
+## The two touch pads
+
+`touch.js` turns fingers into orders, `pad.js` sends them.
+
+- **Swipe**: a slide gives arrows, one per step, each in its own direction. A faster
+  slide takes shorter steps, 11 a second at most, and what comes faster is dropped. A tap
+  is OK, a finger held still half a second is the long OK. They are the same keys as the ring.
+- **Mouse**: a slide moves the pointer, further for a faster finger. A tap clicks, two
+  taps click twice. Two fingers tap for the right button, and slide for the wheel, the page
+  following the fingers. To drag, tap then slide, or hold still then slide.
+
+The mouse goes through a WebSocket (`/mouse`), 50 moves a second at most, merged while
+the network is slow and never kept while it is lost. It is for paired phones, from the
+page of the PC. A held button is released when the phone lifts, leaves, changes layout
+or says nothing for 2 seconds. Movements are not logged. Windows takes them as those of
+a mouse, so they wake the screen; a window run as administrator ignores them.
+
+A screen reader cannot slide: activating the pad is OK, or a click, and the layout
+button stays.
 
 - **Watch**: Jellyfin, Twitch and YouTube, and a search in all of them. A tap opens a
   sheet, and its button starts the video on the TV. A channel can go beside another.
@@ -39,7 +80,7 @@ stays on that phone.
   button at the foot of the drawer, or next to the applications of the doors. It
   is read only, and nothing is told of the programs.
 
-**Every paired phone can do all this**, requests included, as whoever holds the remote
+**Every paired phone can do all this**, the mouse and requests included, as whoever holds the remote
 can. None can change a server, read a key, or delete a download; the files of the PC, which
 they can rename and delete, must first be allowed on the TV. A module lists what phones may
 call in `Phone`, in its `module.go`.
@@ -83,3 +124,15 @@ encrypted in `phone-ADDRESS.cert` and `phone.token`, in `%LOCALAPPDATA%\TiviLaun
 Checked on an iPhone (Safari 27.3, 2026-12-26): the certificate, the
 keys, the microphone, and WebSocket. **Not checked**: the layouts
 other than Simple on a real phone, the page installed on the home screen, Android, and typing into YouTube or Jellyfin.
+
+To check with a real phone and the TV, for the touch pads and the files:
+
+- [ ] Slides feel right: the length of a step, the speed, no arrow after the finger stops.
+- [ ] The pointer: its speed, small targets, both screens if there are two.
+- [ ] Tap, double tap, two-finger tap, wheel up and down, and across.
+- [ ] Drag of a window both ways, and the button is let go when the phone is locked
+      or the Wi-Fi is cut while dragging.
+- [ ] A move wakes the screen saver, and the pointer shows on the launcher.
+- [ ] No scroll, zoom, selection or swipe back under the finger (Safari and Chrome).
+- [ ] The vibration (Android; an iPhone has none for pages).
+- [ ] VoiceOver or TalkBack: the pad is named, and another layout can be chosen.

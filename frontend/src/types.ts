@@ -35,7 +35,6 @@ export interface Snapshot extends ModuleStates {
   /** Mirrors EngineState: mpv, which reads the videos, is not there yet. */
   videoEngine: { status: "" | "ask" | "downloading" | "failed"; percent: number; problem?: "offline" | "disk" | "failed" };
   news: NewsSnapshot;
-  photos: PhotosSnapshot;
   radio: RadioSnapshot;
   browser: BrowserSnapshot;
   connections: ConnectionsSnapshot;
@@ -144,7 +143,7 @@ export interface LivePicture {
   height: number;
 }
 
-export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats" | "photos" | "radio" | ConnectionScreen | ModuleScreen;
+export type Screen = "twitch" | Shelf | "settings" | "server" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats" | "radio" | ConnectionScreen | ModuleScreen;
 
 /** Services shown as rows of videos, that another application plays. */
 export type Shelf = "jellyfin" | "youtube";
@@ -395,34 +394,6 @@ export interface Tile {
   progress: number;
 }
 
-/** Mirrors photos.State. */
-export interface PhotosSnapshot {
-  status: "unconfigured" | "scanning" | "ready" | "empty" | "unreachable";
-  /** Grows when the lists have changed. */
-  revision: number;
-  count: number;
-  /** HEIC photos, which cannot be shown. */
-  skipped: number;
-  busy: boolean;
-  /** Ids of photos taken at random, for the screensaver. */
-  sample: string[] | null;
-}
-
-/** Mirrors photos.Album. */
-export interface Album {
-  id: string;
-  name: string;
-  count: number;
-  cover: string;
-}
-
-/** Mirrors photos.Photo. */
-export interface Photo {
-  id: string;
-  /** "2026-12-27T21:30:00", in the time of the place. */
-  taken: string;
-}
-
 /** What every built-in screen has in common. */
 export interface ScreenView {
   title: string;
@@ -496,6 +467,24 @@ export interface Row {
   value: string;
   /** Title of the group that starts here. */
   heading?: string;
+  /** One starts here without a title. */
+  starts?: boolean;
+  /** In grey under the line, which is the last one of its group. One line. */
+  footer?: string;
+  /** In a coloured square: that of an application, or a drawing on a 24 x 24 grid. */
+  icon?: { hue: number; name?: string; image?: string; path?: string };
+  /** The first line of the settings: the PC itself, larger. */
+  card?: boolean;
+  /** Something waits behind it. */
+  badge?: string;
+  /** What OK does cannot be taken back. */
+  danger?: boolean;
+  /** OK adds one. */
+  adds?: boolean;
+  /** The arrows carry it. */
+  moves?: boolean;
+  /** The hue that it sets. */
+  swatch?: number;
   /** What it means, below its name. */
   note?: string;
   /** Set for a switch. */

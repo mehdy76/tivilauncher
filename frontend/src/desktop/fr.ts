@@ -104,7 +104,7 @@ const fr = {
     args: "Options de lancement",
     color: "Couleur",
     remove: "Retirer",
-    photosHelp: "Les dossiers que l’application Photos montre sur la télé, avec leurs sous-dossiers. Rien n’y est jamais modifié.",
+    photosHelp: "Les dossiers que l’application Photos montre en premier sur la télé, et ceux de l’économiseur d’écran, avec leurs sous-dossiers.",
     addFolder: "Ajouter un dossier…",
     folderPath: "Ou le chemin d’un dossier du réseau",
     addPath: "Ajouter",

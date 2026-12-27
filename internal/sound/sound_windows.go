@@ -196,17 +196,26 @@ type process struct {
 	started int64 // in any unit
 }
 
-// runs reports whether a process, or one that it descends from, runs exe.
-// Windows gives the identifiers of the dead to new processes, so a parent
-// younger than its child is not its parent.
+// games is where Steam keeps them, in any of its libraries.
+const games = `\steamapps\common\`
+
+// Belongs reports whether a process is one of the program exe: itself, one that it
+// started, or a game when it is Steam.
+func Belongs(pid uint32, exe string) bool { return runs(pid, filepath.Clean(exe), lookUp) }
+
+// runs reports whether a process, or one that it descends from, runs exe. A game of
+// Steam is known by its folder too: what started it may have ended since. Windows gives
+// the identifiers of the dead to new processes, so a parent younger than its child is
+// not its parent.
 func runs(pid uint32, exe string, look func(pid uint32) (process, error)) bool {
+	steam := strings.EqualFold(filepath.Base(exe), "steam.exe")
 	var child process
 	for depth := 0; pid != 0 && depth < 16; depth++ {
 		p, err := look(pid)
 		if err != nil || (depth > 0 && p.started > child.started) {
 			return false
 		}
-		if strings.EqualFold(p.image, exe) {
+		if strings.EqualFold(p.image, exe) || steam && strings.Contains(strings.ToLower(p.image), games) {
 			return true
 		}
 		pid, child = p.parent, p

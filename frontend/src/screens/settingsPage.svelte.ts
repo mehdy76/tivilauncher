@@ -5,10 +5,11 @@ import type { Direction } from "../layouts";
 import { locate, moveInGrid, type Place } from "../layouts/grid";
 import { trial } from "../saver/trial.svelte";
 import type { Snapshot } from "../types";
-import type { Choices, MenuId, Setting } from "./build";
+import type { Choices, Setting } from "./build";
 import { turned } from "./discover";
-import type { Press } from "./entry.svelte";
-import { buildSettings, isSwitch, linesOf, menus, columnsOf } from "./settings";
+import type { Entry, Press } from "./entry.svelte";
+import { buildSettings, columnsOf, isSwitch, linesOf, pageId, type Page, type Values } from "./settings";
+import { PcSettings } from "./settingsPc.svelte";
 
 interface Context {
   backend: Backend;
@@ -20,164 +21,225 @@ interface Context {
 
 /** The place of the mouse for the answers of a question. */
 const answers = 2;
+const services = { youtube: "YouTube", twitch: "Twitch", jellyfin: "Jellyfin" };
+const root: Page = { menu: "root" };
 
 /**
- * The settings: the menus, then the options of one, then the values of an option.
- * OK and right go down, Back and left go up. What has the focus is kept while a
- * screen that an option opens is shown.
+ * The settings: lists that open over one another, as on a phone. OK and right go down,
+ * Back and left go up by one, on the line that was left. Where the user is stays while
+ * a screen that a line opens is shown.
  */
 export class SettingsPage {
-  /** Index of the focused menu, whether it is open or not. */
-  private menuIndex = $state(0);
-  private menu = $state<MenuId>();
-  /** The focused option of each menu. */
-  private places = $state<Partial<Record<MenuId, Place>>>({});
-  /** The option whose values are listed, and the focused one. */
-  private choosing = $state<{ option: Setting["id"]; value: Place }>();
-  /** Answer that has the focus, when signing out waits for one. */
-  private asking = $state<number>();
+  private opened = $state.raw<Page[]>([root]);
+  /** The line that has the focus, in each list. */
+  private places = $state<Record<string, Place>>({});
   private saves = $state(0);
   /** What the switches of a list were turned to, which the snapshot tells later. */
   private off = $state<string>();
   private turning = false;
   private failed = $state("");
+  readonly pc: PcSettings;
 
-  readonly view = $derived.by(() =>
-    buildSettings(
+  readonly view = $derived.by(() => {
+    const { pc } = this;
+    return buildSettings(
       this.context.snapshot(),
       this.choices,
       {
-        menu: this.menu,
-        option: this.values && this.current?.id,
-        focused: !this.menu ? this.menuIndex : this.values ? this.valueIndex : this.line,
-        asking: this.asking,
+        pages: this.pages,
+        focused: this.focused,
+        asks: pc.question,
         saving: this.saves > 0,
-        failed: this.failed,
         off: this.off,
+        failed: this.failed ? { id: this.failed, reason: "" } : pc.failed,
+        pc,
       },
       this.context.t(),
-    ),
-  );
+    );
+  });
 
   constructor(
     private readonly context: Context,
     private readonly choices: Choices,
-  ) {}
+  ) {
+    this.pc = new PcSettings({
+      backend: context.backend,
+      snapshot: () => context.snapshot(),
+      t: () => context.t(),
+      open: (page, at) => this.push({ of: page }, at),
+      leave: () => this.pop(),
+      leavePicker: () => {
+        while ("of" in this.page && this.page.of.page === "pick") this.pop();
+      },
+    });
+  }
 
+  /** A list of values goes with its option. */
+  private get pages(): Page[] {
+    const last = this.opened.at(-1)!;
+    return "option" in last && !this.settingOf(last.option) ? this.opened.slice(0, -1) : this.opened;
+  }
+
+  private get page(): Page {
+    return this.pages.at(-1)!;
+  }
+
+  private settingOf(id: Setting["id"]): Setting | undefined {
+    const { opened } = this;
+    const menu = opened.findLast((page) => "menu" in page);
+    return menu && "menu" in menu ? linesOf(this.context.snapshot(), this.choices, menu.menu, this.pc.state).find((setting) => setting.id === id) : undefined;
+  }
+
+  /** The options of the page that shows, if it has any. */
   private get lines(): Setting[] {
-    return this.menu ? linesOf(this.context.snapshot(), this.choices, this.menu) : [];
+    return "menu" in this.page ? linesOf(this.context.snapshot(), this.choices, this.page.menu, this.pc.state) : [];
   }
 
-  private get line(): number {
-    return locate(this.lines.map(({ id }) => id), (this.menu && this.places[this.menu]) ?? { id: "", index: 0 });
+  /** What the focus goes through. */
+  private get ids(): string[] {
+    const { page } = this;
+    if ("menu" in page) return this.lines.map(({ id }) => id);
+    if ("of" in page) return this.pc.rows(page.of).map(({ id }) => id);
+    const setting = this.settingOf(page.option);
+    return setting && "values" in setting ? setting.values : setting && "switches" in setting ? setting.switches : [];
   }
 
-  private get current(): Setting | undefined {
-    return this.lines[this.line];
+  private get focused(): number {
+    return locate(this.ids, this.places[pageId(this.page)] ?? { id: "", index: 0 });
   }
 
-  /** Those that are listed, if any. */
-  private get values(): string[] | undefined {
-    const { current } = this;
-    if (!current || current.id !== this.choosing?.option) return undefined;
-    return "values" in current ? current.values : "switches" in current ? current.switches : undefined;
-  }
-
-  private get valueIndex(): number {
-    return locate(this.values ?? [], this.choosing?.value ?? { id: "", index: 0 });
+  /** What is being typed, over everything else. */
+  get entry(): Entry | undefined {
+    return this.pc.entry;
   }
 
   /** From the Power menu, the settings open at their beginning. */
   reset(): void {
-    this.menuIndex = 0;
-    this.menu = undefined;
+    this.opened = [root];
     this.places = {};
+    this.pc.reset();
     this.stay();
+  }
+
+  /** The settings show: the window of the PC may have changed something. */
+  shown(): void {
+    void this.pc.read();
   }
 
   /** With the mouse. */
   point(index: number, row: number): void {
-    if (this.asking !== undefined) {
-      if (row === answers) this.asking = index;
-    } else this.focus(index);
+    const { asking, entry } = this.pc;
+    if (entry) entry.place = { row, column: index };
+    else if (asking) {
+      if (row === answers) this.pc.asking = { ...asking, focused: index };
+    } else if (!this.pc.moving) this.focus(index);
   }
 
   press(event: Press, direction?: Direction): void {
+    const { pc, columns } = this;
     const vertical = direction === "up" || direction === "down";
-    if (this.asking !== undefined) this.answer(event, direction, this.asking);
+    if (pc.entry) pc.entry.press(event, direction);
+    else if (pc.asking) this.answer(event, direction);
+    else if (pc.moving) this.carry(event, direction);
     else if (event.key === "Escape") {
       if (!event.repeat) this.leave();
-    } else if (this.values && this.columns > 1) {
-      if (direction) this.focus(moveInGrid(this.valueIndex, this.values.length, this.columns, direction));
+    } else if (columns > 1) {
+      if (direction) this.focus(moveInGrid(this.focused, this.ids.length, columns, direction));
       else if (!event.repeat) this.choose();
     } else if (vertical) {
-      this.focus(this.view.focused + (direction === "up" ? -1 : 1));
+      this.focus(this.focused + (direction === "up" ? -1 : 1));
     } else if (event.repeat) {
       return;
     } else if (direction === "left") {
       // Not out of the settings, which would surprise.
-      if (this.menu) this.leave();
-    } else if (!this.menu) {
-      this.menu = menus[this.menuIndex]!.id;
-      this.failed = "";
-    } else if (this.values) {
-      if (!direction) this.choose();
-    } else if (this.current) {
-      this.enter(this.current, direction === "right");
-    }
+      if (this.pages.length > 1) this.leave();
+    } else this.enter(direction === "right");
   }
 
-  /** LB and RB: the menu before or after, open if this one is. */
+  /** LB and RB: the group before or after in the first list, or the page next to this one. */
   turnMenu(by: -1 | 1): void {
-    const next = menus[this.menuIndex + by];
-    if (!next || this.values || this.asking !== undefined) return;
-    this.menuIndex += by;
+    const { pc, pages, page } = this;
+    if (pc.entry || pc.asking || pc.moving || pages.length > 2 || !("menu" in page)) return;
+    const lines = linesOf(this.context.snapshot(), this.choices, "root", pc.state);
     this.failed = "";
-    if (this.menu) this.menu = next.id;
+    if (pages.length === 1) {
+      const starts = lines.flatMap(({ group }, i) => (group !== lines[i - 1]?.group ? [i] : []));
+      const next = by > 0 ? starts.find((i) => i > this.focused) : starts.findLast((i) => i < this.focused);
+      if (next !== undefined) this.focus(next);
+      return;
+    }
+    const others = lines.flatMap((line) => ("opens" in line && line.id !== "card" ? [line] : []));
+    const next = others[others.findIndex(({ opens }) => opens === page.menu) + by];
+    if (!next) return;
+    this.places["root"] = { id: next.id, index: 0 };
+    this.opened = [root, { menu: next.opens }];
   }
 
   private get columns(): number {
-    return (this.current && columnsOf(this.current.id, this.values?.length ?? 0)) ?? 1;
+    const { page, view } = this;
+    if ("of" in page) return view.pictures?.columns ?? 1;
+    return "option" in page ? (columnsOf(page.option, this.ids.length) ?? 1) : 1;
   }
 
   /** In the list that shows, and never out of it. */
   private focus(index: number): void {
-    const list = this.values ?? (this.menu ? this.lines.map(({ id }) => id) : menus.map(({ id }) => id));
-    const place = { index: Math.max(0, Math.min(list.length - 1, index)), id: "" };
-    place.id = list[place.index] ?? "";
-    if (this.values) {
-      this.choosing = { ...this.choosing!, value: place };
-      if (this.current && "switches" in this.current) this.failed = "";
+    const { ids } = this;
+    const at = Math.max(0, Math.min(ids.length - 1, index));
+    if (at !== this.focused) {
+      this.failed = "";
+      this.pc.failed = { id: "", reason: "" };
     }
-    else if (this.menu) {
-      if (place.id !== this.current?.id) this.failed = "";
-      this.places[this.menu] = place;
-    } else this.menuIndex = place.index;
+    this.places[pageId(this.page)] = { index: at, id: ids[at] ?? "" };
   }
 
-  /** One level up. */
+  /** The lists of options keep their line, the others start on what is in use. */
+  private push(page: Page, at = ""): void {
+    if (!("menu" in page)) this.places[pageId(page)] = { id: at, index: 0 };
+    this.failed = "";
+    this.opened = [...this.pages, page];
+    if ("of" in page) this.pc.opened(page.of);
+  }
+
+  private pop(): void {
+    if (this.pages.length > 1) this.opened = this.pages.slice(0, -1);
+  }
+
   private leave(): void {
-    if (this.values) {
-      this.choosing = undefined;
-      if (!this.turning) this.off = undefined;
-    } else if (this.menu) this.menu = undefined;
-    else void this.context.backend.closeScreen();
+    if (this.pages.length === 1) return void this.context.backend.closeScreen();
+    this.pop();
+    this.stay();
   }
 
   private stay(): void {
-    this.choosing = this.asking = undefined;
     this.failed = "";
+    this.pc.failed = { id: "", reason: "" };
     if (!this.turning) this.off = undefined;
   }
 
-  /** OK on an option. Right only opens: it changes nothing. */
-  private enter(setting: Setting, opening: boolean): void {
+  /** OK on a line. Right only opens: it changes nothing. */
+  private enter(opening: boolean): void {
+    const { page, focused, pc } = this;
+    if ("of" in page) {
+      const row = pc.rows(page.of)[focused];
+      if (row && (!opening || row.opens)) pc.press(page.of, row);
+      return;
+    }
+    if ("option" in page) {
+      if (!opening) this.choose();
+      return;
+    }
+    const setting = this.lines[focused];
+    if (!setting) return;
     const { backend } = this.context;
-    if ("values" in setting) {
+    if ("pc" in setting) {
+      if (!pc.doing && (!opening || this.view.rows[focused]?.opens)) pc.enter(setting.id);
+    } else if ("opens" in setting) this.push({ menu: setting.opens });
+    else if (setting.id === "localModel") this.push({ of: { page: "model" } }, setting.model);
+    else if ("values" in setting) {
       if (isSwitch(setting)) {
         if (!opening) void this.save(setting.id, setting.value === "true" ? "false" : "true");
-      } else if (setting.values.length > 1) this.choosing = { option: setting.id, value: { id: setting.value, index: 0 } };
-    } else if ("switches" in setting) this.choosing = { option: setting.id, value: { id: "", index: 0 } };
+      } else if (setting.values.length > 1) this.push({ option: setting.id }, setting.value);
+    } else if ("switches" in setting) this.push({ option: setting.id });
     else if ("screen" in setting) void backend.show(setting.screen);
     else if (opening) return;
     else if ("trial" in setting) trial.on = true;
@@ -185,19 +247,31 @@ export class SettingsPage {
       if (setting.next === "install") note.open = true;
       else if (setting.next) void backend.continueUpdate();
     } else if (setting.account === "out") void backend.show(setting.id);
-    else if (setting.account === "in") this.asking = 0;
+    else if (setting.account === "in") {
+      const { settings } = this.context.t();
+      const { title, text } = settings.menu.signOut;
+      const { id } = setting;
+      pc.ask({ title: title(services[id]), text, yes: settings.signOut }, () => backend.signOut(id));
+    }
   }
 
   /** Applies the value, whose name then shows next to its option. */
   private choose(): void {
-    const { current, values } = this;
-    const value = values?.[this.valueIndex];
+    const { page, focused, pc } = this;
+    if ("of" in page) {
+      const row = pc.rows(page.of)[focused];
+      return row && pc.press(page.of, row);
+    }
+    if (!("option" in page)) return;
+    const setting = this.settingOf(page.option);
+    const value = this.ids[focused];
+    if (!setting || value === undefined) return;
     // The list stays: there may be others to turn.
-    if (current && "switches" in current) return void this.turn(current.id, current.off, value!);
-    this.choosing = undefined;
+    if ("switches" in setting) return void this.turn(setting.id, setting.off, value);
+    this.pop();
     // The one already in use as well: in the evening, another one may show.
-    if (current?.id === "theme" && value !== undefined) this.context.themeChosen?.();
-    if (current && "values" in current && value !== undefined && value !== current.value) void this.save(current.id, value);
+    if (setting.id === "theme") this.context.themeChosen?.();
+    if ("values" in setting && value !== setting.value) void this.save((setting as Values).id, value);
   }
 
   /** One change at a time, each with what the ones before it did. */
@@ -212,7 +286,7 @@ export class SettingsPage {
     }
     this.turning = false;
     // It was not kept, or nobody looks any more.
-    if (this.failed || !this.values) this.off = undefined;
+    if (this.failed || !("option" in this.page && this.page.option === option)) this.off = undefined;
   }
 
   private async save(option: Setting["id"], value: string): Promise<void> {
@@ -227,12 +301,19 @@ export class SettingsPage {
     }
   }
 
-  private answer(event: Press, direction: Direction | undefined, focused: number): void {
-    if (direction) this.asking = direction === "left" ? 0 : direction === "right" ? 1 : focused;
-    else if (!event.repeat) {
-      this.asking = undefined;
-      const { current } = this;
-      if (event.key === "Enter" && focused === 1 && current && "account" in current) void this.context.backend.signOut(current.id);
-    }
+  private answer(event: Press, direction?: Direction): void {
+    const { pc } = this;
+    const { focused } = pc.asking!;
+    if (direction) pc.asking = { ...pc.asking!, focused: direction === "left" ? 0 : direction === "right" ? 1 : focused };
+    else if (!event.repeat) pc.answer(event.key === "Enter" && focused === 1);
+  }
+
+  /** An application follows the arrows, until OK. */
+  private carry(event: Press, direction?: Direction): void {
+    const { pc } = this;
+    if (direction === "up" || direction === "down") pc.carry(direction === "up" ? -1 : 1);
+    else if (direction || event.repeat || pc.doing) return;
+    else if (event.key === "Escape") pc.moving = undefined;
+    else void pc.drop();
   }
 }

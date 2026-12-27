@@ -128,7 +128,7 @@ const en: QBittorrentTexts = {
       connect: "Tries the connection, and saves it only if it works.",
       forget: "Forgets the address and the password. Your downloads go on in qBittorrent.",
     },
-    tip: "Rather not type with the remote? Use “Configure TiviLauncher” on the PC, or a phone connected to the TV, which types into the open line.",
+    tip: "Rather not type with the remote? A phone connected to the TV types into the open line.",
     checking: "Connecting…",
     results: {
       invalid: "This address is not valid. Type it like 192.168.1.20:8080. Outside your network, it needs https:// in front.",
@@ -149,7 +149,6 @@ const en: QBittorrentTexts = {
   setting: {
     none: "Not connected",
     help: "To see your downloads on the TV, pause them and resume them.",
-    summary: "qBittorrent connected",
   },
   discover: { title: "Downloads", missing: "qBittorrent is not connected" },
   fact: "Downloads",

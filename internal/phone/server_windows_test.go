@@ -40,6 +40,7 @@ func testService(t *testing.T, f *fakeHost) *Service {
 	s := New(t.TempDir(), true, "", Host{
 		Press: func(name string) error { f.pressed = append(f.pressed, name); return f.refuse },
 		Write: func(text string, _ bool) error { f.written = append(f.written, text); return f.refuse },
+		Mouse: func(Mouse) error { return f.refuse },
 		Line:  func() Line { return Line{Mode: ModeLine, Value: "bon"} },
 		Speak: func(m *Microphone) {
 			_ = m.Record(t.Context(), func(piece []int16) { f.heard = append(f.heard, piece...) })
@@ -97,7 +98,7 @@ func TestOnlyPairedPhonesGiveOrders(t *testing.T) {
 	f := &fakeHost{}
 	s := testService(t, f)
 	h := s.handler(address)
-	for _, path := range []string{"/", "/phone.js", "/pc.js", "/words.js", "/worklet.js", "/phone.css", "/icon.png"} {
+	for _, path := range []string{"/", "/phone.js", "/pc.js", "/pad.js", "/touch.js", "/words.js", "/look.js", "/theme.js", "/worklet.js", "/phone.css", "/icon.png"} {
 		if got := send(h, "GET", path, "", nil).Code; got != 200 {
 			t.Errorf("%s: %d", path, got)
 		}
@@ -117,6 +118,7 @@ func TestOnlyPairedPhonesGiveOrders(t *testing.T) {
 		{"no cookie, text", "POST", "/text", nil, 401},
 		{"no cookie, voice", "POST", "/voice/start", nil, 401},
 		{"no cookie, line", "GET", "/line", nil, 401},
+		{"no cookie, mouse", "GET", "/mouse", nil, 401},
 		{"no cookie, manifest", "GET", "/manifest", nil, 401},
 		{"no cookie, TV", "GET", "/tv", nil, 401},
 		{"no cookie, action", "POST", "/do/play", nil, 401},

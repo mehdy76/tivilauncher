@@ -64,8 +64,6 @@ const en: WeatherTexts = {
     title: "Town for the weather",
     none: "None",
     help: "For the weather of the home screen and of the Weather screen.",
-    summary: (name: string) => `Weather: ${name}`,
-    noSummary: "Weather: no town chosen",
   },
   /** What the home screen can tell, for the settings. */
   shown: { city: "Town", range: "Lowest and highest", wind: "Wind and its direction", rain: "Chance of rain", feels: "Feels like", uv: "UV index", air: "Air quality" },

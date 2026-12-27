@@ -33,6 +33,8 @@ export interface Start {
   places: UsualPlace[];
   /** Paths. Their drive may be away. */
   favourites: string[];
+  /** Folders of photos chosen on the PC. */
+  photos?: string[];
 }
 
 /** Mirrors files.Volume. */
@@ -51,6 +53,10 @@ export interface FileEntry {
   /** In milliseconds since 1970, or 0. */
   modified: number;
   hidden: boolean;
+  /** Its id, for one that the page can show: see photoURL. */
+  picture?: string;
+  /** When it was taken, in milliseconds too, if that is known already. */
+  taken?: number;
 }
 
 /** Mirrors files.Listing. */
@@ -62,8 +68,7 @@ export interface Listing {
   cut: boolean;
 }
 
-export const sortNames = ["name", "date", "size", "kind"] as const;
-export type SortName = (typeof sortNames)[number];
+export type SortName = "name" | "date" | "size" | "kind";
 
 export interface Sort {
   by: SortName;

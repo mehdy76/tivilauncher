@@ -18,8 +18,8 @@ export interface Module<Page extends ModulePage = any> {
   icon: string;
   /** Its own and the others that it opens. */
   screens: ModuleScreen[];
-  /** Its line in the settings, if it has any, which opens the screen of the same name. */
-  setting?: { menu: MenuId; group?: GroupId; id: ModuleScreen; words(snapshot: Snapshot, t: Messages): SettingWords };
+  /** Its line in the settings, if it has any, which opens the screen of the same name. "root" is the first list. */
+  setting?: { menu: MenuId | "root"; group?: GroupId; id: ModuleScreen; words(snapshot: Snapshot, t: Messages): SettingWords };
   /** Completes what every tile has. */
   card(card: Card, snapshot: Snapshot, t: Messages): Card;
   /** For the top of the home screen. */
@@ -57,8 +57,6 @@ export interface SettingWords {
   label: string;
   value: string;
   help: string;
-  /** Under the name of the menu. */
-  summary: string;
 }
 
 export interface ModuleContext {
@@ -86,6 +84,10 @@ export interface ModulePage {
   press(event: Press, direction?: Direction): void;
   /** LB and RB of a controller: the tab, the list or the day before or after. */
   turn?(by: -1 | 1): void;
+  /** Something goes on by itself, like a slideshow: the screensaver waits. */
+  readonly playing?: boolean;
+  /** What shows is a line rather than a page: the triggers of a controller go along it. */
+  readonly sideways?: boolean;
   /** The mouse, on a place of a line of the screen. */
   point(index: number, line: number): void;
 }

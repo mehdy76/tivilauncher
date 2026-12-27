@@ -36,11 +36,12 @@ const (
 	wsVisible      = 0x10000000
 	wsClipSiblings = 0x04000000
 
-	wsExTopmost    = 0x00000008
-	wsExToolWindow = 0x00000080
-	wsExNoRedirect = 0x00200000 // WS_EX_NOREDIRECTIONBITMAP
-	wsExTaskbar    = 0x00040000 // WS_EX_APPWINDOW
-	wsExFrames     = 0x00020301 // all the edges
+	wsExTopmost     = 0x00000008
+	wsExTransparent = 0x00000020
+	wsExToolWindow  = 0x00000080
+	wsExNoRedirect  = 0x00200000 // WS_EX_NOREDIRECTIONBITMAP
+	wsExTaskbar     = 0x00040000 // WS_EX_APPWINDOW
+	wsExFrames      = 0x00020301 // all the edges
 
 	wsExLayered = 0x00080000
 
@@ -172,6 +173,11 @@ func (windowsSystem) place(w window, p Place) error {
 	if err != nil || hung != 0 {
 		return err
 	}
+	if p != Full {
+		if err := putOnTop(handle); err != nil { // see OnTop
+			return err
+		}
+	}
 	var got windows.Rect
 	if ok, _, err := procGetWindowRect.Call(handle, uintptr(unsafe.Pointer(&got))); ok == 0 {
 		return fmt.Errorf("GetWindowRect: %w", err)
@@ -181,6 +187,25 @@ func (windowsSystem) place(w window, p Place) error {
 	}
 	return nil
 }
+
+// swpGame moves a game up or down, at its size and without the focus. It may be busy
+// loading: this does not wait for it.
+const swpGame = swpNoMove | swpNoSize | swpNoActivate | swpNoSendChanges | swpAsync
+
+// lift puts a window above the others, but for those that stay above.
+func (windowsSystem) lift(w window) error {
+	if err := setPos(uintptr(w), hwndTopmost, windows.Rect{}, swpGame); err != nil {
+		return err
+	}
+	return setPos(uintptr(w), hwndNoTopmost, windows.Rect{}, swpGame)
+}
+
+// sink puts a window below the others, even one that stayed above.
+func (windowsSystem) sink(w window) error {
+	return setPos(uintptr(w), hwndBottom, windows.Rect{}, swpGame)
+}
+
+func (windowsSystem) onTop(w window) error { return OnTop(uintptr(w)) }
 
 // Strays reports whether a window left its place by itself: Electron goes back to full
 // screen when it loses the focus.
@@ -289,9 +314,62 @@ func Under(handle, other uintptr) error {
 	return setPos(handle, other, windows.Rect{}, swpNoMove|swpNoSize|swpNoActivate|swpNoSendChanges)
 }
 
-// OnTop puts a window above everything, without the focus.
+// OnTop puts a window above everything, without the focus. Windows first leaves it below
+// those that were already above the ordinary ones, such as some games.
 func OnTop(handle uintptr) error {
+	if !Topmost(handle) {
+		if err := putOnTop(handle); err != nil {
+			return err
+		}
+	}
+	return putOnTop(handle)
+}
+
+func putOnTop(handle uintptr) error {
 	return setPos(handle, hwndTopmost, windows.Rect{}, swpNoMove|swpNoSize|swpNoActivate|swpNoSendChanges)
+}
+
+// KeepOnTop does the same, but only when another program hides the window: some games
+// put theirs above everything, and Steam makes its own an ordinary one again.
+func KeepOnTop(handle uintptr) error {
+	if !hidden(handle) {
+		return nil
+	}
+	return OnTop(handle)
+}
+
+// hidden reports whether a window of another program covers a whole window. This one,
+// and those that let the mouse through, like the overlays of the graphics cards, do not count.
+func hidden(handle uintptr) bool {
+	var own uint32
+	if _, err := windows.GetWindowThreadProcessId(windows.HWND(handle), &own); err != nil {
+		return false
+	}
+	r := rect(handle)
+	for _, w := range topLevelWindows() {
+		if uintptr(w) == handle {
+			return false
+		}
+		if !isMainWindow(w) || Minimised(uintptr(w)) {
+			continue
+		}
+		style, _, _ := procGetWindowLong.Call(uintptr(w), gwlExStyle)
+		over := rect(uintptr(w))
+		if style&wsExTransparent != 0 || over.Left > r.Left || over.Top > r.Top || over.Right < r.Right || over.Bottom < r.Bottom {
+			continue
+		}
+		var pid uint32
+		if _, err := windows.GetWindowThreadProcessId(w, &pid); err == nil && pid != own && pid != windows.GetCurrentProcessId() {
+			return true
+		}
+	}
+	return false
+}
+
+// Minimised reports whether a window is reduced to its button, and has no picture.
+func Minimised(handle uintptr) bool {
+	iconic, _, _ := procIsIconic.Call(handle)
+	return iconic != 0
 }
 
 // Attach makes a window of this program part of another one, its owner: it stays

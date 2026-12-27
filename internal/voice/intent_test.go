@@ -8,6 +8,7 @@ const (
 	Downloads Kind = "qbittorrent"
 	Seerr     Kind = "seerr"
 	Files     Kind = "files"
+	Videos    Kind = "videos"
 )
 
 var testApps = []App{
@@ -69,6 +70,14 @@ func TestParse(t *testing.T) {
 		"ouvre l'explorateur de fichiers":       only(Files),
 		"montre-moi les fichiers":               only(Files),
 		"Open the file explorer.":               only(Files),
+		"ouvre les vidéos":                      only(Videos),
+		"montre-moi mes vidéos":                 only(Videos),
+		"Show me my videos.":                    only(Videos),
+		"montre les vidéos de YouTube":          {Kind: Ask, Text: "montre les vidéos de YouTube"},
+		"cherche Ponce vidéos sur Twitch":       twitch("Ponce vidéos"),
+		"mets la vidéo en pause":                only(Pause),
+		"vidéo suivante":                        only(Next),
+		"ferme la vidéo":                        {Kind: Ask, Text: "ferme la vidéo"},
 		"quel fichier prend de la place ?":      {Kind: Ask, Text: "quel fichier prend de la place ?"},
 		"cherche Zerator sur Twitch":            twitch("Zerator"),
 		"Peux-tu chercher Étoiles sur Twitch ?": twitch("Étoiles"),

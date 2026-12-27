@@ -70,6 +70,7 @@ type Line struct {
 // Host is the launcher. No function may be nil.
 type Host struct {
 	Press func(name string) error // one of Keys
+	Mouse func(Mouse) error
 	// Speak listens to a sentence, and calls Finish in the end.
 	Speak func(*Microphone)
 	Line  func() Line

@@ -3,10 +3,12 @@
   import LineIcon from "../../LineIcon.svelte";
   import { pageHeight } from "../../scale.svelte";
   import Screen from "../../screens/Screen.svelte";
-  import type { FolderView } from "./files";
+  import type { FolderView, OnePhoto } from "./files";
+  import Grid from "./Grid.svelte";
   import { star } from "./icons";
+  import Viewer from "./Viewer.svelte";
 
-  type View = FolderView & { leaping: boolean };
+  type View = FolderView & { leaping: boolean; one: OnePhoto | undefined };
   let { view, open, clock }: { view: View | undefined; open: boolean; clock: string } = $props();
 
   /** Still drawn while the screen leaves. */
@@ -17,11 +19,13 @@
   const shown = $derived(view ?? last);
 
   // In units of --u. Heights are known, and never measured.
-  const step = 94;
+  const step = $derived(shown?.tiles ? 242 : 94);
   const room = $derived(pageHeight() - 222 - 112);
   const visible = $derived(Math.max(1, Math.floor((room - 24) / step)));
   /** The focus stays in the middle, but at both ends. */
-  const first = $derived(shown ? Math.max(0, Math.min(shown.focused - Math.floor(visible / 2), shown.count - visible)) : 0);
+  const lines = $derived(shown ? Math.ceil(shown.count / shown.columns) : 0);
+  const line = $derived(shown ? Math.floor(shown.focused / shown.columns) : 0);
+  const first = $derived(Math.max(0, Math.min(line - Math.floor(visible / 2), lines - visible)));
 </script>
 
 {#if shown}
@@ -29,25 +33,31 @@
     <p class="summary">{#each shown.summary as words, i (i)}<span>{words}</span>{/each}</p>
     <!-- Another folder is another list: its rows do not travel. -->
     {#key shown.id}
-      <div class={["window", { above: first > 0, below: first + visible < shown.count, leaping: shown.leaping }]} style:--room={room}>
-        <ul style:--shift={first * step}>
-          {#each shown.rows as { id, index, icon, stem, ending, size, date, folder, hidden, favourite } (id)}
-            <li class={{ focused: index === shown.focused, folder, hidden }} style:--y={index * step} aria-current={index === shown.focused} data-i={index}>
-              <span class="icon"><LineIcon path={icon} /></span>
-              <h2><span>{stem}</span>{ending}</h2>
-              {#if favourite}<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d={star} /></svg>{/if}
-              <span class="size">{size}</span>
-              <span class="date">{date}</span>
-            </li>
-          {/each}
-        </ul>
+      <div class={["window", { above: first > 0, below: first + visible < lines, leaping: shown.leaping }]} style:--room={room}>
+        {#if shown.tiles}
+          <Grid view={shown} {first} {step} {open} />
+        {:else}
+          <ul style:--shift={first * step}>
+            {#each shown.rows as { id, index, icon, stem, ending, size, date, folder, hidden, favourite } (id)}
+              <li class={{ focused: index === shown.focused, folder, hidden }} style:--y={index * step} aria-current={index === shown.focused} data-i={index}>
+                <span class="icon"><LineIcon path={icon} /></span>
+                <h2><span>{stem}</span>{ending}</h2>
+                {#if favourite}<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d={star} /></svg>{/if}
+                <span class="size">{size}</span>
+                <span class="date">{date}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
       </div>
     {/key}
     <footer>
       {#if shown.hint}<ActionHint action={shown.hint} />{/if}
-      <span class="arrow" data-key="ArrowRight"><kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></kbd>{shown.options}</span>
+      <span class="arrow" data-key={shown.atEnd ? "ArrowRight" : undefined}><kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></kbd>{shown.options}</span>
+      <span class="name">{shown.name}</span>
       <span class="position">{shown.position}</span>
     </footer>
+    {#if shown.one}<Viewer one={shown.one} />{/if}
   </Screen>
 {/if}
 
@@ -231,8 +241,15 @@
     stroke-linejoin: round;
   }
 
+  .name {
+    flex: 1;
+    overflow: hidden;
+    font-size: calc(30 * var(--u));
+    text-align: right;
+    text-overflow: ellipsis;
+  }
+
   .position {
-    margin-left: auto;
     font-size: calc(30 * var(--u));
     font-variant-numeric: tabular-nums;
   }

@@ -5,7 +5,11 @@ stream of Twitch. [mpv](https://mpv.io) reads the file; the menus are ours.
 
 ## Using it
 
-OK on a video, in [Files](files.md), or "Regarder sur la TV" on a [phone](phone.md).
+OK on a video, in Videos or in [Files](files.md), or "Regarder sur la TV" on a [phone](phone.md).
+
+**Videos** is a tile of its own: the explorer of [Files](files.md) with the folders and the videos
+alone. It starts with Vidéos, Téléchargements and Bureau, then the drives, and has the same
+favourites. A folder with other files only says how many are in Files.
 
 | Key | Over the video |
 | --- | --- |

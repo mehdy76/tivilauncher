@@ -1,15 +1,19 @@
-// What the TV shows, on the phone. Four layouts share the same screens:
+// What the TV shows, on the phone. Six layouts share the same screens:
 //   simple  the keys alone
+//   swipe   the keys, with a touch surface for the arrows
+//   mouse   the keys, with a touch surface for the mouse
 //   tabs    the keys, then a tab for each screen
 //   drawer  the keys, and everything else in a drawer
 //   doors   the applications as on the TV, above small keys
 // mode and view are written on <html>: phone.css decides what shows.
 
 import { el, fill, icon } from "./dom.js";
+import { choose, followTV } from "./look.js";
 import { words } from "./words.js";
 import { asking, downloading, everything, doors, watching, sheets } from "./screens.js";
 import { browsing, channelSheet } from "./twitch.js";
 import { exploring, fileSheet, filing, fresh } from "./files.js";
+import { padShows, startPad } from "./pad.js";
 import { looked, machine } from "./pc.js";
 import { followed, ordered, run, videoCard, videoSheet } from "./video.js";
 
@@ -18,8 +22,8 @@ const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const page = document.documentElement;
 
-export const modes = ["simple", "tabs", "drawer", "doors"];
-const homes = { simple: "remote", tabs: "remote", drawer: "remote", doors: "doors" };
+export const modes = ["simple", "swipe", "mouse", "tabs", "drawer", "doors"];
+const homes = { simple: "remote", swipe: "remote", mouse: "remote", tabs: "remote", drawer: "remote", doors: "doors" };
 const often = 2500;
 const rarely = 5000; // next to the keys: for the downloads, and for a video that starts
 const closely = 1000; // under the sheet of a video
@@ -73,6 +77,7 @@ async function refresh() {
   const next = await response.json();
   if (mine !== asked) return;
   state.tv = next;
+  followTV(next.theme);
   state.video = followed(state.video, next.video, Date.now());
   state.door ??= next.apps[0]?.id ?? "";
   draw();
@@ -150,6 +155,11 @@ export const act = {
   /** Out of a screen that the drawer or a door opened. */
   leave: () => state.view === "twitch" || state.view === "files" ? act.go(state.from) : act.go(state.mode === "drawer" ? "all" : homes[state.mode]),
   choose: () => act.show({ kind: "modes" }),
+  /** A theme for this phone, or "" for that of the TV. The sheet stays, to show it. */
+  look(name) {
+    choose(name);
+    draw();
+  },
   use(mode) {
     try {
       localStorage.setItem("mode", mode);
@@ -370,6 +380,7 @@ let shown; // the sheet that is drawn
 function draw() {
   const { mode, view } = state;
   Object.assign(page.dataset, { mode, view });
+  padShows(mode, view);
   // One microphone and one sign: they go where the keys are.
   const small = view !== "remote";
   (small ? $("voice") : $("middle")).insertBefore($("enable"), small ? null : $("home"));
@@ -405,8 +416,10 @@ function bar() {
   const wrong = torrents.some(({ state }) => state === "error" || state === "missing");
   if (mode === "tabs") {
     const tabs = [["remote", "remote", text.remote], ["watch", "watch", text.watch], ["ask", "ask", text.ask], ["downloads", "down", text.downloadsShort], ["pc", "pc", text.pc.title]];
+    // Twitch and the files belong to the tab that led to them.
+    const shown = view === "twitch" || view === "files" ? state.from : view;
     return tabs.map(([id, picture, name]) =>
-      el("button", { type: "button", class: "tab", "aria-current": (view === id || ((view === "twitch" || view === "files") && id === "watch")) && "page", onclick: () => act.go(id) },
+      el("button", { type: "button", class: "tab", "aria-current": shown === id && "page", onclick: () => act.go(id) },
         el("span", { class: id === "downloads" && wrong ? "wrong" : undefined }, icon(picture)), name));
   }
   if (mode === "drawer" && view === "remote") {
@@ -420,8 +433,10 @@ function bar() {
   if (mode === "drawer") return [el("button", { type: "button", class: "handle", "aria-label": text.shut, onclick: () => act.go("remote") }, el("span", { class: "grip" }))];
   if (mode === "doors" && view === "remote") return [el("button", { type: "button", class: "return", onclick: act.home }, icon("doors"), text.toDoors)];
   if (mode === "doors") {
-    return [["watch", text.discover], ["doors", text.apps], ["pc", text.pc.title]].map(([id, name]) =>
-      el("button", { type: "button", class: "head", "aria-current": view === id && "page", onclick: () => act.go(id) }, name));
+    const head = (id, ...children) =>
+      el("button", { type: "button", class: id === "files" ? "head narrow" : "head", "aria-current": view === id && "page", "aria-label": id === "files" ? text.files.ofPC : undefined, onclick: () => act.go(id) }, ...children);
+    // The door of the files may be hidden on the TV: they are here too.
+    return [head("watch", text.discover), head("doors", text.apps), head("files", icon("folder")), head("pc", text.pc.title)];
   }
   return [];
 }
@@ -459,12 +474,14 @@ function drawSheet() {
 // --- Start
 
 /** Called once the phone is paired, and maybe again later. */
-export function startTV(given) {
+export function startTV(given, press) {
   if (order) return void follow();
   order = given;
   const mode = saved();
   state.mode = modes.includes(mode) ? mode : "simple";
   state.view = homes[state.mode];
+  startPad(press);
+  document.querySelector("#top .folder").addEventListener("click", () => act.go("files"));
   $("choose").addEventListener("click", act.choose);
   $("whole").addEventListener("click", () => act.go("remote"));
   $("sheet").addEventListener("close", () => {

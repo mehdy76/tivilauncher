@@ -41,38 +41,43 @@
 <div class={["scrim", { open: listed }]} data-key="Escape"></div>
 <section bind:this={sheet} class={["sheet", { open: listed }]} aria-label={view.title} aria-hidden={!listed}>
   <h2>{view.title}</h2>
-  <ul style:--first={view.first}>
-    {#each view.cards as card, i (card.id)}
-      <li
-        class={{ focused: card.focused, near: card.focused && view.actions.some(({ focused }) => focused) }}
-        aria-current={card.focused}
-        data-i={i}
-        data-hover={onScreen(i) ? "" : undefined}
-        style:--hue={card.hue}
-      >
-        <div class={["plate", { home: !card.id }]}>
-          <div class={["picture", { several: card.pictures.length > 1 }]}>
-            {#each card.pictures as picture (picture)}<b data-picture={onScreen(i) ? picture : undefined}></b>{/each}
-            <span>{#if card.id}<AppIcon icon={card.icon} image={card.image} name={card.name} />{:else}<StateIcon sign="home" />{/if}</span>
+  {#if view.empty}
+    <p class="nothing">{view.empty}</p>
+    <div class="actions"><ActionHint action={view.ok} /></div>
+  {:else}
+    <ul style:--first={view.first}>
+      {#each view.cards as card, i (card.id)}
+        <li
+          class={{ focused: card.focused, near: card.focused && view.actions.some(({ focused }) => focused) }}
+          aria-current={card.focused}
+          data-i={i}
+          data-hover={onScreen(i) ? "" : undefined}
+          style:--hue={card.hue}
+        >
+          <div class={["plate", { home: !card.id }]}>
+            <div class={["picture", { several: card.pictures.length > 1 }]}>
+              {#each card.pictures as picture (picture)}<b data-picture={onScreen(i) ? picture : undefined}></b>{/each}
+              <span>{#if card.id}<AppIcon icon={card.icon} image={card.image} name={card.name} />{:else}<StateIcon sign="home" />{/if}</span>
+            </div>
+            {#if card.progress > 0}<div class="seen"><span style:width="{card.progress * 100}%"></span></div>{/if}
           </div>
-          {#if card.progress > 0}<div class="seen"><span style:width="{card.progress * 100}%"></span></div>{/if}
+          <h3><em>{card.name}</em>{#if card.badge}<small>{card.badge}</small>{/if}</h3>
+          <p>{#if card.sign}<i><StateIcon sign={card.sign} /></i>{/if}{card.state}</p>
+        </li>
+      {/each}
+    </ul>
+    <div class="actions">
+      <ActionHint action={view.ok} />
+      {#if view.actions.length > 0}
+        <div class="more">
+          <kbd data-key="ArrowDown"><Cap name={view.down} /></kbd>
+          {#each view.actions as { action, label, focused }, i (action)}
+            <span class={{ focused }} aria-current={focused} data-row="1" data-i={i} data-hover>{label}</span>
+          {/each}
         </div>
-        <h3><em>{card.name}</em>{#if card.badge}<small>{card.badge}</small>{/if}</h3>
-        <p>{#if card.sign}<i><StateIcon sign={card.sign} /></i>{/if}{card.state}</p>
-      </li>
-    {/each}
-  </ul>
-  <div class="actions">
-    <ActionHint action={view.ok} />
-    {#if view.actions.length > 0}
-      <div class="more">
-        <kbd data-key="ArrowDown"><Cap name={view.down} /></kbd>
-        {#each view.actions as { action, label, focused }, i (action)}
-          <span class={{ focused }} aria-current={focused} data-row="1" data-i={i} data-hover>{label}</span>
-        {/each}
-      </div>
-    {/if}
-  </div>
+      {/if}
+    </div>
+  {/if}
 </section>
 
 {#if listed && view.streams.length > 0}
@@ -125,6 +130,11 @@
     transition:
       transform var(--move),
       visibility 0s 240ms;
+  }
+
+  /* Over the home screen, whose words would show through. */
+  :global(html:not(.clear)) .sheet {
+    background: var(--ground);
   }
 
   .sheet.open {
@@ -325,6 +335,12 @@
   i {
     width: calc(36 * var(--u));
     height: calc(36 * var(--u));
+  }
+
+  .nothing {
+    margin-top: calc(32 * var(--u));
+    color: var(--ink-soft);
+    font-size: calc(36 * var(--u));
   }
 
   .actions,

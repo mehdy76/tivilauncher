@@ -1,30 +1,46 @@
+import pc from "./settingsPc.fr";
+
 /** What the settings say besides the names of the options, which are in i18n. */
 const fr = {
-  /** The first level, that the settings window of the PC names the same way. */
+  /** The pages. Those of the applications are called like them. */
   names: {
-    look: "Apparence et langue",
-    home: "Accueil et applications",
-    services: "Comptes et services",
-    voice: "Voix et assistant",
-    web: "Actualités et navigateur",
-    remote: "Télécommande et clavier",
-    network: "Réseau et Bluetooth",
-    system: "Système",
-  },
-  /** Headings, in the menus that have several. */
-  groups: {
+    about: "Informations",
+    general: "Général",
+    display: "Affichage",
+    home: "Écran d’accueil",
     saver: "Écran de veille",
-    evening: "Soirée",
+    assistant: "Assistant et voix",
     youtube: "YouTube",
     twitch: "Twitch",
     jellyfin: "Jellyfin",
-    qbittorrent: "qBittorrent",
-    seerr: "Seerr",
-    assistant: "Assistant",
-    voice: "Voix",
-    news: "Actualités",
+    weather: "Météo",
     browser: "Navigateur",
+    files: "Fichiers",
   },
+  /** Headings of the groups. Without one, a space is enough. */
+  groups: {
+    card: "", attention: "", links: "", tv: "",
+    apps: "Applications",
+    version: "", language: "", start: "", leave: "",
+    look: "", tiles: "",
+    evening: "Soirée",
+    assistant: "",
+    keys: "Services sur Internet",
+    voice: "Voix",
+    account: "",
+    streams: "Directs",
+    own: "Votre propre application",
+    sites: "", search: "",
+  },
+  /** In grey under some of them. */
+  footers: {
+    keys: "Un téléphone associé évite d’écrire une clé à la télécommande : on la colle dessus.",
+    own: "Facultatif : seulement si TiviLauncher n’a pas le sien, ou si vous préférez le vôtre.",
+  } as Partial<Record<string, string>>,
+  /** The first list says it shorter than the screen that opens. */
+  feeds: "Actualités",
+  /** What only the PC knows. */
+  pc,
   /** What each option does, in one or two lines. */
   help: {
     theme: "Les couleurs et les formes de toute l’interface.",
@@ -43,7 +59,6 @@ const fr = {
     eveningTheme: "Le thème montré pendant la soirée. Un thème choisi à la main pendant la soirée reste jusqu’au matin.",
     weatherOff: "Choisir ce que l’accueil dit de la météo, en plus de la température. OK affiche ou masque une information.",
     discoverOff: "Choisir les rangées de la page Discover. OK en affiche ou en masque une.",
-    apps: "Choisir les applications qui se montrent sur l’accueil. Aucune n’est désinstallée. Steam ne se montre que s’il est installé, et s’ouvre en mode Big Picture.",
     youtube: "Montre sur la TV les vidéos de vos abonnements.",
     twitch: "Montre sur la TV les chaînes que vous suivez.",
     chat: "Montre aussi le chat quand un direct s’ouvre. Il se masque à tout moment dans le lecteur.",
@@ -52,6 +67,7 @@ const fr = {
     server: "L’adresse que vous ouvrez dans un navigateur pour voir vos films et séries.",
     jellyfin: "Montre sur la TV ce que vous avez commencé et les nouveautés de votre serveur.",
     engine: "Ce qui répond aux questions posées avec le micro : ce PC, ou un service sur Internet.",
+    localModel: "Ce qui répond sur ce PC. En choisir un autre, ou le télécharger.",
     model: "Plus il est grand, mieux il comprend, et plus il est lent ou cher.",
     voice: "Celle qui lit les réponses de l’assistant. Elle dit une phrase quand vous la choisissez.",
     recognition: "Ce qui comprend le micro. Automatique choisit selon la puissance du PC.",
@@ -85,8 +101,8 @@ const fr = {
     strong: "Un cadre plus épais, un halo plus large.",
     brightest: "Pour voir de loin, ou sur un écran peu lumineux.",
     ollama: "Gratuit et privé : rien ne quitte le PC.",
-    groq: "Gratuit, avec un nombre de demandes limité par jour. Il faut une clé à saisir sur le PC, et les questions partent sur Internet.",
-    claude: "Répond mieux, mais il faut une clé à saisir sur le PC, et chaque question est payante.",
+    groq: "Gratuit, avec un nombre de demandes limité par jour. Il faut une clé, et les questions partent sur Internet.",
+    claude: "Répond mieux, mais il faut une clé, et chaque question est payante.",
     azerty: "Comme sur un clavier français", qwerty: "Comme sur un clavier anglais", abc: "Dans l’ordre de l’alphabet",
     auto: "Selon la puissance du PC", fast: "Répond le plus vite, même sur un petit PC", accurate: "Comprend mieux les noms et les titres, mais demande un PC puissant",
     off: "Les réponses s’affichent sans être lues",
@@ -105,33 +121,23 @@ const fr = {
   } as Record<string, string>,
   /** Why something cannot be used, and what to do. */
   reasons: {
-    youtube: "Pas encore configuré. Sur le PC, ouvrez « Configurer TiviLauncher » et saisissez votre identifiant Google.",
-    twitch: "Pas encore configuré. Sur le PC, ouvrez « Configurer TiviLauncher » et saisissez votre identifiant Twitch.",
+    youtube: "Pas encore configuré : il faut un identifiant Google, à saisir plus bas.",
+    twitch: "Pas encore configuré : il faut un identifiant client Twitch, à saisir plus bas.",
     jellyfin: "Indiquez d’abord l’adresse de votre serveur, juste au-dessus.",
-    refused: "Le service refuse l’identifiant de TiviLauncher. Vérifiez-le sur le PC, dans « Configurer TiviLauncher ».",
+    refused: "Le service refuse l’identifiant de TiviLauncher. Vérifiez-le plus bas.",
     offline: "Le service ne répond pas pour le moment. Un nouvel essai se fait tout seul.",
     voiceLanguage: "Les voix ne parlent que français. L’interface est dans une autre langue.",
     voiceMissing: "Aucune voix n’est installée. Relancez l’installeur de TiviLauncher sur le PC pour les ajouter.",
-    models: "Aucun modèle trouvé. Vérifiez sur le PC qu’Ollama est installé et lancé.",
-    oneModel: "C’est le seul modèle présent. D’autres s’ajoutent sur le PC, dans « Configurer TiviLauncher ».",
+    models: "Aucun modèle trouvé pour le moment. Vérifiez la connexion à Internet.",
+    noKey: "Il manque la clé de ce service, à saisir juste en dessous.",
+    oneModel: "C’est le seul modèle proposé.",
     updateOffline: "Impossible de chercher une nouvelle version. Vérifiez la connexion à Internet.",
     updateFailed: "La nouvelle version n’a pas démarré : l’ancienne est revenue. Vous pouvez réessayer.",
-    lastApp: "Une application au moins doit rester affichée.",
     failed: "Ce réglage n’a pas pu être changé. Réessayez.",
   },
   shownOf: (shown: number, all: number) => `${shown} sur ${all}`,
   rows: (shown: number, all: number) => `${shown} ${shown > 1 ? "rangées" : "rangée"} sur ${all}`,
   states: { loading: "Connexion…", offline: "Connecté, ne répond pas", refused: "Refusé" },
-  summary: {
-    apps: (n: number) => (n === 1 ? "1 application" : `${n} applications`),
-    accounts: (names: string, n: number) => `${names} ${n === 1 ? "connecté" : "connectés"}`,
-    noAccount: "Aucun compte connecté",
-    silent: "Sans voix",
-    feeds: (n: number) => (n === 0 ? "Aucune source d’actualités" : n === 1 ? "1 source d’actualités" : `${n} sources d’actualités`),
-    phone: (on: boolean): string => (on ? "Téléphone activé" : "Téléphone désactivé"),
-    keyboard: (name: string) => `Clavier ${name}`,
-    version: (state: string) => `Version ${state}`,
-  },
   saving: "Enregistrement…",
   signOut: {
     title: (service: string) => `Se déconnecter de ${service} ?`,

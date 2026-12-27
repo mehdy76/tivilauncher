@@ -7,7 +7,7 @@ import { simulatedStage, simulateStage } from "./multitask.dev";
 import type { SimulatedModule } from "./modules/dev";
 import type { Choice } from "./screens/assistant";
 import { simulatedConnections } from "./screens/connections.dev";
-import { simulatedPhotos } from "./screens/photos.dev";
+import { robot, simulatedPc } from "./screens/settingsPc.dev";
 import { simulatedEnd, simulatedStats } from "./screens/stats.dev";
 import { picture, simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
 import type { AppSnapshot, Intent, Item, ModuleId, Modules, Site, Snapshot, TwitchSnapshot, Video } from "./types";
@@ -18,16 +18,18 @@ import type { AppSnapshot, Intent, Item, ModuleId, Modules, Site, Snapshot, Twit
 // ?screen=twitch&adding (or adding=replacing, adding=leaving) chooses a channel for the player
 // ?screen=jellyfin&jellyfin=code (or any status, or "resume,latest" as two numbers)
 // ?screen=youtube&subscriptions=code (or any status, or "recent,earlier" as two numbers)
-// ?screen=apps, ?screen=server
+// ?screen=server
 // ?screen=radio, &radio=fip to play one, &radio=dead for a stream that does not answer
 // ?screen=stats&stats=novalues: see screens/stats.dev.ts
 // ?screen=wifi, ethernet or bluetooth: see screens/connections.dev.ts
 // ?screen=phone&phone=starting (or ready, failed)&paired
 // ?screen=settings&unsaved&update=ready (or current, checking, downloading, offline, failed, off, installing)
+// ?screen=settings&settings=home,apps opens its pages: see screens/settingsPc.dev.ts
 // ?voice=listening (or transcribing, or a code), ?say=ask (or any kind of intent) answers the microphone button, F8
 // ?engine=ask, downloading, or failed (also failed:offline, failed:disk): what reads the videos is not there
 // ?layer=home, switcher, card or app: see multitask.dev.ts
 // ?pad for a controller, ?device=keyboard or mouse: see input/dev.ts
+// ?keys=ok,right,back presses them by itself, one every 400 ms: to look at what is behind a few of them
 // F10 stands for the Power button.
 const query = new URLSearchParams(location.search);
 
@@ -43,7 +45,6 @@ const all: AppSnapshot[] = [
   { id: "assistant", name: "Assistant", icon: "assistant", image: "", url: "", hue: 165, status: "idle", view: "assistant", source: "", reason: "" },
   { id: "news", name: "Actualités", icon: "news", image: "", url: "", hue: 100, status: "idle", view: "news", source: "", reason: "" },
   { id: "browser", name: "Navigateur", icon: "browser", image: "", url: "", hue: 200, status: "idle", view: "browser", source: "", reason: "" },
-  { id: "photos", name: "Photos", icon: "photos", image: "", url: "", hue: 60, status: "idle", view: "photos", source: "", reason: "" },
   { id: "radio", name: "Radio", icon: "radio", image: "", url: "", hue: 50, status: "idle", view: "radio", source: "", reason: "" },
   { id: "other", name: "Médiathèque", icon: "", image: "", url: "", hue: 160, status: "idle", view: "", source: "", reason: "" },
   // Sites kept on the home screen: ?apps=20 for all of them.
@@ -190,7 +191,6 @@ const choices: Choice[] = [
   found("jellyfin", "resume1", "Un très long titre de documentaire qui ne tient pas sur deux lignes, même petites", { year: 2019 }),
 ];
 
-const photos = simulatedPhotos(query.get("photos") ?? "");
 const connections = simulatedConnections(query, () => notify(structuredClone(state)));
 const heard = query.get("voice") ?? "";
 // ?saver=dvd shows one at once.
@@ -203,7 +203,6 @@ const state: Snapshot = {
   ...(Object.fromEntries(modules.map(({ tile, state }) => [tile.id, state])) as { [Id in ModuleId]: Modules[Id]["state"] }),
   device: deviceAsked(),
   news,
-  photos: photos.state,
   radio,
   browser,
   connections: connections.state,
@@ -235,7 +234,7 @@ const state: Snapshot = {
     eveningUntil: query.get("until") ?? "",
     eveningTheme: query.get("night") ?? "",
   },
-  apps: all.slice(0, Number(query.get("apps") ?? 8)).map((app) => {
+  apps: all.slice(0, Number(query.get("apps") ?? 10)).map((app) => {
     const [status, reason] = (query.get(app.id) ?? "idle:").split(":");
     return { ...app, status, reason: reason ?? "" } as AppSnapshot;
   }),
@@ -335,6 +334,12 @@ async function hear<T>(result: T, none: T): Promise<T> {
 }
 let giveUp = (): void => {};
 
+const keys = { ok: "Enter", back: "Escape", up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" };
+(query.get("keys") ?? "").split(",").forEach((name, i) => {
+  const key = keys[name as keyof typeof keys];
+  if (key) setTimeout(() => ["keydown", "keyup"].forEach((type) => dispatchEvent(new KeyboardEvent(type, { key }))), 900 + i * 400);
+});
+
 addEventListener("keydown", ({ key }) => key === "F8" && void simulated.voiceButton());
 
 function setMenu(open: boolean, failed = false, black = false): void {
@@ -349,7 +354,14 @@ function set(id: string, status: AppSnapshot["status"]): void {
   notify(structuredClone(state));
 }
 
+if (query.has("settings")) setTimeout(() => void robot(query.get("settings")!.split(",")), 900);
+
 export const simulated: Backend = {
+  pc: simulatedPc(query, all, (model) => void (state.settings.models = [...(state.settings.models ?? []), model]), (apps) => {
+    state.settings.apps = apps.map(({ id, name, hidden }) => ({ id, name, hidden, installed: true }));
+    state.apps = apps.filter(({ hidden }) => !hidden).map((app) => ({ ...(all.find(({ id }) => id === app.id) ?? { image: "", status: "idle", reason: "" }), ...app }) as AppSnapshot);
+    notify(structuredClone(state));
+  }),
   ...stage,
   snapshot: async () => structuredClone(state),
   twitch: {
@@ -419,9 +431,6 @@ export const simulated: Backend = {
     notify(structuredClone(state));
   },
   refreshNews: async () => {},
-  photoAlbums: async () => photos.albums(),
-  photoList: async (album) => photos.list(album),
-  refreshPhotos: async () => {},
   playRadio: async (id) => {
     radio.playing = radio.last = id || radio.last || radio.stations[0]!.id;
     state.stage.layer = "";
@@ -455,7 +464,7 @@ export const simulated: Backend = {
   connections: connections.api,
   show: async (screen) => {
     state.screen = screen;
-    const floats = ["settings", "apps", "phone", "stats"].includes(screen) && state.stage.layer !== "";
+    const floats = ["settings", "phone", "stats"].includes(screen) && state.stage.layer !== "";
     state.stage.layer = floats ? "menu" : "";
     if (floats) return void ((state.menu = { open: false, failed: false }), notify(structuredClone(state)));
     setMenu(false);
@@ -561,6 +570,7 @@ export const simulated: Backend = {
     state.phone.url = `${state.phone.site}/#${state.phone.code}`;
     notify(structuredClone(state));
   },
+  shownTheme: async () => {},
   forgetPhones: async () => {
     state.phone.enabled = false;
     await simulated.show("settings");
@@ -592,7 +602,7 @@ export const simulated: Backend = {
     notify(structuredClone(state));
   },
   open: async (id) => {
-    if (["twitch", "assistant", "news", "browser", "photos", "radio"].includes(id) || modules.some(({ tile }) => tile.id === id)) {
+    if (["twitch", "assistant", "news", "browser", "radio"].includes(id) || modules.some(({ tile }) => tile.id === id)) {
       state.screen = id as Snapshot["screen"];
       return notify(structuredClone(state));
     }

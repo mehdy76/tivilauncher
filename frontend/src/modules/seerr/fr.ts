@@ -164,7 +164,6 @@ const fr = {
     title: "Serveur Seerr",
     none: "Aucun",
     help: "Pour demander des films et des séries depuis la TV.",
-    summary: "Seerr connecté",
   },
 };
 

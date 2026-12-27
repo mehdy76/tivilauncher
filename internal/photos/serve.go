@@ -14,7 +14,7 @@ import (
 const Prefix = "/photos/"
 
 // Handler answers the pictures, and passes the rest on to next. The page only
-// names a photo found in the chosen folders, never a path:
+// names a photo of the chosen folders, or a picture that was listed, never a path:
 // /photos/small/<id> or /photos/full/<id>.
 func (l *Library) Handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -24,9 +24,7 @@ func (l *Library) Handler(next http.Handler) http.Handler {
 			return
 		}
 		size, id, _ := strings.Cut(rest, "/")
-		l.mu.Lock()
-		p := l.byID[id]
-		l.mu.Unlock()
+		p := l.find(id)
 		if p == nil || (size != "small" && size != "full") || r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.NotFound(w, r)
 			return
@@ -52,12 +50,12 @@ func (l *Library) full(w http.ResponseWriter, r *http.Request, p *photo) {
 		return
 	}
 	defer f.Close()
-	w.Header().Set("Content-Type", extensions[strings.ToLower(filepath.Ext(p.path))])
+	w.Header().Set("Content-Type", typeOf(p.path))
 	http.ServeContent(w, r, "", p.mod, f)
 }
 
 // small serves the small picture, and reports whether there is one. There is none
-// of a WebP, which Go does not decode, or of a broken or huge file: the page then
+// of what Go does not decode, such as a WebP, or of a broken or huge file: the page then
 // gets the original, and shrinks it itself.
 func (l *Library) small(w http.ResponseWriter, r *http.Request, id string, p *photo) bool {
 	data, ok := l.cache.load(id)

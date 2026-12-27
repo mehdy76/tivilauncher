@@ -63,7 +63,7 @@ describe("assistant screen", () => {
         }
       }
     }
-    expect(buildAssistant(snapshot({ turns, code: "model_missing" }), 0, fr).problem?.text).toContain("ollama pull ministral-3:3b");
+    expect(buildAssistant(snapshot({ turns, code: "model_missing" }), 0, fr).problem?.text).toContain("ministral-3:3b");
   });
 
   test("says who answers", () => {

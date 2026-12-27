@@ -170,6 +170,11 @@ func (s *screen) place() {
 		s.warn("move a stream", apps.Lay(handle, host, above, p.X, p.Y, p.Width, p.Height))
 		above = handle
 	}
+	// The launcher may have put the windows above everything meanwhile: sorting them then
+	// takes them all back down.
+	if small && !apps.Topmost(host) && apps.Small(host) {
+		s.warn("stay above", apps.OnTop(host))
+	}
 	s.fade(small)
 	for i := range maxStreams {
 		var picture uintptr

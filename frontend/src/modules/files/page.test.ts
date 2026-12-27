@@ -3,6 +3,7 @@ import type { Backend } from "../../backend";
 import t from "../../i18n/fr";
 import type { Snapshot } from "../../types";
 import type { Entry } from "../../screens/entry.svelte";
+import { explorers } from "./explorers";
 import { FilesPage, interval, lateness, patience } from "./page.svelte";
 import type { FileEntry, Listing, Outcome, Start, Status, Volume } from "./types";
 
@@ -79,7 +80,7 @@ beforeEach(async () => {
   } as unknown as Backend;
   page = new FilesPage({
     backend, snapshot: () => snapshot, t: () => t, now: () => new Date(), dictate: () => {}, entry: () => typed, setEntry: (next) => (typed = next), fromSettings: () => false,
-  });
+  }, explorers.files);
   page.opened();
   await settle();
 });
@@ -230,7 +231,7 @@ describe("what goes wrong", () => {
 
   test("nothing answers", async () => {
     const broken = vi.fn(async () => Promise.reject(new Error("no")));
-    page = new FilesPage({ ...(page as unknown as { context: object }).context, backend: { callModule: broken } } as never);
+    page = new FilesPage({ ...(page as unknown as { context: object }).context, backend: { callModule: broken } } as never, explorers.files);
     page.opened();
     await settle();
     expect(page.first.panel?.action?.label).toBe("Réessayer");

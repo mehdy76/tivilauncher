@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { languages } from "./i18n";
 import fr from "./i18n/fr";
 import {
-  actionsOf, buildAnswerCard, buildSwitcher, cardsOf, cardStep, firstFocus, freshCard, iconOf, paginate, readingTime, towards,
+  actionsOf, buildAnswerCard, buildSwitcher, cardsOf, cardStep, firstFocus, freshCard, iconOf, listedOverPage, paginate, readingTime, towards,
 } from "./multitask";
 import type { Exchange } from "./screens/assistant";
 import type { OpenApp, Snapshot, Stage } from "./types";
@@ -44,6 +44,21 @@ describe("open applications", () => {
     const alone = stage({ open: [app("b", "corner", true)] });
     expect(actionsOf(cardsOf(alone, false)[0], alone)).toEqual(["move", "close"]);
     expect(buildSwitcher(alone, { ...focus, card: 0 }, fr).ok.label).toBe(fr.multitask.full);
+  });
+
+  test.each(Object.entries(languages))("%s says that nothing is open", (_, t) => {
+    const view = buildSwitcher(stage({ open: [] }), { ...focus, card: 0 }, t);
+    expect(view).toMatchObject({ empty: t.multitask.nothing, cards: [], actions: [], ok: { button: t.ok, label: t.multitask.backHome } });
+    expect(buildSwitcher(stage(), focus, t).empty).toBe("");
+  });
+
+  test("goes over the home screen without a main application", () => {
+    expect(listedOverPage(stage({ open: [] }))).toBe(true);
+    expect(listedOverPage(stage({ open: [app("b", "corner"), app("c", "paused")] }))).toBe(true);
+    expect(listedOverPage(stage())).toBe(false);
+    expect(listedOverPage(stage({ layer: "", open: [] }))).toBe(false);
+    const behind = (open: OpenApp[]) => buildView(snapshot({ stage: { layer: "switcher", open } }), 0, new Date(), fr).over;
+    expect([behind([]), behind([app("a", "main", true)])]).toEqual([false, true]);
   });
 
   describe("with several streams", () => {

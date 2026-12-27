@@ -522,5 +522,5 @@ export function cardOf(card: Card, { seerr: { status } }: Snapshot, t: Messages)
 export function settingOf({ seerr: { address, status } }: Snapshot, t: Messages): SettingWords {
   const { setting, card } = seerrTextsFor(t);
   const value = !address ? setting.none : status === "refused" || status === "offline" ? join(address, card[status]) : address;
-  return { label: setting.title, value, help: setting.help, summary: address ? setting.summary : "" };
+  return { label: "Seerr", value, help: setting.help };
 }

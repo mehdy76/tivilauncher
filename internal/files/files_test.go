@@ -102,7 +102,7 @@ func TestList(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := s.list(t.Context(), folder, false)
+	got := s.list(t.Context(), folder, false, false)
 	if got.Status != Ready || got.Hidden != 2 || got.Cut || len(got.Entries) != 3 {
 		t.Fatalf("listing = %+v", got)
 	}
@@ -113,13 +113,13 @@ func TestList(t *testing.T) {
 		}
 		return got.Entries[i]
 	}
-	if e := find("Film.MKV"); e != (Entry{"Film.MKV", Video, 300, when.UnixMilli(), false}) {
+	if e := find("Film.MKV"); e != (Entry{Name: "Film.MKV", Kind: Video, Size: 300, Modified: when.UnixMilli()}) {
 		t.Errorf("film = %+v", e)
 	}
 	if e := find("Série.mkv"); e.Kind != Folder || e.Size != 0 {
 		t.Errorf("a folder with the name of a film = %+v", e)
 	}
-	got = s.list(t.Context(), folder, true)
+	got = s.list(t.Context(), folder, true, false)
 	if e := find("secret.txt"); !e.Hidden || got.Hidden != 0 || len(got.Entries) != 5 {
 		t.Errorf("with the hidden ones: %+v", got)
 	}
@@ -127,7 +127,7 @@ func TestList(t *testing.T) {
 
 func TestEmptyFolderIsAList(t *testing.T) {
 	s, _, folder := fake(t)
-	data, err := json.Marshal(s.list(t.Context(), folder, false))
+	data, err := json.Marshal(s.list(t.Context(), folder, false, false))
 	if want := `{"status":"ready","entries":[],"hidden":0,"cut":false}`; err != nil || string(data) != want {
 		t.Errorf("got %s, %v", data, err)
 	}
@@ -138,15 +138,15 @@ func TestLargeFolderIsCut(t *testing.T) {
 	for i := range 600 { // more than a batch
 		write(t, filepath.Join(folder, strings.Repeat("a", i%7+1)+string(rune('a'+i%26))+time.Duration(i).String()), 0)
 	}
-	if got, err := read(t.Context(), folder, false, 1000); err != nil || len(got.Entries) != 600 || got.Cut {
+	if got, err := read(t.Context(), folder, false, 1000, nil); err != nil || len(got.Entries) != 600 || got.Cut {
 		t.Errorf("%d entries, cut %v, %v", len(got.Entries), got.Cut, err)
 	}
-	if got, err := read(t.Context(), folder, false, 550); err != nil || len(got.Entries) != 550 || !got.Cut {
+	if got, err := read(t.Context(), folder, false, 550, nil); err != nil || len(got.Entries) != 550 || !got.Cut {
 		t.Errorf("%d entries, cut %v, %v", len(got.Entries), got.Cut, err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := read(ctx, folder, false, 1000); !errors.Is(err, context.Canceled) {
+	if _, err := read(ctx, folder, false, 1000, nil); !errors.Is(err, context.Canceled) {
 		t.Errorf("goes on after it was given up: %v", err)
 	}
 }
@@ -163,7 +163,7 @@ func TestPathsThatAreRefused(t *testing.T) {
 		if _, err := s.validate(path); err == nil {
 			t.Errorf("accepted %q", path)
 		}
-		if got := s.list(t.Context(), path, false).Status; got != Failed {
+		if got := s.list(t.Context(), path, false, false).Status; got != Failed {
 			t.Errorf("list(%q) = %s", path, got)
 		}
 		if got := s.check(t.Context(), path); got != Failed {
@@ -189,7 +189,7 @@ func TestPathsThatAreRefused(t *testing.T) {
 func TestWhatIsNotThere(t *testing.T) {
 	s, system, folder := fake(t)
 	missing := filepath.Join(folder, "gone")
-	if got := s.list(t.Context(), missing, false); got.Status != Gone || got.Entries == nil {
+	if got := s.list(t.Context(), missing, false, false); got.Status != Gone || got.Entries == nil {
 		t.Errorf("missing folder = %+v", got)
 	}
 	if got := s.check(t.Context(), missing); got != Gone {
@@ -200,12 +200,12 @@ func TestWhatIsNotThere(t *testing.T) {
 	}
 	file := filepath.Join(folder, "a.txt")
 	write(t, file, 1)
-	if got := s.list(t.Context(), file, false); got.Status == Ready || len(got.Entries) != 0 {
+	if got := s.list(t.Context(), file, false, false); got.Status == Ready || len(got.Entries) != 0 {
 		t.Errorf("a file was listed: %+v", got)
 	}
 	// Pulled out: whatever the error, the disk is what is missing.
 	system.list = nil
-	if a, b, c := s.list(t.Context(), folder, false).Status, s.check(t.Context(), folder), s.drive(t.Context(), `X:\`).Status; a != Unplugged || b != Unplugged || c != Unplugged {
+	if a, b, c := s.list(t.Context(), folder, false, false).Status, s.check(t.Context(), folder), s.drive(t.Context(), `X:\`).Status; a != Unplugged || b != Unplugged || c != Unplugged {
 		t.Errorf("unplugged = %s, %s, %s", a, b, c)
 	}
 	if got := s.statusOf("X:", windows.ERROR_GEN_FAILURE); got != Unplugged {
@@ -304,7 +304,7 @@ func TestFavourites(t *testing.T) {
 		}
 		return got.(Start).Favourites
 	}
-	if got := h.start().Favourites; got == nil || len(got) != 0 {
+	if got := h.start(false).Favourites; got == nil || len(got) != 0 {
 		t.Errorf("none = %v", got)
 	}
 	set(`E:\Films`, true)
@@ -422,7 +422,7 @@ func TestWindows(t *testing.T) {
 	if v := s.drive(t.Context(), system); v.Status != Ready || v.Total == 0 || v.Free == 0 || v.Free > v.Total {
 		t.Errorf("volume = %+v", v)
 	}
-	listing := s.list(t.Context(), system, false)
+	listing := s.list(t.Context(), system, false, false)
 	windowsFolder := func(e Entry) bool {
 		return strings.EqualFold(e.Name, filepath.Base(os.Getenv("SystemRoot"))) && e.Kind == Folder
 	}

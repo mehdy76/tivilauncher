@@ -5,11 +5,15 @@ wait behind, paused. Only one is heard.
 
 | Press | Over an application | On the home screen |
 | --- | --- | --- |
-| Hold Home | The list of the open applications | The same, over the application behind, if there is one |
+| Hold Home | The list of the open applications | The same, over the application behind; without one, over the home screen |
 | Hold OK | The application gets it | The options of the application |
 | Home | The home screen over the video, which goes on; again: the video pauses | What is heard behind pauses |
 | Back | The application gets it | Back to the video, when there is one behind |
 | Microphone | The answer shows over the video, which is silent while you speak | As before |
+
+Holding Home always opens the list. Over the home screen, without a main application, Back,
+Home or "Open something else" close it and what is heard stays as it was; with nothing open, it
+says so. Closing the last application from the list returns to the home screen.
 
 In the list, OK goes to the application (hold Home, then OK: the previous one), Down
 offers the corner and closing. Each stream that the Twitch player shows has its own card:
@@ -57,6 +61,12 @@ Learnt on the real applications:
 - A covered Chromium window draws nothing, so its live picture is black, unless
   `CalculateNativeWinOcclusion` is disabled. A `launcher.json` with its own `args` for
   YouTube needs `--disable-features=CalculateNativeWinOcclusion` too.
+- A window that becomes "topmost" goes below those that already were, such as a game in full
+  screen: it has to be asked twice (`OnTop`). SDL, for Steam and many games, also makes its window
+  an ordinary one again when it shows it. `KeepOnTop` looks at it every 2 seconds.
+- Sorting the windows of a program under one of its own takes them all below "topmost" when the
+  launcher puts them there at the same time. It happens now and then to the player of Twitch, which
+  now looks at it afterwards.
 - Windows remembers that a program was muted: the sound is set again whenever one opens.
 
 ## Manual checklist
@@ -82,3 +92,6 @@ Learnt on the real applications:
 | 17 | The same with two streams, the small one over the main one, then the player in the corner | The small stream is transparent, then only the main stream shows |
 | 18 | YouTube playing: Home, then Seerr, the assistant, the news | The sound goes on; Home, then Home again: it pauses |
 | 19 | YouTube playing: Home, the browser, then a video in a page | YouTube is heard until the video of the page is, then pauses |
+| 20 | Nothing open: hold Home on the home screen, then in the settings | "Aucune application ouverte" over the home screen, never the desktop; OK or Back closes it |
+| 21 | YouTube only in the corner: hold Home | Its card over the home screen, the small picture away from the list, the sound unchanged |
+| 22 | The same, then Back, Home, or OK on "Ouvrir l'accueil" | The home screen, and the small picture still heard |

@@ -12,6 +12,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"tivilauncher/internal/module"
 )
 
 const (
@@ -55,6 +57,8 @@ type Start struct {
 	Places []Place `json:"places"`
 	// Favourites are paths that the user chose. Their drive may be away.
 	Favourites []string `json:"favourites"`
+	// Photos are the folders of photos chosen on the PC. Phones are not told.
+	Photos []string `json:"photos,omitempty"`
 }
 
 // Volume is what a disk tells of itself, once it answers.
@@ -72,6 +76,10 @@ type Entry struct {
 	Size     int64  `json:"size"`
 	Modified int64  `json:"modified"` // in milliseconds since 1970, or 0
 	Hidden   bool   `json:"hidden"`
+	// Picture is what the page asks for a picture with. Phones are not told, nor when it
+	// was taken, in milliseconds too, which is known only in the chosen folders.
+	Picture string `json:"picture,omitempty"`
+	Taken   int64  `json:"taken,omitempty"`
 }
 
 // Listing is a folder. The page sorts it.
@@ -97,10 +105,11 @@ type system interface {
 }
 
 type service struct {
-	system  system
-	mu      sync.Mutex
-	waiting map[string]int // by volume
-	tickets map[string]ticket
+	system   system
+	pictures module.Pictures // nil without any
+	mu       sync.Mutex
+	waiting  map[string]int // by volume
+	tickets  map[string]ticket
 }
 
 func newService(s system) *service {
@@ -143,6 +152,26 @@ func (s *service) validate(path string) (volume string, err error) {
 		}
 	}
 	return "", errPath
+}
+
+// allowed also accepts, on the TV, the folders of photos chosen on the PC and what is
+// under them: the user named their server.
+func (s *service) allowed(path string, phone bool) (volume string, err error) {
+	if volume, err = s.validate(path); err == nil || phone {
+		return volume, err
+	}
+	if volume, wrong := volumeOf(path); wrong == nil && slices.ContainsFunc(s.chosen(), func(folder string) bool { return under(path, folder) }) {
+		return volume, nil
+	}
+	return "", err
+}
+
+// chosen are the folders of photos.
+func (s *service) chosen() []string {
+	if s.pictures == nil {
+		return nil
+	}
+	return s.pictures.Folders()
 }
 
 func (s *service) plugged(volume string) bool {
@@ -203,7 +232,7 @@ func (s *service) drive(ctx context.Context, root string) Volume {
 
 // check tells whether a folder is still there, without reading it.
 func (s *service) check(ctx context.Context, path string) Status {
-	volume, err := s.validate(path)
+	volume, err := s.allowed(path, false)
 	if err != nil {
 		return Failed
 	}
@@ -220,8 +249,8 @@ func (s *service) check(ctx context.Context, path string) Status {
 	return status
 }
 
-func (s *service) list(ctx context.Context, path string, hidden bool) Listing {
-	volume, err := s.validate(path)
+func (s *service) list(ctx context.Context, path string, hidden, phone bool) Listing {
+	volume, err := s.allowed(path, phone)
 	if err != nil {
 		return Listing{Status: Failed, Entries: []Entry{}, cause: err}
 	}
@@ -229,7 +258,11 @@ func (s *service) list(ctx context.Context, path string, hidden bool) Listing {
 		return Listing{Status: Unplugged, Entries: []Entry{}}
 	}
 	listing, ok := within(ctx, s, volume, listTime, func(ctx context.Context) Listing {
-		listing, err := read(ctx, path, hidden, maxEntries)
+		pictures := s.pictures
+		if phone {
+			pictures = nil
+		}
+		listing, err := read(ctx, path, hidden, maxEntries, pictures)
 		if listing.Status = s.statusOf(volume, err); err != nil {
 			listing = Listing{Status: listing.Status, Entries: []Entry{}, cause: withoutPath(err)}
 		}
@@ -241,9 +274,34 @@ func (s *service) list(ctx context.Context, path string, hidden bool) Listing {
 	return listing
 }
 
+// cover is a picture that stands for a folder, or "".
+func (s *service) cover(ctx context.Context, path string) string {
+	return ofPictures(ctx, s, path, func(ctx context.Context) string { return s.pictures.Cover(ctx, path) })
+}
+
+// taken is when a picture was, in milliseconds since 1970, or 0.
+func (s *service) taken(ctx context.Context, path string) int64 {
+	return ofPictures(ctx, s, path, func(context.Context) int64 {
+		if at := s.pictures.Taken(path); at.Year() > 1900 {
+			return at.UnixMilli()
+		}
+		return 0
+	})
+}
+
+// ofPictures asks the pictures about a path, and gives nothing when they do not answer.
+func ofPictures[T any](ctx context.Context, s *service, path string, work func(context.Context) T) (none T) {
+	volume, err := s.allowed(path, false)
+	if err != nil || s.pictures == nil || !s.plugged(volume) {
+		return none
+	}
+	answer, _ := within(ctx, s, volume, driveTime, work)
+	return answer
+}
+
 // read lists a folder. On Windows the listing already has sizes and dates: nothing is
 // asked about each file, and one that is in the cloud is not downloaded.
-func read(ctx context.Context, path string, hidden bool, most int) (Listing, error) {
+func read(ctx context.Context, path string, hidden bool, most int, pictures module.Pictures) (Listing, error) {
 	listing := Listing{Entries: []Entry{}}
 	folder, err := os.Open(path)
 	if err != nil {
@@ -265,6 +323,13 @@ func read(ctx context.Context, path string, hidden bool, most int) (Listing, err
 			if len(listing.Entries) == most {
 				listing.Cut = true
 				return listing, nil
+			}
+			if entry.Kind == Picture && pictures != nil {
+				picture := pictures.Picture(path, info)
+				entry.Picture = picture.ID
+				if !picture.Taken.IsZero() {
+					entry.Taken = picture.Taken.UnixMilli()
+				}
 			}
 			listing.Entries = append(listing.Entries, entry)
 		}

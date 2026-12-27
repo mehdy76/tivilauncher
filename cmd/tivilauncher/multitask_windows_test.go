@@ -41,6 +41,7 @@ func (h *fakeHands) resume(id string)           { h.note("resume %s", id); h.pla
 func (h *fakeHands) raise()                     { h.note("raise") }
 func (h *fakeHands) lower()                     { h.note("lower") }
 func (h *fakeHands) onTop(id string)            { h.note("top %s", id) }
+func (h *fakeHands) keepOnTop(id string)        { h.note("keep %s", id) }
 func (h *fakeHands) under(id string)            { h.note("under %s", id) }
 func (h *fakeHands) pause(id string) int {
 	h.note("pause %s", id)
@@ -100,6 +101,30 @@ func TestDirector(t *testing.T) {
 	}
 }
 
+// A game may go over the small picture, which has not moved.
+func TestCornerStaysAbove(t *testing.T) {
+	l := testLauncher(t)
+	h := &fakeHands{playing: map[string]bool{}}
+	d := &director{l: l, hands: h, apps: make(map[string]*shown)}
+	l.arrange(func(s *stage.Stage) { s.Full("youtube"); s.ToCorner("youtube"); s.Full("steam") })
+	d.follow(false)
+	h.take()
+	if d.follow(true); !strings.Contains(h.take(), "keep youtube") {
+		t.Error("over an application, the corner may stay hidden")
+	}
+	h.strayed = "youtube"
+	if d.follow(true); !strings.Contains(h.take(), "youtube bottom-right, steam full") {
+		t.Error("one that moved is not put back")
+	}
+	l.LayerReady(stage.Home)
+	l.goHome()
+	d.follow(false)
+	h.take()
+	if d.follow(true); strings.Contains(h.take(), "keep") {
+		t.Error("the page decides what goes over it")
+	}
+}
+
 func TestHomeAfterSteam(t *testing.T) {
 	l := testLauncher(t)
 	open := func(id string) { l.arrange(func(s *stage.Stage) { s.Full(id) }) }
@@ -120,8 +145,37 @@ func TestHomeAfterSteam(t *testing.T) {
 func TestHoldHome(t *testing.T) {
 	l := testLauncher(t)
 	l.holdHome()
+	l.holdHome()
+	if s := l.Snapshot(); s.Stage.Layer != stage.Switcher || len(s.Stage.Open) != 0 {
+		t.Errorf("nothing is open: %q, %v", s.Stage.Layer, s.Stage.Open)
+	}
+	for name, leave := range map[string]func(){"Back": l.ReturnToApp, "Home": l.goHome, "Power": func() { l.togglePower(); l.togglePower() }} {
+		l.holdHome()
+		leave()
+		if l.layer() != stage.Page {
+			t.Errorf("%s from the empty list: %q", name, l.layer())
+		}
+	}
+	l.setScreen(screenSettings)
+	l.holdHome()
+	if s := l.Snapshot(); s.Stage.Layer != stage.Switcher || s.Screen != screenHome {
+		t.Errorf("from the settings, nothing open: %q, %q", s.Stage.Layer, s.Screen)
+	}
+	l.arrange(func(s *stage.Stage) { s.Leave(); s.ToCorner("c") })
+	for name, leave := range map[string]func(){"Back": l.ReturnToApp, "Home": l.goHome} {
+		l.holdHome()
+		if s := l.Snapshot(); s.Stage.Layer != stage.Switcher || len(s.Stage.Open) != 1 || !s.Stage.Open[0].Heard {
+			t.Errorf("only a corner: %q, %+v", s.Stage.Layer, s.Stage.Open)
+		}
+		leave()
+		if s := l.Snapshot(); s.Stage.Layer != stage.Page || !s.Stage.Open[0].Heard {
+			t.Errorf("%s from the list: %q, %+v", name, s.Stage.Layer, s.Stage.Open)
+		}
+	}
+	l.holdHome()
+	l.appClosed("c", true)
 	if l.layer() != stage.Page {
-		t.Errorf("nothing is open: %q", l.layer())
+		t.Errorf("the last one closed: %q", l.layer())
 	}
 	l.arrange(func(s *stage.Stage) { s.Full("a") })
 	for name, from := range map[string]func(){
@@ -138,6 +192,29 @@ func TestHoldHome(t *testing.T) {
 		if s := l.Snapshot(); s.Stage.Layer != stage.Switcher || s.Menu.Open || s.Screen != screenHome {
 			t.Errorf("from %s: layer %q, menu %v, screen %q", name, s.Stage.Layer, s.Menu.Open, s.Screen)
 		}
+	}
+}
+
+// Over the page, which is opaque, the small picture stays above it.
+func TestListOverPage(t *testing.T) {
+	l := testLauncher(t)
+	h := &fakeHands{playing: map[string]bool{}}
+	d := &director{l: l, hands: h, apps: make(map[string]*shown)}
+	l.arrange(func(s *stage.Stage) { s.ToCorner("a") })
+	d.follow(false)
+	h.take()
+	l.LayerReady(stage.Switcher)
+	l.holdHome()
+	l.comeForward()
+	d.follow(false)
+	if got := h.take(); got != "raise, top a" {
+		t.Errorf("list: %s", got)
+	}
+	l.LayerReady(stage.Page)
+	l.ReturnToApp()
+	d.follow(false)
+	if got := h.take(); got != "top a" {
+		t.Errorf("back: %s", got)
 	}
 }
 

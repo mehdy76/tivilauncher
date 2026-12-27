@@ -11,7 +11,7 @@ const (
 	Page     Layer = ""         // the page of the launcher, opaque
 	App      Layer = "app"      // an application
 	Home     Layer = "home"     // the home screen, transparent, over an application
-	Switcher Layer = "switcher" // the list of the open applications, over one
+	Switcher Layer = "switcher" // the list of the open applications, over anything
 	Card     Layer = "card"     // the microphone and the assistant, over one
 	Menu     Layer = "menu"     // the Power menu, over one
 )
@@ -185,6 +185,9 @@ func (s *Stage) Closed(id string) {
 	if id == s.kept {
 		s.kept = ""
 	}
+	if s.layer == Switcher && len(s.recent) == 0 {
+		s.layer = Page // nothing is left to list
+	}
 	switch id {
 	case s.corner:
 		s.corner = ""
@@ -223,8 +226,13 @@ func (s *Stage) use(id string) {
 }
 
 // Over shows a layer over the main application. Without one that shows, nothing
-// changes.
+// changes, but for the list of the applications: it also goes over the page, when
+// there is no main one.
 func (s *Stage) Over(layer Layer) bool {
+	if layer == Switcher && s.main == "" {
+		s.layer = layer
+		return true
+	}
 	if s.main == "" || s.layer == Page || layer == Page {
 		return false
 	}
