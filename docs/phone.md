@@ -1,7 +1,7 @@
 # Phone
 
 A phone on the same network can be a remote, a keyboard and a microphone, from a
-page that the launcher serves. Nothing listens until somebody opens Menu >
+page that the launcher serves. It can also show what the TV has: see Layouts. Nothing listens until somebody opens Menu >
 Settings > Remote and keyboard > Phone as a remote; "Disconnect every phone", there, stops it again.
 
 - **Pairing**: the QR code holds an address and a code, which works once, while its
@@ -15,7 +15,35 @@ Settings > Remote and keyboard > Phone as a remote; "Disconnect every phone", th
 - **Microphone**: hold the button. The sound follows the path of the button of the
   remote, see [voice](voice.md), but no other microphone takes over.
 
-The page has the shape of a remote and no text. A picture above the ring tells what
+## Layouts
+
+The squares at the top of the remote choose one, and the first visit asks. The choice
+stays on that phone.
+
+| Layout | What it adds to the keys |
+|---|---|
+| Simple | Nothing |
+| Tabs | A tab to watch, to request and to download, and what is on the TV |
+| Drawer | The same, in a drawer pulled from the bottom, under small keys |
+| Doors | The applications as on the home screen, above small keys, and Discover |
+
+- **Watch**: Jellyfin, Twitch and YouTube, and a search in all of them. A tap opens a
+  sheet, and its button starts the video on the TV. A channel can go beside another.
+- **Request**: the lists of [Seerr](seerr.md), a search, the quality and the seasons.
+- **Downloads**: [qBittorrent](qbittorrent.md), with pause, resume and try again.
+
+**Every paired phone can do all this**, requests included, as whoever holds the remote
+can. None can change a server, read a key, or delete a download: a module lists what
+phones may call in `Phone`, in its `module.go`.
+
+The phone asks the TV every 2.5 seconds while such a screen shows. It loads the pictures
+of Twitch, YouTube and TMDB by itself; those of Jellyfin come through the PC.
+
+`tv.js` holds the state and the layouts, `screens.js` the screens. There is no build.
+
+## The remote
+
+The remote has no text. A picture above the ring tells what
 went wrong; tapping it gives the words, which a screen reader reads by itself. Text
 is left to pairing and to the steps of the installation.
 
@@ -32,5 +60,5 @@ There is one certificate for each address. They and the pairing are
 encrypted in `phone-ADDRESS.cert` and `phone.token`, in `%LOCALAPPDATA%\TiviLauncher`.
 
 Checked on an iPhone (Safari 27.3, 2026-12-26): the certificate, the
-keys, the microphone, and WebSocket. **Not checked**: the page installed on the
-home screen, Android, and typing into YouTube or Jellyfin.
+keys, the microphone, and WebSocket. **Not checked**: the layouts
+other than Simple on a real phone, the page installed on the home screen, Android, and typing into YouTube or Jellyfin.

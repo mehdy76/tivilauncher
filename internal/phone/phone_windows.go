@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -74,6 +75,13 @@ type Host struct {
 	// line is finished.
 	Write   func(text string, done bool) error
 	Changed func() // the state did
+	// Show is what there is to see and to choose, as JSON. module is the one that the
+	// phone looks at, or "".
+	Show func(module string) any
+	// Do carries out an action that is not a key. The launcher checks its name.
+	Do func(ctx context.Context, name string, argument json.RawMessage) (any, error)
+	// Picture gives the address of a picture that only the PC may reach, or "".
+	Picture func(id string) string
 }
 
 // Service is the server and the phones that may use it.

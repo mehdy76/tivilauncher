@@ -1,0 +1,88 @@
+package main
+
+import (
+	"encoding/json"
+	"log/slog"
+	"strings"
+	"testing"
+
+	"tivilauncher/internal/config"
+	"tivilauncher/internal/jellyfin"
+	"tivilauncher/internal/stage"
+)
+
+func TestTVForPhones(t *testing.T) {
+	l := newLauncher(config.DefaultLauncher(), false, testPaths(t), slog.New(slog.DiscardHandler))
+	l.emit, l.showHome = func(Snapshot) {}, func() {}
+	view, ok := l.phoneShow("").(PhoneView)
+	if !ok || len(view.Apps) == 0 || view.Open == nil || view.Beside {
+		t.Fatalf("view = %+v", view)
+	}
+	for id := range view.Modules {
+		for _, m := range l.modules {
+			if m.ID == id && len(m.Phone) == 0 {
+				t.Errorf("%s is told to phones", id)
+			}
+		}
+	}
+	if view.Modules["qbittorrent"] == nil || view.Modules["seerr"] == nil {
+		t.Errorf("modules = %v", view.Modules)
+	}
+	// It is refreshed as often as on its own screen.
+	host := l.host(l.modules[1].Module, t.TempDir())
+	if host.Shown() {
+		t.Error("shown before anybody looks")
+	}
+	l.phoneShow(l.modules[1].ID)
+	if !host.Shown() {
+		t.Error("a phone looks at it, and it does not know")
+	}
+}
+
+func TestPicturesForPhones(t *testing.T) {
+	items := []jellyfin.Item{{ID: "a", Image: "http://nas/a"}, {ID: "b"}}
+	got := forPhone(items)
+	if got[0].Image != "picture/a" || got[1].Image != "" || items[0].Image != "http://nas/a" {
+		t.Errorf("got %+v from %+v", got, items)
+	}
+}
+
+func TestActionsOfPhones(t *testing.T) {
+	l := newLauncher(config.DefaultLauncher(), false, testPaths(t), slog.New(slog.DiscardHandler))
+	l.emit, l.showHome = func(Snapshot) {}, func() {}
+	do := func(name, argument string) error {
+		_, err := l.phoneDo(t.Context(), name, json.RawMessage(argument))
+		return err
+	}
+	for _, test := range []struct{ name, argument string }{
+		{"x", `{}`},
+		{"play", `[]`},
+		{"play", `{"source":"x","id":"1"}`},
+		{"play", `{"source":"twitch","id":"--config=x"}`},
+		{"play", `{"source":"jellyfin","id":"unknown"}`},
+		{"play", `{"source":"youtube","id":"unknown"}`},
+		{"open", `{"id":"unknown"}`},
+		{"fill", `{"id":"twitch-player"}`},
+		{"corner", `{"id":"twitch-player"}`},
+		{"close", `{"id":"twitch-player"}`},
+		// They would change the server, or tell where the user lives.
+		{"module", `{"id":"seerr","method":"connect","argument":{}}`},
+		{"module", `{"id":"seerr","method":"forget","argument":{}}`},
+		{"module", `{"id":"qbittorrent","method":"forget"}`},
+		{"module", `{"id":"weather","method":"search"}`},
+	} {
+		if do(test.name, test.argument) == nil {
+			t.Errorf("accepted %s %s", test.name, test.argument)
+		}
+	}
+	if err := do("module", `{"id":"qbittorrent","method":"pause","argument":"x"}`); err == nil || strings.Contains(err.Error(), errNotForPhones.Error()) {
+		t.Errorf("pause does not reach the module: %v", err)
+	}
+	l.arrange(func(s *stage.Stage) { s.Full(playerID) })
+	if err := do("corner", `{"id":"twitch-player"}`); err != nil || l.phoneShow("").(PhoneView).Open[0].Mode != stage.Corner {
+		t.Errorf("corner: %v", err)
+	}
+	if err := do("fill", `{"id":"twitch-player"}`); err != nil || l.phoneShow("").(PhoneView).Open[0].Mode != stage.Main {
+		t.Errorf("fill: %v", err)
+	}
+}

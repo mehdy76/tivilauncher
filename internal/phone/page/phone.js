@@ -1,3 +1,4 @@
+import { startTV } from "./tv.js";
 import { language, words } from "./words.js";
 
 const $ = (id) => document.getElementById(id);
@@ -56,7 +57,8 @@ const complain = (error) => sign(error instanceof Refused ? "refused" : "silent"
 // --- Pairing
 
 function showPairing(why = "") {
-  $("remote").hidden = $("writing").hidden = true;
+  $("paired").hidden = $("writing").hidden = true;
+  if ($("sheet").open) $("sheet").close();
   $("pairing").hidden = false;
   $("refused").textContent = why;
 }
@@ -73,7 +75,7 @@ $("pairing").addEventListener("submit", (event) => {
 
 function start() {
   $("pairing").hidden = true;
-  $("remote").hidden = false;
+  $("paired").hidden = false;
   if (!document.querySelector("link[rel=manifest]")) {
     // Only given to a paired phone: it tells the installed page how to pair.
     const manifest = document.createElement("link");
@@ -85,6 +87,7 @@ function start() {
   // The steps are those of an iPhone.
   $("install").hidden = navigator.standalone !== false;
   follow();
+  startTV(order);
 }
 
 // --- Keys
@@ -154,7 +157,7 @@ function follow() {
   opened.onmessage = ({ data }) => show(JSON.parse(data));
   opened.onclose = async () => {
     await wait(1500);
-    if (socket !== opened || document.hidden || $("remote").hidden) return;
+    if (socket !== opened || document.hidden || $("paired").hidden) return;
     // Tells apart a TV that is off and a phone that it forgot.
     order("ping").then(follow, (error) => {
       complain(error);
@@ -163,7 +166,7 @@ function follow() {
   };
 }
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && !$("remote").hidden && socket?.readyState > WebSocket.OPEN) {
+  if (!document.hidden && !$("paired").hidden && socket?.readyState > WebSocket.OPEN) {
     sign();
     order("ping").then(follow, complain);
   }

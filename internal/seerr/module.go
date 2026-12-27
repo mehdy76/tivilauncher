@@ -15,7 +15,9 @@ var Module = module.Module{
 	Screens:  []string{"seerrserver"},
 	Settings: func() module.Settings { return &Settings{} },
 	Orders:   orders,
-	New:      func(host module.Host) module.Service { return newService(host, nil) },
+	// Neither the server nor its key.
+	Phone: []string{"browse", "search", "title", "requests", "qualities", "request"},
+	New:   func(host module.Host) module.Service { return newService(host, nil) },
 }
 
 // Settings tell where the server is. Its key is a secret, kept elsewhere.

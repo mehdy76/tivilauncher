@@ -17,6 +17,7 @@ var Module = module.Module{
 	Screens:  []string{"qbittorrent-setup"},
 	Settings: func() module.Settings { return &Settings{} },
 	Orders:   orders,
+	Phone:    []string{"pause", "resume"},
 	New: func(host module.Host) module.Service {
 		s := New(host.Log, host.Secret, host.Changed, host.Shown)
 		s.atHome = host.AtHome

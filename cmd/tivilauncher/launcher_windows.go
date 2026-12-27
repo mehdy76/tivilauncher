@@ -222,10 +222,11 @@ type Launcher struct {
 	clientTime time.Time          // of youtubeFile
 	stopPlay   context.CancelFunc // gives up on starting an item
 	heard      VoiceView
-	stopVoice  context.CancelFunc // gives up on listening
-	trial      *speech.Reader     // of the voice just chosen, or nil
-	spoken     *phone.Microphone  // the next one to listen to, instead of the usual ones
-	line       phone.Line         // that the page has to fill
+	stopVoice  context.CancelFunc   // gives up on listening
+	trial      *speech.Reader       // of the voice just chosen, or nil
+	spoken     *phone.Microphone    // the next one to listen to, instead of the usual ones
+	line       phone.Line           // that the page has to fill
+	looked     map[string]time.Time // when a phone last looked at a module
 	multi      multitask
 	web        web
 	sleeper    *sleeptimer.Timer
@@ -253,7 +254,7 @@ type paths struct {
 }
 
 func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logger) *Launcher {
-	l := &Launcher{cfg: cfg, configPath: at.config, configError: configError, log: log, started: time.Now(), stopPlay: func() {}, stopVoice: func() {}, tell: func(string, any) {}, openFirewall: func() error { return nil }, line: phone.Line{Mode: phone.ModeOrder}, unsaved: make(map[string]bool), configTime: modified(at.config), multi: newMultitask()}
+	l := &Launcher{cfg: cfg, configPath: at.config, configError: configError, log: log, started: time.Now(), stopPlay: func() {}, stopVoice: func() {}, tell: func(string, any) {}, openFirewall: func() error { return nil }, line: phone.Line{Mode: phone.ModeOrder}, unsaved: make(map[string]bool), looked: make(map[string]time.Time), configTime: modified(at.config), multi: newMultitask()}
 	external := []config.App{
 		{ID: playerID, Name: "Twitch", Exe: filepath.Join(at.programs, programs.TwitchPlayer), Disposable: true},
 		{ID: browserID, Name: "Internet", Exe: filepath.Join(at.programs, programs.Browser), Disposable: true},

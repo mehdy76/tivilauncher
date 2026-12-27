@@ -24,6 +24,8 @@ type fakeHost struct {
 	written []string
 	heard   []int16
 	refuse  error
+	done    []string
+	picture string
 }
 
 func testService(t *testing.T, f *fakeHost) *Service {
@@ -37,6 +39,17 @@ func testService(t *testing.T, f *fakeHost) *Service {
 			m.Finish("bonjour", "")
 		},
 		Changed: func() {},
+		Show:    func(module string) any { return map[string]string{"looked": module} },
+		Do: func(_ context.Context, name string, argument json.RawMessage) (any, error) {
+			f.done = append(f.done, name+" "+string(argument))
+			return "", f.refuse
+		},
+		Picture: func(id string) string {
+			if id == "known" {
+				return f.picture
+			}
+			return ""
+		},
 	}, slog.New(slog.DiscardHandler))
 	if err := s.loadToken(); err != nil {
 		t.Fatal(err)
@@ -83,6 +96,12 @@ func TestOnlyPairedPhonesGiveOrders(t *testing.T) {
 		{"no cookie, voice", "POST", "/voice/start", nil, 401},
 		{"no cookie, line", "GET", "/line", nil, 401},
 		{"no cookie, manifest", "GET", "/manifest", nil, 401},
+		{"no cookie, TV", "GET", "/tv", nil, 401},
+		{"no cookie, action", "POST", "/do/play", nil, 401},
+		{"no cookie, picture", "GET", "/picture/known", nil, 401},
+		{"another site, action", "POST", "/do/play", from("https://evil.example"), 403},
+		{"action without an argument", "POST", "/do/play", with, 400},
+		{"unknown picture", "GET", "/picture/x", with, 404},
 		{"another host", "POST", "/key/up", func(r *http.Request) { with(r); r.Host = "evil.example" }, 403},
 		{"another site", "POST", "/key/up", from("https://evil.example"), 403},
 		{"a key not of the remote", "POST", "/key/f22", with, 404},
@@ -234,5 +253,48 @@ func TestLineFollowsTheTV(t *testing.T) {
 	}
 	if err := wsjson.Read(ctx, conn, &line); err == nil || ctx.Err() != nil {
 		t.Errorf("still connected once forgotten: %v", err)
+	}
+}
+
+func TestTVOnThePhone(t *testing.T) {
+	f := &fakeHost{}
+	s := testService(t, f)
+	h := s.handler(address)
+	if got := strings.TrimSpace(send(h, "GET", "/tv?module=tides", "", paired(s)).Body.String()); got != `{"looked":"tides"}` {
+		t.Errorf("TV: %s", got)
+	}
+	w := send(h, "POST", "/do/play", `{"id":"1"}`, paired(s))
+	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `""` || !slices.Equal(f.done, []string{`play {"id":"1"}`}) {
+		t.Errorf("action: %d %s, %q", w.Code, w.Body, f.done)
+	}
+	f.refuse = errors.New("not now")
+	if got := send(h, "POST", "/do/play", `{}`, paired(s)).Code; got != 409 {
+		t.Errorf("refused by the launcher: %d", got)
+	}
+}
+
+func TestPictures(t *testing.T) {
+	kind := "image/jpeg"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Cookie") != "" {
+			t.Error("the cookie of the phone leaves the PC")
+		}
+		w.Header().Set("Content-Type", kind)
+		_, _ = w.Write([]byte("picture"))
+	}))
+	defer server.Close()
+	s := testService(t, &fakeHost{picture: server.URL})
+	h := s.handler(address)
+	if w := send(h, "GET", "/picture/known", "", paired(s)); w.Code != 200 || w.Body.String() != "picture" || w.Header().Get("Content-Type") != kind {
+		t.Errorf("picture: %d %q", w.Code, w.Body)
+	}
+	for _, kind = range []string{"text/html", "image/svg+xml"} {
+		if got := send(h, "GET", "/picture/known", "", paired(s)).Code; got != 502 {
+			t.Errorf("%s: %d", kind, got)
+		}
+	}
+	server.Close()
+	if got := send(h, "GET", "/picture/known", "", paired(s)).Code; got != 502 {
+		t.Errorf("server off: %d", got)
 	}
 }

@@ -1,0 +1,358 @@
+// What the TV shows, on the phone. Four layouts share the same screens:
+//   simple  the keys alone
+//   tabs    the keys, then a tab for each screen
+//   drawer  the keys, and everything else in a drawer
+//   doors   the applications as on the TV, above small keys
+// mode and view are written on <html>: phone.css decides what shows.
+
+import { el, fill, icon } from "./dom.js";
+import { words } from "./words.js";
+import { asking, downloading, everything, doors, watching, sheets } from "./screens.js";
+
+const text = words.tv;
+const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const page = document.documentElement;
+
+export const modes = ["simple", "tabs", "drawer", "doors"];
+const homes = { simple: "remote", tabs: "remote", drawer: "remote", doors: "doors" };
+const often = 2500;
+const rarely = 15_000; // for the number of downloads, next to the keys
+
+let order; // of phone.js
+
+/** Everything that the screens draw. They change it through act. */
+export const state = {
+  mode: "simple",
+  view: "remote",
+  tv: null, // the last answer of the TV
+  source: "", // that Regarder is limited to
+  door: undefined, // open one; undefined until the TV has answered
+  found: null, // { words, busy, failed, answer }
+  ask: { list: "trending", words: "", items: null, page: 0, pages: 1, busy: false, failed: false },
+  filter: "all",
+  busy: new Set(), // torrents being changed
+  sheet: null,
+};
+
+const saved = () => {
+  try {
+    return localStorage.getItem("mode");
+  } catch {
+    return null; // a private window
+  }
+};
+
+// --- The TV
+
+const json = async (name, argument) => (await order(`do/${name}`, JSON.stringify(argument))).json();
+const module = (id, method, argument) => json("module", { id, method, argument });
+
+/** The module that the TV must ask about often. */
+const looksAt = () =>
+  state.view === "downloads" || state.view === "all" || (state.view === "doors" && doorIs("qbittorrent")) ? "qbittorrent" : "";
+const doorIs = (view) => state.tv?.apps.find(({ id }) => id === state.door)?.view === view;
+
+let asked = 0;
+async function refresh() {
+  const mine = ++asked;
+  const response = await fetch(`tv?module=${looksAt()}`);
+  if (!response.ok) return;
+  const next = await response.json();
+  if (mine !== asked) return;
+  state.tv = next;
+  state.door ??= next.apps[0]?.id ?? "";
+  draw();
+}
+
+let turn = 0; // changes to ask again at once
+async function follow() {
+  const mine = ++turn;
+  while (mine === turn && state.mode !== "simple" && !document.hidden && !$("paired").hidden) {
+    // The line that phone.js follows tells when the TV is silent.
+    await refresh().catch(() => {});
+    await wait(state.view === "remote" ? rarely : often);
+  }
+}
+document.addEventListener("visibilitychange", () => order && !document.hidden && follow());
+
+// --- What a finger does
+
+let noting;
+/** Says something for a moment, over everything. */
+export function note(message, wrong = false) {
+  clearTimeout(noting);
+  const place = document.querySelector("dialog[open]") ?? document.body;
+  place.append($("note"));
+  $("note").textContent = message;
+  $("note").classList.toggle("wrong", wrong);
+  $("note").hidden = !message;
+  noting = setTimeout(() => ($("note").hidden = true), 4000);
+}
+
+/** Runs an order of the TV, and reports whether it was carried out. */
+async function carryOut(name, argument, done = "") {
+  try {
+    await json(name, argument);
+  } catch {
+    note(text.notDone, true);
+    return false;
+  }
+  if (done) note(done);
+  follow();
+  return true;
+}
+
+export const act = {
+  go(view) {
+    if (state.view === view) return void $("screen").scrollTo({ top: 0, behavior: "smooth" });
+    tops[state.view] = $("screen").scrollTop;
+    state.view = view;
+    if (view === "ask" && !state.ask.items) act.list(state.ask.list);
+    draw();
+    $("screen").scrollTop = tops[view] ?? 0;
+    follow();
+  },
+  home: () => act.go(homes[state.mode]),
+  /** Out of a screen that the drawer or a door opened. */
+  leave: () => act.go(state.mode === "drawer" ? "all" : homes[state.mode]),
+  choose: () => act.show({ kind: "modes" }),
+  use(mode) {
+    try {
+      localStorage.setItem("mode", mode);
+    } catch {
+      // It lasts until the page is closed.
+    }
+    [state.mode, state.view] = [mode, homes[mode]];
+    act.hide();
+    draw();
+    follow();
+  },
+  show(sheet) {
+    state.sheet = sheet;
+    draw();
+  },
+  hide() {
+    state.sheet = null;
+    draw();
+  },
+  change(sheet, changes) {
+    Object.assign(sheet, changes);
+    if (state.sheet === sheet) draw();
+  },
+  set(changes) {
+    Object.assign(state, changes);
+    draw();
+    follow();
+  },
+
+  door(id) {
+    act.set({ door: id });
+    document.querySelector(".door.opened")?.scrollIntoView({ block: "nearest" });
+  },
+
+  async play(argument) {
+    if (await carryOut("play", argument, text.started)) act.hide();
+  },
+  async open(id) {
+    if (await carryOut("open", { id }, text.started)) act.hide();
+  },
+  arrange: (name, id) => carryOut(name, { id }),
+
+  async search(value) {
+    const search = { words: value.trim(), busy: true, failed: false, answer: null };
+    if (!search.words) return act.set({ found: null });
+    act.set({ found: search });
+    const [media, titles] = await Promise.allSettled([
+      json("search", { text: search.words }),
+      state.tv?.modules.seerr?.status === "ready" ? module("seerr", "search", { text: search.words, page: 1 }) : { items: [] },
+    ]);
+    if (state.found !== search) return;
+    search.busy = false;
+    search.failed = media.status === "rejected";
+    search.answer = { ...(media.value ?? {}), seerr: titles.value?.items ?? [] };
+    draw();
+  },
+
+  /** Shows another list of Seerr, or the titles found with words. */
+  list(list, value = "") {
+    state.ask = { list, words: value.trim(), items: null, page: 0, pages: 1, busy: false, failed: false };
+    return act.more();
+  },
+  async more() {
+    const { ask } = state;
+    if (ask.busy || ask.page >= ask.pages) return;
+    [ask.busy, ask.failed] = [true, false];
+    draw();
+    try {
+      const number = ask.page + 1;
+      const answer = await (ask.words ? module("seerr", "search", { text: ask.words, page: number })
+        : ask.list === "requests" ? module("seerr", "requests", { page: number })
+        : module("seerr", "browse", { list: ask.list, page: number }));
+      // A list that moves gives a title twice.
+      const known = new Set(ask.items?.map(keyOf));
+      ask.items = [...(ask.items ?? []), ...answer.items.filter((item) => !known.has(keyOf(item)))];
+      [ask.page, ask.pages] = [number, answer.pages];
+    } catch {
+      ask.failed = true;
+    }
+    ask.busy = false;
+    if (state.ask === ask) draw();
+  },
+
+  async title(title) {
+    const sheet = { kind: "title", title, detail: null, qualities: [], quality: null, seasons: null, failed: false, sending: false, sent: false, refusal: "" };
+    act.show(sheet);
+    const argument = { kind: title.kind, id: title.id };
+    // Without the qualities, the server still chooses one.
+    module("seerr", "qualities", argument).then((qualities) => act.change(sheet, { qualities: qualities ?? [] }), () => {});
+    try {
+      act.change(sheet, { detail: await module("seerr", "title", argument) });
+    } catch {
+      act.change(sheet, { failed: true });
+    }
+  },
+  async request(sheet, seasons) {
+    act.change(sheet, { sending: true, refusal: "" });
+    const { kind, id } = sheet.title;
+    const quality = sheet.quality && { server: sheet.quality.server, profile: sheet.quality.profile, fourK: sheet.quality.fourK };
+    try {
+      const refusal = await module("seerr", "request", { kind, id, seasons, quality });
+      if (!refusal && !quality?.fourK) {
+        // The lists say so without being read again.
+        for (const one of [...(state.ask.items ?? []), ...(state.found?.answer?.seerr ?? [])]) if (one.kind === kind && one.id === id) one.availability = "processing";
+      }
+      act.change(sheet, { sending: false, sent: !refusal, refusal: refusal && (text.refusals[refusal] ?? text.notDone) });
+    } catch {
+      act.change(sheet, { sending: false, refusal: text.notDone });
+    }
+  },
+
+  async torrent({ id }, method) {
+    if (state.busy.has(id)) return;
+    state.busy.add(id);
+    draw();
+    try {
+      await module("qbittorrent", method, id);
+      await wait(700); // for the TV to have asked again
+      await refresh();
+    } catch {
+      note(text.notDone, true);
+    }
+    state.busy.delete(id);
+    draw();
+  },
+};
+const keyOf = (item) => (item.state ? `request${item.id}` : `${item.kind}${item.id}`);
+
+// --- Drawing
+
+const tops = {}; // how far each screen was scrolled
+const drawings = { watch: watching, ask: asking, downloads: downloading, all: everything, doors };
+
+function draw() {
+  const { mode, view } = state;
+  Object.assign(page.dataset, { mode, view });
+  // One microphone and one sign: they go where the keys are.
+  const small = view !== "remote";
+  (small ? $("voice") : $("middle")).insertBefore($("enable"), small ? null : $("home"));
+  (small ? $("voice") : $("middle")).insertBefore($("talk"), small ? null : $("home"));
+  if (small !== ($("sign").parentElement === document.body)) small ? document.body.append($("sign")) : $("top").insertBefore($("sign"), $("choose"));
+  fill($("bar"), bar());
+  const drawing = drawings[view];
+  fill($("screen"), drawing ? [drawing(state, act)] : []);
+  fill($("now"), mode === "tabs" && view !== "remote" ? playing() : []);
+  drawSheet();
+}
+
+/** What leads from one screen to the others. */
+function bar() {
+  const { mode, view, tv } = state;
+  const torrents = tv?.modules.qbittorrent?.torrents ?? [];
+  const wrong = torrents.some(({ state }) => state === "error" || state === "missing");
+  if (mode === "tabs") {
+    const tabs = [["remote", "remote", text.remote], ["watch", "watch", text.watch], ["ask", "ask", text.ask], ["downloads", "down", text.downloadsShort]];
+    return tabs.map(([id, picture, name]) =>
+      el("button", { type: "button", class: "tab", "aria-current": view === id && "page", onclick: () => act.go(id) },
+        el("span", { class: id === "downloads" && wrong ? "wrong" : undefined }, icon(picture)), name));
+  }
+  if (mode === "drawer" && view === "remote") {
+    const active = torrents.filter(({ state }) => ["downloading", "metadata", "stalled", "queued", "checking", "moving"].includes(state)).length;
+    return [el("button", { type: "button", class: "handle", "aria-label": text.open, onclick: () => act.go("all") },
+      el("span", { class: "grip" }),
+      el("span", { class: "peek" },
+        el("span", {}, icon("watch"), text.watch), el("span", {}, icon("ask"), text.ask),
+        el("span", { class: wrong ? "wrong" : undefined }, icon("down"), active ? text.active(active) : text.downloads)))];
+  }
+  if (mode === "drawer") return [el("button", { type: "button", class: "handle", "aria-label": text.shut, onclick: () => act.go("remote") }, el("span", { class: "grip" }))];
+  if (mode === "doors" && view === "remote") return [el("button", { type: "button", class: "return", onclick: act.home }, icon("doors"), text.toDoors)];
+  if (mode === "doors") {
+    return [["watch", text.discover], ["doors", text.apps]].map(([id, name]) =>
+      el("button", { type: "button", class: "head", "aria-current": view === id && "page", onclick: () => act.go(id) }, name));
+  }
+  return [];
+}
+
+/** The strip above the tabs: what is on the TV, and its sound. */
+function playing() {
+  const first = state.tv?.open[0];
+  if (!first) return [];
+  const stream = state.tv.twitch.items?.find(({ login }) => login === state.tv.channel);
+  const twitch = first.id === "twitch-player" && state.tv.channel;
+  return [el("button", { type: "button", class: "playing", onclick: () => act.show({ kind: "now" }) },
+    el("b", {}, twitch ? (stream?.name ?? state.tv.channel) : first.name),
+    el("small", {}, el("span", { class: "live" }), text.onTV))];
+}
+
+function drawSheet() {
+  const dialog = $("sheet");
+  const { sheet } = state;
+  if (!sheet) {
+    if (dialog.open) {
+      document.body.append($("note")); // it is still being read
+      dialog.close();
+    }
+    return;
+  }
+  dialog.className = sheet.kind;
+  // The note is not one of the drawn children.
+  fill($("content"), [sheets[sheet.kind](sheet, state, act)]);
+  if (!dialog.open) {
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+}
+
+// --- Start
+
+/** Called once the phone is paired, and maybe again later. */
+export function startTV(given) {
+  if (order) return void follow();
+  order = given;
+  const mode = saved();
+  state.mode = modes.includes(mode) ? mode : "simple";
+  state.view = homes[state.mode];
+  $("choose").addEventListener("click", act.choose);
+  $("whole").addEventListener("click", () => act.go("remote"));
+  $("sheet").addEventListener("close", () => {
+    // By the key of the phone that goes back.
+    if (state.sheet) {
+      if (state.sheet.kind === "modes" && !saved()) act.use("simple");
+      else act.hide();
+    }
+  });
+  $("sheet").addEventListener("click", ({ target }) => target === $("sheet") && $("sheet").close());
+  $("screen").addEventListener("scroll", ({ target }) => {
+    if (state.view === "ask" && !state.ask.failed && target.scrollHeight - target.scrollTop - target.clientHeight < 600) act.more();
+  });
+  // The drawer also follows a finger that slides.
+  let from = 0;
+  $("bar").addEventListener("pointerdown", ({ clientY }) => (from = clientY));
+  $("bar").addEventListener("pointerup", ({ clientY }) => {
+    if (state.mode !== "drawer" || Math.abs(clientY - from) < 24) return;
+    act.go(clientY < from ? "all" : "remote");
+  });
+  draw();
+  if (!mode) act.choose(); // once: nobody would look for it
+  follow();
+}

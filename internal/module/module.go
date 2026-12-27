@@ -22,7 +22,10 @@ type Module struct {
 	// Settings returns an empty section of launcher.json, to read the file into.
 	Settings func() Settings
 	Orders   []Order
-	New      func(Host) Service
+	// Phone are the methods of Call that a phone may use. With none, it is not told the
+	// state either.
+	Phone []string
+	New   func(Host) Service
 }
 
 // Settings are written in launcher.json as they are. The core shares them: a change

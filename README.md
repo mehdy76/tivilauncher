@@ -224,7 +224,8 @@ installed, see [voice](docs/voice.md).
 ### Phone
 
 A phone can be a remote, a keyboard and a microphone: scan the code of Menu >
-Phone. See [phone](docs/phone.md).
+Phone. It can also start a video, request a title and follow the downloads, in the
+layout that each phone chooses. See [phone](docs/phone.md).
 
 ### Stats for nerds
 

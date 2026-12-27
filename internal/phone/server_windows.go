@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/coder/websocket"
@@ -26,6 +27,10 @@ const (
 	maxFailures = 10 // for a code of 6 digits
 	maxBody     = 64 << 10
 	lineDelay   = 150 * time.Millisecond
+	maxPicture  = 8 << 20
+	pictureTime = 15 * time.Second
+	// pictureHosts are those of Twitch, YouTube and TMDB, as the services give them.
+	pictureHosts = "https://static-cdn.jtvnw.net https://*.ytimg.com https://image.tmdb.org"
 )
 
 // Keys is all that a phone can press.
@@ -53,6 +58,9 @@ func (s *Service) handler(address string) http.Handler {
 		"POST /voice/stop":  s.voiceStop,
 		"GET /line":         s.line,
 		"GET /manifest":     s.manifest,
+		"GET /tv":           s.tv,
+		"POST /do/{name}":   s.do,
+		"GET /picture/{id}": s.picture,
 	} {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			if !s.allowed(r) {
@@ -62,7 +70,7 @@ func (s *Service) handler(address string) http.Handler {
 			handle(w, r)
 		})
 	}
-	policy := "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; " +
+	policy := "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: " + pictureHosts + "; manifest-src 'self'; " +
 		"connect-src 'self' wss://" + address + "; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	// No other site may send orders through the browser of a paired phone.
 	protected := http.NewCrossOriginProtection().Handler(mux)
@@ -160,6 +168,62 @@ func (s *Service) answer(w http.ResponseWriter, err error) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// tv tells what there is to see and to choose.
+func (s *Service) tv(w http.ResponseWriter, r *http.Request) {
+	reply(w, s.host.Show(r.URL.Query().Get("module")))
+}
+
+// do carries out an action, and gives its answer.
+func (s *Service) do(w http.ResponseWriter, r *http.Request) {
+	var argument json.RawMessage
+	if err := json.NewDecoder(r.Body).Decode(&argument); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	answer, err := s.host.Do(r.Context(), r.PathValue("name"), argument)
+	if err != nil {
+		s.answer(w, err)
+		return
+	}
+	reply(w, answer)
+}
+
+func reply(w http.ResponseWriter, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+// picture passes on one that the phone could not load by itself.
+func (s *Service) picture(w http.ResponseWriter, r *http.Request) {
+	address := s.host.Picture(r.PathValue("id"))
+	if address == "" {
+		http.NotFound(w, r)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), pictureTime)
+	defer cancel()
+	ask, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	response, err := http.DefaultClient.Do(ask)
+	if err != nil {
+		http.Error(w, "no picture", http.StatusBadGateway)
+		return
+	}
+	defer func() { _ = response.Body.Close() }()
+	kind := response.Header.Get("Content-Type")
+	// A drawing may hold a script.
+	if response.StatusCode != http.StatusOK || !strings.HasPrefix(kind, "image/") || strings.HasPrefix(kind, "image/svg") {
+		http.Error(w, "no picture", http.StatusBadGateway)
+		return
+	}
+	w.Header().Set("Content-Type", kind)
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	_, _ = io.Copy(w, io.LimitReader(response.Body, maxPicture))
 }
 
 // line tells the phone what writing does, each time it changes.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/module"
@@ -56,7 +57,7 @@ func (l *Launcher) host(m module.Module, data string) module.Host {
 		Shown: func() bool {
 			l.mu.Lock()
 			defer l.mu.Unlock()
-			return has(m, l.screen) && l.multi.stage.Layer() == stage.Page
+			return has(m, l.screen) && l.multi.stage.Layer() == stage.Page || time.Since(l.looked[id]) < lookTime
 		},
 		AtHome: func() bool {
 			l.mu.Lock()
