@@ -17,6 +17,8 @@ interface Context {
   entry: () => Entry | undefined;
   setEntry: (entry: Entry | undefined) => void;
   dictate: () => void;
+  /** Up, from the address: what is above the screen. */
+  above: (event: Press) => void;
 }
 
 /** Where the user is among the sites, on the home screen. The pages show in another program. */
@@ -76,6 +78,7 @@ export class BrowserPage {
       // Only Back does something here.
     } else if (direction) {
       this.problem = "";
+      if (direction === "up" && focusIn(snapshot(), this.focus).section === "address") return this.context.above(event);
       this.focus = moveBrowser(snapshot(), this.focus, direction);
     } else if (!event.repeat) {
       const site = siteAt(snapshot(), this.focus);

@@ -111,6 +111,10 @@
   let cityState = $state<CityState>("");
   let towns = $state.raw<Town[]>([]);
   let town = $state(0);
+  /** The screen that is under the applications: it comes from below, and leaves there. */
+  let beneath = $state("");
+  /** Asked for with Down, until it shows. */
+  let descending = "";
   /** An option of the settings opened the screen: Back returns to its line. */
   let fromSettings = $state(false);
   /** The line being typed, whatever it is for. A page that reloads finds it again. */
@@ -124,6 +128,7 @@
     keyboard: () => snapshot.ui.keyboard,
     dictate,
     home: () => void (snapshot.twitch.adding ? backend.returnToApp() : backend.closeScreen()),
+    above: ascend,
     // Opening the screen again asks for a code.
     signIn: () => void backend.closeScreen().then(() => backend.signOut("twitch")).then(() => backend.show("twitch")),
   });
@@ -143,7 +148,7 @@
   const stats = new StatsPage(context);
   const newsPage = new NewsPage(context);
   const feedsPage = new FeedsPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
-  const browserPage = new BrowserPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
+  const browserPage = new BrowserPage({ ...context, above: ascend, entry: () => entry, setEntry: (next) => (entry = next), dictate });
   let menuFocused = $state(0);
   let confirming = $state<"restart" | "shutdown">();
   let now = $state(new Date());
@@ -189,14 +194,14 @@
     confirming ? buildConfirmation(confirming, menuFocused, t) : buildMenu(snapshot.menu.failed, menuFocused, t),
   );
   /** The screen under the focused application, if it has one. */
-  const focusedSource = $derived.by(() => {
-    const app = apps[focused];
+  const focusedSource = $derived(screenUnder(apps[focused]));
+  function screenUnder(app?: AppSnapshot) {
     if (app?.view === "twitch") return "twitch";
     if (app?.view === "browser") return "browser";
     const source = app?.source;
     if (source !== "jellyfin" && source !== "youtube") return undefined;
     return snapshot[source].status === "unconfigured" ? undefined : source;
-  });
+  }
   const voice = $derived(buildVoice(snapshot, Boolean(typing()?.dictates), t));
   const updating = $derived(snapshot.update.status === "installing");
   const starting = $derived(snapshot.apps.some((app) => app.status === "starting"));
@@ -303,6 +308,7 @@
     if (next.screen !== snapshot.screen) {
       if (next.screen === "weather") [weatherDay, spokenDay] = [spokenDay, 0];
       fromSettings = snapshot.screen === "settings";
+      if (next.screen) [beneath, descending] = [descending === next.screen ? next.screen : "", ""];
       entry = entryFor(next);
       if (next.screen === "feeds") feedsPage.opened(snapshot.screen);
       browserPage.reset();
@@ -344,6 +350,25 @@
     if (opened || signedIn || (next.twitch.adding && !before.twitch.adding)) pages.reset();
     pages.follow(next.twitch.items);
     if (opened) searchSpoken();
+  }
+
+  /** Down on an application: the home screen leaves by the top, as when scrolling. */
+  function descend(screen: "jellyfin" | "youtube" | "twitch" | "browser"): void {
+    descending = screen;
+    void backend.show(screen);
+  }
+
+  /** Up from the top of a screen: back to its application, wherever it was opened from.
+      Holding the arrow stops at the top first. */
+  function ascend(event: Press): void {
+    if (event.repeat || starting || snapshot.twitch.adding || snapshot.twitch.player.status === "starting") return;
+    const index = apps.findIndex((app) => screenUnder(app) === snapshot.screen);
+    if (index >= 0) {
+      homeFocused = index;
+      home.applications();
+    }
+    beneath = snapshot.screen;
+    void backend.closeScreen();
   }
 
   function searchSpoken(): void {
@@ -531,7 +556,7 @@
     } else if (direction === "up" && layout.move(focused, apps.length, direction) === focused) {
       home.toTabs(event);
     } else if (direction === "down" && !event.repeat && focusedSource) {
-      void backend.show(focusedSource);
+      descend(focusedSource);
     } else if (direction) {
       homeFocused = layout.move(focused, apps.length, direction);
     } else if (!event.repeat) {
@@ -694,7 +719,8 @@
 
   function ontwitchkey(event: Press, direction?: Direction): void {
     const opening = snapshot.twitch.player.status === "starting";
-    if (!twitch.panel && event.key === "Enter" && pages.stream) {
+    if (twitch.panel && direction === "up") ascend(event);
+    else if (!twitch.panel && event.key === "Enter" && pages.stream) {
       if (!event.repeat) hold.start(() => pages.press(event), openStreamPage);
     } else if (!twitch.panel) pages.press(event, direction);
     else if (event.key === "Escape" && !event.repeat) void (opening ? backend.cancel() : backend.closeScreen());
@@ -737,6 +763,8 @@
     const focus = shelves[shelf];
     if (event.key === "Escape") {
       void (starting ? backend.cancel() : backend.closeScreen());
+    } else if (direction === "up" && !rows.slice(0, row).some(({ length }) => length > 0)) {
+      ascend(event);
     } else if (starting || ids.length === 0) {
       // Only Back does something here.
     } else if (direction === "up" || direction === "down") {
@@ -951,13 +979,15 @@
 />
 
 <div class="pages" hidden={!atHome}>
-  {#if discovering}<Discover view={home.view} home={discoverHome} />{:else}<layout.component {view} />{/if}
-  {#if !moving && !(opening && homeShows)}
-    <Tabs view={home.tabs} reachable={!discovering || home.view.row === 0} />
-  {/if}
+  <div class={["home", { left: beneath !== "" && beneath === snapshot.screen }]}>
+    {#if discovering}<Discover view={home.view} home={discoverHome} />{:else}<layout.component view={{ ...view, away: home.onTabs }} />{/if}
+    {#if !moving && !(opening && homeShows)}
+      <Tabs view={home.tabs} reachable={!discovering || home.view.row === 0} />
+    {/if}
+  </div>
   <Screen view={{ title: "", note: "", hue: 250, ...opening }} open={homeShows && discovering && Boolean(opening)} clock={view.clock} />
-  <TwitchScreens {pages} language={snapshot.ui.language} open={snapshot.screen === "twitch"} clock={view.clock} {...twitch} />
-  <ShelfScreen view={shelfView} open={snapshot.screen === "jellyfin" || snapshot.screen === "youtube"} clock={view.clock} />
+  <TwitchScreens {pages} language={snapshot.ui.language} open={snapshot.screen === "twitch"} beneath={beneath === "twitch"} clock={view.clock} {...twitch} />
+  <ShelfScreen view={shelfView} open={snapshot.screen === "jellyfin" || snapshot.screen === "youtube"} beneath={beneath === shelf} clock={view.clock} />
   <YouTubeChannel view={channelView} open={channelOpen} clock={view.clock} />
   <Keyboard view={{ ...server, path }} open={snapshot.screen === "server"} clock={view.clock} />
   <Weather view={weather} open={snapshot.screen === "weather"} clock={view.clock} />
@@ -966,7 +996,7 @@
   <News view={newsView} open={snapshot.screen === "news"} clock={view.clock} labels={newsTextsFor(snapshot.ui.language)} />
   <Feeds view={{ ...feedsView, path }} open={snapshot.screen === "feeds" && !entry} clock={view.clock} />
   <Keyboard view={{ ...feedsKeyboard, path }} open={snapshot.screen === "feeds" && Boolean(entry)} clock={view.clock} />
-  <Browser view={browserView} open={snapshot.screen === "browser" && !entry} clock={view.clock} />
+  <Browser view={browserView} open={snapshot.screen === "browser" && !entry} beneath={beneath === "browser"} clock={view.clock} />
   <Keyboard view={browserPage.keyboard(t)} open={snapshot.screen === "browser" && Boolean(entry)} clock={view.clock} />
   <Assistant view={assistant} open={snapshot.screen === "assistant" && !entry} clock={view.clock} />
   <Keyboard view={question} open={snapshot.screen === "assistant" && Boolean(entry)} clock={view.clock} />
@@ -988,6 +1018,17 @@
 <style>
   .pages {
     display: contents;
+  }
+
+  .home {
+    position: absolute;
+    inset: 0;
+    transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Above the screen that came from below. */
+  .home.left {
+    transform: translateY(-100%);
   }
 
   /* Without a trace of what moved meanwhile. */

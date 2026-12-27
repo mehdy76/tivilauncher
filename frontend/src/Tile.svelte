@@ -68,6 +68,11 @@
     color: var(--ink);
   }
 
+  /* Out of the way of the frame. */
+  .focused > :not(.picture) {
+    transform: translateY(calc(10 * var(--u)));
+  }
+
   .focused .picture {
     outline-color: var(--ring);
     box-shadow: var(--focus-shadow);

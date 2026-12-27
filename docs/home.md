@@ -13,6 +13,10 @@ now, all services together. **Apps** is the layout chosen in the settings.
 | Back | The top of the page | | Enters the tab |
 | Home | Discover, at the top | The same | The same |
 
+Down on YouTube, Jellyfin, Twitch or the browser scrolls down to its screen. Up from the
+top of that screen, its tabs included, scrolls back to its application, wherever it was
+opened from. Holding Up stops at the top first.
+
 Over a video, Back returns to it. A tab and its focus stay as they were while an
 application, a screen or a menu shows.
 

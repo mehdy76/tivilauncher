@@ -384,6 +384,8 @@ export interface HomeView {
   alerts: string[];
   weather?: Glance;
   date: string;
+  /** The tabs above have the focus: no card looks as if it had it. */
+  away?: boolean;
   /** Something plays behind: the page lets it show. */
   over: boolean;
   /** Where the names go, away from the application in a corner. */

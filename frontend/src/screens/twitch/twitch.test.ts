@@ -50,7 +50,8 @@ function start(more: Partial<TwitchApi> = {}, following = range(1, 8)) {
   const api = fake(more);
   const home = vi.fn();
   const signIn = vi.fn();
-  const pages = new TwitchPages({ api, playing: () => playing, adding: () => adding, home, signIn, keyboard: () => "azerty", dictate: (write) => write("salut") });
+  const above = vi.fn();
+  const pages = new TwitchPages({ api, playing: () => playing, adding: () => adding, home, above, signIn, keyboard: () => "azerty", dictate: (write) => write("salut") });
   pages.follow(following);
   pages.reset();
   const press = async (letters: string, repeat = false) => {
@@ -66,7 +67,7 @@ function start(more: Partial<TwitchApi> = {}, following = range(1, 8)) {
     }
   };
   const view = (language = "fr") => buildPages(pages, 0, "", languages[language]!, twitchTextsFor(language));
-  return { api, home, signIn, pages, press, view };
+  return { api, home, above, signIn, pages, press, view };
 }
 
 /** Promises answered by hand. */
@@ -76,6 +77,18 @@ function later<T>() {
 }
 
 describe("navigation", () => {
+  test("Up leaves from the tabs only, and says whether it is held", async () => {
+    const { above, press, pages } = start();
+    await press("du");
+    expect(above).not.toHaveBeenCalled();
+    await press("u");
+    expect(pages.onTabs).toBe(true);
+    expect(above).not.toHaveBeenCalled();
+    await press("u", true);
+    await press("u");
+    expect(above.mock.calls.map(([event]) => event.repeat)).toEqual([true, false]);
+  });
+
   test("OK plays a stream, OK held opens its page, before anything has loaded", () => {
     const { api, pages, view } = start({ channel: () => new Promise(() => {}) });
     expect(view().grid!.hint).toBeTruthy();

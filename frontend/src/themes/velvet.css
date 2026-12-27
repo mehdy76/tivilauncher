@@ -29,15 +29,17 @@
   --key-ink: oklch(0.2 0.03 300);
 
   /* Pictures that do not have the focus. */
-  --rest-opacity: 0.72;
+  --rest-opacity: 0.55;
   /* The focus: the frame around a picture or a card, how much these and the
-     rows of a list grow, and the shadow under them. */
+     rows of a list grow, and the shadow under them, which has a colour that nothing
+     else has: a line around, then a light. */
   --ring: var(--ink);
-  --ring-width: calc(7 * var(--u));
+  --ring-width: calc(8 * var(--u));
   --ring-gap: calc(6 * var(--u));
-  --tile-scale: 1;
-  --row-scale: 1;
-  --focus-shadow: 0 0 transparent;
+  --tile-scale: 1.04;
+  --row-scale: 1.015;
+  --halo: oklch(0.7 0.2 310);
+  --focus-shadow: 0 0 0 calc(6 * var(--u)) var(--halo), 0 0 calc(56 * var(--u)) calc(6 * var(--u)) color-mix(in oklab, var(--halo) 75%, transparent);
   /* Opacity of the light that the focused source casts on the shelf. */
   --glow: 0;
 

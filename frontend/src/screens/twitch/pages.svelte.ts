@@ -200,6 +200,8 @@ export interface TwitchOptions {
   dictate?: (write: (text: string) => void) => void;
   /** Leaves the screen. */
   home: () => void;
+  /** Up, from the tabs: what is above the screen. */
+  above?: (event: Press) => void;
   /** Signs in again, to be allowed to chat. */
   signIn: () => void;
 }
@@ -301,7 +303,7 @@ export class TwitchPages {
     if (event.key === "Escape") return this.back();
     if (!direction && event.repeat) return;
     const page = this.page;
-    if (!page) this.pressTabs(direction);
+    if (!page) this.pressTabs(event, direction);
     else if (page.kind === "category") this.pressCategory(page, direction);
     else if (page.kind === "results") this.pressResults(page, direction);
     else if (page.kind === "channel") this.pressChannel(page, direction);
@@ -361,13 +363,14 @@ export class TwitchPages {
     if (tab === "channels" && old(this.channels)) this.channels = this.channelFeed();
   }
 
-  private pressTabs(direction?: Direction): void {
+  private pressTabs(event: Press, direction?: Direction): void {
     const feed = this.feed;
     if (this.onTabs) {
       if (direction === "left" || direction === "right") {
         this.select(tabs[moveInRow(tabs.indexOf(this.tab), tabs.length, direction)]!);
       } else if (direction === "up") {
         this.inside = false;
+        this.options.above?.(event);
       } else if (!feed) {
         this.type("");
       } else {

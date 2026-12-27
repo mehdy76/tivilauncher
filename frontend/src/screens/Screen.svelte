@@ -11,15 +11,24 @@
     open,
     clock,
     floating = false,
+    beneath = false,
     children,
-  }: { view: ScreenView; open: boolean; clock: string; floating?: boolean; children?: Snippet } = $props();
+  }: {
+    view: ScreenView;
+    open: boolean;
+    clock: string;
+    floating?: boolean;
+    /** Comes from below, and leaves there, instead of the right. */
+    beneath?: boolean;
+    children?: Snippet;
+  } = $props();
 
   const qr = $derived(view.panel?.code ? renderSVG(view.panel.code.url, { border: 2 }) : "");
 </script>
 
 
 {#if floating}<div class={["scrim", { open }]} data-key="Escape"></div>{/if}
-<main class={{ open, floating }} style:--hue={view.hue} aria-hidden={!open}>
+<main class={{ open, floating, beneath }} style:--hue={view.hue} aria-hidden={!open}>
   <header class={{ within: view.path }}>
     <div>
       {#if view.path}<p class="path" data-key="Escape">{view.path}</p>{/if}
@@ -101,6 +110,26 @@
     transform: none;
     visibility: visible;
     transition: transform var(--move);
+  }
+
+  main.beneath {
+    transform: translateY(100%);
+    transition:
+      transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s 380ms;
+  }
+
+  /* An animation: closed, it was waiting on the right, and would come across. */
+  main.beneath.open {
+    transform: none;
+    transition: none;
+    animation: rise 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes rise {
+    from {
+      transform: translateY(100%);
+    }
   }
 
   .scrim {

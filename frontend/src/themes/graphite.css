@@ -20,13 +20,14 @@
   --key: var(--ink);
   --key-ink: oklch(0.18 0.01 250);
 
-  --rest-opacity: 0.72;
+  --rest-opacity: 0.5;
   --ring: var(--ink);
-  --ring-width: calc(7 * var(--u));
+  --ring-width: calc(8 * var(--u));
   --ring-gap: calc(6 * var(--u));
-  --tile-scale: 1;
-  --row-scale: 1;
-  --focus-shadow: 0 0 transparent;
+  --tile-scale: 1.04;
+  --row-scale: 1.015;
+  --halo: oklch(0.66 0.15 245);
+  --focus-shadow: 0 0 0 calc(6 * var(--u)) var(--halo), 0 0 calc(56 * var(--u)) calc(6 * var(--u)) color-mix(in oklab, var(--halo) 75%, transparent);
   --glow: 0;
 
   --round-tile: calc(16 * var(--u));

@@ -3,7 +3,7 @@
   import type { ShelfView } from "../types";
   import Screen from "./Screen.svelte";
 
-  let { view, open, clock }: { view: ShelfView; open: boolean; clock: string } = $props();
+  let { view, open, clock, beneath }: { view: ShelfView; open: boolean; clock: string; beneath: boolean } = $props();
 
   // In pixels of the 1080p page. Avatars leave room for a glimpse of the next row.
   const pictures = { height: 452, step: 500, fit: 3 };
@@ -34,7 +34,7 @@
   });
 </script>
 
-<Screen {view} {open} {clock}>
+<Screen {view} {open} {clock} {beneath}>
   {#each lines as { row, size, shift, tiles, top } (row.id)}
     <section class={{ round: row.round, gone: top < scroll }} style:--top={top - scroll}>
       <h2>{row.title}</h2>

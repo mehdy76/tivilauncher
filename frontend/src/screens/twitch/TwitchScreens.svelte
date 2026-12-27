@@ -12,10 +12,11 @@
   import { twitchTextsFor } from "./texts";
   import { buildPages, buildTyping } from "./view";
 
-  let { pages, language, open, clock, panel, note, hue }: {
+  let { pages, language, open, beneath, clock, panel, note, hue }: {
     pages: TwitchPages;
     language: string;
     open: boolean;
+    beneath: boolean;
     clock: string;
     /** Shown instead of everything: signing in, starting. */
     panel?: Panel;
@@ -30,7 +31,7 @@
 </script>
 
 <!-- The note is drawn here: the tabs take its place in the header. -->
-<Screen view={{ title: panel ? "Twitch" : view.title, hue, note: panel ? note : "", panel }} {open} {clock}>
+<Screen view={{ title: panel ? "Twitch" : view.title, hue, note: panel ? note : "", panel }} {open} {clock} {beneath}>
   {#if view.tabs}
     <nav>
       {#each view.tabs.items as { id, label }, i (id)}

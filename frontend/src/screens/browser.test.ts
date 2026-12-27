@@ -93,6 +93,7 @@ describe("the page", () => {
       entry: () => entry,
       setEntry: (next) => (entry = next),
       dictate: () => {},
+      above: ({ repeat }) => calls.push(["above", repeat]),
     });
   });
 
@@ -113,6 +114,14 @@ describe("the page", () => {
     entry!.submit();
     await vi.waitFor(() => expect(page.keyboard(fr).message).toBe(text.failed));
     expect(entry).toBeDefined();
+  });
+
+  test("Up leaves from the address only", () => {
+    press("ArrowDown", "down");
+    press("ArrowUp", "up");
+    expect(calls).toEqual([]);
+    press("ArrowUp", "up");
+    expect(calls).toEqual([["above", false]]);
   });
 
   test("OK opens a site, holding it offers the rest", async () => {

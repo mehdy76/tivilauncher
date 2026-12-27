@@ -43,7 +43,7 @@
   }
 </script>
 
-<main class={[view.place || { rich }, { over: view.over, alerted: view.cards.some((card) => card.status === "error") }]}>
+<main class={[view.place || { rich }, { away: view.away, over: view.over, alerted: view.cards.some((card) => card.status === "error") }]}>
   {#each placed as { card, i } (card.id)}
     <section
       class={{ focused: i === view.focused, edge: !inside(i), gone: i < near.start - 1 || i > near.end }}
@@ -179,6 +179,28 @@
 
   .focused .light {
     opacity: 1;
+  }
+
+  /* The door that OK opens, told by more than its colour. */
+  .focused .light::after {
+    position: absolute;
+    inset: auto 0 0;
+    height: calc(16 * var(--u));
+    background: var(--ring);
+    box-shadow: 0 0 calc(50 * var(--u)) calc(8 * var(--u)) var(--halo);
+    content: "";
+  }
+
+  .away .focused .light {
+    opacity: 0.3;
+  }
+
+  .away .focused .content {
+    opacity: 0.6;
+  }
+
+  .away .focused .light::after {
+    display: none;
   }
 
   .content {

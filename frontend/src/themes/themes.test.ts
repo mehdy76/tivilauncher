@@ -71,10 +71,11 @@ describe.each(themeNames)("%s", (theme) => {
   });
 
   test("shows the focus", () => {
-    const ring = read(own, "--ring");
-    if (ring !== "transparent") expect(contrast(colour(own, "--ring"), colour(own, "--ground"))).toBeGreaterThan(5);
-    // Without a frame, only a clear change of size tells.
-    else expect(Number(read(own, "--tile-scale"))).toBeGreaterThan(1.05);
+    // By three signs at once: a frame, a colour that nothing else has, and the size.
+    expect(contrast(colour(own, "--ring"), colour(own, "--ground"))).toBeGreaterThan(5);
+    expect(contrast(colour(own, "--halo"), colour(own, "--ground"))).toBeGreaterThan(3);
+    expect(read(own, "--focus-shadow")).toContain("var(--halo)");
+    expect(Number(read(own, "--tile-scale"))).toBeGreaterThanOrEqual(1.03);
   });
 
   test("has light words over a video", () => {

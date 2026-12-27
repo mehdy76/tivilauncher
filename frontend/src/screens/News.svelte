@@ -165,26 +165,13 @@
     background: linear-gradient(160deg, oklch(0.34 0.08 var(--topic)), oklch(0.2 0.04 var(--topic)));
   }
 
+  /* The cards are large: growing as much as elsewhere would cover the next ones. */
   li.focused {
     z-index: 1;
-    box-shadow:
-      0 0 0 calc(6 * var(--u)) var(--ring),
-      var(--focus-shadow);
-    transform: scale(var(--tile-scale));
-  }
-
-  /* A dark frame needs room around a dark card. */
-  :global([data-theme="daylight"]) li.focused {
-    box-shadow:
-      0 0 0 calc(5 * var(--u)) var(--ground),
-      0 0 0 calc(12 * var(--u)) var(--ring),
-      var(--focus-shadow);
-  }
-
-  /* Glass has no frame: it comes closer, and lights up. */
-  :global([data-theme="glass"]) li.focused {
-    background-color: color-mix(in oklab, var(--ink) 20%, transparent);
-    transform: scale(1.04);
+    outline: var(--ring-width) solid var(--ring);
+    outline-offset: var(--ring-gap);
+    box-shadow: var(--focus-shadow);
+    transform: scale(1.005);
   }
 
   .picture {

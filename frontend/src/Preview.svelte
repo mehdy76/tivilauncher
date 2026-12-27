@@ -32,7 +32,9 @@
     overflow: hidden;
   }
 
+  /* Nothing here can have the focus: these pictures do not make room for it. */
   li {
+    --rest-opacity: 0.9;
     width: calc(276 * var(--u));
   }
 </style>

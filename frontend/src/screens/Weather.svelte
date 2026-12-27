@@ -112,7 +112,7 @@
     color: var(--ink-soft);
     font-size: calc(30 * var(--u));
     outline: var(--ring-width) solid transparent;
-    outline-offset: calc(3 * var(--u));
+    outline-offset: 0;
     transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
@@ -120,8 +120,8 @@
     background: oklch(var(--lit-l) var(--lit-c) var(--hue));
     color: var(--ink);
     outline-color: var(--ring);
-    box-shadow: var(--focus-shadow);
-    transform: scale(var(--tile-scale));
+    /* The name of the town is right above. */
+    box-shadow: 0 calc(10 * var(--u)) calc(40 * var(--u)) calc(4 * var(--u)) var(--halo);
   }
 
   .days b {

@@ -284,6 +284,20 @@
     margin-top: calc(30 * var(--u));
   }
 
+  /* A real button, or nothing would show that the focus is here. */
+  .hints:not(.resting) :global(.hint) {
+    padding: calc(14 * var(--u)) calc(38 * var(--u)) calc(14 * var(--u)) calc(16 * var(--u));
+    border-radius: var(--round-pill);
+    background: var(--key);
+    color: var(--key-ink);
+    box-shadow: var(--focus-shadow);
+  }
+
+  .hints:not(.resting) :global(kbd) {
+    background: var(--key-ink);
+    color: var(--key);
+  }
+
   /* The key acts elsewhere for now. */
   .resting {
     opacity: 0.45;

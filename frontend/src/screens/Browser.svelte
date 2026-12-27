@@ -4,14 +4,14 @@
   import type { BrowserView, SiteView } from "./browser";
   import Screen from "./Screen.svelte";
 
-  let { view, open, clock }: { view: BrowserView; open: boolean; clock: string } = $props();
+  let { view, open, clock, beneath }: { view: BrowserView; open: boolean; clock: string; beneath: boolean } = $props();
 </script>
 
 {#snippet icon({ image, name, hue }: SiteView)}
   <b style:--hue={hue}><AppIcon icon="" {image} {name} /></b>
 {/snippet}
 
-<Screen {view} {open} {clock}>
+<Screen {view} {open} {clock} {beneath}>
   <div class={["address", { focused: view.address.focused }]} aria-current={view.address.focused} data-i="0" data-row="0" data-hover>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13Z M15.500 15.500 21 21" /></svg>
     <span>{view.address.label}</span>

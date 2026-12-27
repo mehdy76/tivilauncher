@@ -28,7 +28,7 @@
   const current = $derived(view.cards[view.focused]);
 </script>
 
-<main bind:clientWidth={width} class={[view.place, { over: view.over, signs: view.cards.some((card) => card.open) }]}>
+<main bind:clientWidth={width} class={[view.place, { away: view.away, over: view.over, signs: view.cards.some((card) => card.open) }]}>
   {#each view.cards as card, i (card.id)}
     <div class={["light", { lit: i === view.focused }]} style:--hue={card.hue}></div>
   {/each}
@@ -215,6 +215,12 @@
     outline-color: var(--ring);
     box-shadow: var(--focus-shadow);
     transform: translateY(calc(-14 * var(--u))) scale(var(--tile-scale));
+  }
+
+  .away li.focused {
+    outline-color: transparent;
+    box-shadow: 0 0 0 calc(3 * var(--u)) var(--line);
+    transform: none;
   }
 
   li.moving {

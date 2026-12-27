@@ -94,6 +94,12 @@ export class HomePage {
     this.focus = startFocus();
   }
 
+  /** Back to the applications, from the screen of one of them. */
+  applications(): void {
+    this.tab = "apps";
+    this.above = false;
+  }
+
   /** Back does nothing at the top: there is nowhere to go. */
   back(event: Press): void {
     if (event.repeat) return;
