@@ -54,8 +54,8 @@ export const chips = (items, chosen, choose) =>
 export const row = (title, tiles, all) => tiles.length > 0 && el("section", { "data-at": title },
   el("div", { class: "title" }, el("h2", {}, title), all && button("all", { "aria-label": `${text.seeAll} : ${title}`, onclick: all }, text.seeAll)), el("div", { class: "row" }, tiles));
 
-export function tile({ image, title, details, progress, live, onclick, kind = "wide" }) {
-  return button(`tile ${kind === "wide" ? "" : "tall"}`, { onclick },
+export function tile({ image, title, details, progress, live, onclick, at, kind = "wide" }) {
+  return button(`tile ${kind === "wide" ? "" : "tall"}`, { onclick, "data-at": at },
     el("span", { class: "frame" }, picture(image, kind),
       live && el("small", { class: "badge" }, el("span", { class: "live" }), live),
       progress > 0 && bar(progress)),
@@ -69,15 +69,15 @@ const itemDetails = (item) =>
 const videoDetails = (video) => [video.live ? text.live : clock(video.seconds), video.channel].join(" · ");
 
 const items = (list, act) =>
-  (list ?? []).map((item) => tile({ image: item.image, title: item.title, details: itemDetails(item), progress: item.progress, onclick: () => act.show({ kind: "media", source: "jellyfin", item, details: itemDetails(item) }) }));
+  (list ?? []).map((item) => tile({ at: item.id, image: item.image, title: item.title, details: itemDetails(item), progress: item.progress, onclick: () => act.show({ kind: "media", source: "jellyfin", item, details: itemDetails(item) }) }));
 const videos = (list, act) =>
-  (list ?? []).map((item) => tile({ image: item.image, title: item.title, details: videoDetails(item), onclick: () => act.show({ kind: "media", source: "youtube", item, details: videoDetails(item) }) }));
+  (list ?? []).map((item) => tile({ at: item.id, image: item.image, title: item.title, details: videoDetails(item), onclick: () => act.show({ kind: "media", source: "youtube", item, details: videoDetails(item) }) }));
 export const streams = (list, act) =>
-  (list ?? []).map((stream) => tile({ image: stream.thumbnail, title: stream.name, details: stream.title, live: many(stream.viewers), onclick: () => act.show({ kind: "live", stream, way: "" }) }));
+  (list ?? []).map((stream) => tile({ at: stream.login, image: stream.thumbnail, title: stream.name, details: stream.title, live: many(stream.viewers), onclick: () => act.show({ kind: "live", stream, way: "" }) }));
 /** Those that are live come first. */
 export const channels = (list, act) =>
   [...(list ?? [])].sort((a, b) => Boolean(b.live) - Boolean(a.live)).map((channel) =>
-    button("person", { onclick: () => act.channel(channel) }, picture(channel.avatar, "avatar"), el("b", {}, channel.name),
+    button("person", { "data-at": channel.login, onclick: () => act.channel(channel) }, picture(channel.avatar, "avatar"), el("b", {}, channel.name),
       el("small", {}, channel.live && el("span", { class: "live" }), channel.live ? text.live : text.offline)));
 const titles = (list, act) => (list ?? []).map((title) => poster(title, act));
 
@@ -147,7 +147,7 @@ const mark = ({ availability }) => text.marks[availability] ?? "";
 const titleDetails = ({ kind, year }) => [text.kinds[kind], year || ""].filter(Boolean).join(" · ");
 
 function poster(title, act) {
-  return button("tile tall", { onclick: () => act.title(title) },
+  return button("tile tall", { "data-at": `${title.kind}${title.id}`, onclick: () => act.title(title) },
     el("span", { class: "frame" }, picture(title.poster, "poster"), mark(title) && el("small", { class: "badge low" }, mark(title))),
     el("b", {}, title.title || text.unnamed), el("small", {}, titleDetails(title)));
 }

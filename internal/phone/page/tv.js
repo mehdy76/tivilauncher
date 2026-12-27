@@ -209,9 +209,17 @@ export const act = {
 
   /** Shows another list of Twitch: a category, or what is found with words. */
   browse(list, { category = null, words: value = "" } = {}) {
-    state.twitch = { list, category, words: value.trim(), items: null, cursor: "", busy: false, failed: false };
+    // Back from a category finds what led to it, as it was.
+    const before = category && { list: state.twitch, top: $("screen").scrollTop };
+    state.twitch = { before, list, category, words: value.trim(), items: null, cursor: "", busy: false, failed: false };
     $("screen").scrollTop = 0;
     return act.browseMore();
+  },
+  unbrowse() {
+    const { list, top } = state.twitch.before;
+    state.twitch = list;
+    draw();
+    $("screen").scrollTop = top;
   },
   async browseMore() {
     const list = state.twitch;
@@ -374,7 +382,6 @@ function drawSheet() {
     }
     return;
   }
-  dialog.className = sheet.kind;
   // The note is not one of the drawn children.
   fill($("content"), [sheetsOf[sheet.kind](sheet, state, act)]);
   if (!dialog.open) dialog.showModal();

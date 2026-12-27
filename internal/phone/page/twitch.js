@@ -9,7 +9,7 @@ import { words } from "./words.js";
 const text = words.tv;
 
 const category = (one, act) =>
-  button("tile tall", { onclick: () => act.browse("live", { category: one }) },
+  button("tile tall", { "data-at": one.id, onclick: () => act.browse("live", { category: one }) },
     el("span", { class: "frame" }, picture(one.boxArt, "art")), el("b", {}, one.name));
 
 /** A channel that is followed, live or not. */
@@ -31,8 +31,7 @@ function results({ channels: found, categories }, act) {
 export function browsing(state, act) {
   const { twitch, tv } = state;
   const { list, words: wanted } = twitch;
-  // Back from a category is the list of them.
-  const back = () => (twitch.category ? act.browse("categories") : wanted ? act.browse("live") : act.leave());
+  const back = () => (twitch.before ? act.unbrowse() : wanted ? act.browse("live") : act.leave());
   const parts = [heading(twitch.category?.name ?? "Twitch", act, round("back", text.back, back))];
   const status = text.twitchStatus[tv?.twitch.status];
   if (status) return el("div", { class: "page", "data-at": "twitch" }, parts, message(status));
@@ -59,7 +58,7 @@ export function browsing(state, act) {
 
 const recording = (what, video, act) => {
   const details = [clock(Math.round(video.seconds)), new Date(video.published ?? video.created).toLocaleDateString(document.documentElement.lang, { day: "numeric", month: "short" }), video.creator].filter(Boolean).join(" · ");
-  return tile({ image: video.thumbnail, title: video.title, details, onclick: () => act.show({ kind: "media", source: "twitch", what, item: { id: video.id, title: video.title, image: video.thumbnail }, details }) });
+  return tile({ at: video.id, image: video.thumbnail, title: video.title, details, onclick: () => act.show({ kind: "media", source: "twitch", what, item: { id: video.id, title: video.title, image: video.thumbnail }, details }) });
 };
 
 export function channelSheet(sheet, { tv }, act) {

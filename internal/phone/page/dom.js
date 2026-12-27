@@ -27,9 +27,14 @@ export function icon(name, kind = "") {
   return svg;
 }
 
+const keyOf = (node) => node.dataset?.at;
+
+/** Another picture in the same element would leave the old one until it is loaded. A new version of it may. */
+const samePicture = (old, next) => old.nodeName !== "IMG" || old.src.split("?")[0] === next.src.split("?")[0];
+
 /** Makes old look like next, and keeps what did not change: focus, scrolling, pictures. */
 export function patch(old, next) {
-  if (old.nodeName !== next.nodeName || old.dataset?.at !== next.dataset?.at) {
+  if (old.nodeName !== next.nodeName || keyOf(old) !== keyOf(next) || !samePicture(old, next)) {
     old.replaceWith(next);
     return;
   }
@@ -50,9 +55,20 @@ export function patch(old, next) {
   fill(old, [...next.childNodes]);
 }
 
-/** Gives a node these children. */
+/** Gives a node these children. Those with a "data-at" are followed when they move. */
 export function fill(node, children) {
-  const before = [...node.childNodes];
-  children.forEach((child, i) => (before[i] ? patch(before[i], child) : node.append(child)));
-  for (const extra of before.slice(children.length)) extra.remove();
+  const known = new Map([...node.childNodes].filter(keyOf).map((child) => [keyOf(child), child]));
+  const wanted = new Set(children.map(keyOf).filter(Boolean));
+  for (const [key, child] of known) if (!wanted.has(key)) child.remove();
+  children.forEach((child, i) => {
+    const old = known.get(keyOf(child));
+    known.delete(keyOf(child));
+    const here = node.childNodes[i];
+    if (old) {
+      if (old !== here) node.insertBefore(old, here ?? null);
+      patch(old, child);
+    } else if (here && !keyOf(here) && !keyOf(child)) patch(here, child);
+    else node.insertBefore(child, here ?? null);
+  });
+  while (node.childNodes.length > children.length) node.lastChild.remove();
 }
