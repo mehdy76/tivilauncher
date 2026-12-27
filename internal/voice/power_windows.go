@@ -7,9 +7,9 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// enoughCores is from how many cores the accurate model answers within a few
-// seconds; see the measures of docs/voice.md.
-const enoughCores = 8
+// enoughCores is from how many cores the accurate model answers within about
+// four seconds; see the measures of docs/voice.md.
+const enoughCores = 12
 
 // Powerful tells whether this PC can use the accurate model.
 var Powerful = sync.OnceValue(func() bool { return cores() >= enoughCores })

@@ -3,7 +3,7 @@
 # See docs/voice.md.
 #   -Model fast      without the accurate model
 #   -Model accurate  with it, to choose in the settings
-#   -Model auto      with it from 8 cores up (the default): under, it is too slow
+#   -Model auto      with it from 12 cores up (the default): under, it is too slow
 #   -From DIR        takes the files from a folder instead of downloading them
 #   -To DIR          installs somewhere else
 # All files are checked before anything is unpacked or run.
@@ -35,7 +35,7 @@ $accurate = @{
 if ($Model -eq 'auto') {
     # The same rule as Powerful in internal/voice.
     $cores = (Get-CimInstance Win32_Processor | Measure-Object NumberOfCores -Sum).Sum
-    $Model = if ($cores -ge 8) { 'accurate' } else { 'fast' }
+    $Model = if ($cores -ge 12) { 'accurate' } else { 'fast' }
 }
 $models = if ($Model -eq 'accurate') { $fast, $accurate } else { , $fast }
 

@@ -19,12 +19,14 @@ import (
 
 const (
 	maxThreads = 6
-	maxOutput  = 16 << 10
+	// The large model gains from more, if the cores are real ones.
+	maxAccurateThreads = 12
+	maxOutput          = 16 << 10
 	// contextRate is how many positions of whisper's window one second takes.
 	// The whole window, 30 s, is 1500: computing only what the sentence needs
 	// halves the time.
 	contextRate = 50
-	minContext  = 512 // shorter, whisper gets lost
+	minContext  = 768 // with 512, a word more in fifty is wrong, and the large model repeats itself
 	maxContext  = 1500
 
 	statusDLLNotFound = 0xC0000135
@@ -75,8 +77,13 @@ func (w whisper) threadCount() int {
 	if w.threads > 0 {
 		return w.threads
 	}
+	if w.accurate() {
+		return max(maxThreads, min(maxAccurateThreads, cores()))
+	}
 	return min(maxThreads, runtime.NumCPU())
 }
+
+func (w whisper) accurate() bool { return filepath.Base(w.model()) == accurateModel }
 
 func languageOf(name string) string {
 	if prompts[name] == "" {

@@ -81,3 +81,11 @@ func TestOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestPositions(t *testing.T) {
+	for seconds, want := range map[int]int{2: 768, 20: 1064, 60: 1500} {
+		if got := positions(seconds * Rate); got != want {
+			t.Errorf("%d s: %d", seconds, got)
+		}
+	}
+}
