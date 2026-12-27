@@ -1,6 +1,7 @@
 <script lang="ts">
   import { arrange, Hold, moveTo } from "./arrange";
   import { carryOut } from "./orders";
+  import { Evening, sunsetOf } from "./evening";
   import type { Backend } from "./backend";
   import Discover from "./Discover.svelte";
   import { HomePage } from "./home.svelte";
@@ -172,7 +173,8 @@
     shelf === "youtube" ? buildYouTube(snapshot, row, itemIndexes, t) : buildJellyfin(snapshot, row, itemIndexes, t),
   );
   const channelView = $derived(buildYouTubeChannel(channel, channelIndex, snapshot, t));
-  const settings = new SettingsPage(context, choices);
+  const evening = new Evening();
+  const settings = new SettingsPage({ ...context, themeChosen: () => evening.chosen() }, choices);
   const appSettings = $derived(buildApps(snapshot, appSetting, t));
   const phone = $derived(buildPhone(snapshot, forgetting, t, phoneCard));
   const server = $derived(buildServer(entry, serverState, t));
@@ -258,7 +260,13 @@
   });
 
   // Before the first paint, which would otherwise have no colours.
-  $effect.pre(() => applyTheme(snapshot.ui.theme));
+  $effect.pre(() => {
+    // Under an application, or left alone for a while.
+    const quiet = layer === "app" || idle >= 10_000;
+    const { theme, dim } = evening.next(snapshot.ui, now, sunsetOf(snapshot, now), quiet);
+    applyTheme(theme);
+    document.documentElement.classList.toggle("evening", dim);
+  });
   $effect(() => {
     document.documentElement.lang = t.locale;
   });

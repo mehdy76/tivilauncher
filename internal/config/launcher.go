@@ -219,6 +219,12 @@ type UI struct {
 	// of the file, which older versions can then still read.
 	Saver      string `json:"saver,omitempty"`
 	SaverDelay int    `json:"saverDelay,omitempty"`
+	// Evening shows a darker theme and less light between two hours. The other
+	// ones are empty for the defaults of the frontend. From may be "sunset".
+	Evening      bool   `json:"evening,omitempty"`
+	EveningFrom  string `json:"eveningFrom,omitempty"`
+	EveningUntil string `json:"eveningUntil,omitempty"`
+	EveningTheme string `json:"eveningTheme,omitempty"`
 }
 
 // The longest wait before the screen is protected.
@@ -322,6 +328,9 @@ func ValidClientID(id string) bool { return id == "" || clientID.MatchString(id)
 
 var clientID = regexp.MustCompile(`^[A-Za-z0-9]{1,64}$`)
 
+// An hour of the day, or nothing.
+var hour = regexp.MustCompile(`^(([01][0-9]|2[0-3]):[0-5][0-9])?$`)
+
 var identifier = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 
 func (l Launcher) validate() error {
@@ -338,6 +347,15 @@ func (l Launcher) validate() error {
 	}
 	if l.UI.SaverDelay < 0 || l.UI.SaverDelay > maxSaverDelay {
 		errs = append(errs, fmt.Errorf("ui.saverDelay: %d is outside 0-%d minutes", l.UI.SaverDelay, maxSaverDelay))
+	}
+	if l.UI.EveningFrom != "sunset" && !hour.MatchString(l.UI.EveningFrom) {
+		errs = append(errs, fmt.Errorf("ui.eveningFrom: %q is not an hour, nor sunset", l.UI.EveningFrom))
+	}
+	if !hour.MatchString(l.UI.EveningUntil) {
+		errs = append(errs, fmt.Errorf("ui.eveningUntil: %q is not an hour", l.UI.EveningUntil))
+	}
+	if l.UI.EveningTheme != "" && !identifier.MatchString(l.UI.EveningTheme) {
+		errs = append(errs, fmt.Errorf("ui.eveningTheme: %q is not a valid name", l.UI.EveningTheme))
 	}
 	if !slices.ContainsFunc(l.Apps, func(a App) bool { return !a.Hidden }) {
 		errs = append(errs, errors.New("apps: at least one must show"))

@@ -5,7 +5,7 @@ import type { Board, KeyAction, KeyPlace } from "./screens/keyboard";
 /** Mirrors the Go type Snapshot in cmd/tivilauncher. */
 export interface Snapshot {
   /** saver and saverDelay, in minutes, are left out until chosen. */
-  ui: { language: string; theme: string; layout: string; keyboard: string; saver?: string; saverDelay?: number };
+  ui: { language: string; theme: string; layout: string; keyboard: string; saver?: string; saverDelay?: number; evening?: boolean; eveningFrom?: string; eveningUntil?: string; eveningTheme?: string };
   /** An answer is being read aloud. */
   reading?: boolean;
   /** Mirrors sleeptimer.State. */

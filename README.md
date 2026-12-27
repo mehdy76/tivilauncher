@@ -77,7 +77,8 @@ the TV in Power menu > Settings. Both write
 ```
 
 After 5 minutes without a press, the TV shows a screensaver, to spare an OLED
-screen: see [screensaver](docs/screensaver.md). The Power menu has a [sleep timer](docs/evening.md).
+screen: see [screensaver](docs/screensaver.md). The Power menu has a sleep timer, and
+an optional evening mode darkens TiviLauncher at night: see [evening](docs/evening.md).
 
 Missing `ui` fields keep their default; `apps` replaces the default list. An
 invalid file is reported on the home screen and the defaults are used. A `hidden`

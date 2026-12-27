@@ -12,6 +12,8 @@ interface Context {
   backend: Backend;
   snapshot(): Snapshot;
   t(): Messages;
+  /** The user chose a theme, which the evening one must not hide. */
+  themeChosen?(): void;
 }
 
 /** The place of the mouse for the answers of a question. */
@@ -167,6 +169,8 @@ export class SettingsPage {
     const { current, values } = this;
     const value = values?.[this.valueIndex];
     this.choosing = undefined;
+    // The one already in use as well: in the evening, another one may show.
+    if (current?.id === "theme" && value !== undefined) this.context.themeChosen?.();
     if (current && "values" in current && value !== undefined && value !== current.value) void this.save(current.id, value);
   }
 

@@ -1,4 +1,6 @@
-# Sleep timer
+# Sleep timer and evening mode
+
+## Sleep timer
 
 Power menu > Sleep timer: 15, 30, 45, 60 or 90 minutes, or off. The menu shows what
 is left under its name.
@@ -17,7 +19,20 @@ down the PC.
 There is no "at the end of the video": Windows only tells TiviLauncher whether something
 plays, not reliably when it ends.
 
-In the browser: `?menu=1&sleep=28` and `?sleep=1`.
+## Evening mode
+
+Off by default. Settings > Appearance and language > Evening: between two hours (22:00
+to 7:00, or from the sunset of the town of the weather), a darker theme (OLED black
+by default) and less light. It covers TiviLauncher only: applications keep their own
+picture. It changes under an application or after 10 seconds without a press. A theme
+chosen by hand during the evening stays until it is over (and is forgotten if
+TiviLauncher restarts).
+
+In `launcher.json`, `ui.evening`, `ui.eveningFrom`, `ui.eveningUntil` and
+`ui.eveningTheme` are written only once chosen; an older version refuses a file that
+has them.
+
+In the browser: `?menu=1&sleep=28`, `?sleep=1`, `?evening=1&from=00:00&until=23:59`.
 
 ## Checklist
 
@@ -32,3 +47,5 @@ No test sleeps the PC: these are by hand.
 - [ ] Timer running, then the button of the PC: once awake, nothing fires later.
 - [ ] Timer off from the menu: no notice.
 - [ ] Muted before the last minute: still muted afterwards.
+- [ ] Evening mode from the next hour: the theme changes by itself; a theme chosen in the
+      settings during the evening stays.

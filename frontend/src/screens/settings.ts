@@ -70,7 +70,7 @@ export const linesOf = (snapshot: Snapshot, choices: Choices, menu: MenuId): Set
 export const isSwitch = ({ values }: Values): boolean => values.join() === "false,true";
 
 /** Those whose values are shown as pictures, and how many of these in a row. */
-export const pictureColumns: Partial<Record<Setting["id"], number>> = { theme: 3, layout: 2, saver: 4 };
+export const pictureColumns: Partial<Record<Setting["id"], number>> = { theme: 3, layout: 2, saver: 4, eveningTheme: 3 };
 
 /** The menu that opens a screen, for its title. */
 export function pathTo(screen: Screen | "", snapshot: Snapshot, choices: Choices, t: Messages): string {
@@ -166,6 +166,7 @@ function wordOf(setting: Values, value: string, choices: Choices, { settings: te
   if (setting.id === "streams") return text.streamLanguages[value] ?? value;
   if (setting.id === "saver") return text.saverNames[value] ?? value;
   if (setting.id === "saverDelay") return text.minutes(Number(value));
+  if (value === "sunset") return text.sunset;
   if (isSwitch(setting)) return value === "true" ? text.yes : text.no;
   return text.names[value] ?? value;
 }

@@ -545,19 +545,23 @@ func (l *Launcher) SetOption(name, value string) error {
 		return fmt.Errorf("saverDelay: %q is not a number of minutes", value)
 	}
 	set := map[string]func(*config.Launcher){
-		"language":    func(c *config.Launcher) { c.UI.Language = value },
-		"theme":       func(c *config.Launcher) { c.UI.Theme = value },
-		"layout":      func(c *config.Launcher) { c.UI.Layout = value },
-		"keyboard":    func(c *config.Launcher) { c.UI.Keyboard = value },
-		"saver":       func(c *config.Launcher) { c.UI.Saver = value },
-		"saverDelay":  func(c *config.Launcher) { c.UI.SaverDelay = minutes },
-		"chat":        func(c *config.Launcher) { c.Twitch.Chat = value == "true" },
-		"streams":     func(c *config.Launcher) { c.Twitch.Language = value },
-		"voice":       func(c *config.Launcher) { c.Assistant.Voice = value },
-		"recognition": func(c *config.Launcher) { c.Assistant.Recognition = value },
-		"engine":      func(c *config.Launcher) { c.Assistant.Engine = value },
-		"ads":         func(c *config.Launcher) { c.Browser.ShowAds = value != "true" }, // blocked or not
-		"search":      func(c *config.Launcher) { c.Browser.Search = value },
+		"language":     func(c *config.Launcher) { c.UI.Language = value },
+		"theme":        func(c *config.Launcher) { c.UI.Theme = value },
+		"layout":       func(c *config.Launcher) { c.UI.Layout = value },
+		"keyboard":     func(c *config.Launcher) { c.UI.Keyboard = value },
+		"saver":        func(c *config.Launcher) { c.UI.Saver = value },
+		"saverDelay":   func(c *config.Launcher) { c.UI.SaverDelay = minutes },
+		"evening":      func(c *config.Launcher) { c.UI.Evening = value == "true" },
+		"eveningFrom":  func(c *config.Launcher) { c.UI.EveningFrom = value },
+		"eveningUntil": func(c *config.Launcher) { c.UI.EveningUntil = value },
+		"eveningTheme": func(c *config.Launcher) { c.UI.EveningTheme = value },
+		"chat":         func(c *config.Launcher) { c.Twitch.Chat = value == "true" },
+		"streams":      func(c *config.Launcher) { c.Twitch.Language = value },
+		"voice":        func(c *config.Launcher) { c.Assistant.Voice = value },
+		"recognition":  func(c *config.Launcher) { c.Assistant.Recognition = value },
+		"engine":       func(c *config.Launcher) { c.Assistant.Engine = value },
+		"ads":          func(c *config.Launcher) { c.Browser.ShowAds = value != "true" }, // blocked or not
+		"search":       func(c *config.Launcher) { c.Browser.Search = value },
 		"model": func(c *config.Launcher) {
 			if c.Assistant.Engine == config.EngineClaude {
 				c.Assistant.ClaudeModel = value
