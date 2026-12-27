@@ -250,7 +250,7 @@ const fr = {
   voice: {
     listening: "Je vous écoute…",
     transcribing: "Un instant…",
-    examples: "« Ouvre YouTube », « mets le son à 30 », « cherche ZeratoR sur Twitch », ou une question.",
+    examples: "« Ouvre YouTube », « mets le son à 30 », « cherche ZeratoR sur Twitch », ou une question.",
     dictating: "Dictez votre texte.",
     remote: "Parlez en maintenant le bouton de la télécommande",
     pc: "Micro du PC",
