@@ -127,24 +127,8 @@ func processorName() string {
 	return name
 }
 
-// Kinds of interface, from ipifcons.h.
-const (
-	ifEthernet = 6
-	ifWifi     = 71
-)
-
-// route returns the card that leads to the Internet, with its counters. Looking
-// in the table of routes sends nothing.
-func route() (*windows.MibIfRow2, error) {
-	row := &windows.MibIfRow2{}
-	if err := windows.GetBestInterfaceEx(&windows.SockaddrInet4{Addr: [4]byte{1, 1, 1, 1}}, &row.InterfaceIndex); err != nil {
-		return nil, err
-	}
-	return row, windows.GetIfEntry2Ex(windows.MibIfEntryNormal, row)
-}
-
-// address returns the IPv4 address of a card, or "".
-func address(index uint32) string {
+// addresses returns the first IPv4 address of each card that has one.
+func addresses() map[uint32]string {
 	size := uint32(16 << 10)
 	for range 3 {
 		buffer := make([]byte, size)
@@ -155,21 +139,20 @@ func address(index uint32) string {
 			continue
 		}
 		if err != nil {
-			return ""
+			return nil
 		}
+		found := map[uint32]string{}
 		for card := first; card != nil; card = card.Next {
-			if card.IfIndex != index {
-				continue
-			}
 			for u := card.FirstUnicastAddress; u != nil; u = u.Next {
 				if ip := u.Address.IP(); ip != nil {
-					return ip.String()
+					found[card.IfIndex] = ip.String()
+					break
 				}
 			}
 		}
-		return ""
+		return found
 	}
-	return ""
+	return nil
 }
 
 // space returns the free and whole size of a drive such as "C:".

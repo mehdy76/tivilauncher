@@ -1,6 +1,7 @@
-import { describe, expect, test } from "vitest";
-import { buildStats, ceiling, formatsFor, freshStats, paths, points, programList, record, sortPrograms, statsTextFor, tabs, type Sample, type StatsState } from "./stats";
+import { describe, expect, test, vi } from "vitest";
+import { buildStats, ceiling, deviceRows, formatsFor, freshStats, paths, points, programList, record, sortPrograms, statsTextFor, tabs, type Sample, type StatsState } from "./stats";
 import { simulatedStats } from "./stats.dev";
+import { StatsPage } from "./statsPage.svelte";
 
 const f = formatsFor("fr-FR", statsTextFor("fr"));
 const plain = (text: string) => text.replace(/\s/g, " ");
@@ -107,5 +108,80 @@ describe("the panel", () => {
     const sample = simulatedStats(false);
     const view = buildStats(state(sample, { asking: sample.programs![0]! }), "fr");
     expect(view.dialog?.answers).toEqual([{ label: "Annuler", focused: true }, { label: "Arrêter", focused: false }]);
+  });
+});
+
+describe("disks and cards", () => {
+  const sample = simulatedStats(false);
+  const on = (tab: "network" | "disk", change: Partial<StatsState> = {}, language = "fr") =>
+    buildStats(state(sample, { tab: tabs.indexOf(tab), ...change }), language);
+
+  test("lists them all, the usual one chosen", () => {
+    const disks = on("disk");
+    expect(disks.devices!.rows.map((row) => row.cells[1])).toEqual(["C:", "D: E:", "—"]);
+    expect(disks.devices!.rows.map((row) => row.chosen)).toEqual([true, false, false]);
+    expect(disks.charts[0]!.label).toBe("Disque C:");
+    expect(plain(disks.meters[0]!.value)).toBe("141 Go libres sur 237 Go");
+    const cards = on("network");
+    expect(cards.devices!.rows.map((row) => [row.cells[0], row.cells[2]])).toEqual([["Wi-Fi", "Connectée"], ["Ethernet", "Débranchée"]]);
+    expect(cards.charts[0]!.detail).toBe("Wi-Fi");
+    expect(plain(cards.devices!.rows[0]!.cells[3]!)).toBe("866 Mbit/s");
+  });
+
+  test("shows the graph of the chosen one, and of the usual one when it is gone", () => {
+    const view = on("disk", { disk: "2" });
+    // Without a volume with a letter, the room left is unknown.
+    expect(view.charts[0]!.label).toBe("Crucial MX500 SSD 1TB");
+    expect(view.meters[0]).toMatchObject({ value: "Indisponible", share: null });
+    expect(on("disk", { disk: "gone" }).charts[0]!.label).toBe("Disque C:");
+    expect(on("network", { card: "lan" }, "en").charts[0]!.detail).toBe("Ethernet");
+  });
+
+  test("keeps the past of each, and forgets what is gone", () => {
+    let history = record(freshStats().history, sample);
+    history = record(history, sample);
+    expect(history.disks["1"]!.read).toHaveLength(2);
+    history = record(history, { ...sample, disks: sample.disks!.slice(0, 1), networks: [] });
+    expect(Object.keys(history.disks)).toEqual(["0"]);
+    expect(history.networks).toEqual({});
+  });
+
+  test("shows the rows around the chosen one", () => {
+    const many = { ...sample, disks: Array.from({ length: 7 }, (_, i) => ({ ...sample.disks![0]!, id: String(i) })) };
+    const view = buildStats(state(many, { tab: tabs.indexOf("disk"), disk: "6", inList: true }), "fr");
+    expect(view.devices!.rows.map((row) => row.index)).toEqual([3, 4, 5, 6]);
+    expect(view.devices!.rows).toHaveLength(deviceRows);
+    expect(view.devices!.rows[3]!.focused).toBe(true);
+    expect(view.devices!.count).toBe("7 / 7");
+  });
+
+  test("the remote chooses, and the choice stays from one look to the next", async () => {
+    let now = simulatedStats(false);
+    const page = new StatsPage({
+      backend: { stats: async () => now, show: async () => {} } as never,
+      snapshot: () => ({ ui: { language: "fr" } }),
+    });
+    const press = (key: string, direction?: "up" | "down" | "left" | "right") => page.press({ key, repeat: false } as never, direction);
+    const stop = page.watch();
+    await vi.waitFor(() => expect(page.view.waiting).toBe(""));
+    for (let i = 0; i < tabs.indexOf("disk"); i++) press("ArrowDown", "down");
+    press("Enter");
+    press("ArrowDown", "down");
+    expect(page.view.charts[0]!.label).toBe("Disque D: E:");
+    press("Escape");
+    expect(page.view.tabs[tabs.indexOf("disk")]!.focused).toBe(true);
+    stop();
+
+    now = { ...now, networks: [] };
+    const again = page.watch();
+    await vi.waitFor(() => expect(page.view.waiting).toBe(""));
+    for (let i = 0; i < tabs.indexOf("disk"); i++) press("ArrowDown", "down");
+    expect(page.view.charts[0]!.label).toBe("Disque D: E:");
+    // No card: nothing to enter.
+    press("ArrowUp", "up");
+    press("ArrowRight", "right");
+    expect(page.view.devices).toBeUndefined();
+    expect(page.view.tabs[tabs.indexOf("network")]!.focused).toBe(true);
+    again();
   });
 });

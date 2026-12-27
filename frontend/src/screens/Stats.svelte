@@ -50,6 +50,22 @@
         </dl>
       {/if}
 
+      {#if view.devices}
+        <div class={["devices", view.tab]}>
+          <div class="row head">
+            {#each view.devices.columns as column, i (i)}<span>{column}</span>{/each}
+          </div>
+          <ul class="list">
+            {#each view.devices.rows as row (row.id)}
+              <li class={["row", { chosen: row.chosen, focused: row.focused }]} aria-current={row.chosen} data-i={row.index} data-row="1">
+                {#each row.cells as cell, i (i)}<span>{cell}</span>{/each}
+              </li>
+            {/each}
+          </ul>
+          <p class="hint"><span>{view.devices.hint}</span><span>{view.devices.count}</span></p>
+        </div>
+      {/if}
+
       {#if view.own}<p class="own">{view.own}</p>{/if}
 
       {#if view.table}
@@ -385,6 +401,40 @@
     background: var(--key);
     color: var(--key-ink);
     font-weight: 700;
+  }
+
+  .devices {
+    display: grid;
+    gap: calc(8 * var(--u));
+  }
+
+  .devices .row {
+    grid-template-columns: minmax(0, 1fr) calc(110 * var(--u)) repeat(2, calc(120 * var(--u))) repeat(2, calc(150 * var(--u)));
+    gap: calc(14 * var(--u));
+  }
+
+  .devices.network .row {
+    grid-template-columns: minmax(0, 1fr) calc(140 * var(--u)) calc(190 * var(--u)) repeat(3, calc(190 * var(--u)));
+  }
+
+  /* Four rows, whatever there is: the graph does not move when one goes. */
+  .devices .list {
+    height: calc(232 * var(--u));
+    margin-top: 0;
+  }
+
+  .devices li {
+    font-size: calc(30 * var(--u));
+  }
+
+  /* The one of the graph: a bar, not a colour alone. */
+  .devices li.chosen {
+    box-shadow: inset calc(8 * var(--u)) 0 0 var(--ink);
+    font-weight: 700;
+  }
+
+  .devices li.chosen.focused {
+    box-shadow: var(--focus-shadow);
   }
 
   .hint {

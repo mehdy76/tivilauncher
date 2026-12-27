@@ -10,11 +10,39 @@ export interface Sample {
   cpu: { name: string; total: number | null; cores: number[] | null; mhz: number | null; physical: number; logical: number };
   memory: { total: number; used: number; committed: number | null; commitLimit: number | null; cached: number | null } | null;
   gpu: { name: string; load: number | null; dedicated: number | null; dedicatedTotal: number | null; shared: number | null; sharedTotal: number | null } | null;
-  /** Rates in bytes a second, the speed of the link in bits. */
-  network: { name: string; model: string; type: string; ip: string; link: number | null; down: number | null; up: number | null } | null;
-  disk: { drive: string; read: number | null; write: number | null; active: number | null; free: number | null; total: number | null };
+  /** The one that leads to the Internet first: the one shown unless another is chosen. */
+  networks: Network[] | null;
+  /** The one of Windows first. */
+  disks: Disk[] | null;
   own: { cpu: number | null; memory: number; processes: number } | null;
   programs: Program[] | null;
+}
+
+/** Rates in bytes a second, the speed of the link in bits. */
+export interface Network {
+  id: string;
+  name: string;
+  model: string;
+  type: string;
+  connected: boolean;
+  ip: string;
+  link: number | null;
+  down: number | null;
+  up: number | null;
+}
+
+export interface Disk {
+  id: string;
+  model: string;
+  /** Letters such as "C:". */
+  drives: string[] | null;
+  size: number | null;
+  read: number | null;
+  write: number | null;
+  active: number | null;
+  /** Of the volumes that have a letter, as total. */
+  free: number | null;
+  total: number | null;
 }
 
 /** Windows gives the number of a process to another one later: its start tells them apart. */
@@ -54,6 +82,8 @@ export type Sort = (typeof sorts)[number];
 export const points = 120;
 /** Rows of programs that fit. */
 export const visibleRows = 9;
+/** Rows of disks or cards, under their graph. */
+export const deviceRows = 4;
 
 type Line = (number | null)[];
 
@@ -64,15 +94,14 @@ export interface History {
   cores: Line[];
   memory: Line;
   gpu: Line;
-  down: Line;
-  up: Line;
-  read: Line;
-  write: Line;
+  /** Of each card and disk, by its id: choosing one shows its past at once. */
+  networks: Record<string, { down: Line; up: Line }>;
+  disks: Record<string, { read: Line; write: Line }>;
   /** Load of each program, evened out for the list not to jump around. */
   steady: Record<string, number>;
 }
 
-export const emptyHistory = (): History => ({ tick: 0, cpu: [], cores: [], memory: [], gpu: [], down: [], up: [], read: [], write: [], steady: {} });
+export const emptyHistory = (): History => ({ tick: 0, cpu: [], cores: [], memory: [], gpu: [], networks: {}, disks: {}, steady: {} });
 
 export function record(history: History, sample: Sample): History {
   const push = (line: Line, value: number | null | undefined): Line => [...line.slice(1 - points), value ?? null];
@@ -83,10 +112,9 @@ export function record(history: History, sample: Sample): History {
     cores: cores.map((load, i) => push(history.cores[i] ?? [], load)),
     memory: push(history.memory, sample.memory?.used),
     gpu: push(history.gpu, sample.gpu?.load),
-    down: push(history.down, sample.network?.down),
-    up: push(history.up, sample.network?.up),
-    read: push(history.read, sample.disk.read),
-    write: push(history.write, sample.disk.write),
+    // What is gone is forgotten.
+    networks: Object.fromEntries((sample.networks ?? []).map(({ id, down, up }) => [id, { down: push(history.networks[id]?.down ?? [], down), up: push(history.networks[id]?.up ?? [], up) }])),
+    disks: Object.fromEntries((sample.disks ?? []).map(({ id, read, write }) => [id, { read: push(history.disks[id]?.read ?? [], read), write: push(history.disks[id]?.write ?? [], write) }])),
     steady: Object.fromEntries((sample.programs ?? []).map(({ id, cpu }) => [id, ((history.steady[id] ?? cpu ?? 0) + (cpu ?? 0)) / 2])),
   };
 }
@@ -221,6 +249,14 @@ export interface Table {
   detail?: { name: string; path: string; facts: string; refused: string; action: string };
 }
 
+/** The disks or the cards, to choose the one of the graph. */
+export interface Devices {
+  columns: string[];
+  rows: { id: string; cells: string[]; chosen: boolean; focused: boolean; index: number }[];
+  hint: string;
+  count: string;
+}
+
 export interface StatsView {
   title: string;
   subtitle: string;
@@ -238,6 +274,7 @@ export interface StatsView {
   /** What TiviLauncher takes, on the overview. */
   own: string;
   table?: Table;
+  devices?: Devices;
   dialog?: { title: string; text: string; answers: { label: string; focused: boolean }[] };
   message: string;
 }
@@ -246,8 +283,11 @@ export interface StatsState {
   sample: Sample | null;
   history: History;
   tab: number;
-  /** The list of programs has the focus, not the tabs. */
+  /** The list of the page has the focus, not the tabs. */
   inList: boolean;
+  /** Ids of the disk and card chosen for the graphs, empty for the usual one. */
+  disk: string;
+  card: string;
   sort: Sort;
   /** A program stays focused when the list changes. */
   focus: { id: string; index: number };
@@ -258,7 +298,7 @@ export interface StatsState {
 }
 
 export const freshStats = (): StatsState => ({
-  sample: null, history: emptyHistory(), tab: 0, inList: false, sort: "cpu", focus: { id: "", index: 0 }, asking: null, answer: 0, result: null,
+  sample: null, history: emptyHistory(), tab: 0, inList: false, disk: "", card: "", sort: "cpu", focus: { id: "", index: 0 }, asking: null, answer: 0, result: null,
 });
 
 /** The programs in the order of the screen, and which one has the focus. */
@@ -266,6 +306,19 @@ export function programList({ sample, sort, history, focus }: StatsState, locale
   const programs = sortPrograms(sample?.programs ?? [], sort, history.steady, locale);
   const found = programs.findIndex(({ id }) => id === focus.id);
   return { programs, index: found >= 0 ? found : Math.max(0, Math.min(focus.index, programs.length - 1)) };
+}
+
+/** The one that was chosen, or the first: that of Windows, or of the connection. */
+export function chosen<T extends { id: string }>(devices: T[] | null | undefined, id: string): T | undefined {
+  return devices?.find((device) => device.id === id) ?? devices?.[0];
+}
+
+/** The disks or the cards of a tab, empty for the other tabs. */
+export function deviceList({ sample, tab, disk, card }: StatsState): { key: "disk" | "card"; ids: string[]; index: number } {
+  const key = tabs[tab] === "disk" ? "disk" : "card";
+  const list: { id: string }[] = (tabs[tab] === "disk" ? sample?.disks : tabs[tab] === "network" ? sample?.networks : null) ?? [];
+  const ids = list.map(({ id }) => id);
+  return { key, ids, index: Math.max(0, ids.indexOf(key === "disk" ? disk : card)) };
 }
 
 export function buildStats(state: StatsState, language: string): StatsView {
@@ -293,7 +346,10 @@ export function buildStats(state: StatsState, language: string): StatsView {
   if (!sample) return view;
 
   const series = (label: string, line: Line, max: number, value: string, dashed = false): Series => ({ label, value, dashed, ...paths(line, max) });
-  const { cpu, memory, gpu, network, disk } = sample;
+  const { cpu, memory, gpu } = sample;
+  const network = chosen(sample.networks, state.card);
+  const disk = chosen(sample.disks, state.disk);
+  const nameOf = (d: Disk) => (d.drives?.length ? text.drive(d.drives.join(" ")) : d.model || text.disk);
   const known = (value: string) => (value === absent ? text.unavailable : value);
 
   const percentChart = (id: string, label: string, line: Line, load: number | null, detail: string): Chart => ({
@@ -329,9 +385,9 @@ export function buildStats(state: StatsState, language: string): StatsView {
     };
   };
   const networkChart = () => pair("network", text.network, network ? network.name : text.noNetwork,
-    [text.down, history.down, network?.down], [text.up, history.up, network?.up], f.bits, 8);
-  const diskChart = () => pair("disk", text.drive(disk.drive), disk.active === null ? "" : `${text.active} ${f.percent(disk.active)}`,
-    [text.read, history.read, disk.read], [text.write, history.write, disk.write], f.rate, 1);
+    [text.down, history.networks[network?.id ?? ""]?.down ?? [], network?.down], [text.up, history.networks[network?.id ?? ""]?.up ?? [], network?.up], f.bits, 8);
+  const diskChart = () => pair("disk", disk ? nameOf(disk) : text.disk, typeof disk?.active === "number" ? `${text.active} ${f.percent(disk.active)}` : disk ? "" : text.unavailable,
+    [text.read, history.disks[disk?.id ?? ""]?.read ?? [], disk?.read], [text.write, history.disks[disk?.id ?? ""]?.write ?? [], disk?.write], f.rate, 1);
   const share = (used: number | null, total: number | null) => (used === null || !total ? null : used / total);
 
   switch (tab) {
@@ -363,20 +419,30 @@ export function buildStats(state: StatsState, language: string): StatsView {
       view.facts = network
         ? [
             { label: text.card, value: network.model || network.name },
-            { label: text.kind, value: text.kinds[network.type] ?? network.type },
-            { label: text.speed, value: known(f.bits(network.link === null ? null : network.link / 8)) },
             { label: text.ip, value: network.ip || text.unavailable },
             { label: text.host, value: sample.host },
           ]
         : [{ label: text.host, value: sample.host }];
+      view.devices = devices(state, network?.id, [text.card, text.kind, text.state, text.speed, text.down, text.up], text,
+        (sample.networks ?? []).map((n) => ({
+          id: n.id,
+          cells: [n.name, text.kinds[n.type] ?? n.type, n.connected ? text.connected : text.disconnected, f.bits(n.link === null ? null : n.link / 8), f.bits(n.down), f.bits(n.up)],
+        })));
       break;
     case "disk":
       view.charts = [diskChart()];
-      view.meters = [{
-        metric: "disk", label: text.drive(disk.drive),
-        value: disk.free !== null && disk.total !== null ? text.freeOf(f.bytes(disk.free), f.bytes(disk.total)) : text.unavailable,
-        share: disk.free !== null && disk.total ? share(disk.total - disk.free, disk.total) : null,
-      }];
+      if (disk) {
+        view.meters = [{
+          metric: "disk", label: nameOf(disk),
+          value: disk.free !== null && disk.total !== null ? text.freeOf(f.bytes(disk.free), f.bytes(disk.total)) : text.unavailable,
+          share: disk.free !== null && disk.total ? share(disk.total - disk.free, disk.total) : null,
+        }];
+      }
+      view.devices = devices(state, disk?.id, [text.disk, text.letters, text.size, text.freeSpace, text.read, text.write], text,
+        (sample.disks ?? []).map((d) => ({
+          id: d.id,
+          cells: [d.model || text.disk, d.drives?.join(" ") || "—", f.bytes(d.size), f.bytes(d.free), f.rate(d.read), f.rate(d.write)],
+        })));
       break;
     case "processes":
       view.table = table(state, text, f, locale);
@@ -390,6 +456,19 @@ export function buildStats(state: StatsState, language: string): StatsView {
     };
   }
   return view;
+}
+
+/** The rows around the chosen one. */
+function devices(state: StatsState, chosen: string | undefined, columns: string[], text: StatsText, all: { id: string; cells: string[] }[]): Devices | undefined {
+  if (all.length === 0) return undefined;
+  const at = Math.max(0, all.findIndex(({ id }) => id === chosen));
+  const first = Math.max(0, Math.min(at - 1, all.length - deviceRows));
+  return {
+    columns,
+    rows: all.slice(first, first + deviceRows).map((row, i) => ({ ...row, chosen: row.id === chosen, focused: state.inList && row.id === chosen, index: first + i })),
+    hint: all.length < 2 ? "" : state.inList ? text.choose : text.enterDevices,
+    count: `${at + 1} / ${all.length}`,
+  };
 }
 
 function table(state: StatsState, text: StatsText, f: Formats, locale: string): Table {

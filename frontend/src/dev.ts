@@ -417,7 +417,7 @@ export const simulated: Backend = {
     if (floats) return void ((state.menu = { open: false, failed: false }), notify(structuredClone(state)));
     setMenu(false);
   },
-  stats: async () => simulatedStats(query.get("stats") === "novalues"),
+  stats: async () => simulatedStats(query.get("stats") === "novalues", query.get("stats") === "plug"),
   endProgram: async (processes) => {
     simulatedEnd(processes.length);
     return "";

@@ -14,6 +14,7 @@ import (
 // filetimeEpoch is 1970 in the 100 ns that Windows counts since 1601.
 const filetimeEpoch = 116444736000000000
 
+// addressAge is how long what changes seldom is kept: addresses and disk models.
 const addressAge = 5 * time.Second
 
 // sampler holds what two samples are compared with. One is made when somebody
@@ -23,11 +24,14 @@ type sampler struct {
 	frequency, speed   uintptr
 	engines, dedicated uintptr
 	shared             uintptr
-	read, write, idle  uintptr
+	disks              diskCounters
 	items              []pdhItem
 	processBuffer      []byte
 	cards              []adapter
 	host, cpu, drive   string
+	diskInfos          map[int]diskInfo
+	drives             map[int][]string // letters of each disk, asked now and then
+	drivesAsked        time.Time
 	physical           int
 	judge              judge
 	at                 time.Time
@@ -35,10 +39,9 @@ type sampler struct {
 	busy               map[processKey]int64
 	known              map[processKey]seen
 	names              map[string]string // by file
-	card               uint32            // of the network
-	ip                 string            // its address, asked now and then
+	ips                map[uint32]string // of the cards, asked now and then
 	asked              time.Time         // when
-	received, sent     uint64
+	octets             map[uint64]octets // of each card at the last sample
 }
 
 // processKey tells a process from a later one with the same number.
@@ -51,6 +54,7 @@ func newSampler() *sampler {
 	s := &sampler{
 		cards: adapters(), cpu: strings.TrimSpace(processorName()), physical: physicalCores(), judge: newJudge(),
 		busy: map[processKey]int64{}, known: map[processKey]seen{}, names: map[string]string{}, drive: "C:",
+		diskInfos: map[int]diskInfo{},
 	}
 	s.host, _ = os.Hostname()
 	if dir, err := windows.GetSystemWindowsDirectory(); err == nil && len(dir) > 1 {
@@ -66,10 +70,7 @@ func newSampler() *sampler {
 	s.engines = q.add(`\GPU Engine(*)\Utilization Percentage`)
 	s.dedicated = q.add(`\GPU Adapter Memory(*)\Dedicated Usage`)
 	s.shared = q.add(`\GPU Adapter Memory(*)\Shared Usage`)
-	disk := `\LogicalDisk(` + s.drive + `)\`
-	s.read = q.add(disk + `Disk Read Bytes/sec`)
-	s.write = q.add(disk + `Disk Write Bytes/sec`)
-	s.idle = q.add(disk + `% Idle Time`)
+	s.disks = addDiskCounters(q)
 	return s
 }
 
@@ -86,7 +87,6 @@ func (s *sampler) sample() Sample {
 		Host: s.host, Uptime: int64(windows.DurationSinceBoot() / time.Second),
 		CPU:    CPU{Name: s.cpu, Physical: s.physical, Logical: runtime.NumCPU()},
 		Memory: memory(),
-		Disk:   Disk{Drive: s.drive, Read: value(s.read), Write: value(s.write)},
 	}
 	processors := readProcessors(runtime.NumCPU())
 	out.CPU.Total, out.CPU.Cores = loads(s.processors, processors)
@@ -95,51 +95,12 @@ func (s *sampler) sample() Sample {
 		mhz := *base * *speed / 100
 		out.CPU.MHz = &mhz
 	}
-	if idle := value(s.idle); idle != nil {
-		active := percent(100-*idle, 100)
-		out.Disk.Active = &active
-	}
-	out.Disk.Free, out.Disk.Total = space(s.drive)
-	out.Network = s.network(elapsed)
+	out.Disks = s.listDisks()
+	out.Networks = s.listNetworks(elapsed)
 	var gpu gpuLoads
 	out.GPU, gpu = s.gpu()
 	s.programs(&out, gpu, elapsed, first)
 	return out
-}
-
-func (s *sampler) network(elapsed time.Duration) *Network {
-	row, err := route()
-	if err != nil {
-		s.card = 0
-		return nil
-	}
-	n := &Network{
-		Name: windows.UTF16ToString(row.Alias[:]), Model: windows.UTF16ToString(row.Description[:]),
-		Type: "other",
-	}
-	// Listing the addresses costs more than all the rest of the network.
-	if s.card != row.InterfaceIndex || time.Since(s.asked) > addressAge {
-		s.ip, s.asked = address(row.InterfaceIndex), time.Now()
-	}
-	n.IP = s.ip
-	switch row.Type {
-	case ifWifi:
-		n.Type = "wifi"
-	case ifEthernet:
-		n.Type = "ethernet"
-	}
-	// Some virtual cards give all the bits set, or nothing.
-	if speed := row.ReceiveLinkSpeed; speed > 0 && speed < 1<<62 {
-		n.Link = &speed
-	}
-	// The counters of another card cannot be compared.
-	if s.card == row.InterfaceIndex && row.InOctets >= s.received && row.OutOctets >= s.sent && elapsed > 0 {
-		down := float64(row.InOctets-s.received) / elapsed.Seconds()
-		up := float64(row.OutOctets-s.sent) / elapsed.Seconds()
-		n.Down, n.Up = &down, &up
-	}
-	s.card, s.received, s.sent = row.InterfaceIndex, row.InOctets, row.OutOctets
-	return n
 }
 
 func (s *sampler) gpu() (*GPU, gpuLoads) {

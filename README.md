@@ -231,8 +231,8 @@ layout that each phone chooses. See [phone](docs/phone.md).
 ### Stats for nerds
 
 Menu > Settings > System > Stats for nerds shows the processor, memory, graphics card,
-network, disk and programs of the PC, and can end a program of yours. It costs
-nothing when closed, see [stats](docs/stats.md).
+every network card and disk, and the programs of the PC, and can end a program of
+yours. It costs nothing when closed, see [stats](docs/stats.md).
 
 ### Weather and assistant
 

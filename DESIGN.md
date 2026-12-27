@@ -107,7 +107,9 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
 - **Measures.** "Stats for nerds" is a wide panel: pages on the left, graphs of two
   minutes that fill from the right. Each measure has its colour (`--metric-*`),
   always next to its name and number; a second line is dashed. Graphs move for a
-  quarter of a second a second, so that looking costs little.
+  quarter of a second a second, so that looking costs little. Under the graph of
+  the network and of the disk, a list of all of them: moving in it changes the
+  graph; the one shown is in bold with a bar at its left.
 - **OLED.** Dark grounds. After 5 idle minutes (1 to 30, in the settings) a screensaver
   covers the page, which is not drawn: by default the symbol, dim, drifting and coming
   back elsewhere. Every saver is almost all black, has nothing that stays in place,

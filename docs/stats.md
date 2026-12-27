@@ -5,9 +5,30 @@ screen or the application. Arrows alone use it:
 
 - up and down change the page: overview, processor, memory, network, disk,
   programs;
+- on "Network" and "Disk", Right or OK enters the list under the graph. There, up
+  and down choose the card or the disk of the graph, Left or Back returns to the
+  pages;
 - on "Programs", Right or OK enters the list. There, left and right change the
   sort, Back returns to the pages;
 - OK on a program offers to end it, with "Cancel" focused.
+
+## Disks and network cards
+
+Every disk is listed with its model, the letters of its volumes, its size, the
+room left on those volumes, and what is read and written. The disk of Windows
+comes first and is the one shown unless another is chosen; virtual disks come
+last. The letters come from the volumes themselves: the performance counters
+leave some out.
+
+Cards are those of the PC, and the virtual one that leads to the Internet when
+there is one (a VPN, the switch of Hyper-V): the card of the connection first,
+unplugged ones last. Loopback, filters, tunnels and other virtual cards are left
+out. The speed of a link is the one of reception; `Get-NetAdapter` gives that of
+emission, which differs over Wi-Fi.
+
+The choice lasts until TiviLauncher closes. A disk or card that goes away gives
+its place back to the usual one; one that arrives joins the list at the next
+look.
 
 `internal/stats` asks Windows directly (`NtQuerySystemInformation`, the
 performance counters by their English names, DXGI): no PowerShell, no WMI, no
@@ -31,6 +52,8 @@ Cost, measured on a Ryzen 7 3800X with about 110 programs: 1.7 % of one core,
 
 - The graphs fill from the right and the numbers are close to the Task Manager's:
   processor, memory, graphics card, network, disk.
+- Every disk and card is listed; plugging and unplugging a USB disk adds and
+  removes its row.
 - Over YouTube, Menu > Settings > Stats: the video stays under the panel, and Back,
   Back returns to it.
 - End a program that you opened: it stops. Explorer, TiviLauncher and a program

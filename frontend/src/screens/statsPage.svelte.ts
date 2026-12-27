@@ -1,7 +1,8 @@
+import { untrack } from "svelte";
 import type { Backend } from "../backend";
 import type { Direction } from "../layouts";
 import type { Press } from "./entry.svelte";
-import { buildStats, freshStats, programList, record, sorts, tabs, type StatsState } from "./stats";
+import { buildStats, deviceList, freshStats, programList, record, sorts, tabs, type StatsState } from "./stats";
 
 const interval = 1000;
 /** How long what happened to a program stays on screen. */
@@ -26,7 +27,9 @@ export class StatsPage {
 
   /** Looks at the PC every second for as long as the panel is open. */
   watch(): () => void {
-    this.state = freshStats();
+    // The chosen disk and card stay chosen from one look to the next.
+    // Untracked: the effect that opens the panel must not depend on what it writes.
+    untrack(() => (this.state = { ...freshStats(), disk: this.state.disk, card: this.state.card }));
     this.look++;
     this.reading = false;
     void this.read();
@@ -44,7 +47,12 @@ export class StatsPage {
     const look = this.look;
     try {
       const sample = await this.context.backend.stats();
-      if (look === this.look && sample) this.change({ sample, history: record(this.state.history, sample) });
+      if (look === this.look && sample) {
+        this.change({ sample, history: record(this.state.history, sample) });
+        // Every card may be gone while the focus is on their list.
+        const device = tabs[this.state.tab] === "disk" || tabs[this.state.tab] === "network";
+        if (this.state.inList && device && deviceList(this.state).ids.length === 0) this.change({ inList: false });
+      }
     } finally {
       if (look === this.look) this.reading = false;
     }
@@ -63,6 +71,10 @@ export class StatsPage {
       if (repeat) return;
       if (inList) this.change({ inList: false });
       else void this.context.backend.show("settings");
+    } else if (inList && tabs[tab] !== "processes") {
+      // Moving in the list shows the graph of that one, as with the pages.
+      if (direction === "up" || direction === "down") this.choose(deviceList(this.state).index + (direction === "up" ? -1 : 1));
+      else if (direction === "left") this.change({ inList: false });
     } else if (inList) {
       const locale = this.context.snapshot().ui.language;
       const { programs, index } = programList(this.state, locale);
@@ -81,7 +93,16 @@ export class StatsPage {
     } else if (tabs[tab] === "processes" && (direction === "right" || (key === "Enter" && !repeat))) {
       this.change({ inList: true });
       this.focusOn(programList(this.state, this.context.snapshot().ui.language).index);
+    } else if (deviceList(this.state).ids.length > 1 && (direction === "right" || (key === "Enter" && !repeat))) {
+      this.change({ inList: true });
+      this.choose(deviceList(this.state).index);
     }
+  }
+
+  private choose(index: number): void {
+    const { key, ids } = deviceList(this.state);
+    const id = ids[Math.max(0, Math.min(ids.length - 1, index))];
+    if (id !== undefined) this.change(key === "disk" ? { disk: id } : { card: id });
   }
 
   private focusOn(index: number): void {
@@ -101,13 +122,14 @@ export class StatsPage {
     this.forget = setTimeout(() => this.change({ result: null }), told);
   }
 
-  /** What the mouse points at: a tab, a program or an answer. */
+  /** What the mouse points at: a tab, a row of a list or an answer. */
   point(index: number, row: number): void {
     if (row === 2) this.change({ answer: index });
     else if (this.state.asking) return;
     else if (row === 1) {
       this.change({ inList: true });
-      this.focusOn(index);
+      if (tabs[this.state.tab] === "processes") this.focusOn(index);
+      else this.choose(index);
     } else this.change({ tab: index, inList: false });
   }
 }
