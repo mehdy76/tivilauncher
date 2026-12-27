@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 // @ts-expect-error: the page of the phone has no types, nor any build
 import { clock, left, percent, release, size } from "../../internal/phone/page/format.js";
 // @ts-expect-error: the same
+import { arranged, cleaned, parts } from "../../internal/phone/page/files.js";
+// @ts-expect-error: the same
 import { looked, trace } from "../../internal/phone/page/pc.js";
 
 test("the names of downloads", () => {
@@ -22,6 +24,25 @@ test("numbers", () => {
   expect(size(999.96e6)).toMatch(/^1\s[GT]/);
   expect(left(null)).toBe("");
   expect(left(90 * 86_400)).toBe("");
+});
+
+test("the files of a folder", () => {
+  const entries = [
+    { name: "b10.txt", kind: "document", size: 5, modified: 1 }, { name: "b9.txt", kind: "document", size: 1, modified: 3 },
+    { name: "Z", kind: "folder", size: 0, modified: 2 }, { name: "a", kind: "folder", size: 0, modified: 1 },
+  ];
+  const names = (by: string) => arranged(entries, by).map(({ name }: { name: string }) => name);
+  expect(names("name")).toEqual(["a", "Z", "b9.txt", "b10.txt"]);
+  expect(names("date")).toEqual(["Z", "a", "b9.txt", "b10.txt"]);
+  expect(names("size")).toEqual(["a", "Z", "b10.txt", "b9.txt"]);
+});
+
+test("the names of files", () => {
+  expect(parts({ name: "film.fr.mkv", kind: "video" })).toEqual(["film.fr", ".mkv"]);
+  expect(parts({ name: "v1.2", kind: "folder" })).toEqual(["v1.2", ""]);
+  expect(cleaned("a/b:c?.jpg")).toBe("a_b_c_.jpg");
+  expect(cleaned("..")).not.toBe("");
+  expect(cleaned(".profile. ")).toBe("profile");
 });
 
 test("the graphs of the PC on the phone", () => {

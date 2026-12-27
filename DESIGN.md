@@ -102,6 +102,9 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   taken back is asked, with "Annuler" focused.
 - **Photos.** Albums, then a grid of six, then one photo on black. The date and the
   place show for a moment after a key, then leave.
+- **Files.** Cards for the drives, rows for a folder, one icon for each kind and no
+  colour for it. What can be done is in the panel on the right, never on the row. Deleting
+  asks, and asks again when there is no recycle bin.
 - **Built-in screens.** All in `Screen`, with the same header and the same panel
   for a code, an error or a wait.
 - **Typing.** A keyboard on the TV only for an address: 10 columns, no layers, and

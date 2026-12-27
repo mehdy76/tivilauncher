@@ -5,7 +5,9 @@ package module
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
+	"os"
 	"time"
 )
 
@@ -78,6 +80,23 @@ type Service interface {
 	// Tool is what the assistant may ask for. It only tells: it opens nothing. One
 	// without a name is left out.
 	Tool(language string) Tool
+}
+
+// Exchanger is a Service that gives files to the phones, and keeps those that they send.
+// It decides which: the core only carries them.
+type Exchanger interface {
+	// Give opens the file of a ticket that a phone was given through Call.
+	Give(ctx context.Context, ticket string) (*os.File, error)
+	// Take answers the phone, unless it takes nothing.
+	Take(ctx context.Context, sent Sent) (any, error)
+}
+
+// Sent is a file that comes from a phone.
+type Sent struct {
+	Folder, Name string
+	Size         int64
+	Modified     time.Time // zero when the phone does not know
+	Body         io.Reader // fails when the phone leaves
 }
 
 // Tool is a question that a model may ask.

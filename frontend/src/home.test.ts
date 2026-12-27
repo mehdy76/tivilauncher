@@ -34,14 +34,15 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   weather: { place: null, forecast: null, failed: false },
   qbittorrent: { url: "", user: "", status: "", updated: null, down: 0, up: 0, total: 0, torrents: [] },
   seerr: { address: "", status: "unconfigured", ideas: { movies: null, series: null } },
+  files: { phones: false, changes: 0 },
   screen: "",
   jellyfin: { status: "unconfigured", code: "", url: "", items: { resume: null, latest: null, suggested: null } },
   youtube: { status: "unconfigured", code: "", url: "", items: { recent: null, earlier: null, suggested: null, channels: null } },
   assistant: { turns: [], busy: false, code: "", engine: "ollama", model: "ministral-3:3b", choices: [], launched: "", standIn: "" },
   voice: { available: true, status: "", source: "", level: 0, code: "" },
   phone: { status: "ready", enabled: false, url: "https://192.168.1.2:8443/#123456", site: "https://192.168.1.2:8443", code: "123456", paired: false, addresses: null },
-  settings: { chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: null, voices: ["estelle"], voice: "estelle", recognitions: null, recognition: "auto", unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
-  update: { status: "current", current: "1.2.0", available: "" },
+  settings: { chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: null, voices: ["estelle"], voice: "estelle", recognitions: null, recognition: "auto", autoUpdate: false, unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
+  update: { status: "current", current: "1.2.0", available: "", notes: null },
   twitch: { status: "signed-out", code: "", url: "", items: null, player: { channel: "", status: "idle", reason: "" }, adding: false, replacing: false, leaving: false },
 });
 
@@ -80,6 +81,7 @@ describe("view", () => {
     expect(menu.items.every((item) => item.label)).toBe(true);
     expect(menu.message).toBe("");
     expect(buildMenu(true, 0, t).message).toBe(t.power.failed);
+    expect(buildMenu(false, 0, t, true).items.map(({ action }) => action)).toEqual([...menu.items.map(({ action }) => action), "update"]);
     for (const action of ["restart", "shutdown"] as const) {
       const question = buildConfirmation(action, 0, t);
       expect(question.title).toMatch(/\?$/);

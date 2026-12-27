@@ -71,6 +71,8 @@ export interface Snapshot extends ModuleStates {
     /** Models that hear the user, null when there is no choice. */
     recognitions: string[] | null;
     recognition: string;
+    /** Install new versions without asking. */
+    autoUpdate: boolean;
     unsaved: boolean;
     /** Address of the Jellyfin server. */
     server: string;
@@ -81,6 +83,8 @@ export interface Snapshot extends ModuleStates {
     status: "off" | "current" | "checking" | "downloading" | "ready" | "installing" | "offline" | "failed";
     current: string;
     available: string;
+    /** What is new in it, by language. Null when unknown. */
+    notes: Record<string, string[]> | null;
   };
 }
 
@@ -530,7 +534,7 @@ export interface MenuView<Action = MenuAction> {
 }
 
 /** "power" (the list of what turns things off), "settings", "phone" and "cancel" are handled by the page. */
-export type MenuAction = PowerAction | "power" | "settings" | "phone" | "timer" | "after" | "cancel";
+export type MenuAction = PowerAction | "power" | "settings" | "phone" | "update" | "timer" | "after" | "cancel";
 
 /** What holding OK on an application offers. */
 export type TileAction = "browse" | "corner" | "close" | "move" | "hide" | "unpin";

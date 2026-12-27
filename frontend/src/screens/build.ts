@@ -249,6 +249,30 @@ export function buildUpdating({ update }: Snapshot, t: Messages): ScreenView {
   return { title: "TiviLauncher", hue: 250, note: "", panel };
 }
 
+/** A new version can be installed, maybe after a first try that failed. */
+export const isInstallable = ({ update }: Snapshot): boolean => update.status === "ready" || update.status === "failed";
+
+/** What is new, before it is installed. */
+export interface NoteView {
+  title: string;
+  /** Instead of the lines, or above them. */
+  text: string;
+  lines: string[];
+  answers: string[];
+  focused: number;
+}
+
+export function buildNote({ update, ui }: Snapshot, focused: number, t: Messages): NoteView {
+  const lines = update.notes?.[ui.language] ?? update.notes?.["en"] ?? [];
+  return {
+    title: t.updating.new(update.available),
+    text: update.status === "failed" ? t.updating.failed : lines.length ? "" : t.updating.noNotes,
+    lines,
+    answers: [t.updating.later, t.updating.install],
+    focused,
+  };
+}
+
 /** What can be chosen, from the registries of the interface. */
 export interface Choices {
   language: Record<string, string>;
@@ -272,7 +296,7 @@ export type Setting = {
   /** Heading above it, in a menu that has several. */
   group?: GroupId;
 } & (
-  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "transparency" | "keyboard" | "chat" | "streams" | "streamCards" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "transparency" | "keyboard" | "chat" | "streams" | "streamCards" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme" | "autoUpdate"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   /** A switch for each of them; off has the names of those that are turned off, between commas. */
   | { id: "discoverOff"; switches: RowId[]; off: string }
@@ -281,10 +305,10 @@ export type Setting = {
   | { id: "saverTry"; trial: true }
   | { id: "apps" | "server" | "phone" | "feeds" | "stats"; screen: "apps" | "server" | "phone" | "feeds" | "stats" }
   | { id: ConnectionScreen; screen: ConnectionScreen }
-  | { id: ModuleScreen; screen: ModuleScreen; module: Module }
+  | { id: ModuleScreen; screen: ModuleScreen; words: NonNullable<Module["setting"]>["words"] }
 );
 
-const moduleLine = ({ setting: { menu, group } }: Module): { menu: MenuId; group?: GroupId } => (group ? { menu, group } : { menu });
+const moduleLine = ({ menu, group }: NonNullable<Module["setting"]>): { menu: MenuId; group?: GroupId } => (group ? { menu, group } : { menu });
 
 /** Of the small pictures, in percent. Go accepts up to 80. */
 const transparencies = [0, 10, 20, 30, 40, 50, 60];
@@ -300,7 +324,7 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
   const account = (status: string) =>
     status === "unconfigured" ? status : ["ready", "offline", "loading"].includes(status) ? "in" : "out";
   const models = settings.models ?? [];
-  const installable = update.status === "ready" || update.status === "failed";
+  const installable = isInstallable({ update } as Snapshot);
   const checkable = update.status === "current" || update.status === "offline";
   return [
     { menu: "look", id: "theme", values: choices.theme, value: ui.theme },
@@ -337,7 +361,7 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     { menu: "services", group: "jellyfin", id: "server", screen: "server" },
     { menu: "services", group: "jellyfin", id: "jellyfin", account: account(jellyfin.status) },
     // Those of the modules: after these two menus, and first in the next ones.
-    ...modules.map((module) => ({ ...moduleLine(module), id: module.setting.id, screen: module.setting.id, module })),
+    ...modules.flatMap(({ setting }) => (setting ? [{ ...moduleLine(setting), id: setting.id, screen: setting.id, words: setting.words }] : [])),
 
     { menu: "voice", group: "assistant", id: "engine", values: ["ollama", "groq", "claude"], value: settings.engine },
     // The one in use may be one that is not downloaded.
@@ -357,6 +381,7 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     ...connectionScreens.map((id) => ({ menu: "network" as const, id, screen: id })),
 
     { menu: "system", id: "update", next: installable ? "install" : checkable ? "check" : "" },
+    { menu: "system", id: "autoUpdate", values: ["false", "true"], value: String(settings.autoUpdate) },
     { menu: "system", id: "stats", screen: "stats" },
   ];
 }

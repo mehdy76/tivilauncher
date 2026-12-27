@@ -141,10 +141,11 @@ export function moveInRows(focused: number, count: number, columns: number, dire
   return sideways && Math.floor(next / columns) !== Math.floor(focused / columns) ? focused : next;
 }
 
-export function buildMenu(failed: boolean, focused: number, t: Messages): MenuView {
+/** With update, a new version waits. */
+export function buildMenu(failed: boolean, focused: number, t: Messages, update = false): MenuView {
   return {
     title: t.power.title,
-    items: menuActions.map((action) => ({ action, label: t.power[action] })),
+    items: [...menuActions, ...(update ? (["update"] as const) : [])].map((action) => ({ action, label: t.power[action] })),
     focused,
     button: t.ok,
     text: "",

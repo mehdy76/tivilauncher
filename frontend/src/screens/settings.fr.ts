@@ -64,7 +64,8 @@ const fr = {
     wifi: "Activer ou couper le Wi-Fi, voir les réseaux, s’y connecter ou les oublier.",
     ethernet: "Si le câble est branché, à quelle vitesse, et l’adresse du PC.",
     bluetooth: "Activer ou couper le Bluetooth, associer ou oublier une télécommande, une manette, un casque.",
-    update: "TiviLauncher cherche seul les nouvelles versions, et les installe quand la TV ne sert pas.",
+    update: "TiviLauncher cherche seul les nouvelles versions. Ce qui change se montre avant l’installation.",
+    autoUpdate: "Installe les nouvelles versions sans demander, quand la TV ne sert pas depuis 30 minutes. Sinon, l’accueil les annonce.",
     stats: "Ce que fait le PC : processeur, mémoire, réseau, disques et programmes ouverts.",
   },
   /** What a value means, where its name is not enough. */

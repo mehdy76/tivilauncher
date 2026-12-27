@@ -46,6 +46,9 @@ souris) et composant des écrans.
 Un module peut aussi donner des rangées à Discover, comme qBittorrent et Seerr. La page les
 place et retient celles que l'utilisateur a éteintes.
 
+La ligne de réglage est facultative. Un service qui échange des fichiers avec les
+téléphones, comme Fichiers, a deux méthodes de plus (`Exchanger` : `Give` et `Take`).
+
 ## Ce que l'essai a donné
 
 | Météo | Avant | Après |

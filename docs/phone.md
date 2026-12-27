@@ -33,14 +33,16 @@ stays on that phone.
   of a channel has its videos and its clips, followed or not.
 - **Request**: the lists of [Seerr](seerr.md), a search, the quality and the seasons.
 - **Downloads**: [qBittorrent](qbittorrent.md), with pause, resume and try again.
+- **Files**: those of the PC, once allowed on the TV, see [files](files.md).
 - **PC**: the processor, memory and graphics card, then every network card and disk
   with two minutes of what goes through each, as in [stats](stats.md). A tab, a
   button at the foot of the drawer, or next to the applications of the doors. It
   is read only, and nothing is told of the programs.
 
 **Every paired phone can do all this**, requests included, as whoever holds the remote
-can. None can change a server, read a key, or delete a download: a module lists what
-phones may call in `Phone`, in its `module.go`.
+can. None can change a server, read a key, or delete a download; the files of the PC, which
+they can rename and delete, must first be allowed on the TV. A module lists what phones may
+call in `Phone`, in its `module.go`.
 
 The phone asks the TV every 2.5 seconds while such a screen shows. It loads the pictures
 of Twitch, YouTube and TMDB by itself; those of Jellyfin come through the PC.

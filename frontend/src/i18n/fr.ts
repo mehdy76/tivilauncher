@@ -169,6 +169,7 @@ const fr = {
     hidden: "Masquée",
     missing: "non installée",
     update: "Mise à jour",
+    autoUpdate: "Mises à jour automatiques",
     updateState: {
       off: () => "Version de développement",
       current: (current: string) => `${current}, à jour`,
@@ -180,7 +181,7 @@ const fr = {
       failed: (current: string, next: string) => `${next} a échoué, ${current} conservée`,
     },
     check: "Vérifier maintenant",
-    install: (next: string) => `Installer la ${next}`,
+    install: (next: string) => `Voir la ${next}`,
   },
   keyboard: {
     placeholder: "tv.exemple.fr",
@@ -261,6 +262,12 @@ const fr = {
   updating: {
     title: (next: string) => `Installation de la version ${next}`,
     text: "L’accueil revient tout seul, en moins d’une minute.",
+    new: (next: string) => `Nouveautés de la version ${next}`,
+    noNotes: "La note de cette version n’a pas pu être lue.",
+    failed: "Elle n’a pas démarré la dernière fois : la version actuelle était revenue. Vous pouvez réessayer.",
+    later: "Plus tard",
+    install: "Installer",
+    ready: (next: string) => `Version ${next} disponible · bouton Menu pour l’installer`,
   },
   tile: {
     browse: "Tout voir",
@@ -300,6 +307,7 @@ const fr = {
     noTimer: "Désactivée",
     phone: "Téléphone",
     desktop: "Bureau",
+    update: "Nouvelle version",
     failed: "Windows a refusé. Réessayez, ou utilisez le bouton du PC.",
   },
   sleep: {

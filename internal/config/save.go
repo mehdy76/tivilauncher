@@ -40,6 +40,9 @@ func EditLauncher(path string, change func(*Launcher) error) error {
 	if l.News.Sources != nil || len(l.News.Feeds) > 0 {
 		document["news"] = l.News
 	}
+	if l.AutoUpdate {
+		document["autoUpdate"] = true
+	}
 	if len(l.Radio.Stations) > 0 {
 		document["radio"] = l.Radio
 	}

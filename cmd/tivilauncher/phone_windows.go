@@ -39,7 +39,7 @@ var errBusy = errors.New("not now")
 
 func (l *Launcher) newPhone(data string) {
 	host := phone.Host{Press: l.phonePress, Speak: l.phoneSpeak, Line: l.phoneLine, Write: l.phoneWrite, Changed: l.publish,
-		Show: l.phoneShow, Do: l.phoneDo, Picture: l.phonePicture}
+		Show: l.phoneShow, Do: l.phoneDo, Picture: l.phonePicture, Give: l.phoneGive, Take: l.phoneTake}
 	l.phone = phone.New(data, l.cfg.Phone.Enabled, l.cfg.Phone.Card, host, l.log.With("source", "phone"))
 }
 

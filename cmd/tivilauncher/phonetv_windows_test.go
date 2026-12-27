@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"tivilauncher/internal/config"
+	"tivilauncher/internal/files"
 	"tivilauncher/internal/jellyfin"
 	"tivilauncher/internal/stage"
 )
@@ -27,6 +28,9 @@ func TestTVForPhones(t *testing.T) {
 	}
 	if view.Modules["qbittorrent"] == nil || view.Modules["seerr"] == nil {
 		t.Errorf("modules = %v", view.Modules)
+	}
+	if told := view.Modules["files"]; told != (files.State{}) {
+		t.Errorf("of the files, phones are told %+v", told)
 	}
 	// It is refreshed as often as on its own screen.
 	host := l.host(l.modules[1].Module, t.TempDir())
@@ -91,6 +95,11 @@ func TestActionsOfPhones(t *testing.T) {
 		{"module", `{"id":"seerr","method":"forget","argument":{}}`},
 		{"module", `{"id":"qbittorrent","method":"forget"}`},
 		{"module", `{"id":"weather","method":"search"}`},
+		// Nor what the disks hold, before the user allows it.
+		{"module", `{"id":"files","method":"phone-list","argument":{"path":"C:\\"}}`},
+		{"module", `{"id":"files","method":"phones","argument":{"on":true}}`},
+		{"module", `{"id":"files","method":"start"}`},
+		{"module", `{"id":"files","method":"list","argument":{"path":"C:\\"}}`},
 	} {
 		if do(test.name, test.argument) == nil {
 			t.Errorf("accepted %s %s", test.name, test.argument)

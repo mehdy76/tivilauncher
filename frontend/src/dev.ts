@@ -262,11 +262,15 @@ const state: Snapshot = {
     voice: query.has("novoices") ? "off" : "estelle",
     recognitions: query.has("novoices") ? null : ["auto", "fast", "accurate"],
     recognition: "auto",
+    autoUpdate: false,
     unsaved: query.has("unsaved"),
     server: "https://tv.example.com",
     apps: all.map(({ id, name }) => ({ id, name, hidden: false, installed: id !== "youtube" })),
   },
-  update: { status: (query.get("update") ?? "current") as Snapshot["update"]["status"], current: "1.2.0", available: "1.3.0" },
+  update: { status: (query.get("update") ?? "current") as Snapshot["update"]["status"], current: "1.2.0", available: "1.3.0", notes: query.has("nonotes") ? null : {
+    fr: Array.from({ length: Number(query.get("notes") ?? 6) }, (_, i) => ["Un explorateur de fichiers, sur la TV et sur le téléphone : favoris, renommer, supprimer, télécharger et envoyer.", "La progression de la mise à jour passe devant les autres écrans.", "Les réglages du Wi-Fi, du câble et du Bluetooth se font avec la télécommande."][i % 3]!),
+    en: ["A file explorer, on the TV and on the phone.", "The progress of the update shows over the other screens."],
+  } },
   twitch,
   voice: {
     available: true,
@@ -434,6 +438,7 @@ export const simulated: Backend = {
     if (name === "ads") browser.blocker = value === "true";
     else if (name === "search") browser.search = value;
     else if (name === "cookies") browser.cookies = value;
+    else if (name === "autoUpdate") state.settings.autoUpdate = value === "true";
     else if (name === "chat") state.settings.chat = value === "true";
     else if (name === "voice") state.settings.voice = value;
     else if (name === "recognition") state.settings.recognition = value;

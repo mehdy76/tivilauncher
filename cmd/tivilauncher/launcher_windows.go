@@ -115,6 +115,7 @@ type Settings struct {
 	// there is only one.
 	Recognitions []string     `json:"recognitions"`
 	Recognition  string       `json:"recognition"`
+	AutoUpdate   bool         `json:"autoUpdate"`
 	Unsaved      bool         `json:"unsaved"` // the last change will be lost on exit
 	Server       string       `json:"server"`  // of Jellyfin
 	Apps         []AppSetting `json:"apps"`
@@ -284,7 +285,12 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	}
 	l.apps = apps.NewManager(external, log, l.appsChanged, l.appClosed)
 	host := update.Host{
-		Changed:   l.publish,
+		Changed: l.publish,
+		Automatic: func() bool {
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			return l.cfg.AutoUpdate
+		},
 		Quiet:     l.quiet,
 		KeepAwake: update.KeepAwake,
 		Restart:   func() { l.quit(shell.ExitRestart) },
@@ -343,7 +349,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.Adding = l.isAdding()
 	s.Twitch.Replacing = s.Twitch.Adding && l.multi.adding.replacing
 	s.Twitch.Leaving = s.Twitch.Adding && l.multi.adding.leaving
-	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Cards: streamCards(l.cfg.Twitch.Grouped), Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
+	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Cards: streamCards(l.cfg.Twitch.Grouped), Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), AutoUpdate: l.cfg.AutoUpdate, Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
 	s.Voice, s.Reading, s.Sleep = l.heard, l.multi.voices > 0, l.sleeper.State()
 	list, images, shown := l.cfg.Apps, l.siteImages(), l.siteTile()
 	s.Browser, s.Stage = l.browserState(), l.stageView()
@@ -598,6 +604,7 @@ func (l *Launcher) SetOption(name, value string) error {
 		"transparency": func(c *config.Launcher) { c.UI.Transparency = number },
 		"discoverOff":  func(c *config.Launcher) { c.UI.DiscoverOff = value },
 		"weatherOff":   func(c *config.Launcher) { c.UI.WeatherOff = value },
+		"autoUpdate":   func(c *config.Launcher) { c.AutoUpdate = value == "true" },
 		"evening":      func(c *config.Launcher) { c.UI.Evening = value == "true" },
 		"eveningFrom":  func(c *config.Launcher) { c.UI.EveningFrom = value },
 		"eveningUntil": func(c *config.Launcher) { c.UI.EveningUntil = value },

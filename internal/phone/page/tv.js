@@ -9,6 +9,7 @@ import { el, fill, icon } from "./dom.js";
 import { words } from "./words.js";
 import { asking, downloading, everything, doors, watching, sheets } from "./screens.js";
 import { browsing, channelSheet } from "./twitch.js";
+import { exploring, fileSheet, filing, fresh } from "./files.js";
 import { looked, machine } from "./pc.js";
 
 const text = words.tv;
@@ -33,7 +34,8 @@ export const state = {
   found: null, // { words, busy, failed, answer }
   ask: { list: "trending", words: "", items: null, page: 0, pages: 1, busy: false, failed: false },
   twitch: { list: "live", category: null, words: "", items: null, cursor: "", busy: false, failed: false },
-  from: "", // the screen that led to Twitch
+  files: fresh(),
+  from: "", // the screen that led to Twitch or to the files
   filter: "all",
   pc: null, // what was last seen of the PC, see pc.js
   pcFailed: false,
@@ -124,18 +126,19 @@ export const act = {
   go(view) {
     if (state.view === view) return void $("screen").scrollTo({ top: 0, behavior: "smooth" });
     tops[state.view] = $("screen").scrollTop;
-    if (view === "twitch") state.from = state.view;
+    if (view === "twitch" || view === "files") state.from = state.view;
     state.view = view;
     if (view === "ask" && !state.ask.items) act.list(state.ask.list);
     // Who is live changes too fast to be kept.
     if (view === "twitch") act.browse("live");
+    if (view === "files") act.openFiles();
     draw();
     $("screen").scrollTop = tops[view] ?? 0;
     follow();
   },
   home: () => act.go(homes[state.mode]),
   /** Out of a screen that the drawer or a door opened. */
-  leave: () => state.view === "twitch" ? act.go(state.from) : act.go(state.mode === "drawer" ? "all" : homes[state.mode]),
+  leave: () => state.view === "twitch" || state.view === "files" ? act.go(state.from) : act.go(state.mode === "drawer" ? "all" : homes[state.mode]),
   choose: () => act.show({ kind: "modes" }),
   use(mode) {
     try {
@@ -317,14 +320,20 @@ export const act = {
     draw();
   },
 };
+Object.assign(act, filing({ state, draw, module, note, act }), {
+  sortFiles(sort) {
+    state.files.sort = sort;
+    draw();
+  },
+});
 const channelOf = (item) => item.channelId ?? item.id;
 const keyOf = (item) => (item.state ? `request${item.id}` : `${item.kind}${item.id}`);
 
 // --- Drawing
 
 const tops = {}; // how far each screen was scrolled
-const drawings = { watch: watching, ask: asking, downloads: downloading, all: everything, doors, twitch: browsing, pc: machine };
-const sheetsOf = { ...sheets, channel: channelSheet };
+const drawings = { watch: watching, ask: asking, downloads: downloading, all: everything, doors, twitch: browsing, files: exploring, pc: machine };
+const sheetsOf = { ...sheets, channel: channelSheet, file: fileSheet };
 let shown; // the sheet that is drawn
 
 function draw() {
@@ -354,7 +363,7 @@ function bar() {
   if (mode === "tabs") {
     const tabs = [["remote", "remote", text.remote], ["watch", "watch", text.watch], ["ask", "ask", text.ask], ["downloads", "down", text.downloadsShort], ["pc", "pc", text.pc.title]];
     return tabs.map(([id, picture, name]) =>
-      el("button", { type: "button", class: "tab", "aria-current": (view === id || (view === "twitch" && id === "watch")) && "page", onclick: () => act.go(id) },
+      el("button", { type: "button", class: "tab", "aria-current": (view === id || ((view === "twitch" || view === "files") && id === "watch")) && "page", onclick: () => act.go(id) },
         el("span", { class: id === "downloads" && wrong ? "wrong" : undefined }, icon(picture)), name));
   }
   if (mode === "drawer" && view === "remote") {
@@ -414,8 +423,8 @@ export function startTV(given) {
   $("choose").addEventListener("click", act.choose);
   $("whole").addEventListener("click", () => act.go("remote"));
   $("sheet").addEventListener("close", () => {
-    // By the key of the phone that goes back.
-    if (state.sheet) {
+    // By the key of the phone that goes back. This may come late, when another sheet is open.
+    if (state.sheet && !$("sheet").open) {
       if (state.sheet.kind === "modes" && !saved()) act.use("simple");
       else act.hide();
     }
@@ -424,6 +433,7 @@ export function startTV(given) {
   $("screen").addEventListener("scroll", ({ target }) => {
     if (target.scrollHeight - target.scrollTop - target.clientHeight > 600) return;
     if (state.view === "ask" && !state.ask.failed) act.more();
+    if (state.view === "files") act.moreFiles();
     if (state.view === "twitch" && !state.twitch.failed && !state.twitch.busy && state.twitch.cursor) act.browseMore();
   });
   // The drawer also follows a finger that slides.

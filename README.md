@@ -359,6 +359,11 @@ What a qBittorrent server downloads, with its progress, and a way to pause it. S
 Films and series to look through, search and request on a Seerr server, with suggestions in
 Discover. Set up on the TV. See [Seerr](docs/seerr.md).
 
+### Files
+
+The drives and folders of the PC, with favourites, renaming and deleting. Once allowed on
+the TV, a paired phone does the same, downloads files and sends some. See [files](docs/files.md).
+
 ### Browser
 
 Any site, with the arrows, OK and Back: the focus goes from link to link, or a pointer

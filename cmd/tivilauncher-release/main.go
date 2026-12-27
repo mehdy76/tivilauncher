@@ -26,7 +26,7 @@ const (
 
 const usage = `usage, from the root of the project:
   tivilauncher-release keygen                                  create the signing key, once
-  tivilauncher-release pack --version 1.2.3 --bin bin --out release  sign, with the key in ` + keyVariable + `
+  tivilauncher-release pack --version 1.2.3 --bin bin --out release --notes docs/releases/1.2.3.md  sign, with the key in ` + keyVariable + `
 For build.ps1:
   tivilauncher-release icon program.exe...   give it an icon
   tivilauncher-release bundle bin programs.zip                 pack the programs for the installer
@@ -127,6 +127,7 @@ func pack(args []string) error {
 	version := flags.String("version", "", "version, like 1.2.3")
 	bin := flags.String("bin", "bin", "directory of the programs")
 	out := flags.String("out", "release", "directory to create")
+	text := flags.String("notes", "", "what is new, in Markdown")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -135,6 +136,18 @@ func pack(args []string) error {
 		return fmt.Errorf("%s does not hold the content of the key file", keyVariable) // without quoting it
 	}
 	key := ed25519.NewKeyFromSeed(seed)
+	markdown, err := os.ReadFile(*text)
+	if err != nil {
+		return err
+	}
+	notes, err := update.ParseNotes(string(markdown))
+	if err != nil {
+		return err
+	}
+	news, err := update.SignNotes(*version, notes, key)
+	if err != nil {
+		return err
+	}
 	archive, err := archive(*bin)
 	if err != nil {
 		return err
@@ -155,6 +168,7 @@ func pack(args []string) error {
 		return err
 	}
 	return errors.Join(
+		os.WriteFile(filepath.Join(*out, update.NotesName), news, 0o644),
 		os.WriteFile(filepath.Join(*out, update.ManifestName), description, 0o644),
 		os.WriteFile(filepath.Join(*out, update.ArchiveName), archive, 0o644))
 }

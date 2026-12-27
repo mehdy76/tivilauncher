@@ -14,12 +14,19 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - id: version
         env:
           TAG: ${{ github.ref_name }}
         run: |
           if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]]; then
             echo "::error::The tag must look like v1.2.3, not $TAG"
+            exit 1
+          fi
+          if ! [[ -f "docs/releases/${TAG#v}.md" ]]; then
+            echo "::error::docs/releases/${TAG#v}.md is missing: the TV shows it before it installs"
             exit 1
           fi
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
@@ -58,7 +65,7 @@ jobs:
         shell: bash
         env:
           TIVILAUNCHER_RELEASE_KEY: ${{ secrets.TIVILAUNCHER_RELEASE_KEY }}
-        run: go run ./cmd/tivilauncher-release pack --version "$VERSION" --bin bin --out release
+        run: go run ./cmd/tivilauncher-release pack --version "$VERSION" --bin bin --out release --notes "docs/releases/$VERSION.md"
       - name: Add the installer
         shell: bash
         run: cp bin/tivilauncher-setup.exe release/
@@ -66,4 +73,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "TiviLauncher $VERSION" --generate-notes
+        run: gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "TiviLauncher $VERSION" --notes-file "docs/releases/$VERSION.md" --generate-notes

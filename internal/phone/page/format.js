@@ -7,9 +7,9 @@ export const many = (value) => new Intl.NumberFormat(language, { notation: "comp
 export const percent = (share) => text.percent(share < 1 ? Math.min(99, Math.floor(share * 100)) : 100);
 
 /** Three digits at most. */
-export function size(bytes) {
-  let [value, unit] = [Math.max(0, bytes || 0) / 1000, 0];
-  while (value >= 999.5 && unit < text.units.length - 1) [value, unit] = [value / 1000, unit + 1];
+export function size(bytes, step = 1000) {
+  let [value, unit] = [Math.max(0, bytes || 0) / step, 0];
+  while (value >= 999.5 && unit < text.units.length - 1) [value, unit] = [value / step, unit + 1];
   return `${number(value, unit > 0 && value < 99.95 ? 1 : 0)}\u00a0${text.units[unit]}`;
 }
 export const speed = (bytes) => text.perSecond(size(bytes));

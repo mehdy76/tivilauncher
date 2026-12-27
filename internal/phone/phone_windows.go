@@ -14,12 +14,14 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"sync"
 	"time"
 
+	"tivilauncher/internal/module"
 	"tivilauncher/internal/programs"
 	"tivilauncher/internal/secret"
 )
@@ -82,6 +84,9 @@ type Host struct {
 	Do func(ctx context.Context, name string, argument json.RawMessage) (any, error)
 	// Picture gives the address of a picture that only the PC may reach, or "".
 	Picture func(id string) string
+	// Give and Take are those of module.Exchanger.
+	Give func(ctx context.Context, ticket string) (*os.File, error)
+	Take func(ctx context.Context, sent module.Sent) (any, error)
 }
 
 // Service is the server and the phones that may use it.

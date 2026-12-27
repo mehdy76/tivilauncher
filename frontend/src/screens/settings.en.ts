@@ -62,7 +62,8 @@ const en: SettingsWords = {
     wifi: "Turn the Wi-Fi on or off, see the networks, connect to them or forget them.",
     ethernet: "Whether the cable is plugged in, its speed, and the address of the PC.",
     bluetooth: "Turn the Bluetooth on or off, pair or forget a remote, a controller, a headset.",
-    update: "TiviLauncher looks for new versions by itself, and installs them when the TV is not in use.",
+    update: "TiviLauncher looks for new versions by itself. What changes shows before it is installed.",
+    autoUpdate: "Installs new versions without asking, when the TV has not been used for 30 minutes. Otherwise the home screen tells about them.",
     stats: "What the PC is doing: processor, memory, network, disks and open programs.",
   },
   values: {

@@ -18,8 +18,8 @@ export interface Module<Page extends ModulePage = any> {
   icon: string;
   /** Its own and the others that it opens. */
   screens: ModuleScreen[];
-  /** Its line in the settings, which opens the screen of the same name. */
-  setting: { menu: MenuId; group?: GroupId; id: ModuleScreen; words(snapshot: Snapshot, t: Messages): SettingWords };
+  /** Its line in the settings, if it has any, which opens the screen of the same name. */
+  setting?: { menu: MenuId; group?: GroupId; id: ModuleScreen; words(snapshot: Snapshot, t: Messages): SettingWords };
   /** Completes what every tile has. */
   card(card: Card, snapshot: Snapshot, t: Messages): Card;
   /** For the top of the home screen. */

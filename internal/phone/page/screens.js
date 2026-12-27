@@ -13,7 +13,7 @@ export const picture = (address, name = "wide") =>
   address ? el("img", { class: name, src: address, alt: "", loading: "lazy", decoding: "async" }) : el("span", { class: `${name} blank` });
 const bar = (share, name = "bar") => el("span", { class: name, "--share": `${Math.max(0, Math.min(1, share)) * 100}%` });
 
-const logos = ["youtube", "jellyfin", "twitch", "qbittorrent", "seerr", "weather", "radio", "news", "browser", "photos", "assistant"];
+const logos = ["youtube", "jellyfin", "twitch", "qbittorrent", "seerr", "weather", "radio", "news", "browser", "photos", "assistant", "files"];
 function logo(app) {
   if (app.image) return el("img", { class: "logo", src: app.image, alt: "" });
   return logos.includes(app.icon) ? icon(app.icon, "logo") : el("span", { class: "logo letter" }, app.name.slice(0, 1));
@@ -133,11 +133,12 @@ export function watching(state, act) {
     if (sources.length > 1) parts.push(chips([["", text.all], ...sources], only, (id) => (id === "twitch" ? act.go("twitch") : act.set({ source: id }))));
     if (first) parts.push(hero(first, act));
     parts.push(...(rows.length ? rows : [message(text.nothing)]));
-    if (mode === "tabs") parts.push(applications(state, act));
+    if (mode === "tabs") parts.push(filesLink(act), applications(state, act));
   }
   return el("div", { class: "page", "data-at": "watch" }, parts);
 }
 
+const filesLink = (act) => button("link", { onclick: () => act.go("files") }, icon("folder"), text.files.ofPC);
 const applications = ({ tv }, act) =>
   row(text.applications, tv.apps.map((app) => button("app", { "--hue": app.hue, "aria-label": text.openApp(app.name), onclick: () => act.open(app.id) }, logo(app), app.name)));
 
@@ -252,6 +253,7 @@ export function everything(state, act) {
         button("link", { onclick: () => act.go("ask") }, icon("ask"), text.ask),
         button("link", { onclick: () => act.go("downloads") }, icon("down"), text.downloadsShort),
         tv.twitch.status !== "unconfigured" && button("link", { onclick: () => act.go("twitch") }, icon("twitch", "logo"), "Twitch")),
+      filesLink(act),
       ...rows.slice(0, 2),
       qbittorrent?.status === "ready" && latest(state, act),
       ...rows.slice(2),
@@ -278,6 +280,8 @@ function inside(app, state, act) {
       if (text.twitchStatus[tv.twitch.status]) return [message(text.twitchStatus[tv.twitch.status]), open];
       return [first(rowsOf(state, act, "twitch")),
         el("div", { class: "links" }, button("cap wide", { onclick: () => act.go("twitch") }, text.seeTwitch), button("link", { onclick: () => act.open(app.id) }, text.openOnTV))];
+    case "files":
+      return [el("div", { class: "links" }, button("cap wide", { onclick: () => act.go("files") }, text.files.look), button("link", { onclick: () => act.open(app.id) }, text.openOnTV))];
     case "seerr":
       if (seerr?.status !== "ready") return [message(text.seerr[seerr?.status] ?? text.loading), open];
       return [first([row(text.seerrMovies, titles(seerr?.ideas?.movies, act)), row(text.seerrSeries, titles(seerr?.ideas?.series, act))]),

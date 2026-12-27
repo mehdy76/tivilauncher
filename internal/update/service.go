@@ -38,11 +38,14 @@ type State struct {
 	Status    Status `json:"status"`
 	Current   string `json:"current"`
 	Available string `json:"available"`
+	Notes     Notes  `json:"notes"` // of Available, null when unknown
 }
 
 // Host is what the service needs from the launcher.
 type Host struct {
 	Changed func()
+	// Automatic reports whether to install without asking.
+	Automatic func() bool
 	// Quiet reports whether nobody has used the TV for a minute and nothing plays.
 	Quiet func() bool
 	// KeepAwake delays sleep a little, or a PC that sleeps would never update.
@@ -57,6 +60,7 @@ type Host struct {
 type releases interface {
 	latest(ctx context.Context) (Manifest, []byte, error)
 	fetch(ctx context.Context, m Manifest, description []byte) error
+	notes(ctx context.Context, version string) (Notes, error)
 	clean()
 }
 
@@ -139,7 +143,7 @@ func (s *Service) Run(ctx context.Context) {
 				nextCheck = at.Add(retryInterval)
 			}
 			last = now() // a slow download is not sleep
-		case status != StatusReady || version == failed || slept || !s.host.Quiet():
+		case !s.host.Automatic() || status != StatusReady || version == failed || slept || !s.host.Quiet():
 			quiet = 0
 		default:
 			s.host.KeepAwake()
@@ -173,7 +177,12 @@ func (s *Service) check(ctx context.Context) (ok bool) {
 		s.set(StatusDownloading, m.Version)
 		if err = s.releases.fetch(ctx, m, description); err == nil {
 			s.log.Info("update ready", "version", m.Version)
+			notes, err := s.releases.notes(ctx, m.Version)
+			if err != nil {
+				s.log.Warn("no release notes", "version", m.Version, "error", err)
+			}
 			s.mu.Lock()
+			s.state.Notes = notes
 			failed := s.failed == m.Version
 			s.mu.Unlock()
 			if failed {
@@ -215,6 +224,9 @@ func (s *Service) install(ctx context.Context, version string) {
 
 func (s *Service) set(status Status, available string) {
 	s.mu.Lock()
+	if s.state.Available != available {
+		s.state.Notes = nil
+	}
 	s.state.Status, s.state.Available = status, available
 	s.mu.Unlock()
 	s.host.Changed()
