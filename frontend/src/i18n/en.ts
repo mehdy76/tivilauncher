@@ -162,6 +162,7 @@ const en: Messages = {
     city: "Town for the weather",
     noCity: "None",
     title: "Settings",
+    sections: { appearance: "Appearance", accounts: "Accounts", assistant: "Voice and assistant", content: "Content", system: "System" },
     language: "Language",
     theme: "Theme",
     layout: "Home screen layout",

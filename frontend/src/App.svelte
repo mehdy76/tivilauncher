@@ -8,7 +8,7 @@
   import TileMenu from "./TileMenu.svelte";
   import { layoutFor, layoutNames, type Direction } from "./layouts";
   import { locate, moveInGrid, moveInRow, type Place } from "./layouts/grid";
-  import { buildJellyfin, buildSettings, buildApps, buildCity, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, settingsOf, step, type Choices, type CityState, type ServerState } from "./screens/build";
+  import { buildJellyfin, buildApps, buildCity, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, type Choices, type CityState, type ServerState } from "./screens/build";
   import { buildAssistant, freshPage, isNewExchange, moveAssistant, playChoice } from "./screens/assistant";
   import Assistant from "./screens/Assistant.svelte";
   import { buildOpening } from "./screens/discover";
@@ -20,7 +20,9 @@
   import { keyboardNames } from "./screens/keyboard";
   import Pointer from "./Pointer.svelte";
   import Screen from "./screens/Screen.svelte";
+  import { SettingsPage } from "./screens/sections.svelte";
   import Settings from "./screens/Settings.svelte";
+  import SettingsSections from "./screens/SettingsSections.svelte";
   import ShelfScreen from "./screens/Shelf.svelte";
   import { streamColumns, TwitchPages } from "./screens/twitch/pages.svelte";
   import { twitchTextsFor } from "./screens/twitch/texts";
@@ -83,8 +85,6 @@
   let channel = $state.raw<OpenChannel>();
   let channelOpen = $state(false);
   let channelIndex = $state(0);
-  let setting = $state(0);
-  let signingOut = $state(false);
   let appSetting = $state(0);
   let forgetting = $state(false);
   /** Network card that has the focus on the screen of the phones. */
@@ -146,7 +146,7 @@
     shelf === "youtube" ? buildYouTube(snapshot, row, itemIndexes, t) : buildJellyfin(snapshot, row, itemIndexes, t),
   );
   const channelView = $derived(buildYouTubeChannel(channel, channelIndex, snapshot, t));
-  const settings = $derived(buildSettings(snapshot, choices, setting, signingOut, t));
+  const settings = new SettingsPage(context, choices);
   const appSettings = $derived(buildApps(snapshot, appSetting, t));
   const phone = $derived(buildPhone(snapshot, forgetting, t, phoneCard));
   const server = $derived(buildServer(entry, serverState, t));
@@ -264,6 +264,7 @@
       entry = entryFor(next);
       forgetting = false;
       phoneCard = "";
+      appSetting = 0;
     }
     if (next.screen === "jellyfin" || next.screen === "youtube") shelf = next.screen;
     if (next.screen !== "youtube" || !next.youtube.items.channels?.length) channelOpen = false;
@@ -418,7 +419,7 @@
     } else if (snapshot.screen === "jellyfin" || snapshot.screen === "youtube") {
       onshelfkey(event, direction);
     } else if (snapshot.screen === "settings") {
-      onsettingskey(event, direction);
+      settings.press(event, direction);
     } else if (snapshot.screen === "apps") {
       onappskey(event, direction);
     } else if (snapshot.screen === "phone") {
@@ -667,31 +668,6 @@
     }
   }
 
-  function onsettingskey(event: Press, direction?: Direction): void {
-    const all = settingsOf(snapshot, choices);
-    const current = all[setting]!;
-    const wasSigningOut = signingOut;
-    if (!event.repeat) signingOut = false;
-    if (event.key === "Escape") {
-      if (!wasSigningOut) void backend.closeScreen();
-    } else if (direction === "up" || direction === "down") {
-      setting = Math.max(0, Math.min(all.length - 1, setting + (direction === "up" ? -1 : 1)));
-    } else if ("values" in current) {
-      const value = step(current.values, current.value, direction === "left" ? -1 : 1);
-      if (!event.repeat && current.values.length > 1) void backend.setOption(current.id, value);
-    } else if ("screen" in current) {
-      if (direction || event.repeat) return;
-      appSetting = 0;
-      void backend.show(current.screen);
-    } else if ("next" in current) {
-      if (current.next && !direction && !event.repeat) void backend.continueUpdate();
-    } else if (!direction && !event.repeat) {
-      if (current.account === "out") void backend.show(current.id);
-      else if (current.account === "in" && wasSigningOut) void backend.signOut(current.id);
-      else signingOut = current.account === "in";
-    }
-  }
-
   function onappskey(event: Press, direction?: Direction): void {
     const apps = snapshot.settings.apps;
     if (event.key === "Escape") {
@@ -820,8 +796,7 @@
       focus.row = line;
       focus.items[line] = { id: rows[line]![index] ?? "", index };
     } else if (snapshot.screen === "settings") {
-      if (index !== setting) signingOut = false;
-      setting = index;
+      settings.point(index, line);
     } else if (snapshot.screen === "apps") appSetting = index;
     else if (snapshot.screen === "weather") weatherDay = index;
     else if (snapshot.screen === "city") town = index;
@@ -853,8 +828,7 @@
       }
       if (confirming) leaveConfirmation(confirming);
       if (action === "settings") {
-        setting = 0;
-        signingOut = false;
+        settings.reset();
         void backend.show("settings");
       } else if (action === "phone") {
         void backend.show("phone");
@@ -902,7 +876,7 @@
   <Screen view={buildUpdating(snapshot, t)} open={updating} clock={view.clock} />
 </div>
 <!-- Over the home screen or an application. -->
-<Settings view={settings} open={panels && snapshot.screen === "settings"} clock={view.clock} floating />
+<SettingsSections view={settings.view} open={panels && snapshot.screen === "settings"} clock={view.clock} />
 <Settings view={appSettings} open={panels && snapshot.screen === "apps"} clock={view.clock} floating />
 <Screen view={phone} open={panels && snapshot.screen === "phone"} clock={view.clock} floating />
 <Switcher view={switcher.view} open={switcher.open} preview={(pictures) => void backend.preview(pictures)} />

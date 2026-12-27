@@ -162,6 +162,7 @@ const fr = {
     city: "Ville de la météo",
     noCity: "Aucune",
     title: "Réglages",
+    sections: { appearance: "Apparence", accounts: "Comptes", assistant: "Voix et assistant", content: "Contenu", system: "Système" },
     language: "Langue",
     theme: "Thème",
     layout: "Présentation de l’accueil",
