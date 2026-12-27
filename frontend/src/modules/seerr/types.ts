@@ -72,6 +72,30 @@ export interface Detail extends Title {
   seasons: Season[];
   /** Those that are not finished, the latest first. */
   requests: Request[];
+  about: About;
+}
+
+/** Mirrors seerr.About. Dates are such as 2026-12-27, or empty. */
+export interface About {
+  released: string;
+  /** Of a film, when it can be bought online. */
+  digital: string;
+  /** The next episode. */
+  next: string;
+  state: "" | "running" | "ended" | "canceled";
+  votes: number;
+  tagline: string;
+  by: string[];
+  cast: { name: string; role: string; photo: string }[];
+}
+
+/** Mirrors seerr.Ratings: those of other sites, 0 when unknown. */
+export interface Ratings {
+  /** Out of 100. */
+  critics: number;
+  audience: number;
+  /** Out of 10. */
+  imdb: number;
 }
 
 /** Mirrors seerr.Request. */
@@ -127,6 +151,7 @@ export interface Calls {
   browse: { argument: { list: SeerrList; page: number }; answer: TitlePage };
   search: { argument: { text: string; page: number }; answer: TitlePage };
   title: { argument: { kind: Kind; id: number }; answer: Detail };
+  ratings: { argument: { kind: Kind; id: number }; answer: Ratings };
   requests: { argument: { page: number }; answer: RequestPage };
   /** Those of the usual server first, then those of the 4K one, if any. */
   qualities: { argument: { kind: Kind }; answer: Quality[] };

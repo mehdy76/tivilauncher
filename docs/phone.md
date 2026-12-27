@@ -29,6 +29,8 @@ stays on that phone.
 
 - **Watch**: Jellyfin, Twitch and YouTube, and a search in all of them. A tap opens a
   sheet, and its button starts the video on the TV. A channel can go beside another.
+- **Twitch**: every live channel, the followed ones, the categories, and a search. The page
+  of a channel has its videos and its clips, followed or not.
 - **Request**: the lists of [Seerr](seerr.md), a search, the quality and the seasons.
 - **Downloads**: [qBittorrent](qbittorrent.md), with pause, resume and try again.
 

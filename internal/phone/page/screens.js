@@ -1,15 +1,15 @@
-// The screens and the sheets. Each one draws the state that it is given, and calls act
+// The screens and the sheets, but those of Twitch: see twitch.js. Each one draws the state that it is given, and calls act
 // for the rest. The names of the applications are those of the TV.
 
 import { el, icon } from "./dom.js";
-import { clock, duration, left, many, percent, release, size, speed } from "./format.js";
+import { clock, date, duration, left, many, percent, release, score, size, speed } from "./format.js";
 import { words } from "./words.js";
 
 const text = words.tv;
-const button = (name, properties, ...children) => el("button", { type: "button", class: name, ...properties }, ...children);
-const round = (picture, label, onclick) => button("round", { "aria-label": label, onclick }, icon(picture));
-const message = (...children) => el("p", { class: "message" }, ...children);
-const picture = (address, name = "wide") =>
+export const button = (name, properties, ...children) => el("button", { type: "button", class: name, ...properties }, ...children);
+export const round = (picture, label, onclick) => button("round", { "aria-label": label, onclick }, icon(picture));
+export const message = (...children) => el("p", { class: "message" }, ...children);
+export const picture = (address, name = "wide") =>
   address ? el("img", { class: name, src: address, alt: "", loading: "lazy", decoding: "async" }) : el("span", { class: `${name} blank` });
 const bar = (share, name = "bar") => el("span", { class: name, "--share": `${Math.max(0, Math.min(1, share)) * 100}%` });
 
@@ -19,13 +19,13 @@ function logo(app) {
   return logos.includes(app.icon) ? icon(app.icon, "logo") : el("span", { class: "logo letter" }, app.name.slice(0, 1));
 }
 
-function heading(title, act, ...before) {
+export function heading(title, act, ...before) {
   return el("header", {}, ...before, el("h1", {}, title), round("layout", words.choose, act.choose));
 }
 
-function searching(id, label, value, search) {
+export function searching(id, label, value, search) {
   return el("form", {
-    class: "search", role: "search",
+    class: "search", role: "search", "data-words": value?.words ?? value ?? "",
     onsubmit: (event) => {
       event.preventDefault();
       const input = event.target.querySelector("input");
@@ -37,20 +37,24 @@ function searching(id, label, value, search) {
   el("input", { id, type: "search", enterkeyhint: "search", autocomplete: "off", maxlength: 100, placeholder: label, "aria-label": label }),
   value && button("small", {
     "aria-label": text.clear,
-    onclick: (event) => {
-      event.target.closest("form").reset();
-      search("");
-    },
+    onclick: () => search(""),
   }, icon("close")));
 }
 
-const chips = (items, chosen, choose) =>
+export const chips = (items, chosen, choose) =>
   el("div", { class: "chips" }, items.map(([id, name, count]) =>
-    button("chip", { "aria-pressed": String(id === chosen), onclick: () => choose(id) }, name, count > 0 && el("small", {}, count))));
+    button("chip", {
+      "aria-pressed": String(id === chosen),
+      onclick: ({ currentTarget }) => {
+        currentTarget.scrollIntoView({ inline: "center", block: "nearest" }); // it may be cut by the edge
+        choose(id);
+      },
+    }, name, count > 0 && el("small", {}, count))));
 
-const row = (title, tiles, at = title) => tiles.length > 0 && el("section", { "data-at": at }, el("h2", {}, title), el("div", { class: "row" }, tiles));
+export const row = (title, tiles, all) => tiles.length > 0 && el("section", { "data-at": title },
+  el("div", { class: "title" }, el("h2", {}, title), all && button("all", { "aria-label": `${text.seeAll} : ${title}`, onclick: all }, text.seeAll)), el("div", { class: "row" }, tiles));
 
-function tile({ image, title, details, progress, live, onclick, kind = "wide" }) {
+export function tile({ image, title, details, progress, live, onclick, kind = "wide" }) {
   return button(`tile ${kind === "wide" ? "" : "tall"}`, { onclick },
     el("span", { class: "frame" }, picture(image, kind),
       live && el("small", { class: "badge" }, el("span", { class: "live" }), live),
@@ -68,8 +72,13 @@ const items = (list, act) =>
   (list ?? []).map((item) => tile({ image: item.image, title: item.title, details: itemDetails(item), progress: item.progress, onclick: () => act.show({ kind: "media", source: "jellyfin", item, details: itemDetails(item) }) }));
 const videos = (list, act) =>
   (list ?? []).map((item) => tile({ image: item.image, title: item.title, details: videoDetails(item), onclick: () => act.show({ kind: "media", source: "youtube", item, details: videoDetails(item) }) }));
-const streams = (list, act) =>
+export const streams = (list, act) =>
   (list ?? []).map((stream) => tile({ image: stream.thumbnail, title: stream.name, details: stream.title, live: many(stream.viewers), onclick: () => act.show({ kind: "live", stream, way: "" }) }));
+/** Those that are live come first. */
+export const channels = (list, act) =>
+  [...(list ?? [])].sort((a, b) => Boolean(b.live) - Boolean(a.live)).map((channel) =>
+    button("person", { onclick: () => act.channel(channel) }, picture(channel.avatar, "avatar"), el("b", {}, channel.name),
+      el("small", {}, channel.live && el("span", { class: "live" }), channel.live ? text.live : text.offline)));
 const titles = (list, act) => (list ?? []).map((title) => poster(title, act));
 
 const recent = ({ recent, earlier }) => [...(recent ?? []), ...(earlier ?? [])].slice(0, 20);
@@ -85,10 +94,8 @@ function found({ found }, act) {
   if (found.busy) return [message(text.loading)];
   if (found.failed) return [button("message", { onclick: () => act.search(found.words) }, text.failed)];
   const { twitch, jellyfin, youtube, seerr } = found.answer;
-  const live = (twitch ?? []).filter((channel) => channel.live).map((channel) =>
-    tile({ image: channel.avatar, title: channel.name, details: channel.title, live: text.live, onclick: () => act.show({ kind: "live", stream: { ...channel, thumbnail: channel.avatar }, way: "" }) }));
   const rows = [
-    row(text.found.jellyfin, items(jellyfin, act)), row(text.channels, live),
+    row(text.found.jellyfin, items(jellyfin, act)), row(text.channels, channels(twitch, act)),
     row(text.found.youtube, videos(youtube, act)), row(text.found.seerr, titles(seerr, act)),
   ].filter(Boolean);
   return rows.length ? rows : [message(text.noResult)];
@@ -101,7 +108,7 @@ function rowsOf({ tv }, act, only) {
   const { jellyfin, twitch, youtube } = tv;
   const all = {
     jellyfin: () => [row(text.resume, items(jellyfin.items.resume, act)), row(text.suggested, items(jellyfin.items.suggested, act)), row(text.latest, items(jellyfin.items.latest, act))],
-    twitch: () => [row(text.twitch, streams(twitch.items, act))],
+    twitch: () => [row(text.twitch, streams(twitch.items, act), () => act.go("twitch"))],
     youtube: () => [row(text.videos, videos(recent(youtube.items), act)), row(text.ideas, videos(youtube.items.suggested, act))],
   };
   if (only) return all[only]().filter(Boolean);
@@ -123,7 +130,7 @@ export function watching(state, act) {
     const only = sources.some(([id]) => id === source) ? source : "";
     const first = !only || only === "jellyfin" ? tv.jellyfin.items.resume?.[0] : undefined;
     const rows = rowsOf(state, act, only);
-    if (sources.length > 1) parts.push(chips([["", text.all], ...sources], only, (id) => act.set({ source: id })));
+    if (sources.length > 1) parts.push(chips([["", text.all], ...sources], only, (id) => (id === "twitch" ? act.go("twitch") : act.set({ source: id }))));
     if (first) parts.push(hero(first, act));
     parts.push(...(rows.length ? rows : [message(text.nothing)]));
     if (mode === "tabs") parts.push(applications(state, act));
@@ -172,7 +179,7 @@ export function asking(state, act) {
     else if (ask.items?.length === 0) parts.push(message(requests ? text.noRequests : text.noResult));
     else if (ask.page < ask.pages) parts.push(button("message", { onclick: act.more }, text.more));
   } else if (!tv) parts.push(message(text.loading));
-  return el("div", { class: "page", "data-at": `ask-${ask.list}-${ask.words}` }, parts);
+  return el("div", { class: "page", "data-at": "ask" }, parts);
 }
 
 // --- What is coming
@@ -243,7 +250,8 @@ export function everything(state, act) {
     parts.push(
       el("div", { class: "links" },
         button("link", { onclick: () => act.go("ask") }, icon("ask"), text.ask),
-        button("link", { onclick: () => act.go("downloads") }, icon("down"), text.downloads)),
+        button("link", { onclick: () => act.go("downloads") }, icon("down"), text.downloadsShort),
+        tv.twitch.status !== "unconfigured" && button("link", { onclick: () => act.go("twitch") }, icon("twitch", "logo"), "Twitch")),
       ...rows.slice(0, 2),
       qbittorrent?.status === "ready" && latest(state, act),
       ...rows.slice(2),
@@ -264,8 +272,11 @@ function inside(app, state, act) {
   switch (app.source || app.view) {
     case "jellyfin":
     case "youtube":
-    case "twitch":
       return [first(rowsOf(state, act, app.source || app.view)), open];
+    case "twitch":
+      if (text.twitchStatus[tv.twitch.status]) return [message(text.twitchStatus[tv.twitch.status]), open];
+      return [first(rowsOf(state, act, "twitch")),
+        el("div", { class: "links" }, button("cap wide", { onclick: () => act.go("twitch") }, text.seeTwitch), button("link", { onclick: () => act.open(app.id) }, text.openOnTV))];
     case "seerr":
       if (seerr?.status !== "ready") return [message(text.seerr[seerr?.status] ?? text.loading), open];
       return [first([row(text.seerrMovies, titles(seerr?.ideas?.movies, act)), row(text.seerrSeries, titles(seerr?.ideas?.series, act))]),
@@ -304,6 +315,19 @@ export function doors(state, act) {
 const closing = (act) => round("close", text.close, act.hide);
 const top = (title, act) => el("header", {}, el("h1", {}, title), closing(act));
 
+/** How a live channel starts: alone, or next to what plays. */
+export function starting(sheet, login, tv, act) {
+  // Next to itself makes no sense.
+  const room = tv?.beside && tv.channel !== login;
+  const way = room ? sheet.way || "full" : "full";
+  return [
+    room && el("div", { class: "ways" }, ["full", "beside"].map((id) =>
+      button("way", { "aria-pressed": String(id === way), onclick: () => act.change(sheet, { way: id }) }, icon(`way-${id}`, "shape"), text.ways[id]))),
+    room && el("p", { class: "summary" }, text.wayNotes[way]),
+    button("cap wide", { onclick: () => act.play({ source: "twitch", kind: "channel", id: login, beside: way === "beside" }) }, icon("play"), way === "beside" ? text.beside : text.play),
+  ];
+}
+
 export const sheets = {
   /** How this phone looks. */
   modes: (_, state, act) => el("div", { class: "page" }, top(text.modes.title, act), el("p", { class: "summary" }, text.modes.text),
@@ -311,23 +335,18 @@ export const sheets = {
       button("mode", { "aria-pressed": String(mode === state.mode), onclick: () => act.use(mode) }, icon(`mode-${mode}`, "shape"),
         el("span", { class: "facts" }, el("b", {}, text.modes[mode][0]), el("small", {}, text.modes[mode][1])), mode === state.mode && icon("check")))),
 
-  media: ({ source, item, details }, _, act) => el("div", { class: "page" }, el("span", { class: "frame" }, picture(item.image), closing(act)),
+  media: ({ source, what, item, details }, _, act) => el("div", { class: "page" }, el("span", { class: "frame" }, picture(item.image), closing(act)),
     el("div", {}, el("h1", {}, item.title), el("p", { class: "summary" }, [item.subtitle, details].filter(Boolean).join(" · "))),
     item.progress > 0 && bar(item.progress),
-    button("cap wide", { onclick: () => act.play({ source, id: item.id }) }, icon("play"), item.progress > 0 ? text.resumeOnTV : text.play)),
+    button("cap wide", { onclick: () => act.play({ source, kind: what, id: item.id }) }, icon("play"), item.progress > 0 ? text.resumeOnTV : text.play)),
 
   live(sheet, { tv }, act) {
     const { stream } = sheet;
-    // Next to itself makes no sense.
-    const room = tv?.beside && tv.channel !== stream.login;
-    const way = room ? sheet.way || "full" : "full";
     return el("div", { class: "page" },
       el("span", { class: "frame" }, picture(stream.thumbnail), el("small", { class: "badge" }, el("span", { class: "live" }), stream.viewers ? `${text.live} · ${many(stream.viewers)}` : text.live), closing(act)),
       el("div", {}, el("h1", {}, stream.name), el("p", {}, stream.title), el("p", { class: "summary" }, stream.game)),
-      room && el("div", { class: "ways" }, ["full", "beside"].map((id) =>
-        button("way", { "aria-pressed": String(id === way), onclick: () => act.change(sheet, { way: id }) }, icon(`way-${id}`, "shape"), text.ways[id]))),
-      room && el("p", { class: "summary" }, text.wayNotes[way]),
-      button("cap wide", { onclick: () => act.play({ source: "twitch", id: stream.login, beside: way === "beside" }) }, icon("play"), way === "beside" ? text.beside : text.play));
+      starting(sheet, stream.login, tv, act),
+      button("link", { onclick: () => act.channel(stream) }, text.seeChannel));
   },
 
   now: (_, { tv }, act) => el("div", { class: "page" }, top(text.nowOnTV, act),
@@ -346,10 +365,42 @@ export const sheets = {
     ];
     if (sheet.failed) parts.push(button("message", { onclick: () => act.title(title) }, text.failed));
     else if (!detail) parts.push(message(text.loading));
-    else parts.push(detail.overview && el("p", {}, detail.overview), ...asks(sheet, detail, quality, qualities, act));
+    else {
+      parts.push(
+        ratingsOf(sheet),
+        detail.about.tagline && el("p", { class: "tagline" }, detail.about.tagline),
+        detail.overview && el("p", {}, detail.overview),
+        ...asks(sheet, detail, quality, qualities, act),
+        factsOf(detail),
+        row(text.about.cast, detail.about.cast.map(({ name, role, photo }) => el("div", { class: "person" }, picture(photo, "avatar"), el("b", {}, name), el("small", {}, role)))),
+      );
+    }
     return el("div", { class: "page" }, parts.filter(Boolean));
   },
 };
+
+/** What people thought of it, each out of its own total. */
+function ratingsOf({ detail, ratings }) {
+  const { about } = text;
+  const all = [
+    ratings?.critics > 0 && [percent(ratings.critics / 100), about.critics, "Rotten Tomatoes"],
+    ratings?.audience > 0 && [percent(ratings.audience / 100), about.audience, "Rotten Tomatoes"],
+    ratings?.imdb > 0 && [score(ratings.imdb), "IMDb", "/ 10"],
+    detail.rating > 0 && [score(detail.rating), "TMDB", detail.about.votes > 0 ? about.votes(many(detail.about.votes)) : "/ 10"],
+  ].filter(Boolean);
+  return all.length > 0 && el("ul", { class: "ratings", "aria-label": about.ratings }, all.map(([value, from, more]) => el("li", {}, el("strong", {}, value), el("b", {}, from), el("small", {}, more))));
+}
+
+function factsOf({ kind, about, genres, minutes }) {
+  const { about: names } = text;
+  const film = kind === "movie";
+  const facts = [
+    [film ? names.released : names.first, date(about.released)], [names.digital, date(about.digital)], [names.next, date(about.next)],
+    [names.state, names.states[about.state]], [film ? names.by : names.created, about.by.join(", ")],
+    [names.minutes, minutes > 0 && duration(minutes)], [names.genres, (genres ?? []).join(", ")],
+  ].filter(([, value]) => value);
+  return facts.length > 0 && el("dl", {}, facts.map(([name, value]) => el("div", {}, el("dt", {}, name), el("dd", {}, value))));
+}
 
 const stateOf = (of, fourK) => (fourK ? of.availability4k : of.availability);
 const openSeasons = (detail, fourK) => (detail.availability === "blocked" ? [] : detail.seasons.filter((season) => stateOf(season, fourK) === "none").map(({ number }) => number));

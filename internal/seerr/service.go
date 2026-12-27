@@ -302,7 +302,12 @@ func (s *Service) Call(ctx context.Context, method string, argument json.RawMess
 		return told(s, c, page, err)
 	case "title":
 		title, err := c.title(ctx, a.Kind, a.ID, language)
-		return told(s, c, title.detail(a.Kind), err)
+		return told(s, c, title.detail(a.Kind, language), err)
+	case "ratings":
+		// They come from other sites: a failure says nothing of Seerr.
+		ratings, err := c.ratings(ctx, a.Kind, a.ID)
+		s.log("ratings", err)
+		return ratings, err
 	case "requests":
 		page, err := s.requests(ctx, c, a.Page, language)
 		return told(s, c, page, err)

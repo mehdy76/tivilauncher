@@ -30,7 +30,7 @@ const (
 	maxPicture  = 8 << 20
 	pictureTime = 15 * time.Second
 	// pictureHosts are those of Twitch, YouTube and TMDB, as the services give them.
-	pictureHosts = "https://static-cdn.jtvnw.net https://*.ytimg.com https://image.tmdb.org"
+	pictureHosts = "https://static-cdn.jtvnw.net https://clips-media-assets.twitch.tv https://clips-media-assets2.twitch.tv https://*.ytimg.com https://image.tmdb.org"
 )
 
 // Keys is all that a phone can press.

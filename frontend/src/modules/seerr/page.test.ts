@@ -14,7 +14,7 @@ const films = (from: number, count = 20) => Array.from({ length: count }, (_, i)
 const request = (id: number, more: Partial<Request> = {}): Request =>
   ({ id, title: film(id), state: "pending", seasons: [], by: "", created: "", progress: -1, fourK: false, cancellable: true, ...more });
 const full = (id: number, more: Partial<Detail> = {}): Detail =>
-  ({ ...film(id), availability4k: "none", overview: "", backdrop: "", minutes: 0, genres: [], rating: 0, seasons: [], requests: [], ...more });
+  ({ ...film(id), availability4k: "none", overview: "", backdrop: "", minutes: 0, genres: [], rating: 0, seasons: [], requests: [], about: { released: "", digital: "", next: "", state: "", votes: 0, tagline: "", by: [], cast: [] }, ...more });
 const hd: Quality = { server: 1, profile: 4, name: "HD-1080p", fourK: false, usual: true };
 const sd: Quality = { ...hd, profile: 2, name: "SD", usual: false };
 const uhd: Quality = { server: 2, profile: 5, name: "Ultra-HD", fourK: true, usual: true };
@@ -81,6 +81,7 @@ beforeEach(async () => {
     title: ({ kind, id }) => ({ ...full(id, { kind }), genres: null, seasons: null, requests: null }),
     requests: () => ({ items: [request(1), request(2), request(3)], page: 1, pages: 1 }),
     qualities: () => [],
+    ratings: () => ({ critics: 0, audience: 0, imdb: 0 }),
     request: () => "",
     cancel: () => true,
   };

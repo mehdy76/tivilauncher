@@ -21,6 +21,12 @@ remote, or from a keyboard.
 **The key acts as the administrator of Seerr.** What is requested from the TV is thus
 approved at once and has no quota: anybody holding the remote can start a download.
 
+## What a title tells
+
+Its dates, who made it, who plays in it, and its ratings: TMDB, and Rotten Tomatoes and
+IMDb when Seerr has them. The phone shows more than the TV. The dates of a film are
+those of France in French and of the United States in English, else the first one of TMDB.
+
 ## In Discover
 
 Two rows of popular films and series, without those that are there or asked for already. They
@@ -44,6 +50,7 @@ Settings > Home and applications > Content of Discover turns them off.
 
 - [ ] Without a server, the screen says how to connect one.
 - [ ] Wrong address, wrong key, server off: each says what happened.
+- [ ] A film and a series show their dates and their ratings.
 - [ ] Request a film, then a season of a series: both are in Seerr with the right seasons.
 - [ ] Request a film with another quality: Radarr has it with that profile.
 - [ ] A download in progress shows its percentage in the requests.

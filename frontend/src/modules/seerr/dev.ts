@@ -60,6 +60,11 @@ function detail(title: Title): Detail {
   return {
     ...title, availability4k: of4k(title.id), overview: title.id % 7 === 5 ? "" : overview, backdrop: title.id % 5 === 2 ? "" : picture(title.id, 1280, 720), minutes: title.kind === "movie" ? 126 : 0,
     genres: ["Drame", "Mystère"], rating: 7.84, seasons: seasons.map((season) => ({ ...season, availability4k: of4k(`${title.id}/${season.number}`), availability: taken.has(`${title.id}/${season.number}`) ? "processing" : season.availability })), requests: own,
+    about: {
+      released: `${title.year || 2026}-09-15`, digital: title.kind === "movie" ? `${(title.year || 2026) + 1}-01-17` : "", next: title.kind === "tv" ? "2027-01-08" : "", state: title.kind === "tv" ? "running" : "",
+      votes: 12_480, tagline: "La mer rend toujours ce qu’on lui confie.", by: ["Hélène Marchetti"],
+      cast: ["Inès Delcourt", "Samuel Okafor", "Marguerite Vasseur-Lindqvist", "Théo Brandt", "Aya Morel"].map((name, i) => ({ name, role: ["Claire", "Le frère", "La mairesse", "Paul", "Lou"][i]!, photo: i === 3 ? "" : picture(i + 40, 185, 278) })),
+    },
   };
 }
 /** Of the seasons, before anything is asked for. */
@@ -107,6 +112,8 @@ const answers: { [Method in keyof Calls]: (argument: Calls[Method]["argument"]) 
     return paged(requests, page);
   },
   qualities: () => qualities,
+  // Some titles have none.
+  ratings: ({ id }) => (id % 6 === 5 ? { critics: 0, audience: 0, imdb: 0 } : { critics: 83, audience: 90, imdb: 7.9 }),
   request: ({ kind, id, seasons, quality }) => {
     if (["quota", "denied", "duplicate", "nothing", "blocked"].includes(wanted)) return wanted as Calls["request"]["answer"];
     const title = titles.find((title) => title.kind === kind && title.id === id)!;

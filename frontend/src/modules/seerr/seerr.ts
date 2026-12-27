@@ -6,7 +6,7 @@ import type { Card, Hint, KeyboardView, ListView, Panel, ScreenView, Snapshot } 
 import type { SettingWords } from "../module";
 import type { SeerrTexts } from "./fr";
 import { seerrTextsFor } from "./texts";
-import type { Availability, ConnectResult, Detail, Quality, Refusal, Request, Season, SeerrList, Title } from "./types";
+import type { Availability, ConnectResult, Detail, Quality, Ratings, Refusal, Request, Season, SeerrList, Title } from "./types";
 
 /** When its tile is hidden. */
 export const hue = 275;
@@ -284,6 +284,7 @@ export interface DetailState {
   /** What the list knew of it, until the server tells the rest. */
   title: Title;
   detail?: Detail | undefined;
+  ratings?: Ratings | undefined;
   failed: boolean;
   /** The request it was opened from. */
   wanted?: number | undefined;
@@ -305,6 +306,8 @@ type Known = Pick<DetailState, "detail" | "failed" | "wanted" | "qualities" | "q
 export interface DetailView extends ScreenView {
   name: string;
   facts: string;
+  /** The ratings of other sites and the next dates, then who made it. */
+  more: string[];
   mark?: Mark | undefined;
   progress?: Progress | undefined;
   /** What was asked for, and by whom. */
@@ -324,7 +327,7 @@ export function buildDetail(snapshot: Snapshot, state: DetailState | undefined, 
   const text = seerrTextsFor(t);
   const view: DetailView = {
     title: "", hue: hueOf(snapshot), note: noteOf(snapshot, Boolean(state?.detail), t),
-    name: "", facts: "", request: "", overview: "", backdrop: "", poster: "", actions: [], said: { text: "", alert: false }, busy: false,
+    name: "", facts: "", more: [], request: "", overview: "", backdrop: "", poster: "", actions: [], said: { text: "", alert: false }, busy: false,
   };
   if (!state) return view;
   const { detail, failed, quality, asking } = state;
@@ -338,6 +341,7 @@ export function buildDetail(snapshot: Snapshot, state: DetailState | undefined, 
     ...view,
     name,
     facts: detail ? factsOf(detail, text, t) : yearOf(title),
+    more: detail ? moreOf(detail, state.ratings, text, t) : [],
     mark: downloading ? requestMark(downloading, text) : markOf(title.availability, text),
     progress: downloading && progressOf(downloading.progress, text),
     request: request ? wordsOf(request, text, t) : "",
@@ -370,12 +374,29 @@ function factsOf(detail: Detail, text: SeerrTexts, t: Messages): string {
   const { minutes, seasons, rating } = text.detail;
   const number = new Intl.NumberFormat(t.locale, { maximumFractionDigits: 1 });
   return join(
-    yearOf(detail),
+    dateText(detail.about.released, t) || yearOf(detail),
     detail.minutes ? minutes(Math.floor(detail.minutes / 60), String(detail.minutes % 60).padStart(2, "0")) : "",
     detail.seasons.length ? seasons(detail.seasons.length) : "",
     detail.genres.slice(0, 3).join(", "),
     detail.rating ? rating(number.format(detail.rating)) : "",
   );
+}
+
+/** Of 2026-12-27, which is a day and not a moment. */
+function dateText(day: string, t: Messages): string {
+  return day && new Date(`${day}T12:00:00`).toLocaleDateString(t.locale, { day: "numeric", month: "long", year: "numeric" });
+}
+
+function moreOf({ about }: Detail, ratings: Ratings | undefined, { detail: text }: SeerrTexts, t: Messages): string[] {
+  const { critics = 0, audience = 0, imdb = 0 } = ratings ?? {};
+  const score = new Intl.NumberFormat(t.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return [
+    join(
+      critics ? text.critics(critics) : "", audience ? text.audience(audience) : "", imdb ? text.imdb(score.format(imdb)) : "",
+      about.digital && text.digital(dateText(about.digital, t)), about.next && text.next(dateText(about.next, t)),
+    ),
+    join(about.by.length ? text.by(about.by.join(", ")) : "", about.cast.length ? text.cast(about.cast.slice(0, 3).map(({ name }) => name).join(", ")) : ""),
+  ].filter(Boolean);
 }
 
 /** The line that sends comes first: the end of a long series is far. */

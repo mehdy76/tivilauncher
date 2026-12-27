@@ -8,6 +8,7 @@
 import { el, fill, icon } from "./dom.js";
 import { words } from "./words.js";
 import { asking, downloading, everything, doors, watching, sheets } from "./screens.js";
+import { browsing, channelSheet } from "./twitch.js";
 
 const text = words.tv;
 const $ = (id) => document.getElementById(id);
@@ -30,6 +31,8 @@ export const state = {
   door: undefined, // open one; undefined until the TV has answered
   found: null, // { words, busy, failed, answer }
   ask: { list: "trending", words: "", items: null, page: 0, pages: 1, busy: false, failed: false },
+  twitch: { list: "live", category: null, words: "", items: null, cursor: "", busy: false, failed: false },
+  from: "", // the screen that led to Twitch
   filter: "all",
   busy: new Set(), // torrents being changed
   sheet: null,
@@ -46,6 +49,7 @@ const saved = () => {
 // --- The TV
 
 const json = async (name, argument) => (await order(`do/${name}`, JSON.stringify(argument))).json();
+const twitch = (method, argument) => json("twitch", { method, ...argument });
 const module = (id, method, argument) => json("module", { id, method, argument });
 
 /** The module that the TV must ask about often. */
@@ -107,15 +111,18 @@ export const act = {
   go(view) {
     if (state.view === view) return void $("screen").scrollTo({ top: 0, behavior: "smooth" });
     tops[state.view] = $("screen").scrollTop;
+    if (view === "twitch") state.from = state.view;
     state.view = view;
     if (view === "ask" && !state.ask.items) act.list(state.ask.list);
+    // Who is live changes too fast to be kept.
+    if (view === "twitch") act.browse("live");
     draw();
     $("screen").scrollTop = tops[view] ?? 0;
     follow();
   },
   home: () => act.go(homes[state.mode]),
   /** Out of a screen that the drawer or a door opened. */
-  leave: () => act.go(state.mode === "drawer" ? "all" : homes[state.mode]),
+  leave: () => state.view === "twitch" ? act.go(state.from) : act.go(state.mode === "drawer" ? "all" : homes[state.mode]),
   choose: () => act.show({ kind: "modes" }),
   use(mode) {
     try {
@@ -200,12 +207,58 @@ export const act = {
     if (state.ask === ask) draw();
   },
 
+  /** Shows another list of Twitch: a category, or what is found with words. */
+  browse(list, { category = null, words: value = "" } = {}) {
+    state.twitch = { list, category, words: value.trim(), items: null, cursor: "", busy: false, failed: false };
+    $("screen").scrollTop = 0;
+    return act.browseMore();
+  },
+  async browseMore() {
+    const list = state.twitch;
+    // Those that are followed and live are in the state of the TV.
+    if (list.busy || (list.items && !list.cursor) || (list.list === "following" && !list.words)) return void draw();
+    [list.busy, list.failed] = [true, false];
+    draw();
+    try {
+      if (list.words) list.items = await twitch("search", { text: list.words });
+      else {
+        const { cursor } = list;
+        const method = { live: "streams", categories: "categories", channels: "followed" }[list.list];
+        const answer = await twitch(method, { id: list.category?.id ?? "", cursor });
+        const known = new Set(list.items?.map(channelOf));
+        list.items = [...(list.items ?? []), ...(answer.items ?? []).filter((item) => !known.has(channelOf(item)))];
+        // The same one again would never end.
+        list.cursor = answer.cursor === cursor ? "" : answer.cursor;
+      }
+    } catch {
+      list.failed = true;
+    }
+    list.busy = false;
+    if (state.twitch === list) draw();
+  },
+  /** The page of a channel. known is what a list told of it. */
+  async channel(known) {
+    const sheet = { kind: "channel", known, channel: null, videos: null, clips: null, failed: false, way: "" };
+    act.show(sheet);
+    try {
+      const channel = await twitch("channel", { id: known.login });
+      act.change(sheet, { channel });
+      // One may fail without the other.
+      await Promise.all(["videos", "clips"].map((name) =>
+        twitch(name, { id: channel.id }).then(({ items }) => act.change(sheet, { [name]: items ?? [] }), () => act.change(sheet, { [name]: [] }))));
+    } catch {
+      act.change(sheet, { failed: true });
+    }
+  },
+
   async title(title) {
-    const sheet = { kind: "title", title, detail: null, qualities: [], quality: null, seasons: null, failed: false, sending: false, sent: false, refusal: "" };
+    const sheet = { kind: "title", title, detail: null, ratings: null, qualities: [], quality: null, seasons: null, failed: false, sending: false, sent: false, refusal: "" };
     act.show(sheet);
     const argument = { kind: title.kind, id: title.id };
     // Without the qualities, the server still chooses one.
     module("seerr", "qualities", argument).then((qualities) => act.change(sheet, { qualities: qualities ?? [] }), () => {});
+    // From other sites, later or never.
+    module("seerr", "ratings", argument).then((ratings) => act.change(sheet, { ratings }), () => {});
     try {
       act.change(sheet, { detail: await module("seerr", "title", argument) });
     } catch {
@@ -243,12 +296,15 @@ export const act = {
     draw();
   },
 };
+const channelOf = (item) => item.channelId ?? item.id;
 const keyOf = (item) => (item.state ? `request${item.id}` : `${item.kind}${item.id}`);
 
 // --- Drawing
 
 const tops = {}; // how far each screen was scrolled
-const drawings = { watch: watching, ask: asking, downloads: downloading, all: everything, doors };
+const drawings = { watch: watching, ask: asking, downloads: downloading, all: everything, doors, twitch: browsing };
+const sheetsOf = { ...sheets, channel: channelSheet };
+let shown; // the sheet that is drawn
 
 function draw() {
   const { mode, view } = state;
@@ -261,6 +317,10 @@ function draw() {
   fill($("bar"), bar());
   const drawing = drawings[view];
   fill($("screen"), drawing ? [drawing(state, act)] : []);
+  // A line shows what was searched, until something else is typed.
+  for (const form of $("screen").querySelectorAll(".search")) {
+    if (form.shown !== form.dataset.words) form.querySelector("input").value = form.shown = form.dataset.words;
+  }
   fill($("now"), mode === "tabs" && view !== "remote" ? playing() : []);
   drawSheet();
 }
@@ -273,7 +333,7 @@ function bar() {
   if (mode === "tabs") {
     const tabs = [["remote", "remote", text.remote], ["watch", "watch", text.watch], ["ask", "ask", text.ask], ["downloads", "down", text.downloadsShort]];
     return tabs.map(([id, picture, name]) =>
-      el("button", { type: "button", class: "tab", "aria-current": view === id && "page", onclick: () => act.go(id) },
+      el("button", { type: "button", class: "tab", "aria-current": (view === id || (view === "twitch" && id === "watch")) && "page", onclick: () => act.go(id) },
         el("span", { class: id === "downloads" && wrong ? "wrong" : undefined }, icon(picture)), name));
   }
   if (mode === "drawer" && view === "remote") {
@@ -316,11 +376,10 @@ function drawSheet() {
   }
   dialog.className = sheet.kind;
   // The note is not one of the drawn children.
-  fill($("content"), [sheets[sheet.kind](sheet, state, act)]);
-  if (!dialog.open) {
-    dialog.showModal();
-    dialog.scrollTop = 0;
-  }
+  fill($("content"), [sheetsOf[sheet.kind](sheet, state, act)]);
+  if (!dialog.open) dialog.showModal();
+  if (shown !== sheet) dialog.scrollTop = 0;
+  shown = sheet;
 }
 
 // --- Start
@@ -343,7 +402,9 @@ export function startTV(given) {
   });
   $("sheet").addEventListener("click", ({ target }) => target === $("sheet") && $("sheet").close());
   $("screen").addEventListener("scroll", ({ target }) => {
-    if (state.view === "ask" && !state.ask.failed && target.scrollHeight - target.scrollTop - target.clientHeight < 600) act.more();
+    if (target.scrollHeight - target.scrollTop - target.clientHeight > 600) return;
+    if (state.view === "ask" && !state.ask.failed) act.more();
+    if (state.view === "twitch" && !state.twitch.failed && !state.twitch.busy && state.twitch.cursor) act.browseMore();
   });
   // The drawer also follows a finger that slides.
   let from = 0;

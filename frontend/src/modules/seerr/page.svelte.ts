@@ -11,7 +11,7 @@ import {
 } from "./seerr";
 import { ServerPage } from "./server.svelte";
 import { seerrTextsFor } from "./texts";
-import type { Availability, Calls, Detail, Kind, Quality, Request, SeerrList, Title } from "./types";
+import type { Availability, Calls, Detail, Kind, Quality, Ratings, Request, SeerrList, Title } from "./types";
 
 /** Rows left below the focus when the next page is asked for. */
 const ahead = 3;
@@ -21,6 +21,7 @@ const settling = 800;
 /** A title over the list, and what is asked about it. Each visit has its own: a late answer finds that it was left. */
 class Visit {
   detail = $state.raw<Detail>();
+  ratings = $state.raw<Ratings>();
   failed = $state(false);
   sending = $state(false);
   cancelling = $state(false);
@@ -83,9 +84,9 @@ export class SeerrPage implements ModulePage {
   readonly search = $derived.by(() => buildSearch(this.context.entry(), this.searchState, this.context.snapshot(), this.context.t()));
   private readonly state = $derived.by((): DetailState | undefined => {
     if (!this.visit) return undefined;
-    const { title, detail, failed, sending, cancelling, said, wanted } = this.visit;
+    const { title, detail, ratings, failed, sending, cancelling, said, wanted } = this.visit;
     const { action, quality, asking } = this;
-    return { title, detail, failed, wanted, qualities: this.qualities[title.kind] ?? [], quality, action, sending, cancelling, said, asking };
+    return { title, detail, ratings, failed, wanted, qualities: this.qualities[title.kind] ?? [], quality, action, sending, cancelling, said, asking };
   });
   readonly detail = $derived.by(() => buildDetail(this.context.snapshot(), this.state, this.context.t()));
   readonly seasons = $derived.by(() => buildSeasons(this.state, this.chosen, this.season, this.context.snapshot(), this.context.t()));
@@ -317,6 +318,7 @@ export class SeerrPage implements ModulePage {
     this.changed = Date.now();
     void this.read();
     void this.readQualities(title.kind);
+    void this.readRatings();
   }
 
   private leaveTitle(): void {
@@ -397,6 +399,18 @@ export class SeerrPage implements ModulePage {
       if (asked === this.askedKinds) this.change(() => (this.qualities = { ...this.qualities, [kind]: qualities }));
     } catch {
       asked.delete(kind);
+    }
+  }
+
+  /** They come from other sites, later or never: the title does without. */
+  private async readRatings(): Promise<void> {
+    const visit = this.visit;
+    if (!visit) return;
+    const { kind, id } = visit.title;
+    try {
+      visit.ratings = await this.call("ratings", { kind, id });
+    } catch {
+      // The module has logged it.
     }
   }
 

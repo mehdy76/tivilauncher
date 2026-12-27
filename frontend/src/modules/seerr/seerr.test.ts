@@ -14,7 +14,7 @@ const season = (number: number, availability: Availability = "none"): Season => 
 const request = (more: Partial<Request> = {}): Request =>
   ({ id: 1, title: title(1), state: "pending", seasons: [], by: "", created: "", progress: -1, fourK: false, cancellable: true, ...more });
 const detail = (more: Partial<Detail> = {}): Detail =>
-  ({ ...title(1), availability4k: "none", overview: "Résumé", backdrop: "", minutes: 126, genres: ["Drame"], rating: 7.84, seasons: [], requests: [], ...more });
+  ({ ...title(1), availability4k: "none", overview: "Résumé", backdrop: "", minutes: 126, genres: ["Drame"], rating: 7.84, seasons: [], requests: [], about: { released: "", digital: "", next: "", state: "", votes: 0, tagline: "", by: [], cast: [] }, ...more });
 const browse = (more: Partial<BrowseState> = {}): BrowseState =>
   ({ source: "trending", chip: "", searched: "", items: [], focused: 0, loading: false, failed: false, notice: "", ...more });
 const visit = (more: Partial<Detail> = {}, state: Partial<DetailState> = {}): DetailState =>
@@ -97,6 +97,10 @@ describe("a title", () => {
 
   test("is summed up on one line", () => {
     expect(buildDetail(snapshotOf(), visit(), fr).facts).toBe("2020 · 2 h 06 · Drame · Note 7,8 sur 10");
+    const about = { released: "2021-09-15", digital: "2022-01-17", next: "", state: "" as const, votes: 9, tagline: "", by: ["D. V."], cast: ["A", "B", "C", "D"].map((name) => ({ name, role: "", photo: "" })) };
+    expect(buildDetail(snapshotOf(), visit({ about }, { ratings: { critics: 83, audience: 0, imdb: 8 } }), fr)).toMatchObject({
+      facts: "15 septembre 2021 · 2 h 06 · Drame · Note 7,8 sur 10", more: ["Presse 83\u00a0% · IMDb 8,0 · En ligne le 17 janvier 2022", "De D. V. · Avec A, B, C"],
+    });
     expect(buildDetail(snapshotOf(), visit({ minutes: 45, rating: 0, year: 0, overview: "" }), fr)).toMatchObject({ facts: "45 min · Drame", overview: text.detail.noOverview });
   });
 

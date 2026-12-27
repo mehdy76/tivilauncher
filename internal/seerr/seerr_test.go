@@ -99,10 +99,18 @@ func (f *fakeServer) RoundTrip(r *http.Request) (*http.Response, error) {
 			{"id":5,"mediaType":"movie","title":"Odd","releaseDate":"","posterPath":"/../x?y"}]}`)
 	case path == "/movie/1":
 		return reply(200, `{"id":1,"title":"Dune","status":"Released","runtime":155,"voteAverage":7.8,"releaseDate":"2021-09-15","backdropPath":"/b.jpg","genres":[{"id":1,"name":"Science-Fiction"}],
+			"voteCount":12000,"tagline":" Au-dela ","credits":{"cast":[{"name":"T. C.","character":"Paul","profilePath":"/t.jpg"},{"name":"Z.","character":""}],"crew":[{"name":"H. Z.","job":"Music"},{"name":"D. V.","job":"Director"}]},
+			"releases":{"results":[{"iso_3166_1":"US","release_dates":[{"type":3,"release_date":"2021-10-22T00:00:00.000Z"},{"type":4,"release_date":"2021-12-03T00:00:00.000Z"}]},{"iso_3166_1":"FR","release_dates":[{"type":1,"release_date":"2021-09-06T00:00:00.000Z"},{"type":3,"release_date":"2021-09-16T00:00:00.000Z"},{"type":4,"release_date":"2022-01-17T00:00:00.000Z"}]}]},
 			"mediaInfo":{"mediaType":"movie","status":3,"downloadStatus":[{"size":1000,"sizeLeft":250,"status":"downloading"}],
 			"requests":[{"id":7,"status":2,"createdAt":"2026-12-01T10:00:00.000Z","seasons":[],"requestedBy":{"displayName":"Ana"}},{"id":6,"status":3},{"id":8,"status":1}]}}`)
+	case path == "/movie/1/ratingscombined":
+		return reply(200, `{"rt":{"criticsScore":83,"criticsRating":"Certified Fresh","audienceScore":90},"imdb":{"criticsScore":8.1}}`)
+	case path == "/tv/2/ratings":
+		return reply(200, `{"title":"Dark","criticsScore":95,"criticsRating":"Fresh"}`)
+	case strings.HasSuffix(path, "/ratings"):
+		return reply(404, `{"message":"Ratings not found."}`)
 	case path == "/tv/2":
-		return reply(200, `{"id":2,"name":"Dark","firstAirDate":"2017-12-01","episodeRunTime":[],"status":"Ended","runtime":null,
+		return reply(200, `{"id":2,"name":"Dark","firstAirDate":"2017-12-01","episodeRunTime":[],"status":"Ended","runtime":null,"createdBy":[{"name":"J. F."}],"nextEpisodeToAir":null,
 			"seasons":[{"seasonNumber":0,"name":"Specials","episodeCount":3},{"seasonNumber":1,"name":"Season 1","episodeCount":10},{"seasonNumber":2,"episodeCount":8},{"seasonNumber":3,"episodeCount":8},{"seasonNumber":4,"episodeCount":0},{"seasonNumber":5,"episodeCount":1}],
 			"mediaInfo":{"mediaType":"tv","status":4,"status4k":3,"seasons":[{"seasonNumber":1,"status":5,"status4k":3},{"seasonNumber":2,"status":1},{"seasonNumber":5,"status":7}],
 			"requests":[{"id":9,"status":1,"seasons":[{"seasonNumber":2}]},{"id":10,"status":2,"is4k":true,"seasons":[{"seasonNumber":3}]}]}}`)
@@ -293,12 +301,35 @@ func TestTitle(t *testing.T) {
 	if !slices.Equal(series.Seasons, want) {
 		t.Errorf("seasons %+v", series.Seasons)
 	}
+	if a := film.About; a.Released != "2021-09-16" || a.Digital != "2022-01-17" || a.Votes != 12000 || a.Tagline != "Au-dela" || !slices.Equal(a.By, []string{"D. V."}) ||
+		!slices.Equal(a.Cast, []Person{{"T. C.", "Paul", "https://image.tmdb.org/t/p/w185/t.jpg"}, {"Z.", "", ""}}) {
+		t.Errorf("about the film %+v", a)
+	}
+	if a := series.About; a.Released != "2017-12-01" || a.State != "ended" || a.Next != "" || !slices.Equal(a.By, []string{"J. F."}) {
+		t.Errorf("about the series %+v", a)
+	}
 	// The page counts on lists, never on null.
 	data, _ := json.Marshal(film)
 	if strings.Contains(string(data), "null") {
 		t.Errorf("%s", data)
 	}
 	if _, err := b.Call(t.Context(), "title", json.RawMessage(`{"kind":"../user","id":1}`)); err == nil {
+		t.Error("an unknown kind")
+	}
+}
+
+func TestRatings(t *testing.T) {
+	b := ready(t)
+	for argument, want := range map[string]Ratings{
+		`{"kind":"movie","id":1}`: {83, 90, 8.1},
+		`{"kind":"tv","id":2}`:    {95, 0, 0},
+		`{"kind":"tv","id":3}`:    {}, // nobody rated it
+	} {
+		if got := call[Ratings](t, b, "ratings", argument); got != want {
+			t.Errorf("%s: %+v", argument, got)
+		}
+	}
+	if _, err := b.Call(t.Context(), "ratings", json.RawMessage(`{"kind":"../user","id":1}`)); err == nil {
 		t.Error("an unknown kind")
 	}
 }

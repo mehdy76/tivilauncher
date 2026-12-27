@@ -97,9 +97,9 @@ var errNotForPhones = errors.New("not for phones")
 // phoneDo is what a phone asks for, besides the buttons of a remote.
 func (l *Launcher) phoneDo(ctx context.Context, name string, argument json.RawMessage) (any, error) {
 	var a struct {
-		ID, Source, Text, Method string
-		Beside                   bool
-		Argument                 json.RawMessage
+		ID, Source, Kind, Text, Method, Cursor string
+		Beside                                 bool
+		Argument                               json.RawMessage
 	}
 	if err := json.Unmarshal(argument, &a); err != nil {
 		return nil, err
@@ -117,6 +117,8 @@ func (l *Launcher) phoneDo(ctx context.Context, name string, argument json.RawMe
 		return nil, errNotForPhones
 	case "search":
 		return l.phoneSearch(ctx, a.Text), nil
+	case "twitch":
+		return l.phoneTwitch(ctx, a.Method, a.ID, a.Text, a.Cursor)
 	case "corner":
 		return nil, l.PutInCorner(a.ID)
 	case "close":
@@ -139,8 +141,29 @@ func (l *Launcher) phoneDo(ctx context.Context, name string, argument json.RawMe
 		case config.SourceYouTube:
 			return nil, l.PlayVideo(a.ID)
 		case config.ViewTwitch:
-			return nil, l.play("channel", a.ID, a.Beside)
+			return nil, l.play(a.Kind, a.ID, a.Beside && a.Kind == "channel")
 		}
+	}
+	return nil, errNotForPhones
+}
+
+// phoneTwitch browses Twitch as the screens of the TV do. Nothing here writes.
+func (l *Launcher) phoneTwitch(ctx context.Context, method, id, text, cursor string) (any, error) {
+	switch method {
+	case "streams": // of a category, or all of them
+		return l.TwitchStreams(ctx, id, cursor)
+	case "categories":
+		return l.TwitchCategories(ctx, cursor)
+	case "followed":
+		return l.TwitchFollowed(ctx, cursor)
+	case "search":
+		return l.TwitchSearch(ctx, text)
+	case "channel":
+		return l.TwitchChannel(ctx, id)
+	case "videos":
+		return l.TwitchVideos(ctx, id, cursor)
+	case "clips":
+		return l.TwitchClips(ctx, id, cursor)
 	}
 	return nil, errNotForPhones
 }

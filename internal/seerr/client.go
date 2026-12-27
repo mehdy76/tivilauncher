@@ -223,6 +223,38 @@ func (c *client) title(ctx context.Context, kind string, id int, language string
 	return answer, err
 }
 
+type tomatoesDTO struct{ CriticsScore, AudienceScore int }
+
+// ratings asks other sites, through the server. Many titles have none.
+func (c *client) ratings(ctx context.Context, kind string, id int) (Ratings, error) {
+	if (kind != Movie && kind != Series) || id <= 0 {
+		return Ratings{}, fmt.Errorf("unknown title %q %d", kind, id)
+	}
+	path := "/" + kind + "/" + strconv.Itoa(id)
+	var answer struct {
+		tomatoesDTO              // of a series
+		RT          *tomatoesDTO // of a film
+		IMDb        *struct{ CriticsScore float64 }
+	}
+	if kind == Movie {
+		path += "/ratingscombined"
+	} else {
+		path += "/ratings"
+	}
+	status, err := c.do(ctx, http.MethodGet, path, nil, nil, &answer)
+	if status == http.StatusNotFound {
+		return Ratings{}, nil
+	}
+	if answer.RT == nil {
+		answer.RT = &answer.tomatoesDTO
+	}
+	r := Ratings{Critics: answer.RT.CriticsScore, Audience: answer.RT.AudienceScore}
+	if answer.IMDb != nil {
+		r.IMDb = answer.IMDb.CriticsScore
+	}
+	return r, err
+}
+
 const requestsPerPage = 20
 
 type requestsDTO struct {

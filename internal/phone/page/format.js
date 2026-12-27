@@ -25,6 +25,10 @@ export function left(seconds) {
   return text.left(text.days(Math.round(minutes / 1440)));
 }
 
+/** Of 2026-12-27, which is a day and not a moment. */
+export const date = (day) => day && new Date(`${day}T12:00:00`).toLocaleDateString(language, { day: "numeric", month: "long", year: "numeric" });
+export const score = (value) => new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
+
 /** Of a video: 21:24 or 1:02:03. */
 export function clock(seconds) {
   const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];

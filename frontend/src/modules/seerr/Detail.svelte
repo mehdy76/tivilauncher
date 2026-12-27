@@ -23,6 +23,7 @@
   <article>
     <h2>{view.name}</h2>
     {#if view.facts}<p class="facts">{view.facts}</p>{/if}
+    {#each view.more as line (line)}<p class="facts more">{line}</p>{/each}
     {#if view.mark || view.request}
       <div class="state">
         {#if view.mark}<MarkLine mark={view.mark} />{/if}
@@ -30,7 +31,7 @@
         {#if view.request}<span class="request">{view.request}</span>{/if}
       </div>
     {/if}
-    {#if view.overview}<p class={["overview", { short: view.actions.length > 3 }]}>{view.overview}</p>{/if}
+    {#if view.overview}<p class={["overview", { short: view.actions.length > 3 || view.more.length > 0 }]}>{view.overview}</p>{/if}
     {#if view.actions.length}
       <ul class={{ beside: poster }}>
         {#each view.actions as action, i (action.id)}
@@ -115,6 +116,11 @@
     color: var(--ink-soft);
     font-size: calc(34 * var(--u));
     line-height: 1.35;
+  }
+
+  .more {
+    margin-top: calc(-18 * var(--u));
+    font-size: calc(30 * var(--u));
   }
 
   .state {

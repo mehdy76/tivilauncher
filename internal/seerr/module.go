@@ -16,7 +16,7 @@ var Module = module.Module{
 	Settings: func() module.Settings { return &Settings{} },
 	Orders:   orders,
 	// Neither the server nor its key.
-	Phone: []string{"browse", "search", "title", "requests", "qualities", "request"},
+	Phone: []string{"browse", "search", "title", "ratings", "requests", "qualities", "request"},
 	New:   func(host module.Host) module.Service { return newService(host, nil) },
 }
 

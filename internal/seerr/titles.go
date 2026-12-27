@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 )
 
 // Kinds of titles.
@@ -64,6 +66,33 @@ type Detail struct {
 	Rating         float64   `json:"rating"` // out of 10
 	Seasons        []Season  `json:"seasons"`
 	Requests       []Request `json:"requests"` // not finished, the latest first
+	About          About     `json:"about"`
+}
+
+// About is what helps to choose a title. Dates are such as 2026-12-27, or empty.
+type About struct {
+	Released string   `json:"released"` // in the cinemas of the user, or its first episode
+	Digital  string   `json:"digital"`  // of a film, when it can be bought online
+	Next     string   `json:"next"`     // the next episode
+	State    string   `json:"state"`    // of a series: running, ended, canceled, or empty
+	Votes    int      `json:"votes"`    // behind the rating
+	Tagline  string   `json:"tagline"`
+	By       []string `json:"by"` // who directed the film, or created the series
+	Cast     []Person `json:"cast"`
+}
+
+// Person plays in a title.
+type Person struct {
+	Name  string `json:"name"`
+	Role  string `json:"role"`
+	Photo string `json:"photo"` // empty when there is none
+}
+
+// Ratings are those of other sites, 0 when unknown.
+type Ratings struct {
+	Critics  int     `json:"critics"`  // out of 100, on Rotten Tomatoes
+	Audience int     `json:"audience"` // the same
+	IMDb     float64 `json:"imdb"`     // out of 10
 }
 
 // Request is what somebody asked for.
@@ -99,6 +128,9 @@ const (
 	pictures     = "https://image.tmdb.org/t/p/"
 	posterSize   = "w342"
 	backdropSize = "w1280"
+	photoSize    = "w185"
+	maxBy        = 2
+	maxCast      = 12
 )
 
 var picturePath = regexp.MustCompile(`^/[\w.-]+$`)
@@ -258,13 +290,93 @@ type detailDTO struct {
 		SeasonNumber, EpisodeCount int
 		Name                       string
 	}
+	VoteCount        int
+	Tagline, Status  string
+	CreatedBy        []struct{ Name string }
+	NextEpisodeToAir *struct{ AirDate string }
+	Credits          struct {
+		Cast []struct{ Name, Character, ProfilePath string }
+		Crew []struct{ Name, Job string }
+	}
+	Releases struct {
+		Results []struct {
+			Region string        `json:"iso_3166_1"`
+			Dates  []releaseDate `json:"release_dates"`
+		}
+	}
 }
 
-func (d detailDTO) detail(kind string) Detail {
+// releaseDate has the kinds of TMDB.
+type releaseDate struct {
+	Date string `json:"release_date"`
+	Type int
+}
+
+const (
+	inCinemas = 3
+	online    = 4
+)
+
+// regions are where the users of a language most likely are.
+var regions = map[string]string{"fr": "FR", "en": "US"}
+
+// day keeps the date of a time, or nothing.
+func day(text string) string {
+	if len(text) < len(time.DateOnly) {
+		return ""
+	}
+	if _, err := time.Parse(time.DateOnly, text[:len(time.DateOnly)]); err != nil {
+		return ""
+	}
+	return text[:len(time.DateOnly)]
+}
+
+// release is the first one of a kind in a region, or "".
+func (d detailDTO) release(region string, kind int) string {
+	first := ""
+	for _, r := range d.Releases.Results {
+		for _, one := range r.Dates {
+			if at := day(one.Date); r.Region == region && one.Type == kind && at != "" && (first == "" || at < first) {
+				first = at
+			}
+		}
+	}
+	return first
+}
+
+func (d detailDTO) about(kind, language string) About {
+	a := About{Votes: d.VoteCount, Tagline: strings.TrimSpace(d.Tagline), By: []string{}, Cast: []Person{}}
+	if kind == Movie {
+		region := regions[language]
+		a.Released = cmp.Or(d.release(region, inCinemas), day(d.ReleaseDate))
+		a.Digital = d.release(region, online)
+		for _, c := range d.Credits.Crew {
+			if c.Job == "Director" && len(a.By) < maxBy {
+				a.By = append(a.By, c.Name)
+			}
+		}
+	} else {
+		a.Released = day(d.FirstAirDate)
+		a.State = map[string]string{"Returning Series": "running", "Ended": "ended", "Canceled": "canceled"}[d.Status]
+		if d.NextEpisodeToAir != nil {
+			a.Next = day(d.NextEpisodeToAir.AirDate)
+		}
+		for _, c := range d.CreatedBy[:min(len(d.CreatedBy), maxBy)] {
+			a.By = append(a.By, c.Name)
+		}
+	}
+	for _, c := range d.Credits.Cast[:min(len(d.Credits.Cast), maxCast)] {
+		a.Cast = append(a.Cast, Person{c.Name, c.Character, picture(photoSize, c.ProfilePath)})
+	}
+	return a
+}
+
+func (d detailDTO) detail(kind, language string) Detail {
 	title := d.title(kind)
 	detail := Detail{
 		Title: title, Availability4K: None, Overview: d.Overview, Backdrop: picture(backdropSize, d.BackdropPath),
 		Rating: d.VoteAverage, Genres: []string{}, Seasons: []Season{}, Requests: []Request{},
+		About: d.about(kind, language),
 	}
 	for _, g := range d.Genres {
 		detail.Genres = append(detail.Genres, g.Name)

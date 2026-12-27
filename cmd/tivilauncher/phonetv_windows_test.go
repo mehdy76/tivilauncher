@@ -58,7 +58,10 @@ func TestActionsOfPhones(t *testing.T) {
 		{"x", `{}`},
 		{"play", `[]`},
 		{"play", `{"source":"x","id":"1"}`},
-		{"play", `{"source":"twitch","id":"--config=x"}`},
+		{"play", `{"source":"twitch","kind":"channel","id":"--config=x"}`},
+		{"play", `{"source":"twitch","kind":"x","id":"1"}`},
+		{"twitch", `{"method":"say","id":"1","text":"x"}`},
+		{"twitch", `{"method":"streams"}`}, // signed out
 		{"play", `{"source":"jellyfin","id":"unknown"}`},
 		{"play", `{"source":"youtube","id":"unknown"}`},
 		{"open", `{"id":"unknown"}`},
