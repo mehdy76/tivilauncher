@@ -31,6 +31,8 @@ const (
 	slotSessionPlaybackInfo = 9
 	slotSessionTryPlay      = 10
 	slotSessionTryPause     = 11
+	slotSessionTryNext      = 16
+	slotSessionTryPrevious  = 17
 
 	slotPlaybackInfoStatus = 7 // IGlobalSystemMediaTransportControlsSessionPlaybackInfo
 
@@ -92,7 +94,7 @@ func loadCombase() error {
 
 // object is a COM interface pointer. The memory belongs to COM, not to Go.
 type object struct {
-	vtable *[16]uintptr // longer than any slot used here
+	vtable *[20]uintptr // longer than any slot used here
 }
 
 // get calls a method whose only parameter is an out pointer.

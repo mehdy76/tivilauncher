@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"tivilauncher/internal/media"
 	"tivilauncher/internal/remotemic"
 	"tivilauncher/internal/stage"
 	"tivilauncher/internal/voice"
@@ -133,6 +134,39 @@ func (l *Launcher) CloseVoice(resume bool) {
 	if resume && l.layer() == stage.Card {
 		l.ReturnToApp()
 	}
+}
+
+// SetVolume chooses the volume of the PC, in percent.
+func (l *Launcher) SetVolume(percent int) error { return volume.Set(percent) }
+
+// Control acts on what the application under the microphone plays: "pause", "play",
+// "next" or "previous". It gives false when nothing could be done.
+func (l *Launcher) Control(action string) (bool, error) {
+	l.mu.Lock()
+	id := l.multi.stage.Main()
+	l.mu.Unlock()
+	if id == "" {
+		return false, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)
+	defer cancel()
+	exe := l.apps.Exe(id)
+	var done int
+	var err error
+	switch action {
+	case "pause":
+		done, err = media.Pause(ctx, exe)
+	case "play":
+		done, err = media.Resume(ctx, exe)
+	case "next", "previous":
+		done, err = media.Skip(ctx, exe, action == "next")
+	default:
+		return false, fmt.Errorf("unknown action %q", action)
+	}
+	if err != nil {
+		l.log.Warn("cannot control the application", "app", id, "action", action, "error", err)
+	}
+	return done > 0, nil
 }
 
 // Volume changes that of the PC: "up", "down" or "mute".

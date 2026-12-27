@@ -51,6 +51,18 @@ func Resume(ctx context.Context, exe string) (int, error) {
 	})
 }
 
+// Skip goes to the next thing that the program exe plays, or to the previous one.
+// It returns 0 when the program plays nothing or has nothing else to play.
+func Skip(ctx context.Context, exe string, forward bool) (int, error) {
+	what := previous
+	if forward {
+		what = next
+	}
+	return run(ctx, func(caller, settle context.Context) (int, error) {
+		return request(caller, settle, what, belongsTo(exe))
+	})
+}
+
 func belongsTo(exe string) func(appID string) bool {
 	return func(appID string) bool { return matches(appID, exe) }
 }
@@ -110,6 +122,9 @@ func inApartment(f func() error) error {
 	return f()
 }
 
+// playingOrPaused is any session that has something to play.
+const playingOrPaused int32 = -1
+
 // order is something to ask to the sessions that have a given status.
 type order struct {
 	verb   string // for messages
@@ -119,8 +134,10 @@ type order struct {
 }
 
 var (
-	pause  = order{"pause", "TryPauseAsync", slotSessionTryPause, statusPlaying}
-	resume = order{"resume", "TryPlayAsync", slotSessionTryPlay, statusPaused}
+	pause    = order{"pause", "TryPauseAsync", slotSessionTryPause, statusPlaying}
+	resume   = order{"resume", "TryPlayAsync", slotSessionTryPlay, statusPaused}
+	next     = order{"skip", "TrySkipNextAsync", slotSessionTryNext, playingOrPaused}
+	previous = order{"go back", "TrySkipPreviousAsync", slotSessionTryPrevious, playingOrPaused}
 )
 
 func pausePlaying(caller, settle context.Context) (int, error) {
@@ -231,7 +248,7 @@ func visit(sessions *object, index uint32, wanted int32, f func(session *object)
 	if err := info.get("get_PlaybackStatus", slotPlaybackInfoStatus, unsafe.Pointer(&status)); err != nil {
 		return err
 	}
-	if status != wanted {
+	if status != wanted && !(wanted == playingOrPaused && (status == statusPlaying || status == statusPaused)) {
 		return nil
 	}
 	return f(session)

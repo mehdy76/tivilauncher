@@ -162,6 +162,7 @@ type Launcher struct {
 	weather     *weather.Service
 	assistant   *assistant.Session
 	media       assistant.Memory // of what was played and found
+	names       spokenNames
 	speechDir   string
 	voices      []string // that can read the answers, when the launcher started
 	// listModels asks Ollama for its models. It is nil in the tests, for them not to
@@ -721,6 +722,7 @@ func (l *Launcher) SignOut(service string) error {
 		return fmt.Errorf("unknown service %q", service)
 	}
 	l.media.Forget(service) // sources have the same names
+	l.names.forget()
 	return nil
 }
 

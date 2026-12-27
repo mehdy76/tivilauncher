@@ -54,6 +54,7 @@ type Media struct {
 	Play   func(Choice) error
 	Open   func(id string) error
 	Memory *Memory
+	World
 }
 
 // The lists of the user.
@@ -67,9 +68,11 @@ type mediaTools struct {
 	Media
 	question string
 	french   bool
-	looked   bool     // a search or a list was asked for
-	found    []Choice // the model names them by their place, from 1
-	seen     []Choice // the last ones, to offer if the model does nothing with them
+	looked   bool // a search or a list was asked for
+	// strangers is set once the model has read what anybody can write.
+	strangers bool
+	found     []Choice // the model names them by their place, from 1
+	seen      []Choice // the last ones, to offer if the model does nothing with them
 }
 
 // NewMediaTools returns the tools of one question.
@@ -155,7 +158,7 @@ func (m *mediaTools) Tools() []Tool {
 		tools = append(tools, Tool{"open_app", "Open an application, only when the user asks for the application itself: " + strings.Join(names, ", ") + ".",
 			object([]string{"app"}, map[string]any{"app": map[string]any{"type": "string", "enum": ids}})})
 	}
-	return tools
+	return append(tools, m.worldTools()...)
 }
 
 // Found implements Toolbox.
@@ -180,6 +183,8 @@ func (m *mediaTools) Call(ctx context.Context, name string, arguments json.RawMe
 		Numbers    []number
 		App        string
 		List       string
+		About      string
+		Town       string
 	}
 	if err := json.Unmarshal(arguments, &a); err != nil {
 		return Result{Text: "Unreadable arguments.", Failed: true}
@@ -195,6 +200,9 @@ func (m *mediaTools) Call(ctx context.Context, name string, arguments json.RawMe
 		return m.choose(a.Numbers)
 	case "open_app":
 		return m.open(a.App)
+	}
+	if result, ok := m.callWorld(ctx, name, a.About, a.Town, a.Text); ok {
+		return result
 	}
 	return Result{Text: "There is no such tool.", Failed: true}
 }
@@ -407,6 +415,9 @@ func (m *mediaTools) play(number int) Result {
 	if !ok {
 		return m.unknown()
 	}
+	if m.strangers {
+		return refused
+	}
 	if err := m.Play(c); err != nil {
 		return Result{Text: "It could not be started.", Failed: true}
 	}
@@ -435,6 +446,9 @@ func (m *mediaTools) open(id string) Result {
 	i := slices.IndexFunc(m.Apps, func(a App) bool { return a.ID == id })
 	if i < 0 {
 		return Result{Text: "There is no such application.", Failed: true}
+	}
+	if m.strangers {
+		return refused
 	}
 	if err := m.Open(id); err != nil {
 		return Result{Text: "It could not be opened.", Failed: true}

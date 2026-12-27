@@ -18,7 +18,8 @@ func Sounds(s string) string {
 		}
 	}
 	in := slices.DeleteFunc([]rune(strings.Join(words, "")), func(r rune) bool { return unicode.Is(unicode.Mn, r) })
-	if len(in) > 1 && in[len(in)-1] == 'e' { // silent
+	whole := in // "Ponce": the last letter is silent, but softens the one before
+	if len(in) > 1 && in[len(in)-1] == 'e' {
 		in = in[:len(in)-1]
 	}
 
@@ -32,7 +33,7 @@ func Sounds(s string) string {
 	for i := 0; i < len(in); i++ {
 		rest := string(in[i:min(i+3, len(in))])
 		starts := func(prefix string) bool { return strings.HasPrefix(rest, prefix) }
-		soft := i+1 < len(in) && strings.ContainsRune("eiy", in[i+1])
+		soft := i+1 < len(whole) && strings.ContainsRune("eiy", whole[i+1])
 		switch {
 		case starts("eau"):
 			add('o')

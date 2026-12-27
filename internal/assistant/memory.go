@@ -43,3 +43,16 @@ func (m *Memory) recall() (request string, results []Choice, played Choice) {
 	defer m.mu.Unlock()
 	return m.request, slices.Clone(m.results), m.played
 }
+
+// Names are the titles of the last results, and who made them.
+func (m *Memory) Names() (names []string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, c := range m.results[:min(len(m.results), maxChoices)] {
+		names = append(names, c.Title)
+		if c.Source != SourceJellyfin && c.By != "" {
+			names = append(names, c.By)
+		}
+	}
+	return names
+}

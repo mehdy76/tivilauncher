@@ -9,11 +9,12 @@ import (
 
 func TestWhisperArgs(t *testing.T) {
 	value := func(args []string, name string) string { return args[slices.Index(args, name)+1] }
-	short := whisperArgs("ggml-x.bin", "de", Rate)
+	w := whisper{path: "ggml-x.bin"}
+	short := w.args("de", "", Rate)
 	if value(short, "-l") != "fr" || value(short, "-ac") != "512" || value(short, "-f") != "-" {
 		t.Errorf("%q", short)
 	}
-	if long := whisperArgs("ggml-x.bin", "en", 15*Rate); value(long, "-l") != "en" || value(long, "-ac") != "814" {
+	if long := w.args("en", "", 15*Rate); value(long, "-l") != "en" || value(long, "-ac") != "814" {
 		t.Errorf("%q", long)
 	}
 	for _, prompt := range prompts {

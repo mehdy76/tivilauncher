@@ -1,0 +1,105 @@
+# Names that a launcher could know, most of them never said in phrases.tsv.
+[apps]
+YouTube
+Jellyfin
+Twitch
+Météo
+Assistant
+Actualités
+Navigateur
+[channels]
+ZeratoR
+Kameto
+Antoine Daniel
+Domingo
+Ponce
+Joueur du Grenier
+Etoiles
+Mistermv
+Rivenzi
+Maghla
+Baghera Jones
+Locklear
+Solary
+Sardoche
+AngleDroit
+Horty
+Ultia
+JLTomy
+Xari
+Squeezie
+Cyprien
+Mister V
+Micode
+Science étonnante
+MrBeast
+Underscore_
+Amixem
+Mcfly et Carlito
+Le Joueur du Grenier
+Norman
+Natoo
+Seb la Frite
+Nota Bene
+Fouloscopie
+Balade Mentale
+DirtyBiology
+Veritasium
+Hugo Décrypte
+Defend Intelligence
+Tom Scott
+Benjamin Verrecchia
+Monsieur Bidouille
+Wankil Studio
+Fuzzy et Faucon
+Lama Faché
+Le Vortex
+[titles]
+Interstellar
+Inception
+Breaking Bad
+Stranger Things
+Game of Thrones
+The Last of Us
+Severance
+Le Fabuleux Destin d'Amélie Poulain
+Kaamelott
+Dune
+Dune : Deuxième partie
+Better Call Saul
+The Office
+Le Seigneur des anneaux : La Communauté de l'anneau
+Harry Potter à l'école des sorciers
+Star Wars, épisode IV : Un nouvel espoir
+La La Land
+Parasite
+Le Dîner de cons
+OSS 117 : Le Caire, nid d'espions
+Astérix et Obélix : Mission Cléopâtre
+Les Visiteurs
+La Haine
+Whiplash
+Joker
+The Dark Knight
+Fight Club
+Pulp Fiction
+Matrix
+Gladiator
+Avatar
+Titanic
+Le Prestige
+Shutter Island
+The Bear
+The Crown
+Dark
+Lupin
+Black Mirror
+Peaky Blinders
+Chernobyl
+Arcane
+Vice-versa
+Ratatouille
+Le Voyage de Chihiro
+Princesse Mononoké
+Mad Max : Fury Road
+Blade Runner 2049

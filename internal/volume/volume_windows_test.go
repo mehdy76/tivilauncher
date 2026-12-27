@@ -1,6 +1,7 @@
 package volume
 
 import (
+	"errors"
 	"testing"
 	"unsafe"
 )
@@ -34,5 +35,25 @@ func TestStepThereAndBack(t *testing.T) {
 	after, _, _ := state(t)
 	if lower != before-1 || after != before {
 		t.Errorf("steps: %d, then %d, then %d", before, lower, after)
+	}
+}
+
+// Gives the real volume the level that it already has.
+func TestSetLevel(t *testing.T) {
+	state(t)
+	var before, after float32
+	if err := withEndpoint(func(e *object) error {
+		get := func(level *float32) error {
+			return e.call("GetMasterVolumeLevelScalar", slotGetLevel, uintptr(unsafe.Pointer(level)))
+		}
+		return errors.Join(get(&before), e.setLevel(before), get(&after))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if before < 0 || before > 1 || after-before > 0.01 || before-after > 0.01 {
+		t.Errorf("level: %v, then %v", before, after)
+	}
+	if Set(101) == nil || Set(-1) == nil {
+		t.Error("a level out of range was accepted")
 	}
 }

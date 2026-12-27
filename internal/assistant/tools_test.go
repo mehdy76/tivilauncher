@@ -71,7 +71,7 @@ func TestToolsPlay(t *testing.T) {
 		if err != nil || answer.Text != "Je lance « Inception »." || answer.Launched != SourceJellyfin || !slices.Equal(played, []string{"Inception"}) {
 			t.Errorf("%s: %+v, %v, played %q", name, answer, err, played)
 		}
-		if len(*got) != 2 || len((*got)[0].Tools) != 5 {
+		if len(*got) != 2 || len((*got)[0].Tools) != 8 {
 			t.Fatalf("%s: asked %d times", name, len(*got))
 		}
 		// The reply and the result go back whole.
@@ -132,7 +132,7 @@ func TestModelWithoutTools(t *testing.T) {
 	})
 	var played []string
 	answer, err := o.Ask(t.Context(), Question{Text: "?", Tools: NewMediaTools(library(&played), "", "fr")}, nil)
-	if err != nil || answer.Text != "Bonjour." || !slices.Equal(sizes, []int{5, 0}) {
+	if err != nil || answer.Text != "Bonjour." || !slices.Equal(sizes, []int{8, 0}) {
 		t.Errorf("%+v, %v, %v", answer, err, sizes)
 	}
 }

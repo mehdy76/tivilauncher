@@ -1,0 +1,72 @@
+# What is said to the TV: kind, argument, names that must be right (;), text.
+# The argument is an application, a number, or what to search.
+# Orders the launcher carries out by itself
+open	youtube	YouTube	Ouvre YouTube.
+open	jellyfin	Jellyfin	Lance Jellyfin.
+open	twitch	Twitch	Mets Twitch s'il te plaît.
+open	youtube	YouTube	Est-ce que tu peux ouvrir YouTube ?
+open	weather	météo	Ouvre la météo.
+open	browser	navigateur	Ouvre le navigateur.
+corner	twitch	Twitch	Mets Twitch dans un coin.
+close	jellyfin	Jellyfin	Ferme Jellyfin.
+volume_up			Monte le son.
+volume_down			Baisse un peu le volume.
+mute			Coupe le son.
+volume_set	30		Mets le son à trente.|Mets le son à 30.
+volume_set	50		Mets le volume à cinquante pour cent.|Mets le volume à 50 %.
+home			Retourne à l'accueil.
+back			Reviens en arrière.
+pause			Mets en pause.
+play			Reprends la lecture.
+next			Passe à la vidéo suivante.
+weather	0		Quel temps fait-il aujourd'hui ?
+weather	1		Est-ce qu'il va pleuvoir demain ?
+weather	6		Quelle est la météo de samedi ?
+news			Quelles sont les infos ?
+news			Montre-moi les actualités.
+stats			Affiche les statistiques du PC.
+site	arte.tv	Arte	Va sur arte.tv.|Va sur Arte TV.
+site	wikipedia.org	Wikipédia	Ouvre Wikipédia.
+site	lemonde.fr	Le Monde	Ouvre le site du Monde.
+browse	recette de la tarte tatin	Tatin	Cherche sur Internet la recette de la tarte Tatin.
+browse	horaires du musée du Louvre	Louvre	Recherche sur Google les horaires du musée du Louvre.
+# Twitch
+twitch_search	ZeratoR	ZeratoR	Cherche Zerator sur Twitch.
+twitch_search	Kameto	Kameto	Mets Kameto sur Twitch.
+twitch_search	Gotaga	Gotaga	Cherche Gotaga sur Twitch.
+twitch_search	Just Chatting	Just Chatting	Cherche Just Chatting sur Twitch.
+twitch_search	Antoine Daniel	Antoine Daniel	Trouve la chaîne d'Antoine Daniel sur Twitch.
+ask		Domingo	Lance le live de Domingo.
+ask		Ponce	Est-ce que Ponce est en direct ?
+ask		Joueur du Grenier	Mets le stream du Joueur du Grenier.
+ask		Etoiles	Lance le stream d'Étoiles.
+# YouTube
+ask		Squeezie	Mets la dernière vidéo de Squeezie.
+ask		Cyprien	Lance la dernière vidéo de Cyprien.
+ask		Mister V	Je veux regarder une vidéo de Mister V.
+ask		Micode	Mets la dernière vidéo de Micode.
+ask		Science étonnante	Lance la chaîne Science étonnante.
+ask		Linus Tech Tips	Mets la dernière vidéo de Linus Tech Tips.
+ask		MrBeast	Lance une vidéo de MrBeast.
+ask		Daft Punk	Mets Around the World de Daft Punk.
+# Films and series
+ask		Interstellar	Lance Interstellar.
+ask		Inception	Je voudrais voir Inception.
+ask		Breaking Bad	Mets Breaking Bad.
+ask		Stranger Things	Lance la suite de Stranger Things.
+ask		Game of Thrones	Remets Game of Thrones.
+ask		The Last of Us	Lance le premier épisode de The Last of Us.
+ask		House of the Dragon	Je veux regarder House of the Dragon.
+ask		Severance	Lance Severance.
+ask		Le Fabuleux Destin d'Amélie Poulain	Lance Le Fabuleux Destin d'Amélie Poulain.
+ask		Intouchables	Mets le film Intouchables.
+ask		Kaamelott	Lance un épisode de Kaamelott.
+ask		Le Bureau des légendes	Remets Le Bureau des légendes.
+ask		Dune	Lance le deuxième film de Dune.
+# Questions and what nobody told the launcher about
+ask		Joconde	Qui a peint la Joconde ?
+ask		Australie	Quelle est la capitale de l'Australie ?
+ask		Christopher Nolan	Quels films a réalisé Christopher Nolan ?
+ask		Oppenheimer	Qui joue dans Oppenheimer ?
+ask			Combien de temps faut-il cuire des œufs durs ?
+ask		Paris;Marseille	Quelle distance y a-t-il entre Paris et Marseille ?

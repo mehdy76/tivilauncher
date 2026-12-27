@@ -22,7 +22,7 @@ import (
 // hears may come from a film, and what it reads from a stranger.
 func (l *Launcher) assistantTools(question, language string) assistant.Toolbox {
 	m := assistant.Media{
-		Search: l.searchMedia, Mine: l.mediaList, Named: l.youtube.Named, Play: l.playSoon, Open: l.openSoon, Memory: &l.media,
+		Search: l.searchMedia, Mine: l.mediaList, Named: l.youtube.Named, Play: l.playSoon, Open: l.openSoon, Memory: &l.media, World: l.world(language),
 	}
 	for _, app := range l.appList() {
 		switch {

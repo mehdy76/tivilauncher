@@ -39,12 +39,19 @@ var prompts = map[string]string{
 }
 
 // whisper runs whisper-cli, which leaves no memory taken between two sentences.
-type whisper struct{ dir string }
+type whisper struct {
+	dir     string
+	path    string // of the model, or empty for the one of dir
+	threads int    // 0 for the usual number
+}
 
 func (w whisper) program() string { return filepath.Join(w.dir, "whisper-cli.exe") }
 
 // model is the name of the first model, without its folder.
 func (w whisper) model() string {
+	if w.path != "" {
+		return w.path
+	}
 	found, _ := filepath.Glob(filepath.Join(w.dir, "ggml-*.bin"))
 	if len(found) == 0 {
 		return ""
@@ -64,15 +71,30 @@ func (w whisper) available() bool {
 	return true
 }
 
-func whisperArgs(model, language string, samples int) []string {
-	if prompts[language] == "" {
-		language = "fr"
+func (w whisper) threadCount() int {
+	if w.threads > 0 {
+		return w.threads
 	}
-	positions := samples*contextRate/Rate + 64
+	return min(maxThreads, runtime.NumCPU())
+}
+
+func languageOf(name string) string {
+	if prompts[name] == "" {
+		return "fr"
+	}
+	return name
+}
+
+// positions is how much of its window whisper computes for so many samples.
+func positions(samples int) int {
+	return max(minContext, min(maxContext, samples*contextRate/Rate+64))
+}
+
+func (w whisper) args(language, hint string, samples int) []string {
 	return []string{
-		"-m", model, "-l", language, "--prompt", prompts[language],
-		"-t", strconv.Itoa(min(maxThreads, runtime.NumCPU())),
-		"-ac", strconv.Itoa(max(minContext, min(maxContext, positions))),
+		"-m", w.model(), "-l", languageOf(language), "--prompt", hint,
+		"-t", strconv.Itoa(w.threadCount()),
+		"-ac", strconv.Itoa(positions(samples)),
 		"-bs", "1", "-bo", "1", // no search: as good on short sentences
 		"-sns", "-nt", "-np",
 		// Sound from the standard input; it then only prints the text if
@@ -81,9 +103,9 @@ func whisperArgs(model, language string, samples int) []string {
 	}
 }
 
-func (w whisper) transcribe(ctx context.Context, sound []int16, language string) (string, error) {
+func (w whisper) transcribe(ctx context.Context, sound []int16, language, hint string) (string, error) {
 	// The model is named from the working directory, for the code page as well.
-	cmd := exec.CommandContext(ctx, w.program(), whisperArgs(w.model(), language, len(sound))...)
+	cmd := exec.CommandContext(ctx, w.program(), w.args(language, hint, len(sound))...)
 	cmd.Dir = w.dir
 	cmd.Stdin = bytes.NewReader(WAV(sound))
 	out, problems := &bounded{}, &bounded{}

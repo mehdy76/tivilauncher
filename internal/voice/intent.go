@@ -24,6 +24,15 @@ const (
 	Ask          Kind = "ask"
 	Corner       Kind = "corner" // shrink an application into a corner
 	Close        Kind = "close"
+	VolumeSet    Kind = "volume_set" // Number is the level, from 0 to 100
+	Pause        Kind = "pause"
+	Play         Kind = "play" // goes on with what is paused
+	Next         Kind = "next"
+	Previous     Kind = "previous"
+	News         Kind = "news"
+	Stats        Kind = "stats"  // how the PC is doing
+	Site         Kind = "site"   // Text is its address
+	Browse       Kind = "browse" // Text is what to look for on the web
 )
 
 // App is an application that can be named.
@@ -36,7 +45,9 @@ type App struct {
 type Intent struct {
 	Kind Kind   `json:"kind"`
 	App  string `json:"app"`  // the ID of the application named
-	Text string `json:"text"` // what to search, or the whole question
+	Text string `json:"text"` // what to search, an address, or the whole question
+	// Number is a volume, or a day of the weather: 0 is today.
+	Number int `json:"number"`
 }
 
 func set(list string) []string { return strings.Fields(list) }
@@ -58,7 +69,7 @@ var (
 		"retourner reviens revenir revient va aller vas back moi menu d")
 
 	weatherFiller = set("quel quelle quels quelles est sont ce que qu il elle t y a la le les l de du des d au aujourd hui demain " +
-		"apres midi matin soir nuit week end weekend semaine dehors exterieur actuellement en moment cette pour va vat donne dis moi montre affiche regarde " +
+		"apres midi matin soir nuit week end weekend semaine lundi mardi mercredi jeudi vendredi samedi dimanche prochain monday tuesday wednesday thursday friday saturday sunday next dehors exterieur actuellement en moment cette pour va vat donne dis moi montre affiche regarde " +
 		"voir ouvre previsions prevision fait fera faire like c s is the what whats how it going to will be today tomorrow tonight " +
 		"this week outside show me give now for")
 
@@ -82,6 +93,20 @@ var (
 		{Home, [][]string{set("accueil home")}, placeFiller},
 		{Back, [][]string{set("retour retourne retourner reviens revenir arriere back precedent precedente")}, placeFiller},
 
+		{Pause, [][]string{set("pause")}, set("mets met mettre mettez fais fait en la le l une video film lecture musique serie put on it the")},
+		{Pause, [][]string{set("arrete arreter stoppe stop"), set("video film lecture musique movie music")}, set("la le the")},
+		{Play, [][]string{set("reprends reprend reprendre remets relance continue resume play"), set("lecture")}, set("la le the")},
+		{Play, [][]string{set("reprends reprend reprendre continue resume"), set("video film musique movie music")}, set("la le the")},
+		{Play, [][]string{set("reprends reprend resume")}, nil},
+		// An episode or a film is for the assistant, which knows what comes next.
+		{Next, [][]string{set("suivant suivante next"), set("video chanson musique piste morceau titre song track")}, set("passe passer mets met a au la le l the go to play skip")},
+		{Next, [][]string{set("suivant suivante")}, set("passe a au")},
+		{Previous, [][]string{set("precedent precedente previous"), set("video chanson musique piste morceau titre song track")}, set("passe passer mets remets reviens a au la le l the go to play")},
+
+		{News, [][]string{set("infos info informations actualites actualite actus actu nouvelles news headlines")}, set("quelles quelle quels sont est les l la le des de du d moi montre montrer affiche donne ouvre voir " +
+			"regarder jour aujourd hui matin soir dernieres derniere en ce the show me today latest what are open")},
+		{Stats, [][]string{set("statistiques statistique stats statistics")}, set("affiche montre ouvre moi voir les la le l des de du d pc ordinateur systeme show me the open of system")},
+
 		{Weather, [][]string{set("meteo weather forecast pleuvoir pleut pluie temperature temperatures rain")}, weatherFiller},
 		{Weather, [][]string{set("temps"), set("fait fera faire")}, weatherFiller},
 	}
@@ -102,7 +127,7 @@ var (
 	searchVerbs = set("cherche cherches cherchez chercher recherche recherches rechercher recherchez trouve trouver trouvez " +
 		"search find regarder regarde watch")
 	searchPhrases = phrases("look for", "look up")
-	searchFiller  = set("moi for la le chaine chaines du de streamer streameur stream live channel the me")
+	searchFiller  = set("moi for la le les l d chaine chaines du de streamer streameur stream live channel the me")
 
 	cornerVerbs   = set("mets met mettre mettez place placer placez put move")
 	cornerEndings = phrases("dans un coin", "dans le coin", "en petit", "in a corner", "in the corner", "into a corner",
@@ -129,8 +154,14 @@ func Parse(text string, apps []App) Intent {
 	if len(said) == 0 {
 		return ask
 	}
-	if query, ok := twitchQuery(text, said); ok {
+	if query, ok := searchOn(text, said, isTwitch); ok {
 		return Intent{Kind: TwitchSearch, Text: query}
+	}
+	if query, ok := searchOn(text, said, isWeb); ok {
+		return Intent{Kind: Browse, Text: query}
+	}
+	if level, ok := volumeLevel(said); ok {
+		return Intent{Kind: VolumeSet, Number: level}
 	}
 	// Before opening: "mets YouTube dans un coin" does not open it.
 	if id, ok := appToCorner(said, apps); ok {
@@ -144,9 +175,16 @@ func Parse(text string, apps []App) Intent {
 	if id, ok := appToOpen(said, apps); ok {
 		return Intent{Kind: Open, App: id}
 	}
+	if intent, ok := siteToOpen(text, said); ok {
+		return intent
+	}
 	for _, r := range rules {
 		if r.match(said) {
-			return Intent{Kind: r.kind}
+			intent := Intent{Kind: r.kind}
+			if r.kind == Weather {
+				intent.Number = dayOf(said, now())
+			}
+			return intent
 		}
 	}
 	return ask
@@ -214,9 +252,9 @@ func skip(said []word, fillers []string) []word {
 	return said
 }
 
-// twitchQuery finds "cherche … sur Twitch", in either order. The query keeps
-// its capitals and accents.
-func twitchQuery(text string, said []word) (string, bool) {
+// searchOn finds "cherche … sur Twitch", in either order. The query keeps its
+// capitals and accents.
+func searchOn(text string, said []word, where func([]word) bool) (string, bool) {
 	rest, ok := cutVerb(said, searchVerbs, searchPhrases)
 	if !ok {
 		if rest, ok = cutVerb(said, openVerbs, openPhrases); !ok {
@@ -224,23 +262,28 @@ func twitchQuery(text string, said []word) (string, bool) {
 		}
 	}
 	rest = skip(rest, searchFiller)
-	n := len(rest)
-	switch {
-	case n >= 3 && slices.Contains([]string{"sur", "on"}, rest[n-2].plain) && isTwitch(rest[n-1].plain):
-		rest = rest[:n-2]
-	case n >= 3 && slices.Contains([]string{"sur", "on"}, rest[0].plain) && isTwitch(rest[1].plain):
-		rest = skip(rest[2:], searchFiller)
-	default:
-		return "", false
+	for size := 2; size <= 3; size++ { // "sur Twitch", "sur le web"
+		n := len(rest)
+		if n <= size {
+			break
+		}
+		if where(rest[n-size:]) {
+			rest = rest[:n-size]
+			return text[rest[0].start:rest[len(rest)-1].end], true
+		}
+		if where(rest[:size]) {
+			if rest = skip(rest[size:], searchFiller); len(rest) == 0 {
+				return "", false
+			}
+			return text[rest[0].start:rest[len(rest)-1].end], true
+		}
 	}
-	if len(rest) == 0 {
-		return "", false
-	}
-	return text[rest[0].start:rest[len(rest)-1].end], true
+	return "", false
 }
 
-func isTwitch(w string) bool {
-	return slices.Contains([]string{"twitch", "twitche", "twitsch", "twich", "tweetch", "tuitch"}, w)
+func isTwitch(said []word) bool {
+	return len(said) == 2 && slices.Contains([]string{"sur", "on"}, said[0].plain) &&
+		slices.Contains([]string{"twitch", "twitche", "twitsch", "twich", "tweetch", "tuitch"}, said[1].plain)
 }
 
 // appToOpen finds an application named alone or after a verb.

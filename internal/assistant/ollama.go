@@ -331,7 +331,7 @@ func (o *ollamaChat) next(ctx context.Context, w *writer) ([]call, error) {
 }
 
 var (
-	written  = regexp.MustCompile(`^\s*` + "`*" + `(search|my_list|play|choose|open_app)\((.*)\)` + "`*" + `\s*$`)
+	written  = regexp.MustCompile(`^\s*` + "`*" + `(search|my_list|play|choose|open_app|news|weather|browse)\((.*)\)` + "`*" + `\s*$`)
 	argument = regexp.MustCompile(`(\w+)\s*[=:]\s*("(?:[^"\\]|\\.)*"|\[[\d,\s]*\]|\d+|true|false)`)
 )
 

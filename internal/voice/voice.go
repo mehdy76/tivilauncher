@@ -120,7 +120,9 @@ func New(o Options) *Service {
 		s.sources = append(s.sources, o.Remote)
 	}
 	s.sources = append(s.sources, pcMicrophone{})
-	s.transcribe = whisper{dir: o.Dir}.transcribe
+	s.transcribe = func(ctx context.Context, sound []int16, language string) (string, error) {
+		return whisper{dir: o.Dir}.transcribe(ctx, sound, language, prompts[languageOf(language)])
+	}
 	return s
 }
 

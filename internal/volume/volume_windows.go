@@ -5,6 +5,7 @@ package volume
 import (
 	"errors"
 	"fmt"
+	"math"
 	"runtime"
 	"syscall"
 	"unsafe"
@@ -27,7 +28,9 @@ const (
 	slotGetDefaultEndpoint = 4 // IMMDeviceEnumerator
 	slotActivate           = 3 // IMMDevice
 
-	slotSetMute     = 14 // IAudioEndpointVolume
+	slotSetLevel    = 7 // IAudioEndpointVolume, as on the slider of Windows
+	slotGetLevel    = 9
+	slotSetMute     = 14
 	slotGetMute     = 15
 	slotGetStepInfo = 16
 	slotStepUp      = 17
@@ -72,6 +75,23 @@ func Step(up bool) error {
 			endpoint.call("SetMute", slotSetMute, 0, 0),
 		)
 	})
+}
+
+// Set chooses the volume, in percent, and turns the sound back on unless it is 0.
+func Set(percent int) error {
+	if percent < 0 || percent > 100 {
+		return fmt.Errorf("volume: %d %% is out of range", percent)
+	}
+	return withEndpoint(func(endpoint *object) error {
+		if err := endpoint.setLevel(float32(percent) / 100); err != nil || percent == 0 {
+			return err
+		}
+		return endpoint.call("SetMute", slotSetMute, 0, 0)
+	})
+}
+
+func (o *object) setLevel(level float32) error {
+	return o.call("SetMasterVolumeLevelScalar", slotSetLevel, uintptr(math.Float32bits(level)), 0)
 }
 
 // ToggleMute turns the sound off, or back on.
