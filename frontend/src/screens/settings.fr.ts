@@ -13,6 +13,7 @@ const fr = {
   /** Headings, in the menus that have several. */
   groups: {
     saver: "Écran de veille",
+    evening: "Soirée",
     youtube: "YouTube",
     twitch: "Twitch",
     jellyfin: "Jellyfin",
@@ -30,6 +31,10 @@ const fr = {
     saver: "Ce que la TV montre quand personne ne touche à rien, pour ne pas marquer un écran OLED. Après 30 minutes, tout est noir.",
     saverDelay: "Le temps sans appuyer sur rien avant que l’écran de veille démarre.",
     saverTry: "Montre tout de suite l’écran de veille choisi. Un bouton le referme.",
+    evening: "Le soir, un thème plus sombre et moins de lumière. Sur TiviLauncher seulement : les applications ne changent pas.",
+    eveningFrom: "Le coucher du soleil est celui de la ville de la météo ; sans prévisions, 22:00.",
+    eveningUntil: "Ensuite, votre thème habituel revient.",
+    eveningTheme: "Le thème montré pendant la soirée. Un thème choisi à la main pendant la soirée reste jusqu’au matin.",
     apps: "Choisir les applications qui se montrent sur l’accueil. Aucune n’est désinstallée.",
     city: "Pour la météo de l’accueil et celle de l’écran Météo.",
     youtube: "Montre sur la TV les vidéos de vos abonnements.",

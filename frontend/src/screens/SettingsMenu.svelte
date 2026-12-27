@@ -11,7 +11,7 @@
   let { view, open, clock }: { view: SettingsView; open: boolean; clock: string } = $props();
 
   /** Draws a value of an option that has pictureColumns, 164 pixels high in three columns. */
-  const previews: Record<string, Component<{ value: string; live?: boolean }>> = { theme: ThemePreview, layout: LayoutPreview, saver: SaverPreview };
+  const previews: Record<string, Component<{ value: string; live?: boolean }>> = { theme: ThemePreview, eveningTheme: ThemePreview, layout: LayoutPreview, saver: SaverPreview };
 </script>
 
 <Screen {view} {open} {clock} floating>

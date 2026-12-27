@@ -5,9 +5,11 @@ import type { Board, KeyAction, KeyPlace } from "./screens/keyboard";
 /** Mirrors the Go type Snapshot in cmd/tivilauncher. */
 export interface Snapshot {
   /** saver, saverDelay, in minutes, and motion are left out until chosen. */
-  ui: { language: string; theme: string; layout: string; keyboard: string; saver?: string; saverDelay?: number; motion?: string };
+  ui: { language: string; theme: string; layout: string; keyboard: string; saver?: string; saverDelay?: number; motion?: string; evening?: boolean; eveningFrom?: string; eveningUntil?: string; eveningTheme?: string };
   /** An answer is being read aloud. */
   reading?: boolean;
+  /** Mirrors sleeptimer.State. */
+  sleep: { /** Left, rounded up; 0 without a timer. */ minutes: number; /** The last minute. */ warning: boolean };
   apps: AppSnapshot[];
   online: boolean;
   bridge: boolean;
@@ -224,7 +226,7 @@ export type VoiceCode = "" | "not_installed" | "no_microphone" | "microphone_blo
 /** What a spoken command asks for; mirrors voice.Intent. */
 export interface Intent {
   kind: "" | "open" | "volume_up" | "volume_down" | "mute" | "home" | "back" | "weather" | "twitch_search" | "corner" | "close" | "ask"
-    | "volume_set" | "pause" | "play" | "next" | "previous" | "news" | "stats" | "discover" | "site" | "browse";
+    | "volume_set" | "pause" | "play" | "next" | "previous" | "news" | "stats" | "discover" | "site" | "browse" | "sleep_timer" | "sleep_cancel";
   app: string;
   text: string;
   /** The volume in percent, or how many days from today the weather is asked for. */
@@ -562,7 +564,8 @@ export interface KeyboardView extends ScreenView {
 /** The Power menu, or the options of an application, shown over any layout. */
 export interface MenuView<Action = MenuAction> {
   title: string;
-  items: { action: Action; label: string }[];
+  /** detail is said under the label; minutes is the delay of a sleep timer. */
+  items: { action: Action; label: string; detail?: string; minutes?: number }[];
   focused: number;
   /** Name of the button that confirms. */
   button: string;
@@ -573,7 +576,7 @@ export interface MenuView<Action = MenuAction> {
 }
 
 /** "settings", "phone" and "cancel" are handled by the page. */
-export type MenuAction = PowerAction | "settings" | "phone" | "cancel";
+export type MenuAction = PowerAction | "settings" | "phone" | "timer" | "after" | "cancel";
 
 /** What holding OK on an application offers. */
 export type TileAction = "corner" | "close" | "move" | "hide" | "unpin";

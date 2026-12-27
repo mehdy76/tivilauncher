@@ -84,6 +84,10 @@ export interface Backend {
   /** What the Power button does, for those who have none. */
   toggleMenu(): Promise<void>;
   power(action: PowerAction): Promise<void>;
+  /** Sleeps in so many minutes. 0 stops the timer. */
+  setSleepTimer(minutes: number): Promise<void>;
+  /** Closes the notice of the last minute. */
+  hideSleepWarning(): Promise<void>;
   /** Like the Home button. */
   goHome(): Promise<void>;
   /** From the home screen, the list or the card, back to the application. From the Twitch screens too, while a stream is being added. */
@@ -166,6 +170,8 @@ const wails: Backend = {
   toggleMenu: () => Call.ByName("main.Launcher.ToggleMenu"),
   closeMenu: () => Call.ByName("main.Launcher.CloseMenu"),
   power: (action) => Call.ByName("main.Launcher.Power", action),
+  setSleepTimer: (minutes) => Call.ByName("main.Launcher.SetSleepTimer", minutes),
+  hideSleepWarning: () => Call.ByName("main.Launcher.HideSleepWarning"),
   typing: (active, value, address) => Call.ByName("main.Launcher.Typing", active, value, address),
   onText: (listener) => void Events.On("text", (event) => listener(event.data)),
   onOrder: (listener) => void Events.On("order", (event) => listener(event.data)),

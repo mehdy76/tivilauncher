@@ -10,6 +10,8 @@ type Kind string
 
 // There is deliberately none to turn off, restart or sign out: a sentence heard
 // from the film must not do that. Those are Ask, which only shows an answer.
+// SleepTimer only sleeps, 5 minutes later at the soonest: it is shown, warns
+// before the end and is cancelled with one button.
 // Close only ends an application that is named, and it is announced first: it
 // can be cancelled for 3 s.
 const (
@@ -30,10 +32,12 @@ const (
 	Next         Kind = "next"
 	Previous     Kind = "previous"
 	News         Kind = "news"
-	Stats        Kind = "stats"    // how the PC is doing
-	Discover     Kind = "discover" // the first tab of the home screen
-	Site         Kind = "site"     // Text is its address
-	Browse       Kind = "browse"   // Text is what to look for on the web
+	Stats        Kind = "stats"       // how the PC is doing
+	Discover     Kind = "discover"    // the first tab of the home screen
+	Site         Kind = "site"        // Text is its address
+	Browse       Kind = "browse"      // Text is what to look for on the web
+	SleepTimer   Kind = "sleep_timer" // Number is in how many minutes
+	SleepCancel  Kind = "sleep_cancel"
 )
 
 // App is an application that can be named.
@@ -164,6 +168,12 @@ func Parse(text string, apps []App, favourites ...Favourite) Intent {
 	}
 	if level, ok := volumeLevel(said); ok {
 		return Intent{Kind: VolumeSet, Number: level}
+	}
+	if minutes, ok := sleepIn(said); ok {
+		return Intent{Kind: SleepTimer, Number: minutes}
+	}
+	if cancelsSleep(said) {
+		return Intent{Kind: SleepCancel}
 	}
 	// Before opening: "mets YouTube dans un coin" does not open it.
 	if id, ok := appToCorner(said, apps); ok {

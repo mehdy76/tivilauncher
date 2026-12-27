@@ -96,6 +96,24 @@ func TestMotionSetting(t *testing.T) {
 	}
 }
 
+func TestEveningSettings(t *testing.T) {
+	at := testPaths(t)
+	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
+	l.emit = func(Snapshot) {}
+	for name, value := range map[string]string{"evening": "true", "eveningFrom": "sunset", "eveningUntil": "06:00", "eveningTheme": "oled"} {
+		if err := l.SetOption(name, value); err != nil {
+			t.Error(err)
+		}
+	}
+	saved, err := config.LoadLauncher(at.config)
+	if err != nil || !saved.UI.Evening || saved.UI.EveningFrom != "sunset" || saved.UI.EveningUntil != "06:00" || saved.UI.EveningTheme != "oled" {
+		t.Errorf("saved %+v, %v", saved.UI, err)
+	}
+	if _ = l.SetOption("eveningUntil", "25:00"); !l.Snapshot().Settings.Unsaved {
+		t.Error("an hour that does not exist was saved")
+	}
+}
+
 func TestModelSettings(t *testing.T) {
 	at := testPaths(t)
 	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))

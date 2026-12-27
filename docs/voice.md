@@ -4,7 +4,9 @@ The microphone button records one sentence, and
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp) turns it into text on this
 PC. The sound is only kept in memory and never leaves the PC. An order is carried
 out; anything else is a question for the assistant. No sentence can stop or restart
-the PC.
+the PC, nor put it to sleep at once. A sentence can start the
+[sleep timer](evening.md), of 5 minutes at least: the TV says so, warns again one
+minute before, and one button or one sentence cancels it.
 
 ## Install the recognition
 
@@ -34,6 +36,7 @@ An installation made before this version keeps working, a little slower: it lack
 | Screens | "accueil", "retour", "ouvre Discover", "quelles sont les infos", "affiche les statistiques", "la météo de samedi" |
 | Web | "va sur arte.tv", "ouvre Wikipédia", "ouvre" and the name of a favourite, "cherche sur Internet la recette de la tarte Tatin" |
 | Twitch | "cherche ZeratoR sur Twitch" |
+| Sleep timer | "éteins la télé dans 30 minutes", "mets en veille dans une heure", "annule la minuterie" |
 
 One word too many, and the sentence goes to the assistant instead: `internal/voice/intent.go`.
 

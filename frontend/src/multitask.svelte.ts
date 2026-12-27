@@ -153,7 +153,8 @@ export class CardPage {
       const timer = setTimeout(() => void context.backend.closeVoice(false), 6000);
       return () => clearTimeout(timer);
     });
-    const idle = $derived(!this.view && !this.working && !context.snapshot().voice.status && !failed);
+    // The notice of the sleep timer is over the application too.
+    const idle = $derived(!this.view && !this.working && !context.snapshot().voice.status && !failed && !context.snapshot().sleep.warning);
     // After a countdown, the application it opens takes some time to show.
     const opening = $derived(context.snapshot().stage.pending?.action === "open" || context.snapshot().stage.pending?.action === "play");
     let patience = 2000;
@@ -216,9 +217,20 @@ export class CardPage {
         return this.context.showWeather(number);
       case "twitch_search":
         return this.context.searchTwitch(text);
+      case "sleep_timer":
+      case "sleep_cancel":
+        return this.sleep(kind, number);
       case "ask":
         return this.ask(text);
     }
+  }
+
+  /** A spoken sleep timer, which is said so that it can be refused. */
+  async sleep(kind: "sleep_timer" | "sleep_cancel", minutes: number): Promise<void> {
+    const { sleep } = this.context.t();
+    const set = kind === "sleep_timer";
+    await this.context.backend.setSleepTimer(set ? minutes : 0);
+    this.memory.notice = set ? sleep.set(minutes) : sleep.cancelled;
   }
 
   cannot(): void {

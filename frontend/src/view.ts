@@ -75,8 +75,33 @@ export function buildTileMenu(name: string, count: number, focused: number, t: M
 }
 
 /** In the menu's order: the first one has the focus when it opens. */
-export const menuActions = ["sleep", "restart", "shutdown", "settings", "phone", "desktop"] as const satisfies MenuAction[];
-export const menuColumns = 3;
+export const menuActions = ["sleep", "timer", "restart", "shutdown", "settings", "phone", "desktop"] as const satisfies MenuAction[];
+export const menuColumns = 4;
+export const timerColumns = 3;
+/** What the sleep timer offers, in minutes; 0 stops it. */
+export const timerMinutes = [15, 30, 45, 60, 90, 0];
+
+/** left is what remains of the timer that runs, 0 without one. */
+export function buildTimerMenu(left: number, focused: number, t: Messages): MenuView {
+  return {
+    title: t.power.timerTitle,
+    items: timerMinutes.map((minutes) => ({ action: "after", label: minutes ? t.power.after(minutes) : t.power.noTimer, minutes })),
+    focused,
+    button: t.ok,
+    text: left ? t.power.timerLeft(left) : t.power.timerText,
+    message: "",
+  };
+}
+
+/** The notice of the last minute, over any screen or application. */
+export const buildSleepNotice = (t: Messages): VoiceView => ({
+  title: t.sleep.warning,
+  text: "",
+  busy: false,
+  level: 0,
+  quiet: true,
+  actions: [{ button: t.ok, label: t.sleep.stay }, { button: t.back, label: t.sleep.close }],
+});
 
 /** These cut whatever the PC is doing: one press is not enough. */
 export const needsConfirmation = (action: MenuAction): action is "restart" | "shutdown" =>
@@ -106,10 +131,10 @@ export function moveInRows(focused: number, count: number, columns: number, dire
   return sideways && Math.floor(next / columns) !== Math.floor(focused / columns) ? focused : next;
 }
 
-export function buildMenu(failed: boolean, focused: number, t: Messages): MenuView {
+export function buildMenu(failed: boolean, focused: number, t: Messages, left = 0): MenuView {
   return {
     title: t.power.title,
-    items: menuActions.map((action) => ({ action, label: t.power[action] })),
+    items: menuActions.map((action) => ({ action, label: t.power[action], detail: action === "timer" && left ? t.power.after(left) : "" })),
     focused,
     button: t.ok,
     text: "",

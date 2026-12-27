@@ -2,11 +2,12 @@
   import AlertIcon from "./AlertIcon.svelte";
   import type { MenuAction, MenuView } from "./types";
 
-  /** With asks, the menu is a question and its answers. */
-  let { menu, asks, open }: { menu: MenuView; asks: boolean; open: boolean } = $props();
+  /** With asks, the menu is a question and its answers, in so many columns. */
+  let { menu, asks, open, columns = 2 }: { menu: MenuView; asks: boolean; open: boolean; columns?: number } = $props();
 
   // Stroked on a 24 x 24 grid.
-  const icons: Record<Exclude<MenuAction, "cancel">, string> = {
+  const icons: Record<Exclude<MenuAction, "cancel" | "after">, string> = {
+    timer: "M12 9v4l3 2 M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z M9.5 2.5h5",
     sleep: "M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5Z",
     restart: "M20 12a8 8 0 1 1-2.6-5.9 M20.5 3v4.5H16",
     shutdown: "M12 3v8.5 M7 6a8 8 0 1 0 10 0",
@@ -22,13 +23,14 @@
     <h2>{menu.title}</h2>
     <p class="text">{menu.text}</p>
   {/if}
-  <ul class={{ asks }}>
-    {#each menu.items as item, i (item.action)}
+  <ul class={{ asks }} style:--columns={asks ? columns : 4}>
+    {#each menu.items as item, i (item.minutes ?? item.action)}
       <li role="menuitem" class={{ focused: i === menu.focused }} aria-current={i === menu.focused} data-i={i}>
-        {#if !asks && item.action !== "cancel"}
+        {#if !asks && item.action !== "cancel" && item.action !== "after"}
           <span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[item.action]} /></svg></span>
         {/if}
         <span>{item.label}</span>
+        {#if item.detail}<small>{item.detail}</small>{/if}
       </li>
     {/each}
   </ul>
@@ -88,7 +90,7 @@
 
   ul {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(var(--columns), 1fr);
     gap: calc(40 * var(--u)) calc(16 * var(--u));
     margin: 0;
     padding: 0;
@@ -98,6 +100,7 @@
   li {
     display: grid;
     justify-items: center;
+    align-content: start; /* a detail under one label does not move the others */
     gap: calc(18 * var(--u));
     color: var(--ink-soft);
     font-size: calc(36 * var(--u));
@@ -157,8 +160,15 @@
     line-height: 1.35;
   }
 
+  /* Under the label, without moving the line below. */
+  small {
+    margin: calc(-12 * var(--u)) 0 calc(-20 * var(--u));
+    color: var(--ink-soft);
+    font-size: calc(30 * var(--u));
+    font-weight: 550;
+  }
+
   .asks {
-    grid-template-columns: 1fr 1fr;
     gap: calc(24 * var(--u));
   }
 

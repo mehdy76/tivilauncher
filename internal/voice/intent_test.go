@@ -168,3 +168,29 @@ func TestClean(t *testing.T) {
 		}
 	}
 }
+
+func TestParseSleepTimer(t *testing.T) {
+	for text, want := range map[string]Intent{
+		"Éteins la télé dans 30 minutes.":           {Kind: SleepTimer, Number: 30},
+		"Tu peux éteindre la télé dans une heure ?": {Kind: SleepTimer, Number: 60},
+		"Mets en veille dans vingt-cinq minutes":    {Kind: SleepTimer, Number: 25},
+		"Mets une minuterie de 90 minutes":          {Kind: SleepTimer, Number: 90},
+		"Turn off the TV in 15 minutes":             {Kind: SleepTimer, Number: 15},
+		"Annule la minuterie":                       {Kind: SleepCancel},
+		"Cancel the sleep timer":                    {Kind: SleepCancel},
+	} {
+		if got := Parse(text, nil); got != want {
+			t.Errorf("Parse(%q) = %+v, want %+v", text, got, want)
+		}
+	}
+	// Nothing turns off at once, nor without the whole sentence.
+	for _, text := range []string{
+		"Éteins la télé", "Éteins la télé maintenant", "Éteins la télé dans 1 minute", "Éteins la télé dans 500 minutes",
+		"Éteins le PC dans 30 minutes", "Redémarre dans 30 minutes", "Il a dit d’éteindre la télé dans 30 minutes",
+		"Annule", "Éteins la télé dans 3 heures",
+	} {
+		if got := Parse(text, nil); got.Kind != Ask {
+			t.Errorf("Parse(%q) = %+v", text, got)
+		}
+	}
+}

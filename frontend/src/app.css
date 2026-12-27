@@ -21,6 +21,11 @@ html.clear body {
   background: transparent;
 }
 
+/* Less light in the evening, on what the page draws only. */
+html.evening body {
+  filter: brightness(0.75);
+}
+
 /* The page cannot blur what is behind its window. */
 html.clear[data-theme="glass"] {
   --panel: oklch(0.2 0.008 265 / 0.95);

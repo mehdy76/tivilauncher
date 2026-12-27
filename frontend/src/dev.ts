@@ -213,6 +213,11 @@ const state: Snapshot = {
     saver: query.get("saver") ?? "",
     saverDelay: Number(query.get("delay") ?? 0),
     motion: query.get("motion") ?? "",
+    // ?evening=1, and from=, until=, night= for the rest
+    evening: query.has("evening"),
+    eveningFrom: query.get("from") ?? "",
+    eveningUntil: query.get("until") ?? "",
+    eveningTheme: query.get("night") ?? "",
   },
   apps: all.slice(0, Number(query.get("apps") ?? 7)).map((app) => {
     const [status, reason] = (query.get(app.id) ?? "idle:").split(":");
@@ -268,6 +273,8 @@ const state: Snapshot = {
     ],
   },
   menu: { open: query.has("menu"), failed: query.get("menu") === "failed" },
+  // ?sleep=28, or 1 for the notice of the last minute. Nothing sleeps here.
+  sleep: { minutes: Number(query.get("sleep") ?? 0), warning: query.get("sleep") === "1" },
 };
 
 let notify: (snapshot: Snapshot) => void = () => {};
@@ -524,6 +531,14 @@ export const simulated: Backend = {
   toggleMenu: async () => setMenu(!state.menu.open),
   closeMenu: async () => setMenu(false),
   power: async () => setMenu(true, true),
+  setSleepTimer: async (minutes) => {
+    state.sleep = { minutes, warning: minutes === 1 };
+    notify(structuredClone(state));
+  },
+  hideSleepWarning: async () => {
+    state.sleep.warning = false;
+    notify(structuredClone(state));
+  },
   onHome: (listener) => addEventListener("keydown", ({ key }) => key === "F7" && listener()),
   onChange: (listener) => (notify = listener),
 };

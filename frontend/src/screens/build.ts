@@ -2,6 +2,7 @@ import type { Messages } from "../i18n";
 import type { Entry } from "./entry.svelte";
 import { motionNames, motionOf } from "../motion.svelte";
 import { delayOf, saverDelays, saverNames, saverOf } from "../saver/options";
+import { endOf, eveningEnds, eveningStarts, eveningThemeOf, startOf } from "../evening";
 import { pick } from "../registry";
 import { assistantLanguages } from "./assistant";
 import { boardFor, firstKey } from "./keyboard";
@@ -273,7 +274,7 @@ export type Setting = {
   /** Heading above it, in a menu that has several. */
   group?: GroupId;
 } & (
-  | { id: "language" | "theme" | "layout" | "motion" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "search"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "motion" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "saverTry"; trial: true }
@@ -302,6 +303,16 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     { menu: "look", group: "saver", id: "saverDelay", values: saverDelays.map(String), value: String(delayOf(ui)) },
     // Never over an application, which has a picture of its own.
     ...(saverOf(ui) === "off" || stage?.layer ? [] : [{ menu: "look", group: "saver", id: "saverTry", trial: true } as const]),
+
+    { menu: "look", group: "evening", id: "evening", values: ["false", "true"], value: String(Boolean(ui.evening)) },
+    // The rest only matters once it is on.
+    ...(ui.evening
+      ? ([
+          { menu: "look", group: "evening", id: "eveningFrom", values: eveningStarts, value: startOf(ui) },
+          { menu: "look", group: "evening", id: "eveningUntil", values: eveningEnds, value: endOf(ui) },
+          { menu: "look", group: "evening", id: "eveningTheme", values: choices.theme, value: eveningThemeOf(ui) },
+        ] as const)
+      : []),
 
     { menu: "home", id: "apps", screen: "apps" },
     { menu: "home", id: "city", screen: "city" },

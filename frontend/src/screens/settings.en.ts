@@ -12,6 +12,7 @@ const en: SettingsWords = {
   },
   groups: {
     saver: "Screensaver",
+    evening: "Evening",
     youtube: "YouTube",
     twitch: "Twitch",
     jellyfin: "Jellyfin",
@@ -28,6 +29,10 @@ const en: SettingsWords = {
     saver: "What the TV shows when nobody presses anything, to spare an OLED screen. After 30 minutes, all is black.",
     saverDelay: "How long without a press before the screensaver starts.",
     saverTry: "Shows the chosen screensaver at once. Any button closes it.",
+    evening: "In the evening, a darker theme and less light. On TiviLauncher only: the applications do not change.",
+    eveningFrom: "The sunset is that of the town of the weather; without a forecast, 22:00.",
+    eveningUntil: "Your usual theme comes back afterwards.",
+    eveningTheme: "The theme shown in the evening. One chosen by hand during the evening stays until morning.",
     apps: "Choose the applications that the home screen shows. None is uninstalled.",
     city: "For the weather of the home screen and of the Weather screen.",
     youtube: "Shows the videos of your subscriptions on the TV.",
