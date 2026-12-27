@@ -218,7 +218,7 @@ Phone. See [phone](docs/phone.md).
 
 ### Stats for nerds
 
-Menu > Settings > Stats for nerds shows the processor, memory, graphics card,
+Menu > Settings > System > Stats for nerds shows the processor, memory, graphics card,
 network, disk and programs of the PC, and can end a program of yours. It costs
 nothing when closed, see [stats](docs/stats.md).
 
@@ -241,7 +241,7 @@ With Claude, what was last played and the titles found are sent along with the
 question. Google
 allows 100 YouTube searches a day, so the subscriptions are looked at first.
 
-The model is chosen in Settings on the TV, among those that are downloaded, or in
+The model is chosen in Settings > Voice and assistant on the TV, among those that are downloaded, or in
 `tivilauncher-config`, which can also download one. It matters: with Ollama,
 `qwen3.5:4b` uses these tools far better than the default `ministral-3:3b`. The
 advised ones are listed in `internal/assistant/models.go`. To compare models on this PC:
@@ -274,6 +274,15 @@ They are independent, and an unknown name falls back to the default.
 
 A layout is a whole interface. It draws a `HomeView` (`src/types.ts`) and says
 where the arrows lead; it holds no state, text or launching code.
+
+### Settings of the TV
+
+An option is one line of `settingsOf` (`src/screens/build.ts`), which says its menu, its
+group and its values. Its name goes in `settings` of `src/i18n`, what it does in `help`
+of `src/screens/settings.fr.ts` and `settings.en.ts`: a missing text is a type error.
+`"false"` and `"true"` make a switch. To show its values as pictures, add it to
+`pictureColumns` (`src/screens/settings.ts`) and its drawing to `previews`
+(`SettingsMenu.svelte`). See [settings](docs/settings.md).
 
 ### Rules to keep
 

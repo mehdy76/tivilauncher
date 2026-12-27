@@ -28,6 +28,6 @@ those that the user added.
 - [ ] "Sources": switch one off, its articles leave. Switch all off: the screen says so.
 - [ ] Add `numerama.com` with the remote: it appears in "Mes sources". Remove it.
 - [ ] Add `example.com`: "no feed" is said. Add the same source twice.
-- [ ] Settings > Sources d'actualités, then Back, returns to the settings.
+- [ ] Settings > Actualités et navigateur > Sources d'actualités, then Back, returns to the settings.
 - [ ] Cut the network: the old articles stay, with a note. Restore it: they refresh.
 - [ ] Restart the launcher without network: the last articles show.

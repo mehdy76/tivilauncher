@@ -74,6 +74,13 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   have articles filter them, and the sources are at the end of that line. Without a
   picture, a card takes the colour of its topic and shows the summary. OK opens a page
   to read before the whole article; left and right go to the next story.
+- **Settings.** Three levels at most: seven menus with their present state, the options
+  of one, the values of an option. The path is above the title, and a line at the
+  bottom says what the focused option does, or why it cannot be used and what to do.
+  Values are listed and applied by OK only, never gone through blindly; a switch is
+  drawn as one; themes and layouts are pictures. The right of a line tells what OK
+  does: an arrow opens, a switch turns, a button names its action. What cannot be
+  taken back is asked, with "Annuler" focused.
 - **Built-in screens.** All in `Screen`, with the same header and the same panel
   for a code, an error or a wait.
 - **Typing.** A keyboard on the TV only for an address: 10 columns, no layers, and
