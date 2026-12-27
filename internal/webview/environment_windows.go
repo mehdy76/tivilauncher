@@ -16,7 +16,7 @@ import (
 const installedKey = `SOFTWARE\Microsoft\EdgeUpdate\ClientState\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
 
 // compatible is the version of WebView2 whose interfaces are used here.
-const compatible = "124.0.2478.39"
+const compatible = "128.0.2739.15"
 
 // runtimeDLL returns the library that the loader of Microsoft would find.
 func runtimeDLL() (string, error) {

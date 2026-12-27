@@ -28,8 +28,14 @@ func EditLauncher(path string, change func(*Launcher) error) error {
 	if !reflect.DeepEqual(l.Apps, DefaultLauncher().Apps) {
 		document["apps"] = l.Apps
 	}
+	if l.News.Sources != nil || len(l.News.Feeds) > 0 {
+		document["news"] = l.News
+	}
 	if len(l.Startup) > 0 {
 		document["startup"] = l.Startup
+	}
+	if !reflect.DeepEqual(l.Browser, Browser{}) {
+		document["browser"] = l.Browser
 	}
 	data, err := json.MarshalIndent(document, "", "  ")
 	if err != nil {

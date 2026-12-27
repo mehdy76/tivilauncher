@@ -23,7 +23,7 @@ const (
 	slotBackground    = 27
 	slotDrop          = 37
 
-	slotSettings       = 3 // ICoreWebView2_18
+	slotSettings       = 3 // ICoreWebView2_22
 	slotSource         = 4
 	slotNavigate       = 5
 	slotOnStarting     = 7
@@ -48,7 +48,6 @@ const (
 	slotOnFullScreen   = 52
 	slotFullScreen     = 54
 	slotOnRequest      = 55
-	slotRequestFilter  = 57
 	slotOnClose        = 59
 	slotOnDownload     = 75
 	slotSetMuted       = 84
@@ -58,6 +57,7 @@ const (
 	slotOnCertificate  = 106
 	slotIcon           = 112
 	slotOnScheme       = 117
+	slotRequestFilter  = 123
 )
 
 // Events are what a page does. Those left nil are ignored. What a page could ask of the
@@ -123,8 +123,10 @@ const (
 	permissionDeny    = 2
 	certificateCancel = 1
 	everyResource     = 0
-	pngFormat         = 0
-	maxIcon           = 1 << 18
+	// everySource includes the frames of other sites, and the workers.
+	everySource = 0xFFFFFFFF
+	pngFormat   = 0
+	maxIcon     = 1 << 18
 )
 
 // View is a page in a window.
@@ -171,7 +173,7 @@ func newView(env, created *object, o Options) (*View, error) {
 		return nil, err
 	}
 	defer web.release()
-	if v.web, err = web.as(&iidWebView18); err != nil {
+	if v.web, err = web.as(&iidWebView22); err != nil {
 		return nil, errors.Join(errors.New("the WebView2 Runtime is too old"), err)
 	}
 	const black = 0xFF // opaque, before the page paints
@@ -307,7 +309,7 @@ func (v *View) listen(e Events) error {
 		on(slotOnClose, tell(e.Close)),
 		v.controller.on(slotOnGotFocus, tell(e.Focused)),
 		on(slotOnRequest, func(args *object) { v.request(args, e) }),
-		v.web.call(slotRequestFilter, uintptr(unsafe.Pointer(every)), everyResource),
+		v.web.call(slotRequestFilter, uintptr(unsafe.Pointer(every)), everyResource, everySource),
 	)
 }
 
