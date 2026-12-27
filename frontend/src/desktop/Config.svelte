@@ -1,10 +1,11 @@
 <script lang="ts">
   import { languages, messagesFor } from "../i18n";
   import { layoutNames } from "../layouts";
+  import { bare, sameServer } from "../modules/qbittorrent/address";
   import { keyboardNames } from "../screens/keyboard";
   import { applyTheme, themeNames } from "../themes";
   import { moved, newApp } from "./apps";
-  import type { ConfigBackend, ConfigState, Models, Refused } from "./backend";
+  import type { ConfigBackend, ConfigState, Models, Refused, Remote } from "./backend";
   import { absent, chosen, defaults, ollamaChoices } from "./models";
   import { setLanguage } from "./mount";
 
@@ -27,8 +28,13 @@
   let ownTwitch = $state(initial.settings.clientId !== "");
   let boots = $state<"" | "confirm" | "busy" | Awaited<ReturnType<ConfigBackend["setBoots"]>>>("");
   // Typed, then forgotten: the key is not one of the settings.
-  let key = $state("");
-  let keyError = $state<Awaited<ReturnType<ConfigBackend["saveClaudeKey"]>>>("");
+  let typed = $state<Record<Remote, string>>({ claude: "", groq: "" });
+  let keyErrors = $state<Partial<Record<Remote, Awaited<ReturnType<ConfigBackend["saveKey"]>>>>>({});
+  // svelte-ignore state_referenced_locally
+  let torrents = $state({ address: bare(initial.qbittorrent.url) || "localhost:8080", user: initial.qbittorrent.user, password: "" });
+  let torrentsError = $state<"" | "busy" | Awaited<ReturnType<ConfigBackend["connectQBittorrent"]>>>("");
+  /** The password that is kept goes with its address only. */
+  const torrentsKept = $derived(pc.qbittorrent.url !== "" && sameServer(torrents.address, pc.qbittorrent.url));
   let google = $state({ id: "", secret: "" });
   let googleError = $state<Awaited<ReturnType<ConfigBackend["saveYouTube"]>>>("");
   // svelte-ignore state_referenced_locally
@@ -53,7 +59,12 @@
   const model = $derived(settings.assistant.model.trim() || defaults.ollama);
   const ollama = $derived(models ? ollamaChoices(models) : [{ id: model, gb: 0 }]);
   const other = $derived(otherModel || !chosen(ollama, model));
-  const claude = $derived([...new Set([...(models?.claude ?? []).map(({ id }) => id), settings.assistant.claudeModel || defaults.claude])]);
+  /** The engine in use if it is over the Internet, and its models. */
+  const remote = $derived(settings.assistant.engine === "claude" || settings.assistant.engine === "groq" ? settings.assistant.engine : undefined);
+  const remoteModel = $derived(remote ? settings.assistant[`${remote}Model`] || defaults[remote] : "");
+  const remoteModels = $derived(remote ? [...new Set([...(models?.[remote] ?? []).map(({ id }) => id), remoteModel])] : []);
+  /** Those whose key can be changed: one that is kept can always be forgotten. */
+  const keyed = $derived((["groq", "claude"] as const).filter((id) => id === remote || pc.keys[id]));
 
   const findModels = async (): Promise<void> => void (models = await backend.models().catch(() => models));
   void findModels();
@@ -136,17 +147,17 @@
     if (asked === settings.server) server = answers ? "reachable" : "unreachable";
   }
 
-  async function saveKey(): Promise<void> {
-    keyError = await backend.saveClaudeKey(key).catch(() => "failed" as const);
-    if (keyError !== "") return;
-    key = "";
-    pc.claudeKey = true;
+  async function saveKey(engine: Remote): Promise<void> {
+    keyErrors[engine] = await backend.saveKey(engine, typed[engine]).catch(() => "failed" as const);
+    if (keyErrors[engine] !== "") return;
+    typed[engine] = "";
+    pc.keys[engine] = true;
   }
 
-  async function forgetKey(): Promise<void> {
-    const gone = await backend.forgetClaudeKey().catch(() => false);
-    keyError = gone ? "" : "failed";
-    if (gone) pc.claudeKey = false;
+  async function forgetKey(engine: Remote): Promise<void> {
+    const gone = await backend.forgetKey(engine).catch(() => false);
+    keyErrors[engine] = gone ? "" : "failed";
+    if (gone) pc.keys[engine] = false;
   }
 
   async function saveGoogle(): Promise<void> {
@@ -160,6 +171,25 @@
     const gone = await backend.forgetYouTube().catch(() => false);
     googleError = gone ? "" : "failed";
     if (gone) pc.youtube = false;
+  }
+
+  async function connectTorrents(): Promise<void> {
+    const { address, user, password } = $state.snapshot(torrents);
+    torrentsError = "busy";
+    // Without a name, the one that qBittorrent gives by itself.
+    const name = user.trim() || (password ? "admin" : "");
+    torrentsError = await backend.connectQBittorrent(address.trim(), name, password, torrentsKept && password === "").catch(() => "failed" as const);
+    if (torrentsError !== "") return;
+    pc.qbittorrent = { url: address.trim(), user: name };
+    torrents = { address: bare(address), user: name, password: "" };
+  }
+
+  async function forgetTorrents(): Promise<void> {
+    const gone = await backend.forgetQBittorrent().catch(() => false);
+    torrentsError = gone ? "" : "failed";
+    if (!gone) return;
+    pc.qbittorrent = { url: "", user: "" };
+    torrents.user = torrents.password = "";
   }
 
   async function setBoots(on: boolean): Promise<void> {
@@ -409,6 +439,45 @@
     </section>
 
     <section>
+      <h2>qBittorrent</h2>
+      <!-- Not one of the settings that are saved together. -->
+      <form
+        class="stack"
+        oninput={(event) => (event.stopPropagation(), torrentsError !== "busy" && (torrentsError = ""))}
+        onsubmit={(event) => (event.preventDefault(), void connectTorrents())}
+      >
+        <label>
+          {t.qbittorrentAddress}
+          <input bind:value={torrents.address} placeholder="localhost:8080" maxlength="200" autocomplete="off" spellcheck="false" />
+        </label>
+        <div class="fields">
+          <label>{t.qbittorrentUser}<input bind:value={torrents.user} maxlength="200" autocomplete="off" spellcheck="false" /></label>
+          <label>
+            {t.qbittorrentPassword}
+            <input
+              type="password"
+              bind:value={torrents.password}
+              placeholder={torrentsKept ? t.qbittorrentUnchanged : pc.qbittorrent.user ? t.qbittorrentAgain : ""}
+              maxlength="200"
+              autocomplete="off"
+            />
+          </label>
+        </div>
+        <div class="row">
+          <button disabled={!torrents.address.trim() || torrentsError === "busy"}>{pc.qbittorrent.url ? t.qbittorrentCheck : t.qbittorrentConnect}</button>
+          {#if pc.qbittorrent.url}<button type="button" onclick={forgetTorrents} disabled={torrentsError === "busy"}>{t.qbittorrentForget}</button>{/if}
+        </div>
+        {#if torrentsError === "busy"}
+          <p role="status">{t.qbittorrentChecking}</p>
+        {:else if torrentsError}
+          <p class="alert" role="alert">{t.qbittorrentErrors[torrentsError]}</p>
+        {:else}
+          <p class="soft" role="status">{pc.qbittorrent.url ? t.qbittorrentReady(bare(pc.qbittorrent.url)) : t.qbittorrentHelp}</p>
+        {/if}
+      </form>
+    </section>
+
+    <section>
       <div>
         <h2>{groups.voice}</h2>
         <p class="soft">{t.assistantHelp}</p>
@@ -450,34 +519,34 @@
           </div>
         {/if}
         {#if downloadFailed}<p class="alert" role="alert">{t.modelFailed}</p>{/if}
-      {:else}
+      {:else if remote}
         <label>
           {t.model}
-          <select value={settings.assistant.claudeModel || defaults.claude} onchange={(event) => (settings.assistant.claudeModel = event.currentTarget.value)}>
-            {#each claude as id (id)}<option value={id}>{[id, t.modelNotes[id]].filter(Boolean).join(" · ")}</option>{/each}
+          <select value={remoteModel} onchange={(event) => (settings.assistant[`${remote}Model`] = event.currentTarget.value)}>
+            {#each remoteModels as id (id)}<option value={id}>{[id, t.modelNotes[id]].filter(Boolean).join(" · ")}</option>{/each}
           </select>
         </label>
-        <p>{t.claudeNotice}</p>
+        <p>{t.notices[remote]}</p>
       {/if}
-      {#if settings.assistant.engine === "claude" || pc.claudeKey}
+      {#each keyed as id (id)}
         <!-- Not one of the settings that are saved together. -->
         <form
           class="stack"
           oninput={(event) => event.stopPropagation()}
-          onsubmit={(event) => (event.preventDefault(), void saveKey())}
+          onsubmit={(event) => (event.preventDefault(), void saveKey(id))}
         >
           <label>
-            {t.claudeKey}
+            {t.keyNames[id]}
             <span class="row">
-              <input class="grow" type="password" bind:value={key} autocomplete="off" spellcheck="false" />
-              <button disabled={!key.trim()}>{t.keySave}</button>
-              {#if pc.claudeKey}<button type="button" onclick={forgetKey}>{t.keyForget}</button>{/if}
+              <input class="grow" type="password" bind:value={typed[id]} autocomplete="off" spellcheck="false" />
+              <button disabled={!typed[id].trim()}>{t.keySave}</button>
+              {#if pc.keys[id]}<button type="button" onclick={() => forgetKey(id)}>{t.keyForget}</button>{/if}
             </span>
           </label>
-          {#if keyError}<p class="alert" role="alert">{t.keyErrors[keyError]}</p>{/if}
-          <p class="soft" role="status">{pc.claudeKey ? t.keyKept : t.keyMissing} {t.keyHelp}</p>
+          {#if keyErrors[id]}<p class="alert" role="alert">{t.keyErrors[keyErrors[id]]}</p>{/if}
+          <p class="soft" role="status">{pc.keys[id] ? t.keyKept : t.keyMissing} {t.keyHelp}</p>
         </form>
-      {/if}
+      {/each}
     </section>
 
     <section>

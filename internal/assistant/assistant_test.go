@@ -40,6 +40,13 @@ func claude(t *testing.T, h http.HandlerFunc) *Claude {
 	return c
 }
 
+func groq(t *testing.T, h http.HandlerFunc) *Groq {
+	t.Helper()
+	g := NewGroq(fakeKey, "")
+	g.base = server(t, h).URL
+	return g
+}
+
 // send writes a body in pieces that ignore lines and characters.
 func send(w http.ResponseWriter, body string) {
 	for i, size := 0, 1; i < len(body); i, size = i+size, size%7+1 {
@@ -83,6 +90,22 @@ func claudeBody(reason string, tokens ...string) string {
 	return b
 }
 
+func groqChunk(delta map[string]any, reason any) string {
+	data, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": reason}}})
+	return "data: " + string(data) + "\n\n"
+}
+
+func groqBody(reason string, tokens ...string) string {
+	b := groqChunk(map[string]any{"role": "assistant", "content": nil}, nil)
+	for _, token := range tokens {
+		b += groqChunk(map[string]any{"content": token}, nil)
+	}
+	if reason != "" {
+		b += groqChunk(map[string]any{}, reason) + "data: [DONE]\n\n"
+	}
+	return b
+}
+
 // engines gives each engine, answering with the same tokens.
 func engines(t *testing.T, reason string, tokens ...string) map[string]Engine {
 	t.Helper()
@@ -90,6 +113,7 @@ func engines(t *testing.T, reason string, tokens ...string) map[string]Engine {
 	return map[string]Engine{
 		"ollama": ollama(t, func(w http.ResponseWriter, _ *http.Request) { send(w, ollamaBody(reason, tokens...)) }),
 		"claude": claude(t, func(w http.ResponseWriter, _ *http.Request) { send(w, claudeBody(claudeReason, tokens...)) }),
+		"groq":   groq(t, func(w http.ResponseWriter, _ *http.Request) { send(w, groqBody(reason, tokens...)) }),
 	}
 }
 
@@ -165,7 +189,8 @@ func hang(start string) http.HandlerFunc {
 func TestCancelAndTimeout(t *testing.T) {
 	o := ollama(t, hang(ollamaBody("", "Début")))
 	c := claude(t, hang(claudeBody("", "Début")))
-	for name, e := range map[string]Engine{"ollama": o, "claude": c} {
+	g := groq(t, hang(groqBody("", "Début")))
+	for name, e := range map[string]Engine{"ollama": o, "claude": c, "groq": g} {
 		ctx, cancel := context.WithCancel(context.Background())
 		answer, err := e.Ask(ctx, Question{Text: "?"}, func(string) { cancel() })
 		cancel()

@@ -74,8 +74,11 @@ export interface Settings {
   /** The folders of the photos of the TV. */
   photos: string[];
   /** The page does not edit the address. */
-  assistant: { engine: string; address: string; model: string; claudeModel: string };
+  assistant: { engine: string; address: string; model: string; claudeModel: string; groqModel?: string };
 }
+
+/** The engines over the Internet, which need a key. */
+export type Remote = "claude" | "groq";
 
 export interface ConfigState {
   settings: Settings;
@@ -86,18 +89,21 @@ export interface ConfigState {
   builtInTwitch: boolean;
   installed: boolean;
   boots: boolean;
-  /** A key of Claude is kept. The page never gets it. */
-  claudeKey: boolean;
+  /** The engines whose key is kept. The page never gets it. */
+  keys: Record<Remote, boolean>;
   /** The same for the identifier of YouTube. */
   youtube: boolean;
   /** One is not needed. */
   builtInYouTube: boolean;
+  /** Empty when it is not used. The page never gets the password. */
+  qbittorrent: { url: string; user: string };
 }
 
 export interface Models {
   /** Advised, the best first. gb is what there is to download. */
   ollama: { id: string; gb: number }[];
   claude: { id: string }[];
+  groq: { id: string }[];
   /** Null when code tells why Ollama did not say. */
   downloaded: string[] | null;
   code: string;
@@ -122,11 +128,15 @@ export interface ConfigBackend {
   reset(): Promise<ConfigState>;
   setBoots(on: boolean): Promise<"" | keyof DesktopMessages["config"]["bootsErrors"]>;
   uninstall(): Promise<"done" | keyof DesktopMessages["config"]["uninstallErrors"]>;
-  saveClaudeKey(key: string): Promise<"" | keyof DesktopMessages["config"]["keyErrors"]>;
+  saveKey(engine: Remote, key: string): Promise<"" | keyof DesktopMessages["config"]["keyErrors"]>;
   /** Whether the key is gone. */
-  forgetClaudeKey(): Promise<boolean>;
+  forgetKey(engine: Remote): Promise<boolean>;
   saveYouTube(clientId: string, clientSecret: string): Promise<"" | keyof DesktopMessages["config"]["youtubeErrors"]>;
   forgetYouTube(): Promise<boolean>;
+  /** Kept only if it works. keep is for the password that is kept, which only serves its own address. */
+  connectQBittorrent(url: string, user: string, password: string, keep: boolean): Promise<"" | keyof DesktopMessages["config"]["qbittorrentErrors"]>;
+  /** Whether it is forgotten. */
+  forgetQBittorrent(): Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -152,10 +162,12 @@ const config: ConfigBackend = {
   reset: () => Call.ByName("main.Config.Reset"),
   setBoots: (on) => Call.ByName("main.Config.SetBoots", on),
   uninstall: () => Call.ByName("main.Config.Uninstall"),
-  saveClaudeKey: (key) => Call.ByName("main.Config.SaveClaudeKey", key),
-  forgetClaudeKey: () => Call.ByName("main.Config.ForgetClaudeKey"),
+  saveKey: (engine, key) => Call.ByName("main.Config.SaveKey", engine, key),
+  forgetKey: (engine) => Call.ByName("main.Config.ForgetKey", engine),
   saveYouTube: (clientId, clientSecret) => Call.ByName("main.Config.SaveYouTube", clientId, clientSecret),
   forgetYouTube: () => Call.ByName("main.Config.ForgetYouTube"),
+  connectQBittorrent: (url, user, password, keep) => Call.ByName("main.Config.ConnectQBittorrent", url, user, password, keep),
+  forgetQBittorrent: () => Call.ByName("main.Config.ForgetQBittorrent"),
   close: () => Call.ByName("main.Config.Close"),
 };
 

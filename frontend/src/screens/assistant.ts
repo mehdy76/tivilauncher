@@ -60,7 +60,14 @@ export interface AssistantSnapshot {
   choices: Choice[];
   /** What the assistant itself started for the latest exchange: a source or an application, else "". */
   launched: string;
+  /** The model of Ollama that answered the latest question because Groq could not, else "". */
+  standIn: string;
 }
+
+/** What to call an engine over the Internet, "" for the one of the PC. */
+export const cloudName = (engine: string): string => ({ claude: "Claude", groq: "Groq" })[engine] ?? "";
+
+const defaultModels: Record<string, string> = { claude: "claude-haiku-5-5", groq: "openai/gpt-oss-120b" };
 
 /** What the page remembers about the latest exchange. */
 export interface AssistantPage {
@@ -160,8 +167,8 @@ export function buildAssistant(snapshot: Snapshot, focused: number, t: Messages,
   const text = pick("language", assistantLanguages, ui.language, "fr");
   const app = apps.find(({ view }) => view === "assistant");
   const { turns, busy, code, engine } = assistant;
-  const claude = engine === "claude";
-  const model = assistant.model || (claude ? "claude-haiku-5-5" : "ministral-3:3b");
+  const cloud = cloudName(engine);
+  const model = assistant.model || (defaultModels[engine] ?? "ministral-3:3b");
   const back = Math.min(Math.max(0, focused), Math.max(0, turns.length - 1));
   const index = turns.length - 1 - back;
   const turn = turns[index];
@@ -179,13 +186,13 @@ export function buildAssistant(snapshot: Snapshot, focused: number, t: Messages,
     position: turns.length > 1 ? text.position(index + 1, turns.length) : "",
     older: index > 0,
     newer: back > 0,
-    notice: `${text.notice} ${claude ? text.claude : text.local(model)}`,
+    notice: `${text.notice} ${assistant.standIn && latest ? text.standIn(cloud, assistant.standIn) : cloud ? text.cloud(cloud) : text.local(model)}`,
     hints: busy ? hints : [{ button: t.ok, label: text.ask }, ...hints],
   };
   if (!turn) view.empty = { title: text.empty, text: text.emptyText, examples: suggestions(snapshot, text, t) };
   if (turn && latest && !busy && code && code !== "ready") {
     const problem = text.problems[code] ?? text.problems.failed;
-    view.problem = problem(model, claude);
+    view.problem = problem(model, cloud);
   }
   // A problem takes room under what came of the answer.
   view.size = answerSize(view.answer, view.problem ? height - 180 : height);

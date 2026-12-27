@@ -22,7 +22,7 @@ type asked struct {
 
 // scripted gives each engine, which answers a request after the other, and what it
 // was sent.
-func scripted(t *testing.T, ollamaReplies, claudeReplies []string) map[string]func() (Engine, *[]asked) {
+func scripted(t *testing.T, ollamaReplies, claudeReplies, groqReplies []string) map[string]func() (Engine, *[]asked) {
 	serve := func(replies []string, got *[]asked) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			var a asked
@@ -36,6 +36,7 @@ func scripted(t *testing.T, ollamaReplies, claudeReplies []string) map[string]fu
 	return map[string]func() (Engine, *[]asked){
 		"ollama": func() (Engine, *[]asked) { got := &[]asked{}; return ollama(t, serve(ollamaReplies, got)), got },
 		"claude": func() (Engine, *[]asked) { got := &[]asked{}; return claude(t, serve(claudeReplies, got)), got },
+		"groq":   func() (Engine, *[]asked) { got := &[]asked{}; return groq(t, serve(groqReplies, got)), got },
 	}
 }
 
@@ -59,11 +60,24 @@ func claudeCalls(name, arguments string) string {
 		event("message_stop", map[string]any{"type": "message_stop"})
 }
 
+func groqCalls(name, arguments string) string {
+	part := func(call map[string]any) string {
+		call["index"] = 0
+		return groqChunk(map[string]any{"tool_calls": []any{call}}, nil)
+	}
+	half := len(arguments) / 2
+	return groqChunk(map[string]any{"role": "assistant", "content": "Je cherche…"}, nil) +
+		part(map[string]any{"id": "call_1", "type": "function", "function": map[string]string{"name": name, "arguments": arguments[:half]}}) +
+		part(map[string]any{"function": map[string]string{"arguments": arguments[half:]}}) +
+		groqChunk(map[string]any{}, "tool_calls") + "data: [DONE]\n\n"
+}
+
 func TestToolsPlay(t *testing.T) {
 	search, play := `{"text":"inception","source":"all"}`, `{"number":1}`
 	for name, start := range scripted(t,
 		[]string{ollamaCalls("search", search), ollamaCalls("play", play)},
 		[]string{claudeCalls("search", search), claudeCalls("play", play)},
+		[]string{groqCalls("search", search), groqCalls("play", play)},
 	) {
 		var played []string
 		e, got := start()
@@ -91,6 +105,7 @@ func TestToolsThenWords(t *testing.T) {
 	for name, start := range scripted(t,
 		[]string{ollamaCalls("search", arguments), ollamaBody("stop", "Il y en a deux.")},
 		[]string{claudeCalls("search", arguments), claudeBody("end_turn", "Il y en a deux.")},
+		[]string{groqCalls("search", arguments), groqBody("stop", "Il y en a deux.")},
 	) {
 		var played, shown []string
 		e, _ := start()
@@ -105,7 +120,7 @@ func TestToolsThenWords(t *testing.T) {
 }
 
 func TestToolsEndlessly(t *testing.T) {
-	for name, start := range scripted(t, []string{ollamaCalls("dance", `{}`)}, []string{claudeCalls("dance", `{}`)}) {
+	for name, start := range scripted(t, []string{ollamaCalls("dance", `{}`)}, []string{claudeCalls("dance", `{}`)}, []string{groqCalls("dance", `{}`)}) {
 		e, got := start()
 		if _, err := e.Ask(t.Context(), Question{Text: "?", Tools: NewMediaTools(Media{}, "", "fr")}, nil); CodeOf(err) != Failed || len(*got) != maxRounds {
 			t.Errorf("%s: %v after %d", name, err, len(*got))
@@ -262,7 +277,7 @@ func TestRescue(t *testing.T) {
 			t.Errorf("%q wants %q", question, got)
 		}
 	}
-	for name, start := range scripted(t, []string{ollamaBody("stop", "Je ne peux pas.")}, []string{claudeBody("end_turn", "Je ne peux pas.")}) {
+	for name, start := range scripted(t, []string{ollamaBody("stop", "Je ne peux pas.")}, []string{claudeBody("end_turn", "Je ne peux pas.")}, []string{groqBody("stop", "Je ne peux pas.")}) {
 		var played []string
 		ask := func(question string) Answer {
 			e, _ := start()

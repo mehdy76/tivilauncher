@@ -5,6 +5,7 @@ import fr from "../i18n/fr";
 import type { Direction } from "../layouts";
 import type { Snapshot } from "../types";
 import { settingsOf, type Choices, type Setting } from "./build";
+import { rowOrder } from "./discover";
 import { buildApps, buildSettings, linesOf, menus, pathTo, type SettingsState } from "./settings";
 import { SettingsPage } from "./settingsPage.svelte";
 
@@ -15,6 +16,8 @@ const snapshotOf = () =>
   ({
     ui: { language: "fr", theme: "graphite", layout: "columns", keyboard: "azerty" },
     weather: { place: null },
+    qbittorrent: { url: "" },
+    seerr: { address: "", status: "unconfigured", ideas: { movies: null, series: null } },
     news: { feeds: [{ enabled: true }, { enabled: false }] },
     jellyfin: { status: "unconfigured" },
     youtube: { status: "signed-out" },
@@ -106,9 +109,9 @@ describe("the options", () => {
 
   test("have headings in the menus with several groups", () => {
     const headings = (menu: SettingsState["menu"]) => buildSettings(snapshot, choices, { menu, focused: 0, saving: false, failed: "" }, fr).rows.map(({ heading }) => heading);
-    expect(headings("services")).toEqual(["YouTube", "Twitch", "", "", "Jellyfin", ""]);
+    expect(headings("services")).toEqual(["YouTube", "Twitch", "", "", "Jellyfin", "", "qBittorrent", "Seerr"]);
     expect(headings("web")).toEqual(["Actualités", "Navigateur", "", ""]);
-    expect(headings("home")).toEqual(["", ""]);
+    expect(headings("home")).toEqual(["", "", ""]);
   });
 
   test.each(Object.entries(languages))("%s words every step of an update", (_, t) => {
@@ -170,7 +173,7 @@ describe("the settings page", () => {
     expect(page.view).toMatchObject({ title: "Réglages", rows: [] });
     press("up left down");
     expect(at()).toBe("menus 1");
-    press("ok down");
+    press("ok down down");
     expect(at()).toBe("home city");
     expect(page.view).toMatchObject({ title: "Accueil et applications", path: "Réglages" });
     press("back down right");
@@ -197,9 +200,9 @@ describe("the settings page", () => {
     press("down+ down+ ok+ right+ back+");
     expect(at()).toBe("menus 2");
     press("ok down+ down+ down+ down+ down+ down+ down+");
-    expect(at()).toBe("services jellyfin");
+    expect(at()).toBe("services seerrserver");
     press("back+ left+");
-    expect(at()).toBe("services jellyfin");
+    expect(at()).toBe("services seerrserver");
     expect(calls).toEqual([]);
   });
 
@@ -291,9 +294,43 @@ describe("the settings page", () => {
   });
 
   test("the screens of the options come back to the same line", () => {
-    press("down ok down ok");
+    press("down ok down down ok");
     expect(calls).toEqual(["show city"]);
     expect(at()).toBe("home city");
+  });
+
+  test("the rows of Discover turn on and off in a list that stays", async () => {
+    const settle = () => new Promise((done) => setTimeout(done));
+    snapshot.ui.discoverOff = "later,news";
+    press("down ok down");
+    expect(page.view.rows[page.view.focused]).toMatchObject({ id: "discoverOff", label: "Contenu de Discover", value: "11 rangées sur 12", opens: true });
+    press("ok");
+    expect(page.view).toMatchObject({ id: "discoverOff", path: "Réglages › Accueil et applications", focused: 0 });
+    expect(page.view.rows.map(({ id }) => id)).toEqual(rowOrder());
+    expect(page.view.rows.find(({ id }) => id === "news")).toMatchObject({ label: "Actualités", on: false });
+    expect(page.view.rows.find(({ id }) => id === "seerr-movies")).toMatchObject({ on: true, note: "Seerr n’est pas relié" });
+    // Held, or right, does nothing.
+    press("ok+ right down down ok");
+    expect(at()).toBe("discoverOff live");
+    // At once, before the snapshot tells.
+    expect(page.view.rows[2]!.on).toBe(false);
+    press("down ok");
+    await settle();
+    expect(calls).toEqual(["setOption discoverOff later,news,live", "setOption discoverOff later,news,live,videos"]);
+    expect(at()).toBe("discoverOff videos");
+    snapshot.ui.discoverOff = "later,news,live,videos";
+    press("back");
+    expect(at()).toBe("home discoverOff");
+    expect(page.view.rows[page.view.focused]!.value).toBe("9 rangées sur 12");
+  });
+
+  test("a row that could not be turned comes back as it was", async () => {
+    setOption = () => Promise.reject(new Error("simulated"));
+    press("down ok down ok ok");
+    expect(page.view.rows[0]!.on).toBe(false);
+    await new Promise((done) => setTimeout(done));
+    expect(page.view.rows[0]!.on).toBe(true);
+    expect(page.view).toMatchObject({ alert: true, help: words.reasons.failed });
   });
 
   test("tells that a change is being saved, then that it failed", async () => {

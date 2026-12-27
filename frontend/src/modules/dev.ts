@@ -5,5 +5,7 @@ export interface SimulatedModule {
   tile: AppSnapshot;
   /** Changed by call. */
   state: object;
+  /** For one that changes by itself. */
+  follow?(changed: () => void): void;
   call(method: string, argument: unknown): Promise<unknown>;
 }

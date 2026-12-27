@@ -14,7 +14,7 @@ export type ModuleScreen = ModuleId | Modules[ModuleId]["screens"];
 /** Mirrors the Go type Snapshot in cmd/tivilauncher, with the modules next to the rest. */
 export interface Snapshot extends ModuleStates {
   /** saver, saverDelay, in minutes, motion, highlight, scale, in percent, and the evening are left out until chosen. */
-  ui: { language: string; theme: string; layout: string; keyboard: string; saver?: string; saverDelay?: number; motion?: string; highlight?: string; scale?: number; evening?: boolean; eveningFrom?: string; eveningUntil?: string; eveningTheme?: string };
+  ui: { language: string; theme: string; layout: string; keyboard: string; saver?: string; saverDelay?: number; motion?: string; highlight?: string; scale?: number; evening?: boolean; eveningFrom?: string; eveningUntil?: string; eveningTheme?: string; /** Rows of Discover that are turned off, between commas. */ discoverOff?: string };
   /** An answer is being read aloud. */
   reading?: boolean;
   /** Mirrors sleeptimer.State. */
@@ -357,6 +357,8 @@ export interface Tile {
   title: string;
   details: string;
   image: string;
+  /** A tall picture, for want of a wide one. */
+  poster?: string;
   /** 0 to 1; 0 shows nothing. */
   progress: number;
 }
@@ -486,6 +488,8 @@ export interface KeyboardView extends ScreenView {
   message: string;
   alert: boolean;
   labels: Record<KeyAction, string>;
+  /** The next letter is a capital. */
+  upper?: boolean;
 }
 
 /** The Power menu, or the options of an application, shown over any layout. */

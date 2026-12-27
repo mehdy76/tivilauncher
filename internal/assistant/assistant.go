@@ -1,5 +1,5 @@
 // Package assistant answers basic questions asked from the sofa, with a model
-// that runs on this PC (Ollama) or with the Claude API. What a model writes is
+// that runs on this PC (Ollama) or over the Internet (Claude, Groq). What a model writes is
 // only ever shown. It can do nothing but call the tools of a Toolbox.
 package assistant
 
@@ -25,7 +25,7 @@ const (
 	KeyMissing   Code = "key_missing"
 	KeyRefused   Code = "key_refused"
 	RateLimited  Code = "rate_limited" // too many questions, or an overloaded service
-	Quota        Code = "quota"        // credit or spend limit reached
+	Quota        Code = "quota"        // credit, spend limit or requests of the day used up
 	Offline      Code = "offline"      // the service cannot be reached
 	Timeout      Code = "timeout"      // the answer did not come in time
 	Refused      Code = "refused"      // the model declined to answer

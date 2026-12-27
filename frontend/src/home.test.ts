@@ -31,10 +31,12 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   news: { status: "empty", articles: null, feeds: null, updated: "" },
   browser: { sites: null, recent: null, blocker: true, search: "duckduckgo", cookies: "" },
   weather: { place: null, forecast: null, failed: false },
+  qbittorrent: { url: "", user: "", status: "", updated: null, down: 0, up: 0, total: 0, torrents: [] },
+  seerr: { address: "", status: "unconfigured", ideas: { movies: null, series: null } },
   screen: "",
   jellyfin: { status: "unconfigured", code: "", url: "", items: { resume: null, latest: null, suggested: null } },
   youtube: { status: "unconfigured", code: "", url: "", items: { recent: null, earlier: null, suggested: null, channels: null } },
-  assistant: { turns: [], busy: false, code: "", engine: "ollama", model: "ministral-3:3b", choices: [], launched: "" },
+  assistant: { turns: [], busy: false, code: "", engine: "ollama", model: "ministral-3:3b", choices: [], launched: "", standIn: "" },
   voice: { available: true, status: "", source: "", level: 0, code: "" },
   phone: { status: "ready", enabled: false, url: "https://192.168.1.2:8443/#123456", site: "https://192.168.1.2:8443", code: "123456", paired: false, addresses: null },
   settings: { chat: false, streams: "fr", engine: "ollama", models: null, voices: ["estelle"], voice: "estelle", recognitions: null, recognition: "auto", unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
@@ -439,7 +441,7 @@ describe("keyboard", () => {
   };
 
   test.each(keyboardNames)("%s: every key can be reached and has one use", (name) => {
-    for (const board of [boardFor(name, "address"), boardFor(name, "text"), boardFor(name, "text", true)]) {
+    for (const board of [boardFor(name, "address"), boardFor(name, "text"), boardFor(name, "text", true), boardFor(name, "secret")]) {
       expect(board.rows.every((row) => row.length === 10)).toBe(true);
       expect(board.actions.reduce((sum, { span }) => sum + span, 0)).toBe(10);
       expect(reachable(board).size).toBe(board.rows.flat().length + board.actions.length);
@@ -474,6 +476,19 @@ describe("keyboard", () => {
     expect(entry.value).toBe("aÉ b c, trop");
     entry.press(ok);
     expect(submit).toHaveBeenCalledExactlyOnceWith("aÉ b c, trop");
+  });
+
+  test.each(keyboardNames)("%s: a password can have any sign", (name) => {
+    const board = boardFor(name, "secret");
+    for (let code = 33; code < 127; code++) expect(board.rows.flat()).toContain(String.fromCharCode(code).toLowerCase());
+    expect(board.actions.map(({ id }) => id)).toEqual(["shift", "space", "delete", "done"]);
+  });
+
+  test("a password keeps its spaces, without the end of the line it was copied with", () => {
+    const entry = new Entry({ use: "secret", keyboard: "azerty", submit: vi.fn(), cancel: vi.fn() });
+    entry.write(" a  bé€\r\n");
+    expect(entry.value).toBe(" a  bé€");
+    expect([entry.secret, entry.address]).toEqual([true, false]);
   });
 
   test("an address takes no spaces nor accents", () => {

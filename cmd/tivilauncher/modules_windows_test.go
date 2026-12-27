@@ -3,9 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
+	"path/filepath"
 	"testing"
 
+	"tivilauncher/internal/config"
 	"tivilauncher/internal/module"
+	"tivilauncher/internal/secret"
+	"tivilauncher/internal/stage"
 )
 
 type fakeModule struct{ asked string }
@@ -32,5 +37,37 @@ func TestModules(t *testing.T) {
 	}
 	if states := l.moduleStates(); len(states) != 1 || states["tides"] != "state" {
 		t.Errorf("states %v", states)
+	}
+}
+
+func TestModuleHost(t *testing.T) {
+	at := testPaths(t)
+	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
+	l.emit, l.showHome = func(Snapshot) {}, func() {}
+	host := l.host(module.Module{ID: "tides", Screens: []string{"harbour"}}, at.data)
+	for screen, want := range map[string]bool{"tides": true, "harbour": true, "weather": false, screenHome: false} {
+		if l.setScreen(screen); host.Shown() != want {
+			t.Errorf("%s: shown %v", screen, !want)
+		}
+		if home := screen == screenHome; host.AtHome() != home {
+			t.Errorf("%s: at home %v", screen, !home)
+		}
+	}
+	l.setScreen("tides")
+	l.arrange(func(s *stage.Stage) { s.Full("film"); s.Over(stage.Menu) })
+	if l.layer() == stage.Page || host.Shown() {
+		t.Errorf("shown under %q", l.layer())
+	}
+	if host.AtHome() {
+		t.Error("at home under the menu")
+	}
+	if l.arrange(func(s *stage.Stage) { s.Over(stage.Home) }); !host.AtHome() {
+		t.Error("not at home over a film")
+	}
+	if err := host.Secret.Save([]byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := secret.File(filepath.Join(at.data, "tides.secret")).Load(); err != nil || string(data) != "x" {
+		t.Errorf("kept %q, %v", data, err)
 	}
 }

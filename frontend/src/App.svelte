@@ -147,7 +147,7 @@
   let answered = $state(freshPage());
   // svelte-ignore state_referenced_locally
   const context = { backend, snapshot: () => snapshot, t: () => t, now: () => now };
-  const home = new HomePage({ ...context, firstApplication: () => (homeFocused = 0) });
+  const home = new HomePage({ ...context, firstApplication: () => (homeFocused = 0), openEntry });
   const switcher = new SwitcherPage(context);
   const card = new CardPage({ ...context, ask, searchTwitch, openModule, discover });
   const stats = new StatsPage(context);
@@ -309,7 +309,8 @@
   });
   // Phones show the same line, to fill it with their own keyboard.
   const line = $derived(snapshot.menu.open || updating ? undefined : typing());
-  const lineValue = $derived(line?.value ?? "");
+  // A password that is typed here is not for them to show.
+  const lineValue = $derived(line && !line.secret ? line.value : "");
   const lineAddress = $derived(Boolean(line?.address));
   $effect(() => void backend.typing(Boolean(line), lineValue, lineAddress));
   $effect(() => {
@@ -434,6 +435,14 @@
   function pageOf(screen: Snapshot["screen"]): ModulePage | undefined {
     const module = moduleOf(screen);
     return module && modulePages[module.id];
+  }
+
+  /** An entry of a module, chosen in Discover. */
+  async function openEntry(id: ModuleId, entry: string): Promise<void> {
+    const page = modulePages[id];
+    page.show?.(entry);
+    // Not for the next time it opens.
+    await backend.show(id).catch(() => page.show?.(""));
   }
 
   /** Asked aloud. */
@@ -929,7 +938,7 @@
       settings.point(index, line);
     } else if (snapshot.screen === "apps") appSetting = index;
     else if (snapshot.screen === "phone") forgetting = forgetting === undefined ? undefined : index;
-    else if (modulePage) modulePage.point(index);
+    else if (modulePage) modulePage.point(index, line);
     else if (snapshot.screen === "news") newsPage.point(index, line);
     else if (snapshot.screen === "radio") radio.point(index);
     else if (snapshot.screen === "feeds") feedsPage.point(index, line);

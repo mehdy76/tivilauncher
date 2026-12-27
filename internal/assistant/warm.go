@@ -17,11 +17,11 @@ type primer interface {
 }
 
 // Warm makes the engine read the model and its instructions in the background, for
-// the first words of the next answer to come sooner. Claude costs money: nothing is
-// asked to it.
+// the first words of the next answer to come sooner. Claude costs money and Groq
+// counts the requests: nothing is asked to them.
 func (s *Session) Warm(ctx context.Context, language string) {
 	settings := s.settings()
-	if settings.Engine == engineClaude {
+	if settings.remote() {
 		return
 	}
 	s.mu.Lock()

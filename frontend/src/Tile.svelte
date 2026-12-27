@@ -10,12 +10,15 @@
 
   let broken = $state("");
   let loaded = $state("");
+  let lost = $state<string>();
 </script>
 
 <!-- As wide as its parent. -->
 <div class={["tile", shape, { focused }]}>
   <div class="picture">
-    {#if !tile.image || tile.image !== loaded}<span>{tile.name.slice(0, 1)}</span>{/if}
+    {#if tile.poster && (!tile.image || tile.image === broken) && tile.poster !== lost}
+      <img class="poster" src={tile.poster} alt="" loading="lazy" decoding="async" onerror={() => (lost = tile.poster)} />
+    {:else if !tile.image || tile.image !== loaded}<span>{tile.name.slice(0, 1)}</span>{/if}
     {#if tile.image && tile.image !== broken}
       <img src={tile.image} alt="" loading="lazy" decoding="async" onload={() => (loaded = tile.image)} onerror={() => (broken = tile.image)} />
     {/if}
@@ -58,6 +61,14 @@
     height: 100%;
     border-radius: inherit;
     object-fit: cover;
+  }
+
+  /* Whole, in its own shape. */
+  .poster {
+    inset: 0 auto;
+    width: auto;
+    border-radius: 0;
+    aspect-ratio: 2 / 3;
   }
 
   .tile:not(.focused) img {

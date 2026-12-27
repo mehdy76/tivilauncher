@@ -19,15 +19,15 @@
     <p class={["message", { alert: view.alert }]} role="status">
       {#if view.alert}<AlertIcon />{/if}{view.message}
     </p>
-    <div class={["keys", { many: view.board.rows.length > 5 }]}>
+    <div class={["keys", { many: view.board.rows.length > 5, full: view.board.rows.length > 6 }]}>
       {#each view.board.rows as row, r (r)}
         {#each row as key, c (key)}
-          <span class={{ focused: key === character }} aria-current={key === character} data-row={r} data-i={c}>{key}</span>
+          <span class={{ focused: key === character }} aria-current={key === character} data-row={r} data-i={c}>{view.upper ? key.toLocaleUpperCase() : key}</span>
         {/each}
       {/each}
       {#each view.board.actions as { id, span }, i (id)}
         <span
-          class={["wide", { focused: id === action }]}
+          class={["wide", { focused: id === action, on: id === "shift" && view.upper }]}
           style:--span={span}
           aria-current={id === action}
           data-row={view.board.rows.length}
@@ -97,6 +97,11 @@
     --key-height: 82;
   }
 
+  /* With every sign of a password. */
+  .full {
+    --key-height: 70;
+  }
+
   .keys span {
     height: calc(var(--key-height, 100) * var(--u));
     border-radius: var(--round-tile);
@@ -111,6 +116,11 @@
   .keys .wide {
     grid-column: span var(--span);
     font-size: calc(36 * var(--u));
+  }
+
+  .keys .on {
+    background: color-mix(in oklab, var(--ink) 24%, transparent);
+    color: var(--ink);
   }
 
   .keys .focused {

@@ -1,6 +1,6 @@
 import type { Messages } from "./i18n";
 import type { Direction } from "./layouts";
-import { assistantLanguages, choiceTile, launchFailure, sources, startingOf } from "./screens/assistant";
+import { assistantLanguages, choiceTile, cloudName, launchFailure, sources, startingOf } from "./screens/assistant";
 import type { Card, Corner, Hint, OpenApp, Snapshot, Stage } from "./types";
 import type { VoiceView } from "./view";
 
@@ -189,9 +189,8 @@ export function buildAnswerCard(snapshot: Snapshot, memory: CardMemory, t: Messa
       return { ...card, key: step, title: own.thinking, busy: true, actions: [back(t.cancel)] };
     case "problem": {
       const failure = launchFailure(snapshot, memory.chosen || assistant.launched, t);
-      const claude = assistant.engine === "claude";
       const problem = own.problems[(assistant.code || "failed") as keyof typeof own.problems] ?? own.problems.failed;
-      const { title, text: advice } = failure ? { title: failure, text: "" } : problem(assistant.model, claude);
+      const { title, text: advice } = failure ? { title: failure, text: "" } : problem(assistant.model, cloudName(assistant.engine));
       return { ...card, key: step + title, title, text: advice, ...leaving(title + advice) };
     }
     case "choices": {

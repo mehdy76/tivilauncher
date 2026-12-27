@@ -14,6 +14,8 @@ import (
 	"tivilauncher/internal/bridgestate"
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/desktop"
+	"tivilauncher/internal/module"
+	"tivilauncher/internal/qbittorrent"
 	"tivilauncher/internal/secret"
 	"tivilauncher/internal/youtube"
 )
@@ -61,8 +63,9 @@ func run() error {
 	// Where the launcher reads it.
 	data := filepath.Join(local, "TiviLauncher")
 	c := &Config{
-		path: *path, key: secret.File(filepath.Join(data, "claude.key")),
-		google: secret.File(filepath.Join(data, youtube.ClientFile)),
+		path: *path, data: data,
+		google:   secret.File(filepath.Join(data, youtube.ClientFile)),
+		torrents: secret.File(filepath.Join(data, module.SecretFile(qbittorrent.ID))),
 	}
 	err = desktop.Run(desktop.Window{
 		Title: windowTitle, Page: page, Width: 1000, Height: 760,

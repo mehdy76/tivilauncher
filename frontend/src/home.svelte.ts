@@ -1,18 +1,21 @@
 import type { Backend } from "./backend";
 import type { Messages } from "./i18n";
 import type { Direction } from "./layouts";
+import type { Place } from "./layouts/grid";
 import {
   buildMessage, buildRows, choiceAt, discoverTextsFor, failureOf, focusOn, moveFocus, rowAt, startFocus,
   type Act, type Choice, type DiscoverView, type Focus,
 } from "./screens/discover";
 import type { Press } from "./screens/entry.svelte";
-import type { HomeTab, Snapshot, TabsView } from "./types";
+import type { HomeTab, ModuleId, Snapshot, TabsView } from "./types";
 
 interface Context {
   backend: Backend;
   snapshot(): Snapshot;
   t(): Messages;
   now(): Date;
+  /** Opens an entry of a module in its own screen. */
+  openEntry(id: ModuleId, entry: string): Promise<void>;
   /** The focus on the leftmost application. */
   firstApplication(): void;
 }
@@ -33,6 +36,8 @@ export class HomePage {
   /** The tabs have the focus. */
   private above = $state(false);
   private focus = $state.raw<Focus>(startFocus());
+  /** Where each place has gone since: it stays on its choice, that new data moves. */
+  private readonly followed = new WeakMap<Place, Place>();
   /** When the home screen came back in front. */
   private since = 0;
 
@@ -49,11 +54,11 @@ export class HomePage {
 
   readonly view = $derived.by((): DiscoverView => {
     const { snapshot, t } = this.context;
-    const row = rowAt(this.rows, this.focus);
-    const choice = this.choice;
+    const { at, choice } = this;
+    const row = rowAt(this.rows, at);
     const hold = choice?.hold ? [{ button: "", label: choice.hold }] : [];
     return {
-      rows: this.rows.map((one) => ({ ...one, focused: choiceAt(one, this.focus) })),
+      rows: this.rows.map((one) => ({ ...one, focused: choiceAt(one, at) })),
       row: this.onTabs ? -1 : row,
       message: buildMessage(snapshot(), this.rows),
       note: failureOf(snapshot(), t()),
@@ -64,9 +69,23 @@ export class HomePage {
 
   constructor(private readonly context: Context) {}
 
+  /** The focus as it is now. */
+  private get at(): Focus {
+    const places: Focus["places"] = { ...this.focus.places };
+    for (const row of this.rows) {
+      const place = places[row.id];
+      if (!place) continue;
+      const index = choiceAt(row, { ...this.focus, places: { [row.id]: this.followed.get(place) ?? place } });
+      const now = { id: row.choices[index]?.id ?? "", index };
+      this.followed.set(place, now);
+      places[row.id] = now;
+    }
+    return { ...this.focus, places };
+  }
+
   private get choice(): Choice | undefined {
-    const row = this.rows[rowAt(this.rows, this.focus)];
-    return row?.choices[choiceAt(row, this.focus)];
+    const row = this.rows[rowAt(this.rows, this.at)];
+    return row?.choices[choiceAt(row, this.at)];
   }
 
   /** From the first row. Holding the arrow stops there first. */
@@ -131,7 +150,7 @@ export class HomePage {
     }
     if (this.tab !== "discover") return false;
     if (direction) {
-      const next = moveFocus(this.rows, this.focus, direction);
+      const next = moveFocus(this.rows, this.at, direction);
       if (next === "tabs") this.toTabs(event);
       else if (next !== "apps") this.focus = next;
       else if (!event.repeat) {
@@ -142,8 +161,8 @@ export class HomePage {
       const { choice } = this;
       if (!choice) return true;
       // The page may change before the button is released.
-      const row = rowAt(this.rows, this.focus);
-      this.focus = focusOn(this.rows, this.focus, row, choiceAt(this.rows[row]!, this.focus));
+      const row = rowAt(this.rows, this.at);
+      this.focus = focusOn(this.rows, this.at, row, choiceAt(this.rows[row]!, this.at));
       hold(() => this.act(choice.act), () => this.options(choice));
     }
     return true;
@@ -158,12 +177,13 @@ export class HomePage {
   point(index: number, row: number): void {
     this.above = row < 0;
     if (row < 0) this.show(tabs[index] ?? this.tab);
-    else if (this.tab === "discover" && this.rows[row]) this.focus = focusOn(this.rows, this.focus, row, index);
+    else if (this.tab === "discover" && this.rows[row]) this.focus = focusOn(this.rows, this.at, row, index);
   }
 
   private act(act: Act): void {
     const { backend } = this.context;
     if (act.kind === "screen") void backend.show(act.screen);
+    else if (act.kind === "entry") void this.context.openEntry(act.module, act.id);
     else if (act.kind === "item") void backend.playItem(act.id);
     else if (act.kind === "video") void backend.playVideo(act.id);
     else if (act.kind === "stream") void backend.twitch.play("channel", act.id);

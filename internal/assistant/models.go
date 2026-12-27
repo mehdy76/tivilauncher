@@ -9,8 +9,12 @@ import (
 // Advised is a model that the settings propose.
 type Advised struct {
 	ID string  `json:"id"`
-	GB float64 `json:"gb"` // to download, 0 for those of Claude
+	GB float64 `json:"gb"` // to download, 0 for those over the Internet
 }
+
+// GroqModels start with the default one. The last one is a preview, which Groq may
+// remove at short notice.
+var GroqModels = []Advised{{ID: DefaultGroqModel}, {ID: "openai/gpt-oss-20b"}, {ID: "qwen/qwen3.8-27b"}}
 
 // OllamaModels are those that were tried with TestLive, the best one first.
 var OllamaModels = []Advised{{"qwen3.5:4b", 3.3}, {DefaultOllamaModel, 3}}

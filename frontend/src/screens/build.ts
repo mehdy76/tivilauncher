@@ -7,6 +7,7 @@ import { delayOf, hasPhotos, saverDelays, saverNames, saverOf } from "../saver/o
 import { endOf, eveningEnds, eveningStarts, eveningThemeOf, startOf } from "../evening";
 import { pick } from "../registry";
 import { assistantLanguages } from "./assistant";
+import { rowOrder, type RowId } from "./discover";
 import { boardFor, firstKey } from "./keyboard";
 import { modules } from "../modules";
 import type { Module } from "../modules/module";
@@ -167,6 +168,7 @@ export function buildEntry(entry: Entry | undefined, t: Messages) {
     board: entry?.board ?? boardFor("", "text"),
     place: entry?.place ?? firstKey(),
     labels: t.keyboard.labels,
+    upper: entry?.upper ?? false,
   };
 }
 
@@ -261,7 +263,7 @@ export type GroupId = keyof Messages["settings"]["menu"]["groups"];
 
 /**
  * Where it shows, and what it is. An "account" setting signs in or out, a "screen"
- * one opens it, the others have values; "false" and "true" make a switch.
+ * one opens it, one with "switches" lists them, the others have values; "false" and "true" make a switch.
  */
 export type Setting = {
   menu: MenuId;
@@ -270,11 +272,15 @@ export type Setting = {
 } & (
   | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
+  /** A switch for each of them; off has the names of those that are turned off, between commas. */
+  | { id: "discoverOff"; switches: RowId[]; off: string }
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "saverTry"; trial: true }
   | { id: "apps" | "server" | "phone" | "feeds" | "stats"; screen: "apps" | "server" | "phone" | "feeds" | "stats" }
   | { id: ModuleScreen; screen: ModuleScreen; module: Module }
 );
+
+const moduleLine = ({ setting: { menu, group } }: Module): { menu: MenuId; group?: GroupId } => (group ? { menu, group } : { menu });
 
 /** The search engines that Go knows, the default one first. */
 const engines = ["duckduckgo", "qwant", "startpage", "brave"];
@@ -312,8 +318,7 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
       : []),
 
     { menu: "home", id: "apps", screen: "apps" },
-    // Those of the modules come first in the other menus.
-    ...modules.map((module) => ({ menu: module.setting.menu, id: module.setting.id, screen: module.setting.id, module })),
+    { menu: "home", id: "discoverOff", switches: rowOrder(), off: ui.discoverOff ?? "" },
 
     { menu: "services", group: "youtube", id: "youtube", account: account(youtube.status) },
     { menu: "services", group: "twitch", id: "twitch", account: account(twitch.status) },
@@ -321,8 +326,10 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     { menu: "services", group: "twitch", id: "streams", values: streamLanguages, value: settings.streams },
     { menu: "services", group: "jellyfin", id: "server", screen: "server" },
     { menu: "services", group: "jellyfin", id: "jellyfin", account: account(jellyfin.status) },
+    // Those of the modules: after these two menus, and first in the next ones.
+    ...modules.map((module) => ({ ...moduleLine(module), id: module.setting.id, screen: module.setting.id, module })),
 
-    { menu: "voice", group: "assistant", id: "engine", values: ["ollama", "claude"], value: settings.engine },
+    { menu: "voice", group: "assistant", id: "engine", values: ["ollama", "groq", "claude"], value: settings.engine },
     // The one in use may be one that is not downloaded.
     { menu: "voice", group: "assistant", id: "model", values: models.includes(assistant.model) ? models : [assistant.model, ...models], value: assistant.model },
     // Speaking and listening. The voices only speak French.

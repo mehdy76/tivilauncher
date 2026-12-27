@@ -95,6 +95,20 @@ func TestForecast(t *testing.T) {
 	}
 }
 
+// A module whose answer has words of strangers stops the actions, as the news do.
+func TestModuleOfStrangers(t *testing.T) {
+	for _, strangers := range []bool{false, true} {
+		var played []string
+		m := library(&played)
+		m.Modules = []module.Tool{{Name: "tides", Strangers: strangers, Call: func(context.Context, json.RawMessage) (string, bool) { return "high", true }}}
+		box := NewMediaTools(m, "", "fr")
+		use(box, "tides", `{}`)
+		if got := use(box, "browse", `{"text":"arte.tv"}`); got.Failed != strangers {
+			t.Errorf("strangers %v: %+v", strangers, got)
+		}
+	}
+}
+
 func TestWarm(t *testing.T) {
 	asked := make(chan string, 4)
 	o := ollama(t, func(w http.ResponseWriter, r *http.Request) {
@@ -116,7 +130,7 @@ func TestWarm(t *testing.T) {
 		send(w, ollamaBody("length", "B"))
 	})
 	settings := Settings{Engine: engineOllama}
-	s := NewSession(func() Settings { return settings }, func() string { return "" }, nil, nil)
+	s := NewSession(func() Settings { return settings }, func(string) string { return "" }, nil, nil)
 	s.engine = func(Settings, string) (Engine, error) { return o, nil }
 	s.Tools = func(question, language string) Toolbox {
 		return NewMediaTools(library(new([]string)), question, language)

@@ -5,6 +5,7 @@ import { absent, chosen, ollamaChoices } from "./models";
 const models: Models = {
   ollama: [{ id: "qwen3.5:4b", gb: 3.3 }, { id: "ministral-3:3b", gb: 3 }],
   claude: [],
+  groq: [],
   downloaded: ["ministral-3:3b", "llama3.2:latest"],
   code: "",
 };

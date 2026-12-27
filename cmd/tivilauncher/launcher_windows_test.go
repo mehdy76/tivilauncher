@@ -122,6 +122,23 @@ func TestHighlightSetting(t *testing.T) {
 	}
 }
 
+func TestDiscoverSetting(t *testing.T) {
+	at := testPaths(t)
+	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
+	l.emit = func(Snapshot) {}
+	for _, value := range []string{"news,video-ideas", ""} {
+		if err := l.SetOption("discoverOff", value); err != nil {
+			t.Error(err)
+		}
+		if saved, err := config.LoadLauncher(at.config); err != nil || saved.UI.DiscoverOff != value {
+			t.Errorf("%q: saved %+v, %v", value, saved.UI, err)
+		}
+	}
+	if _ = l.SetOption("discoverOff", "news,,../x"); !l.Snapshot().Settings.Unsaved {
+		t.Error("an invalid list was saved")
+	}
+}
+
 func TestMotionSetting(t *testing.T) {
 	at := testPaths(t)
 	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
@@ -172,17 +189,17 @@ func TestModelSettings(t *testing.T) {
 			break
 		}
 	}
-	for _, step := range [][2]string{{"model", "b:1"}, {"engine", "claude"}, {"model", "claude-sonnet-5-6"}} {
+	for _, step := range [][2]string{{"model", "b:1"}, {"engine", "claude"}, {"model", "claude-sonnet-5-6"}, {"engine", "groq"}, {"model", "openai/gpt-oss-20b"}} {
 		if err := l.SetOption(step[0], step[1]); err != nil {
 			t.Error(err)
 		}
 	}
 	s := l.Snapshot()
 	saved, err := config.LoadLauncher(at.config)
-	if want := (config.Assistant{Engine: "claude", Model: "b:1", ClaudeModel: "claude-sonnet-5-6"}); err != nil || saved.Assistant != want {
+	if want := (config.Assistant{Engine: "groq", Model: "b:1", ClaudeModel: "claude-sonnet-5-6", GroqModel: "openai/gpt-oss-20b"}); err != nil || saved.Assistant != want {
 		t.Errorf("saved %+v, %v", saved.Assistant, err)
 	}
-	if s.Assistant.Model != "claude-sonnet-5-6" || !slices.Contains(s.Settings.Models, s.Assistant.Model) {
+	if s.Assistant.Model != "openai/gpt-oss-20b" || !slices.Contains(s.Settings.Models, s.Assistant.Model) {
 		t.Errorf("model %q of %q", s.Assistant.Model, s.Settings.Models)
 	}
 }

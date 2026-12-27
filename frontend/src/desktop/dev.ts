@@ -1,6 +1,6 @@
 // Simulated programs for "npm run dev":
 // /setup.html?tracing&filter&filterold&nofilter&installed&old&user&desktop&vacuumtube&jellyfin&voice&speech&ollama&assistant&offline, ?result=restart|refused|bridge|filter…
-// /config.html?noollama&broken&twitch&uninstall&claude&key&google, ?boots=no-rescue|not-installed…
+// /config.html?noollama&broken&twitch&uninstall&claude&groq&key&google&qbittorrent, ?boots=no-rescue|not-installed…, ?connect=refused|unreachable…
 import type { ConfigBackend, ConfigState, Refused, SetupBackend, SetupResult } from "./backend";
 
 const query = new URLSearchParams(location.search);
@@ -60,7 +60,7 @@ const state: ConfigState = {
     ],
     startup: [],
     photos: ["D:\\Photos de famille", "\\\\nas\\partage\\Vacances"],
-    assistant: { engine: query.has("claude") ? "claude" : "ollama", address: "", model: "", claudeModel: "" },
+    assistant: { engine: query.has("claude") ? "claude" : query.has("groq") ? "groq" : "ollama", address: "", model: "", claudeModel: "" },
   },
   broken: query.has("broken"),
   missing: ["youtube"],
@@ -68,9 +68,10 @@ const state: ConfigState = {
   builtInTwitch: query.has("twitch"),
   installed: true,
   boots: false,
-  claudeKey: query.has("key"),
+  keys: { claude: query.has("key"), groq: query.has("key") },
   youtube: query.has("google"),
   builtInYouTube: query.has("builtin"),
+  qbittorrent: query.has("qbittorrent") ? { url: "http://192.168.1.20:8080", user: "admin" } : { url: "", user: "" },
 };
 
 export const config: ConfigBackend = {
@@ -90,6 +91,7 @@ export const config: ConfigBackend = {
     return {
       ollama: [{ id: "qwen3.5:4b", gb: 3.3 }, { id: "ministral-3:3b", gb: 3 }],
       claude: [{ id: "claude-haiku-5-5" }, { id: "claude-sonnet-5-6" }, { id: "claude-opus-5-6" }],
+      groq: [{ id: "openai/gpt-oss-120b" }, { id: "openai/gpt-oss-20b" }, { id: "qwen/qwen3.8-27b" }],
       downloaded: query.has("noollama") ? null : downloaded,
       code: query.has("noollama") ? "not_installed" : "",
     };
@@ -114,14 +116,14 @@ export const config: ConfigBackend = {
     await wait(1500);
     return "done";
   },
-  saveClaudeKey: async (key) => {
+  saveKey: async (engine, key) => {
     await wait(200);
     if (!/^[!-~]{8,512}$/.test(key.trim())) return "invalid";
-    state.claudeKey = true;
+    state.keys[engine] = true;
     return "";
   },
-  forgetClaudeKey: async () => {
-    state.claudeKey = false;
+  forgetKey: async (engine) => {
+    state.keys[engine] = false;
     return true;
   },
   saveYouTube: async (id, secret) => {
@@ -129,5 +131,15 @@ export const config: ConfigBackend = {
     return id.trim().endsWith(".apps.googleusercontent.com") && secret.trim().length >= 8 ? "" : "invalid";
   },
   forgetYouTube: async () => true,
+  connectQBittorrent: async (url, user) => {
+    await wait(900);
+    const refused = query.get("connect") as "refused" | null;
+    if (!refused) state.qbittorrent = { url: url.includes("://") ? url : `http://${url}`, user };
+    return refused ?? "";
+  },
+  forgetQBittorrent: async () => {
+    state.qbittorrent = { url: "", user: "" };
+    return true;
+  },
   close: async () => {},
 };

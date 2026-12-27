@@ -203,6 +203,7 @@ const state: Snapshot = {
     model: "ministral-3:3b",
     choices: choosing ? choices : [],
     launched: "",
+    standIn: "",
   },
   ui: {
     language: query.get("language") ?? "fr",
@@ -215,6 +216,7 @@ const state: Snapshot = {
     highlight: query.get("highlight") ?? "",
     scale: Number(query.get("scale")),
     // ?evening=1, and from=, until=, night= for the rest
+    discoverOff: query.get("off") ?? "", // ?off=news,latest
     evening: query.has("evening"),
     eveningFrom: query.get("from") ?? "",
     eveningUntil: query.get("until") ?? "",
@@ -279,6 +281,7 @@ const state: Snapshot = {
 };
 
 let notify: (snapshot: Snapshot) => void = () => {};
+for (const module of modules) module.follow?.(() => notify(structuredClone(state)));
 let askVoice = (): void => {};
 let finish = (): void => {};
 
@@ -427,7 +430,7 @@ export const simulated: Backend = {
     else if (name === "streams") state.settings.streams = value;
     else if (name === "engine") {
       state.settings.engine = state.assistant.engine = value;
-      state.settings.models = value === "claude" ? ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"] : ["ministral-3:3b", "qwen3.5:4b"];
+      state.settings.models = value === "claude" ? ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"] : value === "groq" ? ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"] : ["ministral-3:3b", "qwen3.5:4b"];
       state.assistant.model = state.settings.models[0]!;
     } else if (name === "model") state.assistant.model = value;
     else if (name === "saverDelay") state.ui.saverDelay = Number(value);
@@ -465,7 +468,7 @@ export const simulated: Backend = {
   },
   ask: async (question) => {
     const turn = { ...exchange, question, answer: "" };
-    state.assistant = { ...state.assistant, turns: [...state.assistant.turns, turn], busy: true, code: "", choices: [], launched: "" };
+    state.assistant = { ...state.assistant, turns: [...state.assistant.turns, turn], busy: true, code: "", choices: [], launched: "", standIn: "" };
     notify(structuredClone(state));
     await wait(1200);
     for (const word of answer.split(" ")) {

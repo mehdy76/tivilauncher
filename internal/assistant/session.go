@@ -14,6 +14,7 @@ import (
 const (
 	engineOllama = "ollama"
 	engineClaude = "claude"
+	engineGroq   = "groq"
 )
 
 const (
@@ -30,13 +31,20 @@ var (
 	ErrEmpty = errors.New("assistant: empty question")
 )
 
+// KeyFile names the encrypted file of the key of an engine.
+func KeyFile(engine string) string { return engine + ".key" }
+
 // Settings are what the user chose. Empty fields mean the defaults.
 type Settings struct {
-	Engine      string // "ollama" unless "claude"
+	Engine      string // "ollama" unless "claude" or "groq"
 	Address     string // of Ollama
 	Model       string // of Ollama
 	ClaudeModel string
+	GroqModel   string
 }
+
+// remote tells that the questions leave the home.
+func (s Settings) remote() bool { return s.Engine == engineClaude || s.Engine == engineGroq }
 
 // Exchange is a question and what was answered to it so far.
 type Exchange struct {
@@ -56,6 +64,9 @@ type State struct {
 	// Of the last question; see Answer.
 	Choices  []Choice `json:"choices"` // never null
 	Launched string   `json:"launched"`
+	// StandIn is the model of Ollama that took over the last question because
+	// Groq could not answer, "" if none did.
+	StandIn string `json:"standIn"`
 }
 
 type turn struct {
@@ -74,7 +85,7 @@ type Voice interface {
 // can be called from any goroutine.
 type Session struct {
 	settings func() Settings
-	key      func() string
+	key      func(engine string) string
 	log      *slog.Logger
 	changed  func()
 	// Tools gives those of a question. It may be nil, and is set before any use.
@@ -95,6 +106,7 @@ type Session struct {
 	code     Code
 	choices  []Choice
 	started  string // by the last question
+	standIn  string // see State
 	run      int    // of the question being answered; an older one is ignored
 	cancel   context.CancelFunc
 	told     time.Time   // of the last notice
@@ -104,11 +116,11 @@ type Session struct {
 	voice    Voice // of the last answer, which may outlast it; or nil
 }
 
-// NewSession takes where to read the settings and the key of Claude, which are
+// NewSession takes where to read the settings and the key of an engine, which are
 // read at each question. changed, which may be nil, is called after each change
 // of State, from any goroutine; while an answer comes, about 7 times a second at
 // most.
-func NewSession(settings func() Settings, key func() string, log *slog.Logger, changed func()) *Session {
+func NewSession(settings func() Settings, key func(engine string) string, log *slog.Logger, changed func()) *Session {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
@@ -123,8 +135,11 @@ func NewSession(settings func() Settings, key func() string, log *slog.Logger, c
 }
 
 func newEngine(s Settings, key string) (Engine, error) {
-	if s.Engine == engineClaude {
+	switch s.Engine {
+	case engineClaude:
 		return NewClaude(key, s.ClaudeModel), nil
+	case engineGroq:
+		return NewGroq(key, s.GroqModel), nil
 	}
 	return NewOllama(s.Address, s.Model)
 }
@@ -133,8 +148,11 @@ func newEngine(s Settings, key string) (Engine, error) {
 func (s *Session) State() State {
 	settings := s.settings()
 	engine, model, preset := engineOllama, settings.Model, DefaultOllamaModel
-	if settings.Engine == engineClaude {
+	switch settings.Engine {
+	case engineClaude:
 		engine, model, preset = engineClaude, settings.ClaudeModel, DefaultClaudeModel
+	case engineGroq:
+		engine, model, preset = engineGroq, settings.GroqModel, DefaultGroqModel
 	}
 	if !modelName.MatchString(model) {
 		model = preset
@@ -147,7 +165,7 @@ func (s *Session) State() State {
 	}
 	return State{
 		Turns: turns, Busy: s.busy, Code: s.code, Engine: engine, Model: model,
-		Choices: append([]Choice{}, s.choices...), Launched: s.started,
+		Choices: append([]Choice{}, s.choices...), Launched: s.started, StandIn: s.standIn,
 	}
 }
 
@@ -182,7 +200,7 @@ func (s *Session) Ask(ctx context.Context, text, language string, facts Facts) e
 	ctx, s.cancel = context.WithCancel(ctx)
 	s.run++
 	s.busy, s.code, s.told = true, "", time.Now()
-	s.choices, s.started = nil, ""
+	s.choices, s.started, s.standIn = nil, "", ""
 	run := s.run
 	s.hush()
 	if s.Aloud != nil {
@@ -197,14 +215,22 @@ func (s *Session) Ask(ctx context.Context, text, language string, facts Facts) e
 
 func (s *Session) answer(ctx context.Context, run int, q Question) {
 	settings := s.settings()
-	engine, err := s.engine(settings, s.key())
+	engine, err := s.engine(settings, s.key(settings.Engine))
 	var answer Answer
 	if err == nil {
-		if settings.Engine != engineClaude {
+		if !settings.remote() {
 			s.wake(ctx, engine, settings.Address)
 		}
 		if err = ctx.Err(); err == nil {
 			answer, err = engine.Ask(ctx, q, func(text string) { s.stream(run, text) })
+		}
+	}
+	if settings.Engine == engineGroq && answer.Text == "" && ctx.Err() == nil {
+		switch CodeOf(err) {
+		case Quota, RateLimited, Offline:
+			if other, ok := s.replace(ctx, run, settings, q, err); ok {
+				answer, err = other, nil
+			}
 		}
 	}
 
@@ -236,6 +262,45 @@ func (s *Session) answer(ctx context.Context, run int, q Question) {
 	}
 	s.mu.Unlock()
 	s.changed()
+}
+
+// replace asks the model of Ollama what Groq could not answer because of cause, if
+// that model is there. Nothing was started yet: that would have ended the question.
+func (s *Session) replace(ctx context.Context, run int, settings Settings, q Question, cause error) (Answer, bool) {
+	settings.Engine = engineOllama
+	engine, err := s.engine(settings, "")
+	if err != nil {
+		return Answer{}, false
+	}
+	s.wake(ctx, engine, settings.Address)
+	if engine.Status(ctx) != Ready {
+		return Answer{}, false
+	}
+	model := settings.Model
+	if model == "" {
+		model = DefaultOllamaModel
+	}
+	s.log.Info("assistant: Ollama answers instead of Groq", "model", model, "cause", cause)
+	s.mu.Lock()
+	if run == s.run {
+		s.standIn = model
+	}
+	s.mu.Unlock()
+	if s.Tools != nil { // those of the first try remember what it did
+		q.Tools = s.Tools(q.Text, q.Language)
+	}
+	answer, err := engine.Ask(ctx, q, func(text string) { s.stream(run, text) })
+	if err == nil {
+		return answer, true
+	}
+	s.log.Warn("assistant: no answer from Ollama either", "error", err)
+	s.stream(run, "") // the reason of Groq is shown instead
+	s.mu.Lock()
+	if run == s.run {
+		s.standIn = ""
+	}
+	s.mu.Unlock()
+	return Answer{}, false
 }
 
 // wake starts the Ollama of this PC if it does not run, and waits for it. What
@@ -385,7 +450,7 @@ func (s *Session) Clear() {
 		s.busy = false
 		s.cancel()
 	}
-	s.turns, s.code, s.choices, s.started = nil, "", nil, ""
+	s.turns, s.code, s.choices, s.started, s.standIn = nil, "", nil, "", ""
 	s.mu.Unlock()
 	s.changed()
 }

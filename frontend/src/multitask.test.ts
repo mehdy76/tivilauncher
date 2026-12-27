@@ -60,7 +60,7 @@ const snapshot = (more: { stage?: Partial<Stage>; assistant?: Partial<Snapshot["
     apps: more.apps ?? [],
     twitch: { status: "ready", items: null, player: { channel: "", status: "idle", reason: "" } },
     stage: stage({ layer: "card", ...more.stage }),
-    assistant: { turns: [turn("Canberra.")], busy: false, code: "", engine: "ollama", model: "m", choices: [], launched: "", ...more.assistant },
+    assistant: { turns: [turn("Canberra.")], busy: false, code: "", engine: "ollama", model: "m", choices: [], launched: "", standIn: "", ...more.assistant },
   }) as unknown as Snapshot;
 
 describe("home screen", () => {

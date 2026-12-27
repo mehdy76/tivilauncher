@@ -20,29 +20,32 @@ const en: AssistantTexts = {
   position: (place, count) => `${place} of ${count}`,
   notice: "Answers can be wrong.",
   local: (model) => `Answered by ${model} (Ollama)`,
-  claude: "Answered by Claude, over the Internet",
+  cloud: (name) => `Answered by ${name}, over the Internet`,
+  standIn: (name, model) => `${name} is unavailable or its limit is reached. Answered by ${model} (Ollama)`,
   problems: {
     not_installed: () => ({
       title: "Ollama is not installed",
-      text: `Install it on the PC from ollama.com, or choose Claude. ${inSettings}`,
+      text: `Install it on the PC from ollama.com, or choose Groq or Claude. ${inSettings}`,
     }),
     not_running: () => ({ title: "Ollama does not answer", text: "Start Ollama on the PC, or restart the PC, then ask again." }),
-    model_missing: (model, claude) => ({
+    model_missing: (model, cloud) => ({
       title: "The model is missing",
-      text: claude
-        ? `Claude does not know the model "${model}". ${inSettings}`
+      text: cloud
+        ? `${cloud} does not know the model "${model}". ${inSettings}`
         : `On the PC, run "ollama pull ${model}", then ask again.`,
     }),
-    key_missing: () => ({ title: "The Claude key is missing", text: `Enter it. ${inSettings}` }),
-    key_refused: () => ({ title: "The Claude key is refused", text: `Enter a valid key. ${inSettings}` }),
+    key_missing: (_model, cloud) => ({ title: `The ${cloud} key is missing`, text: `Enter it. ${inSettings}` }),
+    key_refused: (_model, cloud) => ({ title: `The ${cloud} key is refused`, text: `Enter a valid key. ${inSettings}` }),
     rate_limited: () => ({ title: "Too many requests", text: "Wait a minute, then ask again." }),
-    quota: () => ({
-      title: "Credit or limit reached",
-      text: "Check the account on console.anthropic.com, or choose the model of the PC in \"Configure TiviLauncher\".",
+    quota: (_model, cloud) => ({
+      title: cloud === "Groq" ? "Limit of the day reached" : "Credit or limit reached",
+      text: cloud === "Groq"
+        ? "Groq takes no more requests for now. Try later, or choose the model of the PC in \"Configure TiviLauncher\"."
+        : "Check the account on console.anthropic.com, or choose the model of the PC in \"Configure TiviLauncher\".",
     }),
-    offline: (_model, claude) => ({
+    offline: (_model, cloud) => ({
       title: "No connection",
-      text: claude
+      text: cloud
         ? "Check the Internet connection of the PC, then ask again."
         : "The computer that runs Ollama does not answer. Turn it on and check the network.",
     }),

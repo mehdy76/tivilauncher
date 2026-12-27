@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log/slog"
+	"path/filepath"
 	"slices"
 
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/module"
 	"tivilauncher/internal/modules"
+	"tivilauncher/internal/secret"
+	"tivilauncher/internal/stage"
 )
 
 // running is a module and its service.
@@ -18,15 +20,16 @@ type running struct {
 	service module.Service
 }
 
-func (l *Launcher) newModules() {
+func (l *Launcher) newModules(data string) {
 	for _, m := range modules.All {
-		l.modules = append(l.modules, running{m, m.New(l.host(m.ID, l.log.With("source", m.ID)))})
+		l.modules = append(l.modules, running{m, m.New(l.host(m, data))})
 	}
 }
 
-func (l *Launcher) host(id string, log *slog.Logger) module.Host {
+func (l *Launcher) host(m module.Module, data string) module.Host {
+	id := m.ID
 	return module.Host{
-		Log:     log,
+		Log:     l.log.With("source", id),
 		Changed: l.publish,
 		Language: func() string {
 			l.mu.Lock()
@@ -48,6 +51,18 @@ func (l *Launcher) host(id string, log *slog.Logger) module.Host {
 			_ = l.save(id, set) // shown as not saved
 			l.mu.Unlock()
 			l.publish()
+		},
+		Secret: secret.File(filepath.Join(data, module.SecretFile(id))),
+		Shown: func() bool {
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			return has(m, l.screen) && l.multi.stage.Layer() == stage.Page
+		},
+		AtHome: func() bool {
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			layer := l.multi.stage.Layer()
+			return layer == stage.Home || l.screen == screenHome && layer == stage.Page
 		},
 	}
 }
@@ -73,5 +88,9 @@ func (l *Launcher) moduleStates() map[string]any {
 
 // ofModule tells whether a module has this screen.
 func (l *Launcher) ofModule(screen string) bool {
-	return slices.ContainsFunc(l.modules, func(m running) bool { return m.ID == screen || slices.Contains(m.Screens, screen) })
+	return slices.ContainsFunc(l.modules, func(m running) bool { return has(m.Module, screen) })
+}
+
+func has(m module.Module, screen string) bool {
+	return m.ID == screen || slices.Contains(m.Screens, screen)
 }

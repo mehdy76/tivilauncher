@@ -1,7 +1,7 @@
 import type { Direction } from "../layouts";
 
-/** What is typed: an address needs its signs, a sentence its accents, a page of the web all of them. */
-export type KeyboardUse = "address" | "text" | "web";
+/** What is typed: an address needs its signs, a sentence its accents, a page of the web all of them, a password every sign. */
+export type KeyboardUse = "address" | "text" | "web" | "secret";
 export type KeyAction = "shift" | "space" | "voice" | "delete" | "done";
 
 export interface Board {
@@ -23,8 +23,10 @@ const letters: Record<string, [string, string, string]> = {
   qwerty: ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
   abc: ["abcdefghij", "klmnopqrst", "uvwxyz"],
 };
-const signs: Record<KeyboardUse, string> = { address: ".-:/", text: "'-?!", web: ".-@/" };
+const signs: Record<KeyboardUse, string> = { address: ".-:/", text: "'-?!", web: ".-@/", secret: ".-_@" };
 const moreSigns = "_:!?'&#+=%";
+/** With those above, all the signs of a keyboard. */
+const secretSigns = ["!?#$%&*+=/", ":;,'\"()[]\\", "<>{}|~^`€£"];
 const accents = "éèêàâçùîôû";
 
 /** The first one is the default. */
@@ -38,8 +40,8 @@ export function boardFor(name: string, use: KeyboardUse, voice = false): Board {
   if (use === "address") {
     return { rows, actions: [{ id: "delete", span: 5 }, { id: "done", span: 5 }] };
   }
-  if (use === "web") {
-    rows.push([...moreSigns], [...accents]);
+  if (use === "web" || use === "secret") {
+    rows.push(...(use === "web" ? [moreSigns, accents] : secretSigns).map((row) => [...row]));
     return { rows, actions: [{ id: "shift", span: 2 }, { id: "space", span: 3 }, { id: "delete", span: 2 }, { id: "done", span: 3 }] };
   }
   rows.push([...accents]);

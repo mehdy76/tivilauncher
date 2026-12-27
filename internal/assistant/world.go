@@ -68,6 +68,7 @@ func (m *mediaTools) callWorld(ctx context.Context, name, about, text string, ar
 	for _, tool := range m.Modules {
 		if tool.Name == name {
 			m.looked = true
+			m.strangers = m.strangers || tool.Strangers
 			ctx, cancel := context.WithTimeout(ctx, searchLimit)
 			defer cancel()
 			answer, ok := tool.Call(ctx, arguments)

@@ -48,7 +48,21 @@ type Host struct {
 	Language func() string   // such as "fr"
 	Settings func() Settings // as last saved
 	Save     func(Settings)  // the page tells when it fails
+	Secret   Secret          // of this module alone
+	Shown    func() bool     // one of its own screens is, with no application over it
+	AtHome   func() bool     // the home screen is, where it may have a row
 }
+
+// Secret is a small encrypted file. secret.File is one.
+type Secret interface {
+	Load() ([]byte, error) // nil when there is none
+	Save(data []byte) error
+	Delete() error // succeeds when there is none
+}
+
+// SecretFile is the name of the secret of a module, in the folder of the data. The
+// settings window of the PC opens the same.
+func SecretFile(id string) string { return id + ".secret" }
 
 // Service is a module that runs. Its methods are called from any goroutine.
 type Service interface {
@@ -58,7 +72,8 @@ type Service interface {
 	State() any
 	// Call does what the screens of the module ask for.
 	Call(ctx context.Context, method string, argument json.RawMessage) (any, error)
-	// Tool is what the assistant may ask for. It only tells: it opens nothing.
+	// Tool is what the assistant may ask for. It only tells: it opens nothing. One
+	// without a name is left out.
 	Tool(language string) Tool
 }
 
@@ -68,6 +83,9 @@ type Tool struct {
 	Description string            // for the model, in English
 	Texts       map[string]string // arguments it may give, and what each one is
 	Advice      string            // when to call it, in the language of the user
+	// Strangers tells that the answer has words that anybody can write: the model then
+	// opens nothing before the next question.
+	Strangers bool
 	// Call answers the model. ok is false when it could not.
 	Call func(ctx context.Context, arguments json.RawMessage) (text string, ok bool)
 }

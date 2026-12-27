@@ -33,6 +33,10 @@ application, a screen or a menu shows.
   the rows and the pictures near the screen.
 - A service that is signed out or silent hides nothing else: it gets one entry in a last
   row, unless its application is hidden. One that was only cut off keeps its last rows.
+- The rows of the modules come from the modules themselves (`discover` in
+  `frontend/src/modules/module.ts`): the downloads of qBittorrent, and the films and series
+  of Seerr that nobody has nor asked for, read again every 6 hours. OK on one of these opens
+  its page: nothing is requested from Discover.
 - Jellyfin suggestions come from the server (`/Movies/Recommendations` and
   `/Items/Suggestions`), without what was watched, and change every 3 hours.
 - YouTube gives its recommendations to no program. `internal/youtube/suggest.go` ranks the
@@ -46,6 +50,10 @@ To see it without an account: `npm run dev` in `frontend`, then for example
 `?layer=home`, `?corner=twitch&place=top-left`.
 
 ## Settings
+
+Home and applications > Content of Discover turns each row on or off. `launcher.json` keeps
+those that are off, in `ui.discoverOff`, so that the rows of a later version show. A row that
+is off does not feed the large picture either.
 
 The lines are in `settingsOf` (`screens/build.ts`), and `screens/sections.ts` says in
 which section each one shows. One that is not listed there shows in the last section.
@@ -68,3 +76,6 @@ which section each one shows. One that is not listed there shows in the last sec
 | 11 | Leave the TV asleep a night, then wake it | The rows are those of the morning within a minute |
 | 12 | Walk down and up all the rows on the mini PC | It stays smooth |
 | 13 | Apps with more than five applications, in both layouts, then move one across | The others wait behind an edge with a number, or run past the side; no built-in name is cut |
+| 14 | Settings > Home and applications > Content of Discover, turn off the lives, then the large picture | They leave Discover, and no live shows at the top; kept after a restart |
+| 15 | Turn everything off | Discover says so, and where to turn rows on; the tabs still answer |
+| 16 | OK on a download, then on a film of Seerr | The details of that download; the page of that film, with nothing requested |

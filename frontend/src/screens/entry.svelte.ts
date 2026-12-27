@@ -12,6 +12,8 @@ export interface EntryOptions {
   /** Name of the arrangement of the letters. */
   keyboard: string;
   value?: string;
+  /** Neither a sentence nor words: a phone must not add a capital. An address never is. */
+  exact?: boolean;
   maxLength?: number;
   submit(value: string): void;
   cancel(): void;
@@ -64,8 +66,14 @@ export class Entry {
     this.options.submit(this.options.use === "text" ? this.value.trim() : this.value);
   }
 
+  /** To be typed as it is, letter by letter. */
   get address(): boolean {
-    return this.options.use === "address";
+    return this.options.use === "address" || Boolean(this.options.exact);
+  }
+
+  /** A password, which leaves neither this line nor this screen. */
+  get secret(): boolean {
+    return this.options.use === "secret";
   }
 
   /** The whole line, from a phone. */
@@ -101,7 +109,9 @@ export class Entry {
   }
 
   private clean(text: string): string {
-    const allowed = [...text.replace(/\s+/g, " ")].filter((character) => this.accepts(character));
+    // The spaces of a password count, but not the end of the line it was copied with.
+    const line = this.secret ? text.replace(/[\r\n]+/g, "") : text.replace(/\s+/g, " ");
+    const allowed = [...line].filter((character) => this.accepts(character));
     return this.cut(allowed.join(""));
   }
 

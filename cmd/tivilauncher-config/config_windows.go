@@ -23,6 +23,7 @@ import (
 	"tivilauncher/internal/elevate"
 	"tivilauncher/internal/jellyfin"
 	"tivilauncher/internal/programs"
+	"tivilauncher/internal/qbittorrent"
 	"tivilauncher/internal/secret"
 	"tivilauncher/internal/setup"
 	"tivilauncher/internal/shell"
@@ -34,9 +35,11 @@ import (
 // Config is what the page can do.
 type Config struct {
 	path   string
-	key    secret.File // of Claude, never given to the page
+	data   string      // the folder of the keys of the assistant, never given to the page
 	google secret.File // the identifier for YouTube, the same
-	window *application.WebviewWindow
+	// torrents is the account of qBittorrent, the same.
+	torrents secret.File
+	window   *application.WebviewWindow
 	// percent of the model being downloaded.
 	percent atomic.Int64
 
@@ -87,11 +90,20 @@ type State struct {
 	// BuiltInTwitch tells that no identifier is needed.
 	BuiltInTwitch bool `json:"builtInTwitch"`
 	Installed     bool `json:"installed"`
-	Boots         bool `json:"boots"`     // this account starts on the launcher
-	ClaudeKey     bool `json:"claudeKey"` // one is kept
-	YouTube       bool `json:"youtube"`   // an identifier is kept
+	Boots         bool `json:"boots"` // this account starts on the launcher
+	// Keys tells which engines have a key.
+	Keys    map[string]bool `json:"keys"`
+	YouTube bool            `json:"youtube"` // an identifier is kept
 	// BuiltInYouTube tells that one is not needed.
 	BuiltInYouTube bool `json:"builtInYouTube"`
+	// QBittorrent is not in Settings: it is only kept if it works.
+	QBittorrent QBittorrent `json:"qbittorrent"`
+}
+
+// QBittorrent is the server whose downloads the TV shows.
+type QBittorrent struct {
+	URL  string `json:"url"`  // empty when there is none
+	User string `json:"user"` // empty when none is needed
 }
 
 // State reads it.
@@ -106,12 +118,17 @@ func (c *Config) State() State {
 	settings := fromLauncher(l)
 	c.last = settings
 	boots, _ := shell.Enabled()
-	key, err := c.key.Load() // one that cannot be read has to be entered again
+	keys := map[string]bool{}
+	for _, engine := range keyed {
+		key, err := c.key(engine).Load() // one that cannot be read has to be entered again
+		keys[engine] = err == nil && len(key) > 0
+	}
 	google, _ := youtube.LoadCredentials(c.google)
 	return State{
 		Settings: settings, Broken: broken, Missing: missing(settings), Version: update.Version,
 		BuiltInTwitch: twitch.BuiltInClientID != "", Installed: installed(), Boots: boots,
-		ClaudeKey: err == nil && len(key) > 0, YouTube: google.Valid(), BuiltInYouTube: youtube.BuiltIn().Valid(),
+		Keys: keys, YouTube: google.Valid(), BuiltInYouTube: youtube.BuiltIn().Valid(),
+		QBittorrent: c.qBittorrent(l),
 	}
 }
 
@@ -190,8 +207,8 @@ func save(path string, last, s Settings) string {
 	if !config.ValidClientID(clientID) {
 		return fieldClientID
 	}
-	model, claudeModel := strings.TrimSpace(s.Assistant.Model), s.Assistant.ClaudeModel
-	for _, name := range []string{model, claudeModel} {
+	model, claudeModel, groqModel := strings.TrimSpace(s.Assistant.Model), s.Assistant.ClaudeModel, s.Assistant.GroqModel
+	for _, name := range []string{model, claudeModel, groqModel} {
 		if name != "" && !modelName.MatchString(name) {
 			return fieldModel
 		}
@@ -241,6 +258,7 @@ func save(path string, last, s Settings) string {
 		change(&l.Assistant.Engine, last.Assistant.Engine, s.Assistant.Engine, s.Assistant.Engine)
 		change(&l.Assistant.Model, last.Assistant.Model, s.Assistant.Model, model)
 		change(&l.Assistant.ClaudeModel, last.Assistant.ClaudeModel, s.Assistant.ClaudeModel, claudeModel)
+		change(&l.Assistant.GroqModel, last.Assistant.GroqModel, s.Assistant.GroqModel, groqModel)
 		change(&l.Jellyfin.URL, last.Server, s.Server, server)
 		change(&l.Twitch.ClientID, last.ClientID, s.ClientID, clientID)
 		change(&l.Twitch.Chat, last.Chat, s.Chat, s.Chat)
@@ -289,35 +307,42 @@ func split(line string) ([]string, error) {
 var (
 	modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
 	// A key is one word of visible ASCII characters.
-	claudeKey = regexp.MustCompile(`^[!-~]{8,512}$`)
+	keyFormat = regexp.MustCompile(`^[!-~]{8,512}$`)
 )
 
-// Reasons why SaveClaudeKey and SaveYouTube refuse.
+// keyed are the engines that need a key.
+var keyed = []string{config.EngineClaude, config.EngineGroq}
+
+func (c *Config) key(engine string) secret.File {
+	return secret.File(filepath.Join(c.data, assistant.KeyFile(engine)))
+}
+
+// Reasons why SaveKey and SaveYouTube refuse.
 const (
 	keyInvalid = "invalid"
 	keyFailed  = "failed"
 )
 
-// SaveClaudeKey keeps the key of the user, encrypted for this account. It
+// SaveKey keeps the key of the user for an engine, encrypted for this account. It
 // returns why it cannot, or "".
-func (c *Config) SaveClaudeKey(key string) string {
+func (c *Config) SaveKey(engine, key string) string {
 	key = strings.TrimSpace(key)
-	if !claudeKey.MatchString(key) {
+	if !slices.Contains(keyed, engine) || !keyFormat.MatchString(key) {
 		return keyInvalid
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.key.Save([]byte(key)) != nil {
+	if c.key(engine).Save([]byte(key)) != nil {
 		return keyFailed
 	}
 	return ""
 }
 
-// ForgetClaudeKey deletes it, and tells whether it is gone.
-func (c *Config) ForgetClaudeKey() bool {
+// ForgetKey deletes it, and tells whether it is gone.
+func (c *Config) ForgetKey(engine string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.key.Delete() == nil
+	return slices.Contains(keyed, engine) && c.key(engine).Delete() == nil
 }
 
 // SaveYouTube keeps the identifier that the user made on Google Cloud, encrypted
@@ -342,10 +367,53 @@ func (c *Config) ForgetYouTube() bool {
 	return c.google.Delete() == nil
 }
 
+func (c *Config) qBittorrent(l config.Launcher) QBittorrent {
+	saved, ok := l.Modules[qbittorrent.ID].(*qbittorrent.Settings)
+	if !ok || saved.URL == "" {
+		return QBittorrent{}
+	}
+	return QBittorrent{URL: saved.URL, User: qbittorrent.User(c.torrents, saved.URL)}
+}
+
+// ConnectQBittorrent keeps an account that works, with the password that was kept
+// when keep is set. It returns why it cannot, or "".
+func (c *Config) ConnectQBittorrent(url, user, password string, keep bool) string {
+	login := qbittorrent.Login{URL: url, User: user, Password: &password}
+	if keep {
+		login.Password = nil
+	}
+	return qbittorrent.Connect(context.Background(), c.torrents, login, c.setQBittorrent)
+}
+
+// ForgetQBittorrent deletes the account and the address, and tells whether they are
+// gone.
+func (c *Config) ForgetQBittorrent() bool {
+	return c.torrents.Delete() == nil && c.setQBittorrent("") == nil
+}
+
+// setQBittorrent writes the address if it is another one: the launcher starts again
+// when its file changes, and reads the account again by itself.
+func (c *Config) setQBittorrent(address string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	l, err := config.LoadLauncher(c.path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if c.qBittorrent(l).URL == address {
+		return nil
+	}
+	return config.EditLauncher(c.path, func(l *config.Launcher) error {
+		l.SetModule(qbittorrent.ID, &qbittorrent.Settings{URL: address})
+		return nil
+	})
+}
+
 // Models are what the page proposes.
 type Models struct {
 	Ollama []assistant.Advised `json:"ollama"`
 	Claude []assistant.Advised `json:"claude"`
+	Groq   []assistant.Advised `json:"groq"`
 	// Downloaded are the models of Ollama, null when Code tells why it did not say.
 	Downloaded []string       `json:"downloaded"`
 	Code       assistant.Code `json:"code"`
@@ -353,7 +421,7 @@ type Models struct {
 
 // Models asks Ollama for its own, and starts it if needed.
 func (c *Config) Models(ctx context.Context) Models {
-	m := Models{Ollama: assistant.OllamaModels, Claude: assistant.ClaudeModels}
+	m := Models{Ollama: assistant.OllamaModels, Claude: assistant.ClaudeModels, Groq: assistant.GroqModels}
 	var err error
 	if m.Downloaded, err = assistant.Downloaded(ctx, c.ollamaAddress()); err != nil {
 		m.Code = assistant.CodeOf(err)

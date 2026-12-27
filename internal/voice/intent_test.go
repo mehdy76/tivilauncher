@@ -3,7 +3,11 @@ package voice
 import "testing"
 
 // Weather is the kind of the orders of a module.
-const Weather Kind = "weather"
+const (
+	Weather   Kind = "weather"
+	Downloads Kind = "qbittorrent"
+	Seerr     Kind = "seerr"
+)
 
 var testApps = []App{
 	{"youtube", "YouTube"}, {"jellyfin", "Jellyfin"}, {"twitch", "Twitch"},
@@ -59,6 +63,8 @@ func TestParse(t *testing.T) {
 		"Quelle est la météo ?":                 only(Weather),
 		"donne-moi la météo de demain":          {Kind: Weather, Number: 1},
 		"What's the weather like today?":        only(Weather),
+		"Ouvre Seerr.":                          only(Seerr),
+		"montre-moi mes demandes de films":      only(Seerr), //nolint:misspell // French
 		"cherche Zerator sur Twitch":            twitch("Zerator"),
 		"Peux-tu chercher Étoiles sur Twitch ?": twitch("Étoiles"),
 		"cherche sur Twitch Kameto Corp":        twitch("Kameto Corp"),

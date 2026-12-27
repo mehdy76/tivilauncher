@@ -10,22 +10,18 @@ import (
 	"tivilauncher/internal/speech"
 )
 
-// claudeKeyFile holds the key of the user, encrypted. The configuration window
-// writes it.
-const claudeKeyFile = "claude.key"
-
 func (l *Launcher) newAssistant(data string) {
-	file := secret.File(filepath.Join(data, claudeKeyFile))
 	settings := func() assistant.Settings {
 		l.mu.Lock()
 		defer l.mu.Unlock()
 		c := l.cfg.Assistant
-		return assistant.Settings{Engine: c.Engine, Address: c.Address, Model: c.Model, ClaudeModel: c.ClaudeModel}
+		return assistant.Settings{Engine: c.Engine, Address: c.Address, Model: c.Model, ClaudeModel: c.ClaudeModel, GroqModel: c.GroqModel}
 	}
-	key := func() string {
-		key, err := file.Load()
+	key := func(engine string) string {
+		// Encrypted, and written by the configuration window.
+		key, err := secret.File(filepath.Join(data, assistant.KeyFile(engine))).Load()
 		if err != nil {
-			l.log.Error("cannot read the key of Claude", "error", err)
+			l.log.Error("cannot read the key", "engine", engine, "error", err)
 		}
 		return string(key)
 	}

@@ -11,7 +11,9 @@ import (
 // world is what the assistant knows and opens besides what there is to watch.
 func (l *Launcher) world(language string) (w assistant.World) {
 	for _, m := range l.modules {
-		w.Modules = append(w.Modules, m.service.Tool(language))
+		if tool := m.service.Tool(language); tool.Name != "" {
+			w.Modules = append(w.Modules, tool)
+		}
 	}
 	if len(l.Snapshot().News.Articles) > 0 {
 		w.News = l.headlines

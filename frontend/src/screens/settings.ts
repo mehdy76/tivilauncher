@@ -3,6 +3,7 @@ import { windowsReduces } from "../motion.svelte";
 import { modules } from "../modules";
 import type { ListView, Row, Screen, Snapshot } from "../types";
 import { confirmation, join, settingsOf, type Choices, type MenuId, type Setting } from "./build";
+import { isOn, rowWords } from "./discover";
 
 type Account = Extract<Setting, { account: string }>;
 export type Values = Extract<Setting, { values: string[] }>;
@@ -94,6 +95,8 @@ export interface SettingsState {
   /** Signing out of the focused service waits for this answer. */
   asking?: number | undefined;
   saving: boolean;
+  /** Rows of Discover turned off, while it is being saved. */
+  off?: string | undefined;
   /** The option that could not be changed. */
   failed: string;
 }
@@ -141,6 +144,15 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, state: Setti
     const values = { ...view, id: chosen.id, title: text[chosen.id], path: pathOf(t, menu) };
     if (columns) return { ...values, pictures: { of: chosen.id, columns, items }, help: note(items[focused]?.id ?? "") };
     return { ...values, rows: items.map((item) => ({ ...item, value: "", note: note(item.id) })), help: words.help[chosen.id] };
+  }
+  if (chosen && "switches" in chosen) {
+    const failed = state.failed === chosen.id;
+    const rows = chosen.switches.map((id): Row => {
+      const { title, missing } = rowWords(id, snapshot, t);
+      const on = isOn(state.off ?? chosen.off, id);
+      return { id, label: title, value: on ? text.shown : text.hidden, on, ...(missing ? { note: missing } : {}) };
+    });
+    return { ...view, id: chosen.id, title: text[chosen.id], path: pathOf(t, menu), rows, help: failed ? words.reasons.failed : words.help[chosen.id], alert: failed };
   }
   const headed = new Set(lines.map(({ group }) => group)).size > 1;
   const rows = lines.map((setting, i) => {
@@ -196,6 +208,7 @@ function rowOf(setting: Setting, snapshot: Snapshot, choices: Choices, t: Messag
   if ("trial" in setting) return { ...row, action: text.tryNow };
   if ("module" in setting) return { ...row, value: setting.module.setting.words(snapshot, t).value, opens: true };
   if ("screen" in setting) return { ...row, value: stateOf(setting.id, snapshot, text), opens: true };
+  if ("switches" in setting) return { ...row, value: text.menu.rows(setting.switches.filter((id) => isOn(setting.off, id)).length, setting.switches.length), opens: true };
   if ("account" in setting) {
     const { status } = snapshot[setting.id];
     if (setting.account === "unconfigured") return { ...row, value: text.unconfigured, disabled: true };

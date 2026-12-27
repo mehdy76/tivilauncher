@@ -43,8 +43,8 @@ les réglages, les phrases dites et `New`. Le service qui tourne a quatre métho
 de l'accueil, ligne de réglage, faits et suggestion pour l'assistant, page (touches et
 souris) et composant des écrans.
 
-Les rangées de Découvrir n'y sont pas : la météo n'en a pas. Elles viendront avec le
-premier module qui en a besoin.
+Un module peut aussi donner des rangées à Discover, comme qBittorrent et Seerr. La page les
+place et retient celles que l'utilisateur a éteintes.
 
 ## Ce que l'essai a donné
 

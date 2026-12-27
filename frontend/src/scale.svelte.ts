@@ -16,6 +16,7 @@ export const pageHeight = (): number => (1080 * 100) / chosen;
 
 /** The same for what never gets larger: see .fits in app.css. */
 export const fitWidth = (): number => Math.max(1920, pageWidth());
+export const fitHeight = (): number => Math.max(1080, pageHeight());
 
 /** For the list of a floating panel, between its title and its help. */
 export const panelRoom = (): number => Math.min(900, pageHeight() - 80) - 300;

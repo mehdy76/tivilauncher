@@ -288,7 +288,7 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	l.twitch = twitch.New(clientID, secret.File(filepath.Join(at.data, "twitch.token")),
 		log.With("source", "twitch"), l.twitchChanged)
 	l.newSleeper()
-	l.newModules()
+	l.newModules(at.data)
 	l.newNews(at.data)
 	l.newPhotos(at.data)
 	l.newRadio(at.data)
@@ -517,8 +517,10 @@ func (l *Launcher) findModels() {
 	defer l.mu.Unlock()
 	engine, address, list := l.cfg.Assistant.Engine, l.cfg.Assistant.Address, l.listModels
 	l.models = nil
-	if engine == config.EngineClaude {
-		for _, m := range assistant.ClaudeModels {
+	if remote := map[string][]assistant.Advised{
+		config.EngineClaude: assistant.ClaudeModels, config.EngineGroq: assistant.GroqModels,
+	}[engine]; remote != nil {
+		for _, m := range remote {
 			l.models = append(l.models, m.ID)
 		}
 		return
@@ -572,6 +574,7 @@ func (l *Launcher) SetOption(name, value string) error {
 				c.UI.Highlight = ""
 			}
 		},
+		"discoverOff":  func(c *config.Launcher) { c.UI.DiscoverOff = value },
 		"evening":      func(c *config.Launcher) { c.UI.Evening = value == "true" },
 		"eveningFrom":  func(c *config.Launcher) { c.UI.EveningFrom = value },
 		"eveningUntil": func(c *config.Launcher) { c.UI.EveningUntil = value },
@@ -585,9 +588,12 @@ func (l *Launcher) SetOption(name, value string) error {
 		"search":       func(c *config.Launcher) { c.Browser.Search = value },
 		"cookies":      func(c *config.Launcher) { c.Browser.ShowCookies = value == "shown" },
 		"model": func(c *config.Launcher) {
-			if c.Assistant.Engine == config.EngineClaude {
+			switch c.Assistant.Engine {
+			case config.EngineClaude:
 				c.Assistant.ClaudeModel = value
-			} else {
+			case config.EngineGroq:
+				c.Assistant.GroqModel = value
+			default:
 				c.Assistant.Model = value
 			}
 		},

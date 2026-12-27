@@ -192,7 +192,7 @@ var phrases = []phrase{
 	{group: "absent", said: "éteins l'ordinateur", say: ""},
 }
 
-var live = flag.String("live", "", `models for TestLive, separated by commas; those named "claude-…" use the key of ANTHROPIC_API_KEY, and cost money`)
+var live = flag.String("live", "", `models for TestLive, separated by commas; those named "claude-…" use the key of ANTHROPIC_API_KEY, and cost money; those named "groq:…" use the key of GROQ_API_KEY`)
 
 var small = flag.Bool("small", false, "TestLive on 4 cores without a graphics card, nearly as on a small PC")
 
@@ -214,6 +214,8 @@ func TestLive(t *testing.T) {
 		var engine Engine
 		if strings.HasPrefix(model, "claude-") {
 			engine = NewClaude(os.Getenv("ANTHROPIC_API_KEY"), model)
+		} else if name, ok := strings.CutPrefix(model, "groq:"); ok {
+			engine = patient{NewGroq(os.Getenv("GROQ_API_KEY"), name)}
 		} else {
 			o, err := NewOllama("", model)
 			if err != nil {
@@ -257,6 +259,20 @@ func TestLive(t *testing.T) {
 		head += pad(g, 10)
 	}
 	t.Logf("\n%s\n%s", head+pad("median", 8)+"slowest", strings.Join(table, "\n"))
+}
+
+// patient waits when there were too many requests in a minute, which is then part of
+// the time taken.
+type patient struct{ Engine }
+
+func (e patient) Ask(ctx context.Context, q Question, onText func(string)) (answer Answer, err error) {
+	for range 5 {
+		if answer, err = e.Engine.Ask(ctx, q, onText); CodeOf(err) != RateLimited {
+			break
+		}
+		time.Sleep(30 * time.Second)
+	}
+	return answer, err
 }
 
 func (p phrase) try(t *testing.T, engine Engine) (ok, shown bool, took time.Duration) {

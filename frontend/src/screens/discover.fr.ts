@@ -26,6 +26,11 @@ const fr = {
   silent: (name: string) => `${name} ne répond pas`,
   refused: (name: string) => `${name} refuse la connexion`,
   loading: "Un instant…",
+  /** In the settings, of a row that has nothing to show for now. */
+  missing: (name: string) => `${name} n’est pas relié`,
+  noFeeds: "Aucune source d’actualités n’est choisie",
+  allOff: "Discover est vide",
+  allOffText: "Toutes ses rangées sont masquées. Pour en afficher, ouvrez le menu, puis Réglages › Accueil et applications › Contenu de Discover.",
   nothing: "Rien à montrer pour l’instant",
   nothingText: "Vos vidéos, vos chaînes et l’actualité apparaîtront ici.",
   connectText: "Connectez un service pour retrouver ici vos vidéos et vos chaînes.",

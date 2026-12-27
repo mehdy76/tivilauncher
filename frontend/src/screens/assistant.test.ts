@@ -15,6 +15,7 @@ const snapshot = (assistant: Partial<AssistantSnapshot> = {}, language = "fr", m
     twitch: { items: null, player: { channel: "", status: "idle", reason: "" } },
     news: { articles: null },
     weather: { place: null },
+    qbittorrent: { url: "", status: "", torrents: [] },
     youtube: { items: { recent: null } },
     jellyfin: { items: { resume: null } },
     assistant: { turns: [], busy: false, code: "", engine: "ollama", model: "ministral-3:3b", ...assistant },
@@ -55,7 +56,7 @@ describe("assistant screen", () => {
     const codes = Object.keys(assistantLanguages.fr!.problems) as AssistantSnapshot["code"][];
     for (const [language, t] of [["fr", fr], ["en", en]] as const) {
       for (const code of codes) {
-        for (const engine of ["ollama", "claude"]) {
+        for (const engine of ["ollama", "claude", "groq"]) {
           const view = buildAssistant(snapshot({ turns, code, engine }, language), 0, t);
           expect(view.problem?.title).toBeTruthy();
           expect(view.problem?.text).toBeTruthy();
@@ -63,6 +64,15 @@ describe("assistant screen", () => {
       }
     }
     expect(buildAssistant(snapshot({ turns, code: "model_missing" }), 0, fr).problem?.text).toContain("ollama pull ministral-3:3b");
+  });
+
+  test("says who answers", () => {
+    const groq = { turns, engine: "groq", model: "openai/gpt-oss-120b" };
+    expect(buildAssistant(snapshot(groq), 0, fr).notice).toContain("Groq, par Internet");
+    const helped = snapshot({ ...groq, standIn: "ministral-3:3b" });
+    expect(buildAssistant(helped, 0, fr).notice).toContain("ministral-3:3b (Ollama)");
+    expect(buildAssistant(helped, 1, fr).notice).not.toContain("ministral");
+    expect(buildAssistant(snapshot({ ...groq, code: "key_missing" }), 0, fr).problem?.title).toContain("Groq");
   });
 
   test("keeps the problem with the question it is about", () => {

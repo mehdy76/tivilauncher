@@ -19,9 +19,10 @@
   const anchor = $derived(home.aside ? 446 : 178);
 
   const focusedRow = $derived(Math.max(0, view.row));
-  const top = $derived(focusedRow === 0);
-  const tops = $derived(placeRows(view.rows, focusedRow, anchor));
+  const tops = $derived(placeRows(view.rows, focusedRow, anchor, Boolean(view.message)));
   const hero = $derived(view.rows[0]?.shape === "hero" ? view.rows[0] : undefined);
+  /** The large picture, or the message in its place, is in sight. */
+  const top = $derived(focusedRow === 0 && Boolean(hero || view.message));
   const leading = $derived(hero?.choices[hero.focused]);
 
   const lines = $derived(
@@ -93,8 +94,17 @@
               {#if row.shape === "wide"}
                 <Tile tile={choice.tile} {focused} />
               {:else if row.shape === "lines"}
-                <strong>{choice.tile.name}</strong>
-                <em>{choice.tile.details}</em>
+                {#if choice.mark}<svg class={{ alert: choice.mark.alert }} viewBox="0 0 24 24" aria-hidden="true"><path d={choice.mark.sign} /></svg>{/if}
+                <div class="line">
+                  <strong>{choice.tile.name}</strong>
+                  <em>{choice.tile.details}</em>
+                </div>
+                {#if choice.mark}
+                  <div class="mark">
+                    {choice.mark.value}
+                    {#if choice.mark.progress !== undefined}<div><i style:--done={choice.mark.progress}></i></div>{/if}
+                  </div>
+                {/if}
               {:else}
                 <b><AppIcon icon={choice.id} name={choice.tile.name} /></b>
                 {choice.tile.name}
@@ -402,11 +412,63 @@
   }
 
   .lines li {
-    display: grid;
-    align-content: center;
+    display: flex;
+    align-items: center;
+    gap: calc(24 * var(--u));
     height: calc(100 * var(--u));
     padding: 0 calc(28 * var(--u));
     border-radius: var(--round-row);
+  }
+
+  .line {
+    flex: 1;
+    display: grid;
+    min-width: 0;
+  }
+
+  .lines svg {
+    flex: none;
+    width: calc(40 * var(--u));
+    height: calc(40 * var(--u));
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .lines li:not(.focused) svg {
+    color: var(--ink-soft);
+  }
+
+  .lines li:not(.focused) .alert {
+    color: var(--alert);
+  }
+
+  .mark {
+    flex: none;
+    min-width: calc(130 * var(--u));
+    font-size: calc(34 * var(--u));
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .mark div {
+    height: calc(8 * var(--u));
+    margin-top: calc(8 * var(--u));
+    border-radius: calc(4 * var(--u));
+    background: color-mix(in oklab, currentColor 24%, transparent);
+    overflow: hidden;
+  }
+
+  .mark i {
+    display: block;
+    height: 100%;
+    background: currentColor;
+    transform: scaleX(var(--done));
+    transform-origin: left;
   }
 
   strong,

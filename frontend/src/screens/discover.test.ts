@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Backend } from "../backend";
 import { HomePage } from "../home.svelte";
 import fr from "../i18n/fr";
+import type { Torrent } from "../modules/qbittorrent/types";
+import type { Idea } from "../modules/seerr/types";
 import type { Article, Item, Snapshot, Video } from "../types";
-import { age, buildMessage, buildOpening, buildRows, choiceAt, discoverLanguages, failureOf, focusOn, moveFocus, placeRows, rowAt, startFocus, type Focus, type Row } from "./discover";
+import { age, buildMessage, buildOpening, buildRows, choiceAt, discoverLanguages, failureOf, focusOn, moveFocus, placeRows, rowAt, rowOrder, rowWords, startFocus, turned, type Focus, type Row } from "./discover";
 import type { LiveStream } from "./twitch/api";
 
 const now = new Date("2026-01-01T21:00:00Z");
@@ -25,6 +27,8 @@ const full = (): Snapshot =>
     jellyfin: { status: "ready", items: { resume: [film("r1", 0.5), film("r2", 0.2)], suggested: [film("s1")], latest: [film("l1"), film("l2")] } },
     youtube: { status: "ready", items: { recent: [video("v1")], earlier: [video("v2"), video("v3")], suggested: [video("i1")], channels: [] } },
     twitch: { status: "ready", items: [stream("un"), stream("deux")], player: { channel: "", status: "idle", reason: "" } },
+    qbittorrent: { url: "", status: "", torrents: [] },
+    seerr: { address: "", status: "unconfigured", ideas: { movies: null, series: null } },
     news: { status: "ready", articles: ["a", "b", "c", "d", "e", "f", "g"].map(article) },
   }) as unknown as Snapshot;
 
@@ -206,7 +210,7 @@ describe("focus", () => {
     expect(end.at(-1)).toBeGreaterThan(178);
     expect(end.at(-1)! + 416).toBeLessThanOrEqual(1080);
     // Without a large picture, its place is left for the message.
-    expect(placeRows([{ shape: "links" }], 0, 178)).toEqual([690]);
+    expect(placeRows([{ shape: "links" }], 0, 178, true)).toEqual([690]);
   });
 });
 
@@ -233,7 +237,7 @@ describe("home", () => {
       playItem: log("item"), playVideo: log("video"), show: log("show"), twitch: { play: log("twitch") },
       openSite: (url: string) => (calls.push(`site ${url}`), Promise.reject(new Error("no browser"))),
     } as unknown as Backend;
-    page = new HomePage({ backend, snapshot: () => snapshot, t: () => fr, now: () => now, firstApplication: () => void calls.push("first") });
+    page = new HomePage({ backend, snapshot: () => snapshot, t: () => fr, now: () => now, firstApplication: () => void calls.push("first"), openEntry: log("entry") });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -351,7 +355,7 @@ describe("home", () => {
   test("with nothing to show, the tabs have the focus", () => {
     snapshot = nothing("signed-out");
     snapshot.apps = [];
-    page = new HomePage({ backend: {} as Backend, snapshot: () => snapshot, t: () => fr, now: () => now, firstApplication: () => {} });
+    page = new HomePage({ backend: {} as Backend, snapshot: () => snapshot, t: () => fr, now: () => now, firstApplication: () => {}, openEntry: async () => {} });
     expect(page.onTabs).toBe(true);
     page.press(press, "down", hold);
     expect(page.onTabs).toBe(true);
@@ -369,5 +373,137 @@ describe("home", () => {
     expect(focused()).toBe("hero/resume:r1");
     page.options();
     expect(calls).toEqual(["show jellyfin"]);
+  });
+});
+
+const torrent = (id: string, more: Partial<Torrent> = {}): Torrent => ({
+  id, name: id, state: "downloading", progress: 0.5, size: 1e9, done: 5e8, down: 1e6, up: 0, eta: 600, seeds: 0, peers: 0, ratio: 0,
+  category: "", added: "2026-01-01T10:00:00Z", finished: null, folder: "", ...more,
+});
+const idea = (kind: Idea["kind"], id: number, more: Partial<Idea> = {}): Idea => ({ kind, id, title: `Idée ${id}`, year: 2025, poster: "p", backdrop: "b", availability: "none", ...more });
+/** With the modules as well. */
+const everything = (torrents = [torrent("a"), torrent("b", { state: "error" })]): Snapshot => {
+  const snapshot = full();
+  Object.assign(snapshot.qbittorrent, { url: "http://nas:8080", status: "ready", torrents });
+  Object.assign(snapshot.seerr, { address: "http://nas:5055", status: "ready", ideas: { movies: [idea("movie", 1), idea("movie", 2, { backdrop: "", year: 0 })], series: [idea("tv", 1)] } });
+  return snapshot;
+};
+const rowOfId = (snapshot: Snapshot, id: Row["id"]) => rowsOf(snapshot).find((row) => row.id === id);
+
+describe("rows of the modules", () => {
+  test("have their place in the page, and are not at the top", () => {
+    const rows = rowsOf(everything());
+    expect(ids(rows)).toEqual(["hero", "resume", "live", "videos", "video-ideas", "qbittorrent", "news", "item-ideas", "seerr-movies", "seerr-series", "latest"]);
+    expect(rows[0]!.choices.some(({ act }) => act.kind === "entry")).toBe(false);
+  });
+
+  test("downloads: what is on its way with problems first, else what finished today, else nothing", () => {
+    const done = torrent("d", { state: "done", progress: 1, finished: "2026-01-01T12:00:00Z" });
+    const old = { ...done, id: "o", finished: "2025-12-20T12:00:00Z" };
+    const row = rowOfId(everything([torrent("a"), torrent("b", { state: "error" }), done, old]), "qbittorrent")!;
+    expect(row.choices.map(({ id }) => id)).toEqual(["b", "a"]);
+    expect(row.choices.map(({ mark }) => mark?.alert)).toEqual([true, false]);
+    expect(row.choices[1]!.mark!.progress).toBe(0.5);
+    expect(rowOfId(everything([done, old]), "qbittorrent")!.choices.map(({ id }) => id)).toEqual(["d"]);
+    expect(rowOfId(everything([done, old]), "qbittorrent")!.choices[0]!.mark!.progress).toBeUndefined();
+    expect(rowOfId(everything([old]), "qbittorrent")).toBeUndefined();
+    expect(rowOfId(everything(Array.from({ length: 9 }, (_, i) => torrent(String(i)))), "qbittorrent")!.choices).toHaveLength(6);
+  });
+
+  test("ideas open their page, and never say that they play", () => {
+    const [first, second] = rowOfId(everything(), "seerr-movies")!.choices;
+    expect(first).toMatchObject({ act: { kind: "entry", module: "seerr", id: "movie1" }, ok: "Voir la fiche", tile: { details: "2025", image: "b" } });
+    expect(second!.tile).toMatchObject({ image: "", poster: "p", details: "" });
+    expect(first!.hold).toContain("Seerr");
+  });
+
+  test("a module that is not set up gives nothing, not even an invitation", () => {
+    const snapshot = everything();
+    Object.assign(snapshot.qbittorrent, { url: "", status: "" });
+    snapshot.seerr.status = "unconfigured";
+    expect(ids(rowsOf(snapshot))).toEqual(ids(rowsOf(full())));
+  });
+
+  test("the focus stays on the same download while they move", () => {
+    const focus = focusOn(rowsOf(everything()), startFocus(), 5, 1);
+    const later = rowsOf(everything([torrent("z", { state: "error" }), torrent("a"), torrent("b", { state: "error" })]));
+    const row = later[rowAt(later, focus)]!;
+    expect(row.id).toBe("qbittorrent");
+    expect(row.choices[choiceAt(row, focus)]!.id).toBe("a");
+  });
+
+  test("it goes to the neighbour when its download leaves after moving", () => {
+    let snapshot = everything();
+    const page = new HomePage({
+      backend: {} as Backend, snapshot: () => snapshot, t: () => fr, now: () => now, firstApplication: () => {}, openEntry: async () => {},
+    });
+    const focused = (names: string) => {
+      snapshot = everything([...names].map((id) => torrent(id)));
+      const row = page.view.rows.find(({ id }) => id === "qbittorrent")!;
+      return row.choices[row.focused]!.id;
+    };
+    focused("abcx");
+    page.point(2, 5);
+    expect(focused("abcx")).toBe("c");
+    expect(focused("cxyz")).toBe("c");
+    expect(focused("xyz")).toBe("x");
+  });
+});
+
+describe("the rows that are turned off", () => {
+  const without = (...off: string[]) => {
+    const snapshot = everything();
+    snapshot.ui.discoverOff = off.join();
+    return snapshot;
+  };
+
+  test("each leaves alone, and gives nothing to the top either", () => {
+    for (const id of ids(rowsOf(everything()))) expect(ids(rowsOf(without(id))), id).toEqual(ids(rowsOf(everything())).filter((other) => other !== id));
+    const tops = (...off: string[]) => rowsOf(without(...off))[0]!.choices.map(({ id }) => id);
+    expect(tops("live")).toEqual(["resume:r1", "video:v1"]);
+    expect(tops("resume", "live", "videos", "video-ideas", "item-ideas", "latest", "news")).not.toContain("live:un");
+  });
+
+  test("all of them: the page says where to turn some on", () => {
+    const snapshot = without(...rowOrder());
+    expect(rowsOf(snapshot)).toEqual([]);
+    expect(buildMessage(snapshot, [])!.text).toContain("Contenu de Discover");
+    // The top and the invitations have nothing of their own.
+    const nearly = without(...rowOrder().filter((id) => id !== "hero" && id !== "connect"));
+    expect(ids(rowsOf(nearly))).toEqual([]);
+    expect(buildMessage(nearly, [])!.title).toBe("Discover est vide");
+  });
+
+  test("without the large picture, the rows start under the tabs", () => {
+    const rows = rowsOf(without("hero"));
+    expect(placeRows(rows, 0, 178)[0]).toBe(178);
+    expect(placeRows(rows, 1, 178)[1]).toBe(178);
+    expect(placeRows([{ shape: "links" }], 0, 178, true)).toEqual([690]);
+  });
+
+  test("the focus goes to the next one", () => {
+    const focus = focusOn(rowsOf(everything()), startFocus(), 5, 0);
+    const rows = rowsOf(without("qbittorrent"));
+    expect(rows[rowAt(rows, focus)]!.id).toBe("news");
+  });
+
+  test("names that are not known are kept", () => {
+    expect(turned("later,news", "live")).toBe("later,news,live");
+    expect(turned("later,news", "news")).toBe("later");
+    expect(turned("news", "news")).toBe("");
+    expect(turned(undefined, "hero")).toBe("hero");
+  });
+
+  test("every row has a name, and a reason when its service is not connected", () => {
+    for (const t of [fr]) for (const id of rowOrder()) expect(rowWords(id, full(), t).title, id).toBeTruthy();
+    expect(rowWords("seerr-series", full(), fr).missing).toBe("Seerr n’est pas relié");
+    expect(rowWords("seerr-series", everything(), fr).missing).toBe("");
+    expect(rowWords("live", nothing("signed-out"), fr).missing).toBe("Twitch n’est pas relié");
+    expect(rowWords("live", full(), fr).missing).toBe("");
+  });
+
+  test("names fit what the settings accept", () => {
+    expect(rowOrder().length).toBeLessThanOrEqual(33);
+    for (const id of rowOrder()) expect(id).toMatch(/^[a-z0-9-]{1,32}$/);
   });
 });

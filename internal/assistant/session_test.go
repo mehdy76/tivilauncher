@@ -44,7 +44,7 @@ func (f *fake) Ask(ctx context.Context, q Question, onText func(string)) (Answer
 }
 
 func newTestSession(f *fake, changed func()) *Session {
-	s := NewSession(func() Settings { return Settings{} }, func() string { return "" }, nil, changed)
+	s := NewSession(func() Settings { return Settings{} }, func(string) string { return "" }, nil, changed)
 	s.engine = func(Settings, string) (Engine, error) { return f, nil }
 	s.start = func(string) error { return errors.New("not in tests") }
 	s.wait, s.probe = time.Second, time.Millisecond
@@ -226,7 +226,7 @@ func TestSessionStartsOllama(t *testing.T) {
 func TestSessionReadsTheKeyEachTime(t *testing.T) {
 	var keys []string
 	key := "first"
-	s := NewSession(func() Settings { return Settings{Engine: "claude"} }, func() string { return key }, nil, nil)
+	s := NewSession(func() Settings { return Settings{Engine: "claude"} }, func(string) string { return key }, nil, nil)
 	s.engine = func(_ Settings, k string) (Engine, error) { keys = append(keys, k); return &fake{}, nil }
 	s.start = func(string) error { t.Error("Ollama started for Claude"); return nil }
 	put(t, s, "one")

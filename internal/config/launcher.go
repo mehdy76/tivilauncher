@@ -107,15 +107,18 @@ type Phone struct {
 const (
 	EngineOllama = "ollama" // a model on this PC, or on another one at home
 	EngineClaude = "claude" // over the Internet, with the key of the user
+	EngineGroq   = "groq"   // the same, free up to a number of requests a day
 )
 
-// Assistant tells what answers the questions. The key of Claude is not here: it
-// is kept encrypted, in a file of its own.
+// Assistant tells what answers the questions. The keys of Claude and Groq are
+// not here: they are kept encrypted, in files of their own.
 type Assistant struct {
 	Engine      string `json:"engine"`
 	Address     string `json:"address"`     // of Ollama, when it is not on this PC
 	Model       string `json:"model"`       // of Ollama, instead of the default one
 	ClaudeModel string `json:"claudeModel"` // the same for Claude
+	// GroqModel is the same for Groq. Left out when empty: older versions do not know it.
+	GroqModel string `json:"groqModel,omitempty"`
 	// Voice reads the answers aloud: a name of speech.Voices, "off", or empty for
 	// the default one. Left out when empty: older versions do not know it.
 	Voice string `json:"voice,omitempty"`
@@ -132,10 +135,10 @@ const (
 )
 
 func (a Assistant) validate() error {
-	if a.Engine != EngineOllama && a.Engine != EngineClaude {
+	if a.Engine != EngineOllama && a.Engine != EngineClaude && a.Engine != EngineGroq {
 		return fmt.Errorf("assistant.engine: unknown engine %q", a.Engine)
 	}
-	for _, name := range []string{a.Model, a.ClaudeModel} {
+	for _, name := range []string{a.Model, a.ClaudeModel, a.GroqModel} {
 		if name != "" && !modelName.MatchString(name) {
 			return fmt.Errorf("assistant: %q is not the name of a model", name)
 		}
@@ -246,6 +249,9 @@ type UI struct {
 	Highlight string `json:"highlight,omitempty"`
 	// Scale is how large everything is drawn, in percent. 0 is the usual size.
 	Scale int `json:"scale,omitempty"`
+	// DiscoverOff are the rows that the first page leaves out, with commas between.
+	// Not those it shows: a later version may have more.
+	DiscoverOff string `json:"discoverOff,omitempty"`
 	// Evening shows a darker theme and less light between two hours. The other
 	// ones are empty for the defaults of the frontend. From may be "sunset".
 	Evening      bool   `json:"evening,omitempty"`
@@ -394,6 +400,9 @@ var clientID = regexp.MustCompile(`^[A-Za-z0-9]{1,64}$`)
 // An hour of the day, or nothing.
 var hour = regexp.MustCompile(`^(([01][0-9]|2[0-3]):[0-5][0-9])?$`)
 
+// Names with commas between, or nothing.
+var identifiers = regexp.MustCompile(`^([a-z0-9][a-z0-9-]{0,31}(,[a-z0-9][a-z0-9-]{0,31}){0,31})?$`)
+
 var identifier = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 
 func (l Launcher) validate() error {
@@ -416,6 +425,9 @@ func (l Launcher) validate() error {
 	}
 	if l.UI.Scale != 0 && (l.UI.Scale < minScale || l.UI.Scale > maxScale) {
 		errs = append(errs, fmt.Errorf("ui.scale: %d is outside %d-%d percent", l.UI.Scale, minScale, maxScale))
+	}
+	if !identifiers.MatchString(l.UI.DiscoverOff) {
+		errs = append(errs, fmt.Errorf("ui.discoverOff: %q is not a list of names", l.UI.DiscoverOff))
 	}
 	if l.UI.SaverDelay < 0 || l.UI.SaverDelay > maxSaverDelay {
 		errs = append(errs, fmt.Errorf("ui.saverDelay: %d is outside 0-%d minutes", l.UI.SaverDelay, maxSaverDelay))

@@ -5,6 +5,7 @@ import { locate, moveInGrid, type Place } from "../layouts/grid";
 import { trial } from "../saver/trial.svelte";
 import type { Snapshot } from "../types";
 import type { Choices, MenuId, Setting } from "./build";
+import { turned, type RowId } from "./discover";
 import type { Press } from "./entry.svelte";
 import { buildSettings, isSwitch, linesOf, menus, columnsOf } from "./settings";
 
@@ -35,6 +36,9 @@ export class SettingsPage {
   /** Answer that has the focus, when signing out waits for one. */
   private asking = $state<number>();
   private saves = $state(0);
+  /** What the switches of Discover were turned to, which the snapshot tells later. */
+  private off = $state<string>();
+  private turning = false;
   private failed = $state("");
 
   readonly view = $derived.by(() =>
@@ -48,6 +52,7 @@ export class SettingsPage {
         asking: this.asking,
         saving: this.saves > 0,
         failed: this.failed,
+        off: this.off,
       },
       this.context.t(),
     ),
@@ -73,7 +78,8 @@ export class SettingsPage {
   /** Those that are listed, if any. */
   private get values(): string[] | undefined {
     const { current } = this;
-    return current && "values" in current && current.id === this.choosing?.option ? current.values : undefined;
+    if (!current || current.id !== this.choosing?.option) return undefined;
+    return "values" in current ? current.values : "switches" in current ? current.switches : undefined;
   }
 
   private get valueIndex(): number {
@@ -129,7 +135,10 @@ export class SettingsPage {
     const list = this.values ?? (this.menu ? this.lines.map(({ id }) => id) : menus.map(({ id }) => id));
     const place = { index: Math.max(0, Math.min(list.length - 1, index)), id: "" };
     place.id = list[place.index] ?? "";
-    if (this.values) this.choosing = { ...this.choosing!, value: place };
+    if (this.values) {
+      this.choosing = { ...this.choosing!, value: place };
+      if (this.current && "switches" in this.current) this.failed = "";
+    }
     else if (this.menu) {
       if (place.id !== this.current?.id) this.failed = "";
       this.places[this.menu] = place;
@@ -138,14 +147,17 @@ export class SettingsPage {
 
   /** One level up. */
   private leave(): void {
-    if (this.values) this.choosing = undefined;
-    else if (this.menu) this.menu = undefined;
+    if (this.values) {
+      this.choosing = undefined;
+      if (!this.turning) this.off = undefined;
+    } else if (this.menu) this.menu = undefined;
     else void this.context.backend.closeScreen();
   }
 
   private stay(): void {
     this.choosing = this.asking = undefined;
     this.failed = "";
+    if (!this.turning) this.off = undefined;
   }
 
   /** OK on an option. Right only opens: it changes nothing. */
@@ -155,7 +167,8 @@ export class SettingsPage {
       if (isSwitch(setting)) {
         if (!opening) void this.save(setting.id, setting.value === "true" ? "false" : "true");
       } else if (setting.values.length > 1) this.choosing = { option: setting.id, value: { id: setting.value, index: 0 } };
-    } else if ("screen" in setting) void backend.show(setting.screen);
+    } else if ("switches" in setting) this.choosing = { option: setting.id, value: { id: "", index: 0 } };
+    else if ("screen" in setting) void backend.show(setting.screen);
     else if (opening) return;
     else if ("trial" in setting) trial.on = true;
     else if ("next" in setting) {
@@ -168,10 +181,27 @@ export class SettingsPage {
   private choose(): void {
     const { current, values } = this;
     const value = values?.[this.valueIndex];
+    // The list stays: there may be others to turn.
+    if (current && "switches" in current) return void this.turn(current.off, value as RowId);
     this.choosing = undefined;
     // The one already in use as well: in the evening, another one may show.
     if (current?.id === "theme" && value !== undefined) this.context.themeChosen?.();
     if (current && "values" in current && value !== undefined && value !== current.value) void this.save(current.id, value);
+  }
+
+  /** One change at a time, each with what the ones before it did. */
+  private async turn(saved: string, row: RowId): Promise<void> {
+    this.off = turned(this.off ?? saved, row);
+    if (this.turning) return;
+    this.turning = true;
+    let sent: string | undefined;
+    while (this.off !== sent && !(sent !== undefined && this.failed)) {
+      sent = this.off;
+      await this.save("discoverOff", sent!);
+    }
+    this.turning = false;
+    // It was not kept, or nobody looks any more.
+    if (this.failed || !this.values) this.off = undefined;
   }
 
   private async save(option: Setting["id"], value: string): Promise<void> {

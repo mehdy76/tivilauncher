@@ -91,7 +91,7 @@ application keeps its settings but does not show. `hue`
 are in `%LOCALAPPDATA%\TiviLauncher\logs`.
 
 An application has either an `exe` or a `view`, a screen of the launcher itself.
-They are `twitch`, `weather`, `assistant`, `news`, `radio` and `browser`. One with a `url` is a site
+They are `twitch`, `weather`, `qbittorrent`, `assistant`, `news`, `radio` and `browser`. One with a `url` is a site
 pinned from the browser. `"source": "jellyfin"` marks the application that plays what the
 Jellyfin rows offer, and `"source": "youtube"` the same for YouTube: it has to be
 VacuumTube, for its `--deeplink` option.
@@ -196,7 +196,8 @@ See [docs/multitask.md](docs/multitask.md).
 ### Discover
 
 The home screen has two tabs, reached with Up: Discover, one page with what to watch now
-from every service, and Apps. See [docs/home.md](docs/home.md).
+from every service, and Apps. Settings > Home and applications chooses its rows. See
+[docs/home.md](docs/home.md).
 
 ### Arranging the home screen
 
@@ -236,9 +237,15 @@ nothing when closed, see [stats](docs/stats.md).
 The weather comes from [Open-Meteo](https://open-meteo.com), without an account,
 for the city chosen on the TV: rain, wind, UV, air quality and pollens, hour by hour
 for a week (4 or 5 days for the air). The assistant uses either
-[Ollama](https://ollama.com), on the PC, or the Claude API, which costs money and
-sends it the questions. The key of Claude is typed in `tivilauncher-config` and
-kept encrypted in `%LOCALAPPDATA%\TiviLauncher\claude.key`.
+[Ollama](https://ollama.com), on the PC, or [Groq](https://console.groq.com), which is
+free up to a number of requests a day, or the Claude API, which costs money. The last
+two are sent the questions. Their keys are typed in `tivilauncher-config` and kept
+encrypted in `%LOCALAPPDATA%\TiviLauncher`, in `groq.key` and `claude.key`.
+
+Something to watch takes Groq 2 or 3 requests: one to search, one to start it. The
+limits of an account are on <https://console.groq.com/settings/limits>. When they are
+reached, or without the Internet, the model of Ollama answers instead if it is there,
+and the screen says so. A wrong key is reported, not hidden that way.
 
 The assistant can also search Jellyfin, YouTube and Twitch, start what it finds, and
 open an application: "mets le dernier Squeezie". When several results may suit, it
@@ -248,7 +255,7 @@ suite", "plutôt le deuxième", "reprends ma série". It forgets the first two w
 launcher stops. It reads the headlines and the forecast of any town, and
 opens the web browser when asked. It cannot turn the PC off or change a setting, and
 after reading headlines it starts nothing in the same answer: strangers wrote them.
-With Claude, what was last played and the titles found are sent along with the
+With Groq or Claude, what was last played and the titles found are sent along with the
 question. Google
 allows 100 YouTube searches a day, so the subscriptions are looked at first.
 
@@ -264,7 +271,8 @@ go test ./internal/assistant -run TestLive -v -live qwen3.5:4b,ministral-3:3b
 ```
 
 The phrases are in `internal/assistant/live_test.go`, with a made up library. A
-model named `claude-…` is asked with the key of `ANTHROPIC_API_KEY`, which costs money.
+model named `claude-…` is asked with the key of `ANTHROPIC_API_KEY`, which costs money, and `groq:openai/gpt-oss-120b` with that of
+`GROQ_API_KEY`: the 50 phrases may take more than the requests of a day.
 
 It can read its answers aloud, in French, with a choice of voices that run on this PC:
 see [voices](docs/speech.md).
@@ -279,6 +287,16 @@ TV, in a list by topic or by typing the address of a site or of a feed: see
 
 Internet radio with French stations, which goes on behind the screens of the launcher
 and stops when a video starts. See [radio](docs/radio.md).
+
+### qBittorrent
+
+What a qBittorrent server downloads, with its progress, and a way to pause it. Set up in
+`tivilauncher-config` or on the TV. See [qBittorrent](docs/qbittorrent.md).
+
+### Seerr
+
+Films and series to look through, search and request on a Seerr server, with suggestions in
+Discover. Set up on the TV. See [Seerr](docs/seerr.md).
 
 ### Browser
 
@@ -333,7 +351,7 @@ of `src/screens/settings.fr.ts` and `settings.en.ts`: a missing text is a type e
   video, three times at most. The advertisement plays as usual.
 - `internal/source` holds what services with a sign-in have in common. A new one
   only needs a `Provider`.
-- The weather is a module: the rest of the launcher knows it only through
+- The weather and qBittorrent are modules: the rest of the launcher knows them only through
   `internal/module` and `frontend/src/modules/module.ts`. The two lists of modules are in
   `internal/modules` and `frontend/src/modules/index.ts`. See
   [the architecture](docs/architecture.md), in French.

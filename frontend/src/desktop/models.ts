@@ -1,7 +1,7 @@
 import type { Models } from "./backend";
 
 /** What the settings mean by an empty name; the same as in Go. */
-export const defaults = { ollama: "ministral-3:3b", claude: "claude-haiku-5-5" };
+export const defaults = { ollama: "ministral-3:3b", claude: "claude-haiku-5-5", groq: "openai/gpt-oss-120b" };
 
 /** For Ollama, a name without a tag means the one tagged "latest". */
 const full = (name: string): string => (/:[^/]*$/.test(name) ? name : `${name}:latest`).toLowerCase();

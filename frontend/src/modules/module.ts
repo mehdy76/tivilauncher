@@ -2,9 +2,10 @@ import type { Component } from "svelte";
 import type { Backend } from "../backend";
 import type { Messages } from "../i18n";
 import type { Direction } from "../layouts";
-import type { MenuId } from "../screens/build";
+import type { GroupId, MenuId } from "../screens/build";
+import type { CoreRowId, Mark } from "../screens/discover";
 import type { Entry, Press } from "../screens/entry.svelte";
-import type { Card, FactForAssistant, Glance, ModuleId, ModuleScreen, Snapshot } from "../types";
+import type { Card, FactForAssistant, Glance, ModuleId, ModuleScreen, Snapshot, Tile } from "../types";
 
 /**
  * What a part of the page gives for the core to show it without knowing its name.
@@ -18,7 +19,7 @@ export interface Module<Page extends ModulePage = any> {
   /** Its own and the others that it opens. */
   screens: ModuleScreen[];
   /** Its line in the settings, which opens the screen of the same name. */
-  setting: { menu: MenuId; id: ModuleScreen; words(snapshot: Snapshot, t: Messages): SettingWords };
+  setting: { menu: MenuId; group?: GroupId; id: ModuleScreen; words(snapshot: Snapshot, t: Messages): SettingWords };
   /** Completes what every tile has. */
   card(card: Card, snapshot: Snapshot, t: Messages): Card;
   /** For the top of the home screen. */
@@ -27,9 +28,27 @@ export interface Module<Page extends ModulePage = any> {
   facts(snapshot: Snapshot, t: Messages): FactForAssistant[];
   /** Something to ask the assistant, or "" when it could not answer. */
   suggestion(snapshot: Snapshot, t: Messages): string;
+  /** Its rows in Discover, if any. */
+  discover?: ModuleRow[];
   page(context: ModuleContext): Page;
   /** All its screens: it draws the one that the snapshot names. */
   Screens: Component<{ page: Page; clock: string; path: string }>;
+}
+
+/** A row of Discover. OK on an entry opens it in the page of the module, see show. */
+export interface ModuleRow {
+  /** Kept in the settings when the user turns it off: never changes. */
+  id: ModuleId | `${ModuleId}-${string}`;
+  /** The row of the core that comes next. */
+  before: CoreRowId;
+  shape: "wide" | "lines";
+  /** Of what holding OK opens, when its tile is hidden. */
+  name: string;
+  title(t: Messages): string;
+  /** Why it has nothing as long as its service is not set up, or "". */
+  missing(snapshot: Snapshot, t: Messages): string;
+  /** Known by the id of their tile. Without any, the row is left out. */
+  entries(snapshot: Snapshot, now: Date, t: Messages): { tile: Tile; ok: string; mark?: Mark }[];
 }
 
 export interface SettingWords {
@@ -57,10 +76,12 @@ export interface ModuleContext {
 export interface ModulePage {
   /** One of its screens is about to show. */
   opened(next: Snapshot): void;
+  /** An entry of its rows in Discover was chosen: it shows as soon as the screen opens. */
+  show?(id: string): void;
   /** It was asked for aloud, with the number that its order gives in Go. */
   asked(number: number): void;
   /** Not called while a line is being typed. */
   press(event: Press, direction?: Direction): void;
-  /** The mouse. */
-  point(index: number): void;
+  /** The mouse, on a place of a line of the screen. */
+  point(index: number, line: number): void;
 }

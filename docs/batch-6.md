@@ -33,6 +33,8 @@ the launcher. Follow [voice](voice.md) before the microphone.
 | 14 | Ask a question with Ollama running | An answer that appears as it is written |
 | 15 | Quit Ollama, ask again | The screen says what to do |
 | 16 | Type a Claude key in `tivilauncher-config`, choose Claude | It answers |
+| 16b | Type a Groq key, choose Groq | It answers |
+| 16c | With Groq chosen, cut the Internet, ask again | The model of Ollama answers, and the screen says so |
 
 ## Microphone
 

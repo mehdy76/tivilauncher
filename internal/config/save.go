@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"tivilauncher/internal/atomicfile"
+	"tivilauncher/internal/modules"
 )
 
 // EditLauncher changes the file at path, which it creates if needed. It refuses
@@ -26,8 +27,11 @@ func EditLauncher(path string, change func(*Launcher) error) error {
 		return err
 	}
 	document := map[string]any{"version": Version, "ui": l.UI, "twitch": l.Twitch, "jellyfin": l.Jellyfin, "assistant": l.Assistant, "phone": l.Phone}
-	for id, settings := range l.Modules {
-		document[id] = settings
+	for _, m := range modules.All {
+		// Left out when empty: older versions do not know the latest ones.
+		if settings := l.Modules[m.ID]; !reflect.DeepEqual(settings, m.Settings()) {
+			document[m.ID] = settings
+		}
 	}
 	// Left out, the list follows the defaults of later versions.
 	if !reflect.DeepEqual(l.Apps, DefaultLauncher().Apps) {

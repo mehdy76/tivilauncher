@@ -10,6 +10,8 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   rows of the same `Tile`. The row with the focus always stands at the same height, and
   says what OK does and what holding it opens. A service without anything is a name at
   the end, never an error in the middle. Over a video there is no large picture.
+  Each row can be turned off. A row that only leads to a page says so: from here nothing is
+  requested nor paused.
 - **Columns.** Each source is a full-height field of its own colour. The focused
   one slides open like a door: size, position, brightness and the "OK" key cap
   all change, so the focus never depends on colour alone. Five at most show, or the
@@ -77,6 +79,10 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   have articles filter them, and the sources are at the end of that line. Without a
   picture, a card takes the colour of its topic and shows the summary. OK opens a page
   to read before the whole article; left and right go to the next story.
+- **Downloads.** One list, which always has the focus: left and right filter it, OK opens a
+  door with the details, where pausing comes first. Titles are made readable, the name of
+  the file is in the details. What is in progress has a bar and a large percentage; what is
+  finished is quiet. Amber only for what is stuck. The focus follows a download, not a line.
 - **Browser.** Its screen is one line to type in, then the favourites, then the last pages,
   each with the picture of its site. Over a page, only a thick double ring shows where
   one is, readable on light and dark pages, and a small line with the address while it
