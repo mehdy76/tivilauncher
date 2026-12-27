@@ -23,6 +23,8 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   menu: { open: false, failed: false },
   revision: 0,
   stage: { layer: "", open: [], place: "bottom-right", pending: null, undo: null },
+  news: { status: "empty", articles: null, feeds: null, updated: "" },
+  browser: { sites: null, recent: null, blocker: true },
   weather: { place: null, forecast: null, failed: false },
   screen: "",
   jellyfin: { status: "unconfigured", code: "", url: "", items: { resume: null, latest: null, suggested: null } },
@@ -230,7 +232,7 @@ describe("Jellyfin", () => {
   const withItems = (status: Snapshot["jellyfin"]["status"], resume: Item[], latest: Item[], app = "idle") => {
     const home = snapshot(app);
     home.apps[0]!.source = "jellyfin";
-    home.jellyfin = { ...home.jellyfin, status, items: { resume, latest } };
+    home.jellyfin = { ...home.jellyfin, status, items: { resume, latest, suggested: [] } };
     return home;
   };
 
@@ -261,7 +263,7 @@ describe("YouTube", () => {
   const withVideos = (status: Snapshot["youtube"]["status"], recent: Video[], earlier: Video[], app = "idle") => {
     const home = snapshot(app);
     home.apps[0]!.source = "youtube";
-    home.youtube = { status, code: "ABC", url: "https://www.google.com/device", items: { recent, earlier, channels: [] } };
+    home.youtube = { status, code: "ABC", url: "https://www.google.com/device", items: { recent, earlier, suggested: [], channels: [] } };
     return home;
   };
 
