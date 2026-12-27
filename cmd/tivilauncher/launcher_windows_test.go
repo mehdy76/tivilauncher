@@ -78,6 +78,21 @@ func TestSaverSettings(t *testing.T) {
 	}
 }
 
+func TestAutomaticUpdates(t *testing.T) {
+	at := testPaths(t)
+	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
+	l.emit = func(Snapshot) {}
+	if l.Snapshot().Settings.AutoUpdate {
+		t.Error("installs without asking by default")
+	}
+	if err := l.SetOption("autoUpdate", "true"); err != nil {
+		t.Error(err)
+	}
+	if saved, err := config.LoadLauncher(at.config); err != nil || !saved.AutoUpdate || !l.Snapshot().Settings.AutoUpdate {
+		t.Errorf("saved %v, %v", saved.AutoUpdate, err)
+	}
+}
+
 func TestScaleSetting(t *testing.T) {
 	at := testPaths(t)
 	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))

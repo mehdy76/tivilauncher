@@ -166,6 +166,7 @@ const en: Messages = {
     hidden: "Hidden",
     missing: "not installed",
     update: "Update",
+    autoUpdate: "Automatic updates",
     updateState: {
       off: () => "Development version",
       current: (current: string) => `${current}, up to date`,
@@ -257,6 +258,12 @@ const en: Messages = {
   updating: {
     title: (next: string) => `Installing version ${next}`,
     text: "The home screen comes back by itself, in less than a minute.",
+    new: (next: string) => `What is new in version ${next}`,
+    noNotes: "The notes of this version could not be read.",
+    failed: "It did not start last time: the present version came back. You can try again.",
+    later: "Later",
+    install: "Install",
+    ready: (next: string) => `Version ${next} is available · Menu button to install it`,
   },
   tile: {
     corner: "Put in a corner",
@@ -295,6 +302,7 @@ const en: Messages = {
     noTimer: "Off",
     phone: "Phone",
     desktop: "Desktop",
+    update: "New version",
     failed: "Windows refused. Try again, or use the button on the PC.",
   },
   sleep: {

@@ -34,6 +34,8 @@ type Launcher struct {
 	Browser Browser `json:"browser,omitzero"`
 	Photos  Photos  `json:"photos,omitzero"`
 	Radio   Radio   `json:"radio,omitzero"`
+	// AutoUpdate installs new versions without asking, when nobody uses the TV.
+	AutoUpdate bool `json:"autoUpdate,omitempty"`
 	// Modules are the sections of internal/modules, by ID. In the file, they are next
 	// to the others.
 	Modules map[string]module.Settings `json:"-"`

@@ -1,3 +1,5 @@
+import { note } from "../newVersion.svelte";
+import { buildNote, isInstallable } from "./build";
 import { beforeEach, describe, expect, test } from "vitest";
 import type { Backend } from "../backend";
 import { languages } from "../i18n";
@@ -26,7 +28,7 @@ const snapshotOf = () =>
     phone: { enabled: false },
     browser: { blocker: true, search: "duckduckgo", cookies: "hidden" },
     settings: {
-      chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: ["a", "b"], voices: ["estelle", "fabien"], voice: "estelle", recognitions: ["auto", "fast", "accurate"], recognition: "auto", unsaved: false, server: "",
+      chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: ["a", "b"], voices: ["estelle", "fabien"], voice: "estelle", recognitions: ["auto", "fast", "accurate"], recognition: "auto", autoUpdate: false, unsaved: false, server: "",
       apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }, { id: "b", name: "VLC", hidden: true, installed: false }],
     },
     update: { status: "current", current: "1.2.0", available: "1.3.0" },
@@ -289,6 +291,20 @@ describe("the settings page", () => {
     expect(calls).toEqual(["signOut twitch"]);
     press("up ok");
     expect(calls.at(-1)).toBe("show youtube");
+  });
+
+  test("what is new shows before a version is installed", () => {
+    snapshot.update = { status: "ready", current: "1.2.0", available: "1.3.0", notes: { fr: ["Un"], en: ["One"] } };
+    press("down+ down+ down+ down+ down+ down+ ok ok");
+    expect([note.open, calls]).toEqual([true, []]);
+    note.open = false;
+    expect(buildNote(snapshot, 1, fr)).toMatchObject({ text: "", lines: ["Un"], focused: 1 });
+    expect(buildNote({ ...snapshot, ui: { ...snapshot.ui, language: "de" } }, 0, fr).lines).toEqual(["One"]);
+    snapshot.update = { ...snapshot.update, status: "failed", notes: null };
+    expect(buildNote(snapshot, 0, fr)).toMatchObject({ text: fr.updating.failed, lines: [] });
+    expect(isInstallable(snapshot)).toBe(true);
+    snapshot.update.status = "ready";
+    expect(buildNote(snapshot, 0, fr).text).toBe(fr.updating.noNotes);
   });
 
   test("what cannot be used does nothing", () => {

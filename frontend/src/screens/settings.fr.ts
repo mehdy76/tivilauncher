@@ -60,7 +60,8 @@ const fr = {
     search: "Le site qui cherche quand vous n’écrivez pas une adresse. Tous les quatre annoncent ne pas suivre leurs visiteurs.",
     phone: "Votre téléphone sert de télécommande, de clavier et de micro.",
     keyboard: "L’ordre des lettres du clavier qui s’affiche pour écrire avec la télécommande.",
-    update: "TiviLauncher cherche seul les nouvelles versions, et les installe quand la TV ne sert pas.",
+    update: "TiviLauncher cherche seul les nouvelles versions. Ce qui change se montre avant l’installation.",
+    autoUpdate: "Installe les nouvelles versions sans demander, quand la TV ne sert pas depuis 30 minutes. Sinon, l’accueil les annonce.",
     stats: "Ce que fait le PC : processeur, mémoire, réseau, disques et programmes ouverts.",
   },
   /** What a value means, where its name is not enough. */

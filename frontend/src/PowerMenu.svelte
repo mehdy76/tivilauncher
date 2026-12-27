@@ -16,6 +16,7 @@
     shutdown: "M12 3v8.5 M7 6a8 8 0 1 0 10 0",
     settings: "M4 7h9 M19 7h1 M4 17h1 M11 17h9 M16 4.5v5 M8 14.5v5",
     phone: "M7 2.5h10v19H7Z M11 18.5h2",
+    update: "M12 3.5v11 M7.500 10l4.500 4.500 4.500-4.500 M4.500 20h15",
     desktop: "M3 4.5h18v12H3Z M8.5 20.5h7 M12 16.5v4",
   };
 </script>

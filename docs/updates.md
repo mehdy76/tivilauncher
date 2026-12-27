@@ -29,6 +29,10 @@ requests that Google gives each day. Without them, each user enters their own.
 
 ## Each version
 
+Write what is new in `docs/releases/1.0.0.md`: a list under "## Français", the same under
+"## English", 20 lines at most, a line for each thing. The TV shows it before it installs,
+and GitHub shows the whole file. Without it, nothing is published.
+
 ```powershell
 git tag v1.0.0
 git push origin v1.0.0
@@ -49,9 +53,11 @@ the key it was built with.
 ## What happens on the TV
 
 - The launcher looks for a release once a day and downloads it.
-- It installs it when the home screen is shown, nothing plays and no key was
-  pressed for 30 minutes, or at once from Settings > "Système" > "Mise à jour". It delays
-  sleep for that half hour. A PC put to sleep before that waits for the next time.
+- The home screen says that it is there. Menu > "Nouvelle version", or Settings > "Système" >
+  "Mise à jour", shows what is new, and asks before it installs.
+- With "Mises à jour automatiques", off by default, it also installs by itself when the home
+  screen is shown, nothing plays and no key was pressed for 30 minutes. It delays sleep for
+  that half hour. Once on, `launcher.json` has `autoUpdate`, which older versions refuse. A PC put to sleep before that waits for the next time.
 - The elevated `TiviLauncherUpdate` task checks the signature and the version, and
   replaces the programs. If the bridge or the home screen of the new version does
   not start, or if the power is cut meanwhile, the previous version comes back,
@@ -68,8 +74,8 @@ the key it was built with.
 |---|---|---|
 | 1 | Install 1.0.0 with its installer, open Settings > "Système" | "1.0.0, à jour" |
 | 2 | Publish 1.0.1, then Settings > "Système" > "Vérifier maintenant" | "Installer la 1.0.1" after the download |
-| 3 | OK | The home screen comes back within a minute, on 1.0.1; the remote works |
-| 4 | Publish 1.0.2 and leave the TV on the home screen | Installed after about half an hour |
+| 3 | OK, read what is new, "Installer" | The home screen comes back within a minute, on 1.0.1; the remote works |
+| 4 | Publish 1.0.2 and leave the TV on the home screen | Announced there, not installed. With "Mises à jour automatiques", installed after about half an hour |
 | 5 | The same with a video playing | Nothing is installed |
 | 6 | Cut the power while "Installation" shows | After the restart, the home screen and the remote work |
 | 7 | Windows Settings > Installed apps > TiviLauncher > Uninstall | The window asks, then the programs, the Start menu entries and both tasks are gone |

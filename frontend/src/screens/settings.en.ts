@@ -58,7 +58,8 @@ const en: SettingsWords = {
     search: "The site that searches when you do not type an address. All four say that they do not follow their visitors.",
     phone: "Your phone becomes a remote, a keyboard and a microphone.",
     keyboard: "The order of the letters on the keyboard that shows to type with the remote.",
-    update: "TiviLauncher looks for new versions by itself, and installs them when the TV is not in use.",
+    update: "TiviLauncher looks for new versions by itself. What changes shows before it is installed.",
+    autoUpdate: "Installs new versions without asking, when the TV has not been used for 30 minutes. Otherwise the home screen tells about them.",
     stats: "What the PC is doing: processor, memory, network, disks and open programs.",
   },
   values: {

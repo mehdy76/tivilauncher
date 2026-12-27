@@ -27,12 +27,16 @@ func (f *fakeReleases) latest(context.Context) (Manifest, []byte, error) {
 	return Manifest{Version: f.version}, nil, f.err
 }
 func (f *fakeReleases) fetch(context.Context, Manifest, []byte) error { return nil }
-func (f *fakeReleases) clean()                                        {}
+func (f *fakeReleases) notes(_ context.Context, version string) (Notes, error) {
+	return Notes{"fr": {version}}, nil
+}
+func (f *fakeReleases) clean() {}
 
 type fixture struct {
 	*Service
 	releases  *fakeReleases
 	quiet     bool
+	manual    bool
 	refuse    error
 	installed []time.Duration
 	restarts  int
@@ -46,7 +50,8 @@ func start(t *testing.T, version string, last Result) *fixture {
 	began := time.Now()
 	f.Service = New("", last, Host{
 		Changed: func() {}, KeepAwake: func() {},
-		Quiet: func() bool { turn.Lock(); defer turn.Unlock(); return f.quiet },
+		Quiet:     func() bool { turn.Lock(); defer turn.Unlock(); return f.quiet },
+		Automatic: func() bool { turn.Lock(); defer turn.Unlock(); return !f.manual },
 		Install: func(context.Context, string) error {
 			turn.Lock()
 			defer turn.Unlock()
@@ -88,6 +93,22 @@ func TestInstallsWhenQuiet(t *testing.T) {
 		wait(3 * time.Minute)
 		if len(f.installed) != 1 || f.restarts != 1 {
 			t.Errorf("installed %v, restarts %d", f.installed, f.restarts)
+		}
+	})
+}
+
+func TestAsksWhenNotAutomatic(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := start(t, "1.1.0", Result{})
+		f.manual = true
+		wait(48 * time.Hour)
+		if s := f.State(); s.Status != StatusReady || len(s.Notes["fr"]) != 1 || s.Notes["fr"][0] != "1.1.0" || len(f.installed) != 0 {
+			t.Fatalf("state %+v, installed %v", s, f.installed)
+		}
+		f.Continue()
+		synctest.Wait()
+		if f.restarts != 1 {
+			t.Error("the user cannot install it")
 		}
 	})
 }

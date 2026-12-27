@@ -13,7 +13,7 @@
   import TileMenu from "./TileMenu.svelte";
   import { layoutFor, layoutNames, type Direction } from "./layouts";
   import { locate, moveInGrid, moveInRow, type Place } from "./layouts/grid";
-  import { buildJellyfin, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, type Choices, type ServerState } from "./screens/build";
+  import { buildJellyfin, buildNote, buildPhone, buildQuestion, otherAddress, phoneAddresses, buildServer, buildTwitch, buildUpdating, buildYouTube, factsOf, isInstallable, type Choices, type ServerState } from "./screens/build";
   import { buildAssistant, freshPage, isNewExchange, moveAssistant, playChoice } from "./screens/assistant";
   import Browser from "./screens/Browser.svelte";
   import { BrowserPage } from "./screens/browserPage.svelte";
@@ -28,6 +28,9 @@
   import Photos from "./screens/Photos.svelte";
   import { PhotosPage } from "./screens/photosPage.svelte";
   import Radio from "./radio/Radio.svelte";
+  import UpdateLine from "./UpdateLine.svelte";
+  import UpdateNote from "./UpdateNote.svelte";
+  import { note } from "./newVersion.svelte";
   import RadioLine from "./radio/RadioLine.svelte";
   import { RadioPage } from "./radio/radioPage.svelte";
   import { CardPage, SwitcherPage } from "./multitask.svelte";
@@ -211,7 +214,7 @@
       ? buildTimerMenu(snapshot.sleep.minutes, menuFocused, t)
       : confirming
         ? buildConfirmation(confirming, menuFocused, t)
-        : powering ? buildPowerMenu(snapshot.menu.failed, menuFocused, t, snapshot.sleep.minutes) : buildMenu(snapshot.menu.failed, menuFocused, t),
+        : powering ? buildPowerMenu(snapshot.menu.failed, menuFocused, t, snapshot.sleep.minutes) : buildMenu(snapshot.menu.failed, menuFocused, t, snapshot.stage.layer === "" && isInstallable(snapshot)),
   );
   /** The menu says itself what is left. */
   const sleepNotice = $derived(snapshot.sleep.warning && !snapshot.menu.open ? buildSleepNotice(t) : undefined);
@@ -236,6 +239,14 @@
   /** The home screen or one of its screens shows. */
   const atHome = $derived(layer === "" || layer === "home");
   const panels = $derived(layer === "" || layer === "menu");
+  /** What is new, read before it is installed. */
+  let noteAnswer = $state(1);
+  let noteScreen = $state<UpdateNote>();
+  const noteOpen = $derived(note.open && panels && isInstallable(snapshot));
+  $effect(() => {
+    if (!noteOpen) noteAnswer = 1;
+    if (!panels) note.open = false; // not later, over something else
+  });
   const homeShows = $derived(atHome && !snapshot.screen);
   const discovering = $derived(home.tab === "discover");
   const twitchSide = $derived(
@@ -592,6 +603,8 @@
       onvoicekey(event);
     } else if (snapshot.menu.open) {
       onmenukey(event, direction);
+    } else if (noteOpen) {
+      onnotekey(event, direction);
     } else if (layer === "app") {
       // The application has the remote.
     } else if (layer === "switcher") {
@@ -883,6 +896,15 @@
     }
   }
 
+  function onnotekey(event: Press, direction?: Direction): void {
+    if (direction === "up" || direction === "down") noteScreen?.scroll(direction);
+    else if (direction) noteAnswer = direction === "left" ? 0 : 1;
+    else if (!event.repeat) {
+      note.open = false;
+      if (event.key === "Enter" && noteAnswer === 1) void backend.continueUpdate();
+    }
+  }
+
   function onphonekey(event: Press, direction: Direction | undefined): void {
     if (event.repeat) return;
     if (forgetting !== undefined) {
@@ -941,6 +963,7 @@
   /** Puts the focus on what the mouse points at. */
   function point(index: number, line: number): void {
     if (snapshot.menu.open) menuFocused = index;
+    else if (noteOpen) noteAnswer = index;
     else if (statsOpen) stats.point(index, line);
     else if (tileMenu) tileFocused = index;
     else if (layer === "switcher") switcher.point(index, line);
@@ -1008,7 +1031,10 @@
         return;
       }
       if (confirming) leaveConfirmation(confirming);
-      if (action === "settings") {
+      if (action === "update") {
+        note.open = true;
+        void backend.closeMenu();
+      } else if (action === "settings") {
         settings.reset();
         void backend.show("settings");
       } else if (action === "phone") {
@@ -1070,24 +1096,35 @@
   <Keyboard view={browserPage.keyboard(t)} open={snapshot.screen === "browser" && Boolean(entry)} clock={view.clock} />
   <Assistant view={assistant} open={snapshot.screen === "assistant" && !entry} clock={view.clock} />
   <Keyboard view={question} open={snapshot.screen === "assistant" && Boolean(entry)} clock={view.clock} />
-  <Screen view={buildUpdating(snapshot, t)} open={updating} clock={view.clock} />
 </div>
 <!-- Over the home screen or an application. -->
 <SettingsMenu view={settings.view} open={panels && snapshot.screen === "settings"} clock={view.clock} />
 <Settings view={{ ...appSettings, path }} open={panels && snapshot.screen === "apps"} clock={view.clock} floating />
 <Screen view={{ ...phone, path }} open={panels && snapshot.screen === "phone"} clock={view.clock} floating />
 <Stats view={stats.view} {path} open={statsOpen} />
+<UpdateNote bind:this={noteScreen} view={buildNote(snapshot, noteAnswer, t)} open={noteOpen} clock={view.clock} />
 <Switcher view={switcher.view} open={switcher.open} preview={(pictures) => void backend.preview(pictures)} />
 <RadioLine text={panels && snapshot.screen !== "radio" && !voice ? radio.line() : ""} />
+<UpdateLine text={homeShows && layer === "" && !snapshot.menu.open && !noteOpen && snapshot.update.status === "ready" ? t.updating.ready(snapshot.update.available) : ""} />
 <VoicePanel view={voice ?? sleepNotice ?? card.view} />
 <TileMenu menu={tileOptions} open={tileMenu} />
 <TileMenu menu={browserPage.menu(t)} open={browserPage.menuOpen && atHome && snapshot.screen === "browser"} />
 <PowerMenu {menu} asks={Boolean(confirming) || timing} columns={timing ? timerColumns : confirming ? 2 : powering ? powerColumns : menuColumns} open={snapshot.menu.open && !snapshot.menu.black} />
 {#if snapshot.menu.black}<div class="black" data-key="Escape"></div>{/if}
+<!-- Over everything: nothing else can be done meanwhile. -->
+<div class="front"><Screen view={buildUpdating(snapshot, t)} open={updating} clock={view.clock} /></div>
 {#if layer === ""}<div class={["dim", { dimmed: phase === "dim" }]}></div>{/if}
 {#if saver && (phase === "saver" || phase === "black")}<Saver name={saver} data={saverData(snapshot, now, t)} />{/if}
 
 <style>
+  .front {
+    position: fixed;
+    inset: 0;
+    z-index: 190;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
   .pages {
     display: contents;
   }

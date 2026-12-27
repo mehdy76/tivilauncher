@@ -1,3 +1,4 @@
+import { note } from "../newVersion.svelte";
 import type { Backend } from "../backend";
 import type { Messages } from "../i18n";
 import type { Direction } from "../layouts";
@@ -172,7 +173,8 @@ export class SettingsPage {
     else if (opening) return;
     else if ("trial" in setting) trial.on = true;
     else if ("next" in setting) {
-      if (setting.next) void backend.continueUpdate();
+      if (setting.next === "install") note.open = true;
+      else if (setting.next) void backend.continueUpdate();
     } else if (setting.account === "out") void backend.show(setting.id);
     else if (setting.account === "in") this.asking = 0;
   }

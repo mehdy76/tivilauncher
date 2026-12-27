@@ -471,8 +471,16 @@
     animation: slide 1.4s ease-in-out infinite;
   }
 
-  :global([data-motion="reduced"]) .progress {
-    display: none;
+  /* It fades instead of moving: something must tell that it goes on. */
+  :global([data-motion="reduced"]) .progress span {
+    width: 100%;
+    animation: fade 2.4s ease-in-out infinite;
+  }
+
+  @keyframes fade {
+    50% {
+      opacity: 0.25;
+    }
   }
 
   @keyframes slide {
