@@ -377,6 +377,17 @@ svg:is(.logo, .shape) { fill: currentColor; stroke: none; }
 .line { display: flex; flex: 1; gap: 0.875rem; align-items: center; min-width: 0; }
 .line .poster { flex: none; width: 3.5rem; border-radius: 0.5rem; background: var(--body-high); }
 
+.files { gap: 0.25rem; }
+.files li { display: flex; align-items: center; min-height: 3.5rem; }
+.files .line { min-height: 3.5rem; }
+.files .line > svg { flex: none; width: 1.75rem; height: 1.75rem; color: var(--ink-soft); }
+.sending { display: flex; gap: 0.875rem; align-items: center; padding: 0.875rem 1rem; border-radius: 1.25rem; background: var(--body-high); }
+.sending small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.naming { display: grid; gap: 1rem; }
+.naming small { padding-right: 0.875rem; }
+.danger { color: var(--wrong); }
+.name-of, #sheet h1, dd { overflow-wrap: anywhere; }
+
 section > .title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.625rem; }
 :is(.page, .door) section .title h2 { margin: 0; }
 .all { margin: -0.625rem 0; padding: 0.625rem 0 0.625rem 1rem; color: var(--ink-soft); font-weight: 600; font-size: 0.9375rem; }

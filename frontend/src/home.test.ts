@@ -33,6 +33,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   weather: { place: null, forecast: null, failed: false },
   qbittorrent: { url: "", user: "", status: "", updated: null, down: 0, up: 0, total: 0, torrents: [] },
   seerr: { address: "", status: "unconfigured", ideas: { movies: null, series: null } },
+  files: { phones: false, changes: 0 },
   screen: "",
   jellyfin: { status: "unconfigured", code: "", url: "", items: { resume: null, latest: null, suggested: null } },
   youtube: { status: "unconfigured", code: "", url: "", items: { recent: null, earlier: null, suggested: null, channels: null } },

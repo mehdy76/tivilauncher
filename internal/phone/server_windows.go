@@ -50,17 +50,19 @@ func (s *Service) handler(address string) http.Handler {
 	})
 	mux.HandleFunc("POST /pair", s.pair)
 	for pattern, handle := range map[string]http.HandlerFunc{
-		"POST /ping":        func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) },
-		"POST /key/{name}":  s.key,
-		"POST /text":        s.text,
-		"POST /voice/start": s.voiceStart,
-		"POST /voice/sound": s.voiceSound,
-		"POST /voice/stop":  s.voiceStop,
-		"GET /line":         s.line,
-		"GET /manifest":     s.manifest,
-		"GET /tv":           s.tv,
-		"POST /do/{name}":   s.do,
-		"GET /picture/{id}": s.picture,
+		"POST /ping":         func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) },
+		"POST /key/{name}":   s.key,
+		"POST /text":         s.text,
+		"POST /voice/start":  s.voiceStart,
+		"POST /voice/sound":  s.voiceSound,
+		"POST /voice/stop":   s.voiceStop,
+		"GET /line":          s.line,
+		"GET /manifest":      s.manifest,
+		"GET /tv":            s.tv,
+		"POST /do/{name}":    s.do,
+		"GET /picture/{id}":  s.picture,
+		"GET /file/{ticket}": s.give,
+		"PUT /file":          s.take,
 	} {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			if !s.allowed(r) {
@@ -84,7 +86,9 @@ func (s *Service) handler(address string) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
-		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		if r.Method != http.MethodPut || r.URL.Path != "/file" { // which is as large as it says
+			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		}
 		protected.ServeHTTP(w, r)
 	})
 }

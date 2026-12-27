@@ -7,6 +7,7 @@ const (
 	Weather   Kind = "weather"
 	Downloads Kind = "qbittorrent"
 	Seerr     Kind = "seerr"
+	Files     Kind = "files"
 )
 
 var testApps = []App{
@@ -65,6 +66,10 @@ func TestParse(t *testing.T) {
 		"What's the weather like today?":        only(Weather),
 		"Ouvre Seerr.":                          only(Seerr),
 		"montre-moi mes demandes de films":      only(Seerr), //nolint:misspell // French
+		"ouvre l'explorateur de fichiers":       only(Files),
+		"montre-moi les fichiers":               only(Files),
+		"Open the file explorer.":               only(Files),
+		"quel fichier prend de la place ?":      {Kind: Ask, Text: "quel fichier prend de la place ?"},
 		"cherche Zerator sur Twitch":            twitch("Zerator"),
 		"Peux-tu chercher Étoiles sur Twitch ?": twitch("Étoiles"),
 		"cherche sur Twitch Kameto Corp":        twitch("Kameto Corp"),

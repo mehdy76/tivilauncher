@@ -279,10 +279,10 @@ export type Setting = {
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "saverTry"; trial: true }
   | { id: "apps" | "server" | "phone" | "feeds" | "stats"; screen: "apps" | "server" | "phone" | "feeds" | "stats" }
-  | { id: ModuleScreen; screen: ModuleScreen; module: Module }
+  | { id: ModuleScreen; screen: ModuleScreen; words: NonNullable<Module["setting"]>["words"] }
 );
 
-const moduleLine = ({ setting: { menu, group } }: Module): { menu: MenuId; group?: GroupId } => (group ? { menu, group } : { menu });
+const moduleLine = ({ menu, group }: NonNullable<Module["setting"]>): { menu: MenuId; group?: GroupId } => (group ? { menu, group } : { menu });
 
 /** Of the small pictures, in percent. Go accepts up to 80. */
 const transparencies = [0, 10, 20, 30, 40, 50, 60];
@@ -335,7 +335,7 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     { menu: "services", group: "jellyfin", id: "server", screen: "server" },
     { menu: "services", group: "jellyfin", id: "jellyfin", account: account(jellyfin.status) },
     // Those of the modules: after these two menus, and first in the next ones.
-    ...modules.map((module) => ({ ...moduleLine(module), id: module.setting.id, screen: module.setting.id, module })),
+    ...modules.flatMap(({ setting }) => (setting ? [{ ...moduleLine(setting), id: setting.id, screen: setting.id, words: setting.words }] : [])),
 
     { menu: "voice", group: "assistant", id: "engine", values: ["ollama", "groq", "claude"], value: settings.engine },
     // The one in use may be one that is not downloaded.

@@ -1,13 +1,16 @@
 package phone
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +18,8 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+
+	"tivilauncher/internal/module"
 )
 
 const address = "192.168.1.2:8443"
@@ -26,6 +31,8 @@ type fakeHost struct {
 	refuse  error
 	done    []string
 	picture string
+	file    string
+	taken   []module.Sent
 }
 
 func testService(t *testing.T, f *fakeHost) *Service {
@@ -43,6 +50,21 @@ func testService(t *testing.T, f *fakeHost) *Service {
 		Do: func(_ context.Context, name string, argument json.RawMessage) (any, error) {
 			f.done = append(f.done, name+" "+string(argument))
 			return "", f.refuse
+		},
+		Give: func(_ context.Context, ticket string) (*os.File, error) {
+			if ticket != "known" {
+				return nil, errors.New("unknown")
+			}
+			return os.Open(f.file)
+		},
+		Take: func(_ context.Context, sent module.Sent) (any, error) {
+			data, err := io.ReadAll(sent.Body)
+			if err != nil {
+				return nil, err
+			}
+			sent.Body = bytes.NewReader(data)
+			f.taken = append(f.taken, sent)
+			return map[string]string{"status": "ready"}, f.refuse
 		},
 		Picture: func(id string) string {
 			if id == "known" {
@@ -101,6 +123,10 @@ func TestOnlyPairedPhonesGiveOrders(t *testing.T) {
 		{"no cookie, picture", "GET", "/picture/known", nil, 401},
 		{"another site, action", "POST", "/do/play", from("https://evil.example"), 403},
 		{"action without an argument", "POST", "/do/play", with, 400},
+		{"no cookie, file", "GET", "/file/known", nil, 401},
+		{"no cookie, sending a file", "PUT", "/file", nil, 401},
+		{"another site, sending a file", "PUT", "/file", from("https://evil.example"), 403},
+		{"unknown file", "GET", "/file/x", with, 404},
 		{"unknown picture", "GET", "/picture/x", with, 404},
 		{"another host", "POST", "/key/up", func(r *http.Request) { with(r); r.Host = "evil.example" }, 403},
 		{"another site", "POST", "/key/up", from("https://evil.example"), 403},

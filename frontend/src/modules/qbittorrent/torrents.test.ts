@@ -159,7 +159,7 @@ describe("around it", () => {
   });
 
   test("its line in the settings", () => {
-    expect(module.setting.words(snapshot(), t).value).toBe("nas:8080");
-    expect(module.setting.words(snapshot({ url: "" }), t)).toMatchObject({ value: "Non relié", summary: "" });
+    expect(module.setting!.words(snapshot(), t).value).toBe("nas:8080");
+    expect(module.setting!.words(snapshot({ url: "" }), t)).toMatchObject({ value: "Non relié", summary: "" });
   });
 });

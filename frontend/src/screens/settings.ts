@@ -131,7 +131,7 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, state: Setti
     return {
       ...view,
       id: "menus",
-      menus: menus.map(({ id, icon, summary }) => ({ id, icon, name: words.names[id], summary: join(summary(snapshot, choices, t), ...modules.filter(({ setting }) => setting.menu === id).map(({ setting }) => setting.words(snapshot, t).summary)) })),
+      menus: menus.map(({ id, icon, summary }) => ({ id, icon, name: words.names[id], summary: join(summary(snapshot, choices, t), ...modules.flatMap(({ setting }) => (setting?.menu === id ? [setting.words(snapshot, t).summary] : []))) })),
       // What is inside, for those who look for an option.
       help: linesOf(snapshot, choices, menus[focused]!.id).map((setting) => wordsOf(setting, snapshot, t).label).join(", "),
     };
@@ -180,7 +180,7 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, state: Setti
 
 /** What an option is called, and what it does. */
 const wordsOf = (setting: Setting, snapshot: Snapshot, t: Messages): { label: string; help: string } =>
-  "module" in setting ? setting.module.setting.words(snapshot, t) : { label: t.settings[setting.id], help: t.settings.menu.help[setting.id] };
+  "words" in setting ? setting.words(snapshot, t) : { label: t.settings[setting.id], help: t.settings.menu.help[setting.id] };
 
 /** The name of a value. */
 function wordOf(setting: Values, value: string, choices: Choices, { settings: text }: Messages): string {
@@ -210,7 +210,7 @@ function rowOf(setting: Setting, snapshot: Snapshot, choices: Choices, t: Messag
     return { ...row, value: text.updateState[status](current, available), action, problem: status === "failed" || status === "offline" };
   }
   if ("trial" in setting) return { ...row, action: text.tryNow };
-  if ("module" in setting) return { ...row, value: setting.module.setting.words(snapshot, t).value, opens: true };
+  if ("words" in setting) return { ...row, value: setting.words(snapshot, t).value, opens: true };
   if ("screen" in setting) return { ...row, value: stateOf(setting.id, snapshot, text), opens: true };
   if ("switches" in setting) return { ...row, value: text.menu[setting.id === "weatherOff" ? "shownOf" : "rows"](setting.switches.filter((id) => isOn(setting.off, id)).length, setting.switches.length), opens: true };
   if ("account" in setting) {
@@ -233,7 +233,7 @@ function rowOf(setting: Setting, snapshot: Snapshot, choices: Choices, t: Messag
 }
 
 /** Of what a screen of its own changes. */
-function stateOf(id: Exclude<Extract<Setting, { screen: string }>, { module: unknown }>["id"], { settings, news, phone }: Snapshot, text: Messages["settings"]): string {
+function stateOf(id: Exclude<Extract<Setting, { screen: string }>, { words: unknown }>["id"], { settings, news, phone }: Snapshot, text: Messages["settings"]): string {
   switch (id) {
     case "apps":
       return text.appCount(settings.apps.filter(({ hidden }) => !hidden).length, settings.apps.length);
