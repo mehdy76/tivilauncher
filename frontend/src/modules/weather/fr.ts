@@ -66,6 +66,8 @@ const fr = {
     summary: (name: string) => `Météo : ${name}`,
     noSummary: "Météo : ville à choisir",
   },
+  /** What the home screen can tell, for the settings. */
+  shown: { city: "Ville", range: "Minimum et maximum", wind: "Vent et sa direction", rain: "Risque de pluie", feels: "Température ressentie", uv: "Indice UV", air: "Qualité de l’air" },
   /** What the assistant is told, and what it may be asked. */
   facts: { city: "Ville", weather: "Météo" },
   suggestion: "Quel temps fera-t-il demain ?",

@@ -15,6 +15,7 @@ export type Phase = "" | "dim" | "saver" | "black";
 export function blocked(snapshot: Snapshot): boolean {
   const { stage, voice, assistant, update, apps, twitch, screen } = snapshot;
   if (snapshot.sleep.warning) return true; // the TV is about to sleep: say it
+  if (snapshot.menu.black) return true; // darker than any saver
   // Only the page alone: an application has a picture of its own.
   if (stage.layer !== "" || stage.pending) return true;
   if (voice.status !== "" || assistant.busy || snapshot.reading) return true;

@@ -172,6 +172,9 @@ type Twitch struct {
 	Chat     bool   `json:"chat"` // show the chat when a stream opens
 	// Language is that of the channels to discover, or LanguageAll.
 	Language string `json:"language"`
+	// Grouped shows one card for all the streams that play, in the open applications,
+	// rather than one each. Left out when false: older versions do not know it.
+	Grouped bool `json:"grouped,omitempty"`
 }
 
 // LanguageAll shows the channels to discover whatever their language.
@@ -249,9 +252,14 @@ type UI struct {
 	Highlight string `json:"highlight,omitempty"`
 	// Scale is how large everything is drawn, in percent. 0 is the usual size.
 	Scale int `json:"scale,omitempty"`
+	// Transparency is how much what is behind the small pictures shows through them, in
+	// percent. 0 is opaque.
+	Transparency int `json:"transparency,omitempty"`
 	// DiscoverOff are the rows that the first page leaves out, with commas between.
 	// Not those it shows: a later version may have more.
 	DiscoverOff string `json:"discoverOff,omitempty"`
+	// WeatherOff is the same for what the home screen tells of the weather.
+	WeatherOff string `json:"weatherOff,omitempty"`
 	// Evening shows a darker theme and less light between two hours. The other
 	// ones are empty for the defaults of the frontend. From may be "sunset".
 	Evening      bool   `json:"evening,omitempty"`
@@ -262,6 +270,9 @@ type UI struct {
 
 // Smaller cannot be read, and larger does not fit.
 const minScale, maxScale = 50, 200
+
+// Beyond this, a small picture cannot be made out.
+const maxTransparency = 80
 
 // The longest wait before the screen is protected.
 const maxSaverDelay = 30
@@ -426,8 +437,14 @@ func (l Launcher) validate() error {
 	if l.UI.Scale != 0 && (l.UI.Scale < minScale || l.UI.Scale > maxScale) {
 		errs = append(errs, fmt.Errorf("ui.scale: %d is outside %d-%d percent", l.UI.Scale, minScale, maxScale))
 	}
+	if l.UI.Transparency < 0 || l.UI.Transparency > maxTransparency {
+		errs = append(errs, fmt.Errorf("ui.transparency: %d is outside 0-%d percent", l.UI.Transparency, maxTransparency))
+	}
 	if !identifiers.MatchString(l.UI.DiscoverOff) {
 		errs = append(errs, fmt.Errorf("ui.discoverOff: %q is not a list of names", l.UI.DiscoverOff))
+	}
+	if !identifiers.MatchString(l.UI.WeatherOff) {
+		errs = append(errs, fmt.Errorf("ui.weatherOff: %q is not a list of names", l.UI.WeatherOff))
 	}
 	if l.UI.SaverDelay < 0 || l.UI.SaverDelay > maxSaverDelay {
 		errs = append(errs, fmt.Errorf("ui.saverDelay: %d is outside 0-%d minutes", l.UI.SaverDelay, maxSaverDelay))

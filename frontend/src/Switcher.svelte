@@ -11,7 +11,7 @@
   const listed = $derived(open && !view.moving);
   const onScreen = (i: number) => i >= view.first && i < view.first + cardsShown;
   /** Changes whenever a card moves, and only then. */
-  const places = $derived(listed ? [view.first, ...view.cards.map(({ id }) => id)].join() : "");
+  const places = $derived(listed ? [view.first, ...view.cards.map(({ id, pictures }) => id + pictures.join("+"))].join() : "");
 
   // Windows draws the live pictures above the page, and they do not follow it:
   // they go before anything moves, and come back once it is at rest.
@@ -50,11 +50,12 @@
         style:--hue={card.hue}
       >
         <div class={["plate", { home: !card.id }]}>
-          <div class="picture" data-picture={card.id && onScreen(i) ? card.id : undefined}>
+          <div class={["picture", { several: card.pictures.length > 1 }]}>
+            {#each card.pictures as picture (picture)}<b data-picture={onScreen(i) ? picture : undefined}></b>{/each}
             <span>{#if card.id}<AppIcon icon={card.icon} image={card.image} name={card.name} />{:else}<StateIcon sign="home" />{/if}</span>
           </div>
         </div>
-        <h3>{card.name}</h3>
+        <h3><em>{card.name}</em>{#if card.badge}<small>{card.badge}</small>{/if}</h3>
         <p>{#if card.sign}<i><StateIcon sign={card.sign} /></i>{/if}{card.state}</p>
       </li>
     {/each}
@@ -71,6 +72,14 @@
     {/if}
   </div>
 </section>
+
+{#if listed && view.streams.length > 0}
+  <ul class="streams" style:--card={view.cards.findIndex(({ focused }) => focused) - view.first}>
+    {#each view.streams as { login, name, state, focused }, i (login)}
+      <li class={{ focused }} aria-current={focused} data-row="2" data-i={i} data-hover><strong>{name}</strong>{state}</li>
+    {/each}
+  </ul>
+{/if}
 
 {#if open && view.moving}
   <div class="spots">
@@ -167,6 +176,7 @@
   }
 
   .picture {
+    position: relative;
     display: grid;
     place-items: center;
     aspect-ratio: 16 / 9;
@@ -174,6 +184,71 @@
 
   .picture span {
     width: calc(104 * var(--u));
+  }
+
+  /* Where Windows draws the live pictures. */
+  .picture b {
+    position: absolute;
+    inset: 0;
+  }
+
+  .several b {
+    inset: auto;
+    width: 50%;
+    height: 50%;
+  }
+
+  .several b:nth-of-type(1),
+  .several b:nth-of-type(2) {
+    top: 0;
+  }
+
+  .several b:nth-of-type(3),
+  .several b:nth-of-type(4) {
+    bottom: 0;
+  }
+
+  .several b:nth-of-type(odd) {
+    left: 0;
+  }
+
+  .several b:nth-of-type(even) {
+    right: 0;
+  }
+
+  .streams {
+    position: absolute;
+    bottom: calc(650 * var(--u));
+    left: calc((96 + 442 * var(--card)) * var(--u));
+    z-index: 141;
+    display: grid;
+    gap: calc(10 * var(--u));
+    margin: 0;
+    padding: calc(20 * var(--u));
+    border-radius: var(--round-row);
+    background: var(--ground);
+    box-shadow: 0 0 0 calc(3 * var(--u)) var(--line), 0 calc(16 * var(--u)) calc(48 * var(--u)) oklch(0 0 0 / 0.5);
+    transform: none;
+  }
+
+  .streams li {
+    box-sizing: border-box;
+    width: calc(560 * var(--u));
+    padding: calc(16 * var(--u)) calc(28 * var(--u));
+    border-radius: var(--round-row);
+    font-size: calc(28 * var(--u));
+  }
+
+  .streams strong {
+    display: block;
+    color: var(--ink);
+    font-size: calc(36 * var(--u));
+  }
+
+  .streams .focused,
+  .streams .focused strong {
+    background: var(--key);
+    color: var(--key-ink);
   }
 
   .focused {
@@ -195,13 +270,29 @@
   }
 
   h3 {
+    display: flex;
+    align-items: center;
+    gap: calc(14 * var(--u));
     margin-top: calc(22 * var(--u));
-    overflow: hidden;
     font-size: calc(36 * var(--u));
     font-weight: 700;
     line-height: 1.2;
-    text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  em {
+    overflow: hidden;
+    font-style: normal;
+    text-overflow: ellipsis;
+  }
+
+  small {
+    flex: none;
+    padding: calc(2 * var(--u)) calc(14 * var(--u));
+    border-radius: var(--round-pill);
+    background: oklch(0.45 0.17 var(--hue));
+    color: white;
+    font-size: calc(24 * var(--u));
   }
 
   li p {

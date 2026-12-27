@@ -5,12 +5,16 @@ import (
 	"net/url"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"tivilauncher/internal/apps"
 )
+
+// transparencyPoll is how often to look at what the launcher chose for the small pictures.
+const transparencyPoll = 500 * time.Millisecond
 
 // screen is what shows. Twitch stops a player as soon as anything of its page covers
 // it, so each stream has a window of its own, and so has the page above them, which
@@ -96,6 +100,17 @@ func (s *screen) open(query url.Values) {
 	s.overlay = overlay
 	s.mu.Unlock()
 	s.lay()
+	go s.followTransparency()
+}
+
+func (s *screen) followTransparency() {
+	last := apps.Transparency(s.handle())
+	for range time.Tick(transparencyPoll) {
+		if now := apps.Transparency(s.handle()); now != last {
+			last = now
+			s.lay()
+		}
+	}
 }
 
 // arrange opens, moves and closes the streams, the first one being the main one.
@@ -143,11 +158,7 @@ func (s *screen) place() {
 		s.warn("move the menus", apps.Lay(above, host, 0, 0, 0, 1, 1))
 		apps.ShowBehind(above)
 	}
-	// From the top: the main stream is the lowest, except in a corner.
-	order := make([]part, 0, len(s.parts))
-	for i := len(s.parts) - 1; i >= 0; i-- {
-		order = append(order, s.parts[i])
-	}
+	order := fromTop(s.parts)
 	if small {
 		order = s.parts
 	}
@@ -159,8 +170,36 @@ func (s *screen) place() {
 		s.warn("move a stream", apps.Lay(handle, host, above, p.X, p.Y, p.Width, p.Height))
 		above = handle
 	}
-	if len(s.parts) > 0 {
-		apps.SetPicture(host, uintptr(s.streams[s.parts[0].ID].NativeWindow()))
+	s.fade(small)
+	for i := range maxStreams {
+		var picture uintptr
+		if i < len(s.parts) {
+			picture = uintptr(s.streams[s.parts[i].ID].NativeWindow())
+		}
+		apps.SetPicture(host, i, picture)
+	}
+}
+
+// fade needs s.mu. In a corner, the windows are piled up: only the main stream must be
+// seen through itself, and not the others, nor the black host.
+func (s *screen) fade(small bool) {
+	chosen := apps.Transparency(s.handle())
+	hidden := 0
+	if small && chosen > 0 {
+		hidden = 100
+	}
+	if !s.windowed {
+		s.warn("fade the host", apps.Fade(s.handle(), hidden))
+	}
+	for i, p := range s.parts {
+		transparency := 0
+		switch {
+		case small && i == 0, !small && p.over(s.parts[0]):
+			transparency = chosen
+		case small:
+			transparency = hidden
+		}
+		s.warn("fade a stream", apps.Fade(uintptr(s.streams[p.ID].NativeWindow()), transparency))
 	}
 }
 

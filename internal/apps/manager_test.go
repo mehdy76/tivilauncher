@@ -68,6 +68,7 @@ func (f *fakeSystem) release()          { f.released = true }
 
 func (f *fakeSystem) exited() bool { return f.exits || (f.asked > 0 && f.obeys && !f.lingers) }
 
+func (*fakeSystem) strays(window, Place) bool       { return false }
 func (f *fakeSystem) place(_ window, p Place) error { f.placed = p; return nil }
 
 func (f *fakeSystem) ask(config.App) {
@@ -162,6 +163,10 @@ func TestOpenWith(t *testing.T) {
 				t.Errorf("%s: %+v", link, sys)
 			}
 		}
+		if err := m.Tell("a", "third"); err != nil || sys.starts != 3 || sys.args[0] != "third" || sys.focused != 2 {
+			t.Errorf("told: %v, %+v", err, sys)
+		}
+		time.Sleep(2 * time.Second)
 		if m.OpenWith("x") == nil {
 			t.Error("opened an unknown application")
 		}

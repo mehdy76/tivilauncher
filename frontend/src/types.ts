@@ -14,7 +14,7 @@ export type ModuleScreen = ModuleId | Modules[ModuleId]["screens"];
 /** Mirrors the Go type Snapshot in cmd/tivilauncher, with the modules next to the rest. */
 export interface Snapshot extends ModuleStates {
   /** saver, saverDelay, in minutes, motion, highlight, scale, in percent, and the evening are left out until chosen. */
-  ui: { language: string; theme: string; layout: string; keyboard: string; saver?: string; saverDelay?: number; motion?: string; highlight?: string; scale?: number; evening?: boolean; eveningFrom?: string; eveningUntil?: string; eveningTheme?: string; /** Rows of Discover that are turned off, between commas. */ discoverOff?: string };
+  ui: { language: string; theme: string; layout: string; keyboard: string; saver?: string; saverDelay?: number; motion?: string; highlight?: string; scale?: number; /** Of the small pictures, in percent. */ transparency?: number; evening?: boolean; eveningFrom?: string; eveningUntil?: string; eveningTheme?: string; /** Rows of Discover that are turned off, between commas. */ discoverOff?: string; /** The same for the weather of the home screen. */ weatherOff?: string };
   /** An answer is being read aloud. */
   reading?: boolean;
   /** Mirrors sleeptimer.State. */
@@ -23,7 +23,7 @@ export interface Snapshot extends ModuleStates {
   online: boolean;
   bridge: boolean;
   configError: boolean;
-  menu: { open: boolean; failed: boolean };
+  menu: { open: boolean; failed: boolean; /** Nothing shows until the next press. */ black?: boolean };
   /** Grows with every snapshot. */
   revision: number;
   stage: Stage;
@@ -54,6 +54,8 @@ export interface Snapshot extends ModuleStates {
     chat: boolean;
     /** Language of the Twitch channels to discover, or "all". */
     streams: string;
+    /** In the open applications: a card for each stream that plays, or one for all. */
+    streamCards: "each" | "one";
     /** What answers the questions. */
     engine: string;
     /** Its models, null when unknown. The one in use is in assistant. */
@@ -103,12 +105,23 @@ export interface OpenApp {
   hue: number;
   mode: "main" | "corner" | "paused";
   heard: boolean;
+  /** Channels that the player of Twitch shows, the main one first. */
+  streams?: OpenStream[];
 }
+
+export interface OpenStream {
+  login: string;
+  name: string;
+}
+
+/** What the launcher does with one of them: the whole screen, the panel of the player, a corner, or closing only that one. */
+export type StreamAction = "full" | "manage" | "corner" | "close";
 
 export type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
 /** Live picture that Windows draws above the page, in shares of the window. */
 export interface LivePicture {
+  /** Of an application, or of one of its streams: "id:login". */
   id: string;
   x: number;
   y: number;
@@ -337,6 +350,8 @@ export interface Glance {
   /** Large, with its words under it. */
   value: string;
   words: string;
+  /** Next to the value: where it is, empty for nothing. */
+  place?: string;
   facts: Fact[];
 }
 
@@ -348,6 +363,8 @@ export interface Fact {
   value: string;
   note?: string;
   level?: Level;
+  /** Of an arrow after the value, in degrees clockwise from the top. */
+  heading?: number;
 }
 
 /** A picture with up to three lines. */
@@ -506,8 +523,8 @@ export interface MenuView<Action = MenuAction> {
   message: string;
 }
 
-/** "settings", "phone" and "cancel" are handled by the page. */
-export type MenuAction = PowerAction | "settings" | "phone" | "timer" | "after" | "cancel";
+/** "power" (the list of what turns things off), "settings", "phone" and "cancel" are handled by the page. */
+export type MenuAction = PowerAction | "power" | "settings" | "phone" | "timer" | "after" | "cancel";
 
 /** What holding OK on an application offers. */
 export type TileAction = "corner" | "close" | "move" | "hide" | "unpin";
@@ -516,7 +533,7 @@ export type TileAction = "corner" | "close" | "move" | "hide" | "unpin";
 export type SiteAction = "keep" | "pin" | "unpin" | "rename" | "remove";
 
 /** Mirrors the actions of Launcher.Power in cmd/tivilauncher. */
-export type PowerAction = "sleep" | "restart" | "shutdown" | "desktop";
+export type PowerAction = "sleep" | "screenoff" | "black" | "restart" | "shutdown" | "desktop";
 
 export interface Card {
   id: string;

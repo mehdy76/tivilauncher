@@ -101,11 +101,12 @@ type Snapshot struct {
 // Settings are those that the settings screen shows, besides UI.
 type Settings struct {
 	Chat    bool     `json:"chat"`
-	Streams string   `json:"streams"` // language of the Twitch channels to discover
-	Engine  string   `json:"engine"`  // of the assistant
-	Models  []string `json:"models"`  // of that engine, null when unknown; the one in use is in Assistant
-	Voices  []string `json:"voices"`  // that can read its answers, null when none is installed
-	Voice   string   `json:"voice"`   // the one in use, "off" for none
+	Streams string   `json:"streams"`     // language of the Twitch channels to discover
+	Cards   string   `json:"streamCards"` // of the streams that play: "each" or "one"
+	Engine  string   `json:"engine"`      // of the assistant
+	Models  []string `json:"models"`      // of that engine, null when unknown; the one in use is in Assistant
+	Voices  []string `json:"voices"`      // that can read its answers, null when none is installed
+	Voice   string   `json:"voice"`       // the one in use, "off" for none
 	// Recognitions are the choices of the model that hears the user, null when
 	// there is only one.
 	Recognitions []string     `json:"recognitions"`
@@ -165,6 +166,8 @@ type Player struct {
 type Menu struct {
 	Open   bool `json:"open"`
 	Failed bool `json:"failed"` // Windows refused the last choice
+	// Black: instead of the menu, nothing at all until the next press.
+	Black bool `json:"black"`
 }
 
 // Launcher is the only service exposed to the frontend. Its exported methods
@@ -232,9 +235,11 @@ type Launcher struct {
 	sleeper    *sleeptimer.Timer
 	// What sleeps and pauses the PC: main gives the real ones, so that no test
 	// can reach them.
-	suspend  func() error
-	pauseAll func()
-	stats    stats.Session // releases itself when not asked any more
+	suspend func() error
+	// screenOff turns the screen off, once the button that asked for it is released.
+	screenOff func() error
+	pauseAll  func()
+	stats     stats.Session // releases itself when not asked any more
 
 	livesMu   sync.Mutex // not with mu
 	livesFile string     // for the player of Twitch
@@ -326,13 +331,14 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.Adding = l.isAdding()
 	s.Twitch.Replacing = s.Twitch.Adding && l.multi.adding.replacing
 	s.Twitch.Leaving = s.Twitch.Adding && l.multi.adding.leaving
-	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
+	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Cards: streamCards(l.cfg.Twitch.Grouped), Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
 	s.Voice, s.Reading, s.Sleep = l.heard, l.multi.voices > 0, l.sleeper.State()
 	list, images, shown := l.cfg.Apps, l.siteImages(), l.siteTile()
 	s.Browser, s.Stage = l.browserState(), l.stageView()
 	l.revision++
 	s.Revision = l.revision
 	l.mu.Unlock()
+	l.nameStreams(s.Stage.Open)
 	states := make(map[string]apps.State)
 	for _, state := range l.apps.States() {
 		states[state.ID] = state
@@ -549,7 +555,7 @@ func (l *Launcher) findModels() {
 // SetOption changes a setting now, and for the next times if it can be saved.
 func (l *Launcher) SetOption(name, value string) error {
 	number, err := strconv.Atoi(value)
-	if (name == "saverDelay" || name == "scale") && err != nil {
+	if (name == "saverDelay" || name == "scale" || name == "transparency") && err != nil {
 		return fmt.Errorf("%s: %q is not a number", name, value)
 	}
 	set := map[string]func(*config.Launcher){
@@ -575,13 +581,16 @@ func (l *Launcher) SetOption(name, value string) error {
 				c.UI.Highlight = ""
 			}
 		},
+		"transparency": func(c *config.Launcher) { c.UI.Transparency = number },
 		"discoverOff":  func(c *config.Launcher) { c.UI.DiscoverOff = value },
+		"weatherOff":   func(c *config.Launcher) { c.UI.WeatherOff = value },
 		"evening":      func(c *config.Launcher) { c.UI.Evening = value == "true" },
 		"eveningFrom":  func(c *config.Launcher) { c.UI.EveningFrom = value },
 		"eveningUntil": func(c *config.Launcher) { c.UI.EveningUntil = value },
 		"eveningTheme": func(c *config.Launcher) { c.UI.EveningTheme = value },
 		"chat":         func(c *config.Launcher) { c.Twitch.Chat = value == "true" },
 		"streams":      func(c *config.Launcher) { c.Twitch.Language = value },
+		"streamCards":  func(c *config.Launcher) { c.Twitch.Grouped = value == cardsOne },
 		"voice":        func(c *config.Launcher) { c.Assistant.Voice = value },
 		"recognition":  func(c *config.Launcher) { c.Assistant.Recognition = value },
 		"engine":       func(c *config.Launcher) { c.Assistant.Engine = value },
@@ -617,6 +626,8 @@ func (l *Launcher) SetOption(name, value string) error {
 		l.findModels()
 	case "voice":
 		l.tryVoice()
+	case "transparency":
+		poke(l.multi.wake)
 	}
 	l.publish()
 	return nil
@@ -958,6 +969,16 @@ func (l *Launcher) Power(action string) error {
 		awake := l.sleeper.Take()
 		err = l.sleepNow()
 		awake()
+	case "black":
+		l.setMenu(Menu{Open: true, Black: true})
+	case "screenoff":
+		// Black as well: some TVs stay on, and a video may turn the screen on again.
+		l.setMenu(Menu{Open: true, Black: true})
+		go func() {
+			if err := l.screenOff(); err != nil {
+				l.log.Warn("the screen is only black", "error", err)
+			}
+		}()
 	case "restart":
 		_ = l.sleeper.Set(0)
 		err = power.Restart()

@@ -1,0 +1,52 @@
+/* Dusk on a beach of Florida: a pink and orange sky behind palm trees, with the
+   turquoise of the sea around the focus. */
+[data-theme="miami"] {
+  --font: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --display: "Segoe UI Black", "Segoe UI", sans-serif;
+  --display-weight: 900;
+  --display-space: -0.02em;
+  --display-case: none;
+  --ground: oklch(0.16 0.07 300);
+  --page: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 560'%3E%3Cg fill='%2312061f' fill-opacity='.8'%3E%3Cpath d='M460 560Q482 340 527 160L535 160Q498 360 483 560Z'/%3E%3Cpath d='M530 160Q437 112 361 219Q442 152 530 160Z'/%3E%3Cpath d='M530 160Q462 63 407 145Q467 102 530 160Z'/%3E%3Cpath d='M530 160Q503 52 480 110Q507 91 530 160Z'/%3E%3Cpath d='M530 160Q549 48 564 105Q553 87 530 160Z'/%3E%3Cpath d='M530 160Q596 60 650 141Q600 99 530 160Z'/%3E%3Cpath d='M530 160Q622 108 697 213Q627 147 530 160Z'/%3E%3Cpath d='M530 160Q604 165 665 265Q609 204 530 160Z'/%3E%3Cpath d='M530 160Q456 165 395 265Q460 204 530 160Z'/%3E%3Cpath d='M322 560Q322 412 287 290L293 290Q334 425 339 560Z'/%3E%3Cpath d='M290 290Q221 255 165 334Q225 284 290 290Z'/%3E%3Cpath d='M290 290Q240 218 199 279Q243 247 290 290Z'/%3E%3Cpath d='M290 290Q270 210 253 253Q273 239 290 290Z'/%3E%3Cpath d='M290 290Q304 207 315 249Q307 236 290 290Z'/%3E%3Cpath d='M290 290Q339 216 378 276Q342 245 290 290Z'/%3E%3Cpath d='M290 290Q358 252 414 329Q361 280 290 290Z'/%3E%3Cpath d='M290 290Q345 294 390 367Q348 323 290 290Z'/%3E%3Cpath d='M290 290Q235 294 190 367Q239 323 290 290Z'/%3E%3Cpath d='M584 560Q594 434 608 330L613 330Q604 445 598 560Z'/%3E%3Cpath d='M610 330Q554 301 507 366Q556 325 610 330Z'/%3E%3Cpath d='M610 330Q569 271 535 321Q572 295 610 330Z'/%3E%3Cpath d='M610 330Q593 264 580 300Q596 288 610 330Z'/%3E%3Cpath d='M610 330Q621 262 631 297Q624 286 610 330Z'/%3E%3Cpath d='M610 330Q650 269 683 318Q653 293 610 330Z'/%3E%3Cpath d='M610 330Q666 298 712 362Q669 322 610 330Z'/%3E%3Cpath d='M610 330Q655 333 692 394Q658 357 610 330Z'/%3E%3Cpath d='M610 330Q565 333 528 394Q568 357 610 330Z'/%3E%3C/g%3E%3C/svg%3E") right bottom / auto 62% no-repeat,
+    radial-gradient(circle at 80% 104%, oklch(0.8 0.15 65 / 0.4), oklch(0.68 0.2 25 / 0.26) 24%, transparent 52%),
+    linear-gradient(transparent 30%, oklch(0.55 0.23 350 / 0.3) 78%, oklch(0.65 0.2 35 / 0.27));
+  --ink: oklch(0.97 0.018 70);
+  --ink-soft: oklch(0.84 0.05 345);
+  --alert: oklch(0.88 0.16 90);
+
+  --rest-l: 0.22;
+  --rest-c: 0.085;
+  --lit-l: 0.41;
+  --lit-c: 0.16;
+  --deep: 0.7;
+  --line: transparent;
+  --key: oklch(0.86 0.12 60);
+  --key-ink: oklch(0.2 0.08 320);
+
+  --rest-opacity: max(0.3, 1 - 0.42 * var(--highlight, 1));
+  --ring: oklch(0.88 0.12 195);
+  --ring-width: calc(7 * var(--u) * var(--highlight, 1));
+  --ring-gap: calc(6 * var(--u));
+  --tile-scale: calc(1 + 0.045 * var(--highlight, 1));
+  --row-scale: calc(1 + 0.015 * var(--highlight, 1));
+  --halo: oklch(0.7 0.24 355);
+  --focus-shadow: 0 0 0 calc(6 * var(--u) * var(--highlight, 1)) var(--halo), 0 0 calc(64 * var(--u) * var(--highlight, 1)) calc(6 * var(--u)) color-mix(in oklab, var(--halo) min(100%, 70% * var(--highlight, 1)), transparent);
+  --glow: 0.5;
+
+  --round-tile: calc(20 * var(--u));
+  --round-row: calc(24 * var(--u));
+  --round-panel: calc(40 * var(--u));
+  --round-pill: calc(999 * var(--u));
+
+  --panel: linear-gradient(160deg, oklch(0.2 0.09 300), oklch(0.24 0.11 350));
+  --panel-edge: oklch(0.76 0.17 20 / 0.6);
+  --panel-filter: none;
+
+  --metric-cpu: #338ced;
+  --metric-memory: #e76624;
+  --metric-gpu: #00a888;
+  --metric-network: #d28e05;
+  --metric-network-second: #e24d8b;
+  --metric-disk: #9887ef;
+  --metric-disk-second: #d28e05;
+}

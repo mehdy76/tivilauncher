@@ -43,6 +43,7 @@ func TestLauncherRejected(t *testing.T) {
 		"bad view":  {`{"version":1,"apps":[{"id":"a","name":"A","view":"x"}]}`, "unknown view"},
 		"client id": {`{"version":1,"twitch":{"clientId":"<your id>"}}`, "twitch.clientId"},
 		"bad theme": {`{"version":1,"ui":{"theme":"../x"}}`, "ui.theme"},
+		"unseen":    {`{"version":1,"ui":{"transparency":95}}`, "ui.transparency"},
 	} {
 		if _, err := ParseLauncher([]byte(c.json)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want it to mention %q", name, err, c.want)

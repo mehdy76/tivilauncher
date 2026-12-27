@@ -2,7 +2,7 @@
 
 ## Sleep timer
 
-Power menu > Sleep timer: 15, 30, 45, 60 or 90 minutes, or off. The menu shows what
+Power menu > Power > Sleep timer: 15, 30, 45, 60 or 90 minutes, or off. The menu shows what
 is left under its name.
 
 One minute before the end, a notice shows over any screen or application: "The TV turns
@@ -23,6 +23,15 @@ refuse.
 
 There is no "at the end of the video": Windows only tells TiviLauncher whether something
 plays, not reliably when it ends.
+
+## Screen off and black screen
+
+Power menu > Power, for music. Both cover the TV with black, above an application or the home
+screen, and everything goes on playing. The next press only brings the picture back; the
+volume and the media keys do not. "Turn off the screen" also asks Windows to
+turn the screen off, so what the TV does without a signal is up to it: some stay on, and some
+stop playing the sound that comes through HDMI, which the black screen avoids. On a PC with
+modern standby, Windows would sleep: there, the screen is only black.
 
 ## Evening mode
 

@@ -1,9 +1,11 @@
 import type { Messages } from "../i18n";
 import { windowsReduces } from "../motion.svelte";
 import { modules } from "../modules";
+import type { ShownName } from "../modules/weather/shown";
+import { weatherTextsFor } from "../modules/weather/texts";
 import type { ListView, Row, Screen, Snapshot } from "../types";
 import { confirmation, join, settingsOf, type Choices, type MenuId, type Setting } from "./build";
-import { isOn, rowWords } from "./discover";
+import { isOn, rowWords, type RowId } from "./discover";
 
 type Account = Extract<Setting, { account: string }>;
 export type Values = Extract<Setting, { values: string[] }>;
@@ -148,7 +150,7 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, state: Setti
   if (chosen && "switches" in chosen) {
     const failed = state.failed === chosen.id;
     const rows = chosen.switches.map((id): Row => {
-      const { title, missing } = rowWords(id, snapshot, t);
+      const { title, missing } = chosen.id === "weatherOff" ? { title: weatherTextsFor(t).shown[id as ShownName], missing: "" } : rowWords(id as RowId, snapshot, t);
       const on = isOn(state.off ?? chosen.off, id);
       return { id, label: title, value: on ? text.shown : text.hidden, on, ...(missing ? { note: missing } : {}) };
     });
@@ -184,9 +186,11 @@ const wordsOf = (setting: Setting, snapshot: Snapshot, t: Messages): { label: st
 function wordOf(setting: Values, value: string, choices: Choices, { settings: text }: Messages): string {
   if (setting.id === "language") return choices.language[value] ?? value;
   if (setting.id === "streams") return text.streamLanguages[value] ?? value;
+  if (setting.id === "streamCards") return text.streamCardNames[value] ?? value;
   // "Like Windows" says what that means, when it takes the animations away.
   if (setting.id === "motion") return text.motionNames[value === "system" && windowsReduces() ? "systemOff" : value] ?? value;
   if (setting.id === "scale") return text.percent(Number(value));
+  if (setting.id === "transparency") return text.transparencyOf(Number(value));
   if (setting.id === "highlight") return text.highlightNames[value] ?? value;
   if (setting.id === "cookies") return text.cookieNames[value] ?? value;
   if (setting.id === "saver") return text.saverNames[value] ?? value;
@@ -208,7 +212,7 @@ function rowOf(setting: Setting, snapshot: Snapshot, choices: Choices, t: Messag
   if ("trial" in setting) return { ...row, action: text.tryNow };
   if ("module" in setting) return { ...row, value: setting.module.setting.words(snapshot, t).value, opens: true };
   if ("screen" in setting) return { ...row, value: stateOf(setting.id, snapshot, text), opens: true };
-  if ("switches" in setting) return { ...row, value: text.menu.rows(setting.switches.filter((id) => isOn(setting.off, id)).length, setting.switches.length), opens: true };
+  if ("switches" in setting) return { ...row, value: text.menu[setting.id === "weatherOff" ? "shownOf" : "rows"](setting.switches.filter((id) => isOn(setting.off, id)).length, setting.switches.length), opens: true };
   if ("account" in setting) {
     const { status } = snapshot[setting.id];
     if (setting.account === "unconfigured") return { ...row, value: text.unconfigured, disabled: true };

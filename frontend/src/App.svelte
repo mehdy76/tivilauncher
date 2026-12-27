@@ -60,7 +60,7 @@
   import { applyHighlight, applyTheme, themeNames } from "./themes";
   import type { AppSnapshot, Intent, ModuleId, Shelf, Snapshot } from "./types";
   import VoicePanel from "./VoicePanel.svelte";
-  import { buildConfirmation, buildMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, menuActions, menuColumns, moveInRows, needsConfirmation, timerColumns, timerMinutes } from "./view";
+  import { buildConfirmation, buildMenu, buildPowerMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, menuActions, menuColumns, moveInRows, needsConfirmation, powerActions, powerColumns, timerColumns, timerMinutes } from "./view";
 
   const directions: Record<string, Direction> = {
     ArrowLeft: "left",
@@ -166,6 +166,8 @@
   let confirming = $state<"restart" | "shutdown">();
   /** The delays of the sleep timer are listed. */
   let timing = $state(false);
+  /** What turns the PC or the screen off is listed. */
+  let powering = $state(false);
   let now = $state(new Date());
   let lastInput = Date.now();
   /** How long nothing was pressed, to the second. */
@@ -207,7 +209,9 @@
   const menu = $derived(
     timing
       ? buildTimerMenu(snapshot.sleep.minutes, menuFocused, t)
-      : confirming ? buildConfirmation(confirming, menuFocused, t) : buildMenu(snapshot.menu.failed, menuFocused, t, snapshot.sleep.minutes),
+      : confirming
+        ? buildConfirmation(confirming, menuFocused, t)
+        : powering ? buildPowerMenu(snapshot.menu.failed, menuFocused, t, snapshot.sleep.minutes) : buildMenu(snapshot.menu.failed, menuFocused, t),
   );
   /** The menu says itself what is left. */
   const sleepNotice = $derived(snapshot.sleep.warning && !snapshot.menu.open ? buildSleepNotice(t) : undefined);
@@ -371,7 +375,7 @@
     if (!next.menu.open) {
       menuFocused = 0;
       confirming = undefined;
-      timing = false;
+      timing = powering = false;
     }
     if (isNewExchange(snapshot.assistant, next.assistant)) {
       newExchange();
@@ -469,6 +473,13 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
+    // Nor the volume nor the music need a picture.
+    if (snapshot.menu.black) {
+      if (/^(Audio|Media)/.test(event.key)) return;
+      event.preventDefault();
+      woken = aliases[event.key] ?? event.key;
+      return leaveBlack(event.repeat);
+    }
     // Any key wakes, known or not.
     if (wake()) {
       event.preventDefault();
@@ -496,6 +507,10 @@
     press({ key, repeat: event.repeat });
   }
 
+  function leaveBlack(repeat: boolean): void {
+    if (!repeat) void backend.closeMenu();
+  }
+
   function onrelease(key: string): void {
     if ((aliases[key] ?? key) === "Enter") hold.release();
   }
@@ -513,6 +528,7 @@
 
   /** The buttons of a controller that the remote does not have, or the same as its own. */
   function onpad({ key, repeat }: Press): void {
+    if (snapshot.menu.black) return leaveBlack(repeat);
     if (key === "Voice") {
       if (wake()) return;
       if (!repeat) void backend.voiceButton();
@@ -963,11 +979,19 @@
     if (event.key === "Escape") {
       if (timing) leaveTimer();
       else if (confirming) leaveConfirmation(confirming);
-      else void backend.closeMenu();
+      else if (powering) {
+        powering = false;
+        menuFocused = menuActions.indexOf("power");
+      } else void backend.closeMenu();
     } else if (direction) {
-      menuFocused = moveInRows(menuFocused, menu.items.length, timing ? timerColumns : confirming ? menu.items.length : menuColumns, direction);
+      menuFocused = moveInRows(menuFocused, menu.items.length, timing ? timerColumns : confirming ? menu.items.length : powering ? powerColumns : menuColumns, direction);
     } else if (!event.repeat) {
       const { action, minutes } = menu.items[menuFocused]!;
+      if (action === "power") {
+        powering = true;
+        menuFocused = 0;
+        return;
+      }
       if (action === "timer") {
         timing = true;
         // On the way to stop it, when one runs.
@@ -998,13 +1022,13 @@
   /** Back to the list, where the timer is. */
   function leaveTimer(): void {
     timing = false;
-    menuFocused = menuActions.indexOf("timer");
+    menuFocused = powerActions.indexOf("timer");
   }
 
   /** Back to the list, where it was. */
   function leaveConfirmation(action: "restart" | "shutdown"): void {
     confirming = undefined;
-    menuFocused = menuActions.indexOf(action);
+    menuFocused = powerActions.indexOf(action);
   }
 </script>
 
@@ -1058,7 +1082,8 @@
 <VoicePanel view={voice ?? sleepNotice ?? card.view} />
 <TileMenu menu={tileOptions} open={tileMenu} />
 <TileMenu menu={browserPage.menu(t)} open={browserPage.menuOpen && atHome && snapshot.screen === "browser"} />
-<PowerMenu {menu} asks={Boolean(confirming) || timing} columns={timing ? timerColumns : 2} open={snapshot.menu.open} />
+<PowerMenu {menu} asks={Boolean(confirming) || timing} columns={timing ? timerColumns : confirming ? 2 : powering ? powerColumns : menuColumns} open={snapshot.menu.open && !snapshot.menu.black} />
+{#if snapshot.menu.black}<div class="black" data-key="Escape"></div>{/if}
 {#if layer === ""}<div class={["dim", { dimmed: phase === "dim" }]}></div>{/if}
 {#if saver && (phase === "saver" || phase === "black")}<Saver name={saver} data={saverData(snapshot, now, t)} />{/if}
 
@@ -1091,6 +1116,14 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity 250ms ease-out;
+  }
+
+  .black {
+    position: absolute;
+    inset: 0;
+    z-index: 220;
+    background: black;
+    cursor: none;
   }
 
   .dimmed {

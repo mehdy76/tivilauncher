@@ -1,6 +1,6 @@
-import { arrange, chatColumn, overlap, ringPlace, type Rect } from "./geometry";
+import { arrange, chatColumn, overlap, ringPlace, type Place, type Rect } from "./geometry";
 import type { Quality, QualityOffer } from "./quality";
-import { adSounds, corners, fitChat, layouts, type PlayerSettings } from "./settings";
+import { adSounds, corners, fitChat, layouts, type Layout, type PlayerSettings } from "./settings";
 
 export type Kind = "channel" | "video" | "clip";
 /** "ad" is an advertisement of Twitch, before a live stream or in the middle of it. */
@@ -34,18 +34,22 @@ export interface Order {
   kind: Kind;
   value: string;
   beside: boolean;
+  /** For a channel that plays: fills the screen, closes, or shows the panel of the streams. */
+  do?: "full" | "close" | "manage";
 }
 
 export type Command = { do: "play" | "pause" | "retry" } | { do: "seek"; to: number } | { do: "sound"; muted: boolean; low: boolean } | { do: "quality"; quality: Quality };
 
-export type BarAction = "pause" | "add" | "lives" | "next" | "layout" | "corner" | "chat" | "tune" | "ads" | "quality" | "phone" | "close";
+export type BarAction = "pause" | "multi" | "lives" | "chat" | "tune" | "ads" | "quality" | "phone";
 export type LiveAction = "watch" | "beside" | "front" | "close";
-export type Arrow = "lives" | "next" | "chat" | "hide" | "options";
-/** What a break for advertisements offers. */
-export type BreakAction = "switch" | "next" | "ads" | "stay";
+export type Arrow = "lives" | "next" | "chat" | "hide" | "options" | "before" | "after" | "close";
+/** What a break for advertisements offers, and its end when the user went elsewhere. */
+export type BreakAction = "switch" | "next" | "ads" | "stay" | "return";
+/** The lines of the panel of the streams. */
+export type MultiRow = "layouts" | "streams" | "close";
 export const tuneSteps = ["place", "size", "text", "ground"] as const;
 export type TuneStep = (typeof tuneSteps)[number];
-export type Notice = { what: "coming" | "offline" | "blocked" | "ended" | "full"; name: string };
+export type Notice = { what: "coming" | "offline" | "blocked" | "ended" | "full" | "adOver"; name: string };
 
 /** One of the pictures of the list: what plays, then who else is live. */
 export interface Choice {
@@ -60,6 +64,8 @@ const barTime = 8_000;
 const breakTime = 15_000;
 const noticeTime = 6_000;
 const welcomeTime = 6_000;
+/** The buttons, at the bottom of the screen, as a part of its height. */
+const barHeight = 0.22;
 const seekStep = 30; // seconds
 const seekRest = 700; // longer than a keyboard waits before repeating a key
 
@@ -91,9 +97,11 @@ export class Session {
   lives = $state.raw<Live[]>([]);
   /** Channels on the screen that are not followed: not offered once closed. */
   others = $state.raw<Live[]>([]);
-  panel = $state<"" | "bar" | "lives" | "choice" | "tune" | "phone" | "break">("");
+  panel = $state<"" | "bar" | "lives" | "choice" | "tune" | "phone" | "break" | "over" | "multi">("");
   /** Of the buttons, of the pictures, and of what one of these offers. */
   focus = $state({ bar: 0, lives: 0, choice: 0, break: 0 });
+  /** In the panel of the streams. The one after the last stream adds one. */
+  multi = $state<{ row: MultiRow; layout: number; stream: number }>({ row: "streams", layout: 0, stream: 0 });
   tuning = $state<TuneStep>("place");
   notice = $state.raw<Notice>();
   /** The name of what has just started, and what the buttons do. */
@@ -102,6 +110,10 @@ export class Session {
   seeking = $state(false);
   /** A stream that takes the place of another once its advertisement is over. */
   private coming = $state.raw<{ id: number; replaces: number }>();
+  /** Streams interrupted by an advertisement, and whether the user left them for another one meanwhile. */
+  private breaks = new Map<number, boolean>();
+  /** The one that is back, while the panel offers to return to it. */
+  private back = $state(0);
   private created = 0;
   private timers: Partial<Record<"bar" | "notice" | "welcome" | "seek", ReturnType<typeof setTimeout>>> = {};
 
@@ -119,10 +131,17 @@ export class Session {
     return this.chatShown && this.settings.chat.mode === "beside" && this.current?.kind === "channel";
   }
 
-  get places(): Map<number, Rect> {
+  get places(): Map<number, Place> {
     const { layout, corner } = this.settings;
     const clear = !this.current || busy(this.current);
-    return arrange(this.streams.map(({ id }) => id), this.main, { layout, corner, clear, beside: this.beside, screen: this.screen });
+    const starting = this.streams.filter(({ started }) => !started).map(({ id }) => id);
+    return arrange(this.streams.map(({ id }) => id), this.main, { layout, corner, clear, beside: this.beside, screen: this.screen, starting });
+  }
+
+  /** Those that play behind the main one. */
+  get behind(): Stream[] {
+    const { places } = this;
+    return this.streams.filter(({ id }) => places.get(id)?.behind);
   }
 
   /** Where the chat shows, if it does. It never covers an advertisement. */
@@ -132,38 +151,36 @@ export class Session {
     if (mode === "beside") return { x: 1 - chatColumn, y: 0, width: chatColumn, height: 1 };
     const rect = { x, y, width, height };
     const places = this.places;
-    const covers = this.streams.some((stream) => busy(stream) && overlap(rect, places.get(stream.id)!));
+    const covers = this.streams.some((stream) => busy(stream) && !places.get(stream.id)!.behind && overlap(rect, places.get(stream.id)!));
     return covers ? undefined : rect;
   }
 
-  /** Where the ring shows, which tells what the keys do. */
+  /** Where the ring shows, which tells what the keys do. Above the buttons, when they show. */
   get ring(): Rect | undefined {
     const places = this.places;
     const main = places.get(this.main);
     if (!main) return undefined;
-    const others = [...places].filter(([id]) => id !== this.main).map(([, place]) => place);
-    return ringPlace(main, this.chat ? [...others, this.chat] : others);
+    const others = [...places].filter(([id, { behind }]) => id !== this.main && !behind).map(([, place]) => place);
+    const height = this.panel === "bar" ? Math.min(main.height, 1 - barHeight - main.y) : main.height;
+    return ringPlace({ ...main, height }, this.chat ? [...others, this.chat] : others);
   }
 
   /** What each arrow does. Left does the same as Up when there is one stream: it is not told. */
   get arrows(): Record<"up" | "right" | "down" | "left", Arrow | undefined> {
+    if (this.panel === "bar") return { up: "lives", right: "after", down: "close", left: "before" };
     return { up: "lives", right: this.chatShown ? "hide" : "chat", down: "options", left: this.streams.length > 1 ? "next" : undefined };
   }
 
   get bar(): BarAction[] {
-    const several = this.streams.length > 1;
     const live = this.current?.kind === "channel";
     const actions: BarAction[] = [];
     if (this.current?.kind !== "clip") actions.push("pause");
-    actions.push(live ? "add" : "lives");
-    if (several) actions.push("next", "layout");
-    if (several && this.settings.layout === "corner") actions.push("corner");
+    actions.push(live ? "multi" : "lives");
     if (live) actions.push("chat");
     if (live && this.chatShown && this.settings.chat.mode === "over") actions.push("tune");
     if (live) actions.push("ads");
     if (this.qualities.length > 2) actions.push("quality");
     if (live) actions.push("phone");
-    if (several) actions.push("close");
     return actions;
   }
 
@@ -180,7 +197,28 @@ export class Session {
   }
 
   get breakActions(): BreakAction[] {
-    return this.streams.length > 1 ? ["switch", "next", "ads", "stay"] : ["switch", "ads", "stay"];
+    if (this.panel === "over") return ["return", "stay"];
+    // The one that plays already first: it shows at once.
+    return this.streams.length > 1 ? ["next", "switch", "ads", "stay"] : ["switch", "ads", "stay"];
+  }
+
+  /** The one that Left goes to. */
+  get following(): Stream | undefined {
+    return this.streams.length > 1 ? after(this.streams, this.current!) : undefined;
+  }
+
+  /** The one whose advertisement is over. */
+  get returned(): Stream | undefined {
+    return this.streams.find(({ id }) => id === this.back);
+  }
+
+  /** The one that the panel of the streams is on, or nothing to add one. */
+  get picked(): Stream | undefined {
+    return this.streams[this.multi.stream];
+  }
+
+  get hasRoom(): boolean {
+    return this.streams.length < maxStreams;
   }
 
   /** What is known of a live channel, followed or not. */
@@ -217,10 +255,15 @@ export class Session {
   }
 
   /** What the launcher asks for, or the first thing to play. */
-  obey({ kind, value, beside }: Order): void {
+  obey({ kind, value, beside, do: what }: Order): void {
     this.panel = "";
     const open = this.streams.find((stream) => stream.kind === kind && stream.value === value);
+    if (open && what === "close") return this.remove(open.id);
+    if (open && what === "manage") return this.manage(open.id);
+    // For now only: what the user chose in the player is kept for the next time.
+    if (open && what === "full") this.settings = { ...this.settings, layout: "full" };
     if (open) return this.front(open.id);
+    if (what === "close" || what === "manage") return;
     const { current } = this;
     if (beside && kind === "channel" && current?.kind === "channel") {
       if (this.streams.length >= maxStreams) return this.say("full", "");
@@ -230,6 +273,7 @@ export class Session {
     } else {
       const id = this.start(kind, value);
       this.streams = this.streams.filter((stream) => stream.id === id);
+      this.breaks.clear();
       this.main = id;
       this.coming = undefined;
     }
@@ -244,6 +288,7 @@ export class Session {
     now.started = before.started || now.status === "playing";
     this.streams = this.streams.map((stream) => (stream.id === id ? now : stream));
     if (now.status === before.status) return;
+    if (now.status === "ad" && before.started) this.breaks.set(id, false);
     if (this.coming?.id === id) this.arrived(now);
     else if (now.status === "ended" && this.streams.length > 1) {
       this.say("ended", this.nameOf(now));
@@ -253,6 +298,17 @@ export class Session {
       else if (this.panel === "break") this.panel = "";
       if (now.status === "playing" && busy(before) && !before.started) this.greet();
     }
+    if (now.status === "playing") this.endBreak(now);
+  }
+
+  /** Says that the advertisement is over, and offers to go back to a stream that the user left for it. */
+  private endBreak(stream: Stream): void {
+    const left = this.breaks.get(stream.id);
+    if (!this.breaks.delete(stream.id) || (stream.id !== this.main && !left)) return;
+    if (stream.id === this.main || this.panel) return this.say("adOver", this.nameOf(stream));
+    this.back = stream.id;
+    this.focus.break = 0;
+    this.open("over");
   }
 
   /** Never over what the user is doing. */
@@ -297,8 +353,9 @@ export class Session {
 
   /** Gives the screen and the sound to a stream. */
   front(id: number): void {
+    if (this.main !== id && this.breaks.has(this.main)) this.breaks.set(this.main, true);
     this.main = id;
-    if (this.panel === "break") this.panel = "";
+    if (this.panel === "break" || this.panel === "over") this.panel = "";
     const { coming } = this;
     if (coming?.id === id) {
       this.coming = undefined;
@@ -318,8 +375,12 @@ export class Session {
     // What was to take its place does so at once.
     if (this.coming?.replaces === id) this.main = this.coming.id;
     if (this.coming?.id === id || this.coming?.replaces === id) this.coming = undefined;
+    this.breaks.delete(id);
+    if (this.panel === "over" && this.back === id) this.panel = "";
     const index = this.streams.findIndex((stream) => stream.id === id);
     this.streams = this.streams.filter((stream) => stream.id !== id);
+    this.multi.stream = within(this.multi.stream, Math.max(1, this.streams.length));
+    if (this.streams.length < 2) this.multi.row = "streams";
     if (this.main === id) this.main = this.streams[index % Math.max(1, this.streams.length)]?.id ?? 0;
     if (this.streams.length === 0) this.options.close();
   }
@@ -348,8 +409,10 @@ export class Session {
     this.panel = panel;
     this.welcome = false;
     clearTimeout(this.timers.bar);
-    if (panel === "bar" || panel === "break") this.later("bar", panel === "bar" ? barTime : breakTime, () => (this.panel = ""));
-    if (panel === "lives") this.options.refresh();
+    // With other streams to go to, a break is offered for as long as it lasts.
+    const time = { bar: barTime, over: breakTime, break: this.streams.length > 1 ? 0 : breakTime }[panel as string];
+    if (time) this.later("bar", time, () => (this.panel = ""));
+    if (panel === "lives" || panel === "multi") this.options.refresh();
   }
 
   private change(settings: Partial<PlayerSettings>): void {
@@ -366,7 +429,8 @@ export class Session {
     else if (this.panel === "lives") this.pressLives(name, repeat);
     else if (this.panel === "choice") this.pressChoice(name);
     else if (this.panel === "tune") this.pressTune(name);
-    else if (this.panel === "break") this.pressBreak(name, repeat);
+    else if (this.panel === "break" || this.panel === "over") this.pressBreak(name, repeat);
+    else if (this.panel === "multi") this.pressMulti(name, repeat);
     // There is nothing to choose: a phone reads the code, and it stays until then.
     else if (this.panel === "phone") this.panel = name === "Enter" || name === "Escape" ? "" : "phone";
     else this.pressVideo(name, repeat);
@@ -374,11 +438,15 @@ export class Session {
   }
 
   /** The mouse: puts the focus somewhere, for OK to act there. */
-  point(index: number): void {
-    if (this.panel === "bar") this.focus.bar = index;
+  point(index: number, row?: MultiRow): void {
+    if (this.panel === "multi" && row) {
+      this.multi.row = row;
+      if (row === "layouts") this.multi.layout = index;
+      if (row === "streams") this.multi.stream = index;
+    } else if (this.panel === "bar") this.focus.bar = index;
     else if (this.panel === "lives") this.focus.lives = index;
     else if (this.panel === "choice") this.focus.choice = index;
-    else if (this.panel === "break") this.focus.break = index;
+    else if (this.panel === "break" || this.panel === "over") this.focus.break = index;
   }
 
   private pressVideo(key: string, repeat: boolean): void {
@@ -438,7 +506,7 @@ export class Session {
   }
 
   private pressBreak(key: string, repeat: boolean): void {
-    this.open("break"); // for longer
+    if (this.panel === "break" || this.panel === "over") this.open(this.panel); // for longer
     const { breakActions } = this;
     if (key === "ArrowLeft" || key === "ArrowRight") {
       this.focus.break = within(this.focus.break + (key === "ArrowLeft" ? -1 : 1), breakActions.length);
@@ -452,26 +520,58 @@ export class Session {
       // The advertisement goes on in the corner, while the launcher shows the channels.
       if (action === "switch") this.options.add();
       else if (action === "next") this.next();
+      else if (action === "return") this.front(this.back);
     }
   }
 
+  /** The panel of the streams, on one of them, or else on one to go to. */
+  private manage(id?: number): void {
+    const others = this.streams.findIndex((stream) => stream.id !== this.main);
+    const stream = id === undefined ? others : this.streams.findIndex((one) => one.id === id);
+    this.multi = { row: "streams", layout: layouts.indexOf(this.settings.layout), stream: stream < 0 ? this.streams.length : stream };
+    this.open("multi");
+  }
+
+  private pressMulti(key: string, repeat: boolean): void {
+    const { multi, picked } = this;
+    const several = this.streams.length > 1;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      const step = key === "ArrowLeft" ? -1 : 1;
+      if (multi.row === "layouts") multi.layout = within(multi.layout + step, layouts.length);
+      else if (multi.row === "streams") multi.stream = within(multi.stream + step, this.streams.length + (this.hasRoom ? 1 : 0));
+    } else if (repeat) return;
+    else if (key === "Escape") this.panel = "";
+    else if (key === "ArrowUp") {
+      if (multi.row === "close") multi.row = "streams";
+      else if (several) multi.row = "layouts";
+    } else if (key === "ArrowDown") {
+      if (multi.row === "layouts") multi.row = "streams";
+      else if (picked && several) multi.row = "close";
+    } else if (multi.row === "layouts") this.lay(layouts[multi.layout]!);
+    else if (multi.row === "close" && picked) {
+      multi.row = "streams";
+      this.remove(picked.id);
+    } else if (picked) {
+      this.panel = "";
+      if (picked.id !== this.main) this.front(picked.id);
+    } else this.add();
+  }
+
+  /** OK again on the small pictures moves them to the next corner. */
+  private lay(layout: Layout): void {
+    if (layout === "corner" && this.settings.layout === layout) this.change({ corner: after(corners, this.settings.corner) });
+    else this.change({ layout });
+  }
+
   private act(action: BarAction): void {
-    const { layout, corner, chat, ads } = this.settings;
+    const { chat, ads } = this.settings;
     switch (action) {
       case "pause":
         return this.toggle();
-      case "add":
-        return this.add();
+      case "multi":
+        return this.manage();
       case "lives":
         return this.browse();
-      case "next":
-        this.next();
-        this.welcome = false; // the bar says it
-        return;
-      case "layout":
-        return this.change({ layout: after(layouts, layout) });
-      case "corner":
-        return this.change({ corner: after(corners, corner) });
       case "ads":
         return this.change({ ads: after(adSounds, ads) });
       case "quality": {
@@ -491,9 +591,6 @@ export class Session {
         return this.open("tune");
       case "phone":
         return this.open("phone");
-      case "close":
-        this.remove(this.main);
-        if (this.streams.length < 2) this.panel = "";
     }
   }
 

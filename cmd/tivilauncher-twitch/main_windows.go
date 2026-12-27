@@ -100,10 +100,10 @@ func run() error {
 		return s.address(query)
 	})
 	s.close, s.focus, s.click, s.confirm, s.arrange = app.Quit, view.focus, view.click, view.confirm, view.arrange
-	s.add, s.leave = twitch.AskToAdd, twitch.AskToLeave
+	s.add, s.leave, s.told = twitch.AskToAdd, twitch.AskToLeave, twitch.TellStreams
 	if r.windowed { // a launcher that runs has nothing to do with this one
 		s.add = func() error { return errors.New("in development") }
-		s.leave = s.add
+		s.leave, s.told = s.add, s.add
 	}
 	// The other windows belong to this one: both it and Wails must be ready for them.
 	var once sync.Once

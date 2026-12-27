@@ -26,7 +26,7 @@ const snapshotOf = () =>
     phone: { enabled: false },
     browser: { blocker: true, search: "duckduckgo", cookies: "hidden" },
     settings: {
-      chat: false, streams: "fr", engine: "ollama", models: ["a", "b"], voices: ["estelle", "fabien"], voice: "estelle", recognitions: ["auto", "fast", "accurate"], recognition: "auto", unsaved: false, server: "",
+      chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: ["a", "b"], voices: ["estelle", "fabien"], voice: "estelle", recognitions: ["auto", "fast", "accurate"], recognition: "auto", unsaved: false, server: "",
       apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }, { id: "b", name: "VLC", hidden: true, installed: false }],
     },
     update: { status: "current", current: "1.2.0", available: "1.3.0" },
@@ -109,9 +109,9 @@ describe("the options", () => {
 
   test("have headings in the menus with several groups", () => {
     const headings = (menu: SettingsState["menu"]) => buildSettings(snapshot, choices, { menu, focused: 0, saving: false, failed: "" }, fr).rows.map(({ heading }) => heading);
-    expect(headings("services")).toEqual(["YouTube", "Twitch", "", "", "Jellyfin", "", "qBittorrent", "Seerr"]);
+    expect(headings("services")).toEqual(["YouTube", "Twitch", "", "", "", "Jellyfin", "", "qBittorrent", "Seerr"]);
     expect(headings("web")).toEqual(["Actualités", "Navigateur", "", ""]);
-    expect(headings("home")).toEqual(["", "", ""]);
+    expect(headings("home")).toEqual(["", "", "", ""]);
   });
 
   test.each(Object.entries(languages))("%s words every step of an update", (_, t) => {
@@ -173,7 +173,7 @@ describe("the settings page", () => {
     expect(page.view).toMatchObject({ title: "Réglages", rows: [] });
     press("up left down");
     expect(at()).toBe("menus 1");
-    press("ok down down");
+    press("ok down down down");
     expect(at()).toBe("home city");
     expect(page.view).toMatchObject({ title: "Accueil et applications", path: "Réglages" });
     press("back down right");
@@ -199,7 +199,7 @@ describe("the settings page", () => {
   test("a held key goes through a list, but neither opens nor closes", () => {
     press("down+ down+ ok+ right+ back+");
     expect(at()).toBe("menus 2");
-    press("ok down+ down+ down+ down+ down+ down+ down+");
+    press("ok down+ down+ down+ down+ down+ down+ down+ down+");
     expect(at()).toBe("services seerrserver");
     press("back+ left+");
     expect(at()).toBe("services seerrserver");
@@ -256,6 +256,13 @@ describe("the settings page", () => {
     expect(calls).toEqual(["setOption scale 110"]);
   });
 
+  test("the small pictures are opaque until something else is chosen", () => {
+    press("ok down down down down down");
+    expect(page.view.rows[5]).toMatchObject({ id: "transparency", value: fr.settings.transparencyOf(0) });
+    press("ok down down ok");
+    expect(calls).toEqual(["setOption transparency 20"]);
+  });
+
   test("the highlight is normal until something else is chosen", () => {
     press("ok down down down down");
     expect(page.view.rows[4]).toMatchObject({ id: "highlight", value: fr.settings.highlightNames["normal"] });
@@ -285,7 +292,7 @@ describe("the settings page", () => {
   });
 
   test("what cannot be used does nothing", () => {
-    press("down down ok down+ down+ down+ down+ down+ ok right");
+    press("down down ok down+ down+ down+ down+ down+ down+ ok right");
     expect(at()).toBe("services jellyfin");
     snapshot.update.status = "checking";
     press("back down+ down+ down+ down+ ok ok");
@@ -294,7 +301,7 @@ describe("the settings page", () => {
   });
 
   test("the screens of the options come back to the same line", () => {
-    press("down ok down down ok");
+    press("down ok down down down ok");
     expect(calls).toEqual(["show city"]);
     expect(at()).toBe("home city");
   });
@@ -302,7 +309,7 @@ describe("the settings page", () => {
   test("the rows of Discover turn on and off in a list that stays", async () => {
     const settle = () => new Promise((done) => setTimeout(done));
     snapshot.ui.discoverOff = "later,news";
-    press("down ok down");
+    press("down ok down down");
     expect(page.view.rows[page.view.focused]).toMatchObject({ id: "discoverOff", label: "Contenu de Discover", value: "11 rangées sur 12", opens: true });
     press("ok");
     expect(page.view).toMatchObject({ id: "discoverOff", path: "Réglages › Accueil et applications", focused: 0 });
@@ -324,9 +331,23 @@ describe("the settings page", () => {
     expect(page.view.rows[page.view.focused]!.value).toBe("9 rangées sur 12");
   });
 
+  test("what the weather shows turns on and off in the same way", async () => {
+    snapshot.ui.weatherOff = "air";
+    press("down ok down");
+    expect(page.view.rows[page.view.focused]).toMatchObject({ id: "weatherOff", value: "6 sur 7", opens: true });
+    press("ok");
+    expect(page.view.rows.map(({ id, on }) => [id, on])).toEqual([["city", true], ["range", true], ["wind", true], ["rain", true], ["feels", true], ["uv", true], ["air", false]]);
+    press("down down ok");
+    expect(page.view.rows[2]!.on).toBe(false);
+    await new Promise((done) => setTimeout(done));
+    expect(calls).toEqual(["setOption weatherOff air,wind"]);
+    press("back");
+    expect(at()).toBe("home weatherOff");
+  });
+
   test("a row that could not be turned comes back as it was", async () => {
     setOption = () => Promise.reject(new Error("simulated"));
-    press("down ok down ok ok");
+    press("down ok down down ok ok");
     expect(page.view.rows[0]!.on).toBe(false);
     await new Promise((done) => setTimeout(done));
     expect(page.view.rows[0]!.on).toBe(true);

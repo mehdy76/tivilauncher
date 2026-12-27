@@ -43,6 +43,8 @@ type OpenApp struct {
 	Hue   int        `json:"hue"`
 	Mode  stage.Mode `json:"mode"`
 	Heard bool       `json:"heard"`
+	// Streams are the channels that the player of Twitch shows, the main one first.
+	Streams []OpenStream `json:"streams,omitempty"`
 }
 
 // PendingView is what will be done unless the user refuses.
@@ -78,7 +80,8 @@ type multitask struct {
 	undo    *undo
 	count   uint64 // of the pending and undo ones
 	adding  *adding
-	raise   bool // the page must come to the front, even if it should be there already
+	streams []string // that the player shows, the main one first
+	raise   bool     // the page must come to the front, even if it should be there already
 
 	painted stage.Layer
 	paint   chan struct{} // painted changed
@@ -153,7 +156,13 @@ func (l *Launcher) stageView() StageView {
 	images := l.siteImages()
 	for _, o := range m.stage.List() {
 		app := l.tile(o.ID)
-		view.Open = append(view.Open, OpenApp{ID: o.ID, App: app.ID, Name: app.Name, Icon: app.Icon, Image: images[app.ID], Hue: app.Hue, Mode: o.Mode, Heard: o.Heard})
+		open := OpenApp{ID: o.ID, App: app.ID, Name: app.Name, Icon: app.Icon, Image: images[app.ID], Hue: app.Hue, Mode: o.Mode, Heard: o.Heard}
+		if o.ID == playerID {
+			for _, login := range m.streams {
+				open.Streams = append(open.Streams, OpenStream{Login: login, Name: login})
+			}
+		}
+		view.Open = append(view.Open, open)
 	}
 	if m.pending != nil {
 		p := m.pending.PendingView
@@ -214,6 +223,11 @@ func (l *Launcher) appClosed(id string, _ bool) {
 	}) {
 		return // told late, it is open again
 	}
+	if id == playerID {
+		l.mu.Lock()
+		l.multi.streams = nil
+		l.mu.Unlock()
+	}
 	l.arrange(func(s *stage.Stage) { s.Closed(id) })
 	l.refreshItems()
 }
@@ -266,7 +280,10 @@ func (l *Launcher) holdHome() {
 // GoHome is the Home button, for the page.
 func (l *Launcher) GoHome() { l.goHome() }
 
-var errNotOpen = errors.New("this application is not open")
+var (
+	errNotOpen       = errors.New("this application is not open")
+	errUnknownAction = errors.New("unknown action")
+)
 
 // SwitchTo gives the screen to an open application. The one in the corner changes
 // places with the main one.
@@ -437,7 +454,7 @@ func (l *Launcher) Soon(action, id string) error {
 		}
 		l.announce(action, name, func() error { return l.CloseApp(id) })
 	default:
-		return errors.New("unknown action")
+		return errUnknownAction
 	}
 	return nil
 }
@@ -500,7 +517,7 @@ func (l *Launcher) LayerReady(layer stage.Layer) {
 }
 
 // PreviewArea is where the page wants the live picture of an application, as parts
-// of the screen.
+// of the screen. For one stream of the player, its login follows the ID, after a colon.
 type PreviewArea struct {
 	ID     string  `json:"id"`
 	X      float64 `json:"x"`
@@ -555,6 +572,10 @@ func (l *Launcher) comeForward() {
 // hands act on the windows. The tests replace them.
 type hands interface {
 	place(id string, place apps.Place)
+	strays(id string, place apps.Place) bool // from its place
+	// fade makes the small pictures of an application transparent: itself in the corner,
+	// and those that the player of Twitch shows wherever it is.
+	fade(id string, corner bool, transparency int)
 	focus(id string)
 	mute(id string, muted bool)
 	pause(id string) int // how many were playing
@@ -571,6 +592,12 @@ type shown struct {
 	muted   bool
 	playing bool
 	resume  bool // it was playing when it was paused
+	faded   faded
+}
+
+type faded struct {
+	corner       bool
+	transparency int
 }
 
 // director makes Windows follow the stage. A single goroutine owns it.
@@ -593,6 +620,7 @@ func (l *Launcher) direct(ctx context.Context, h hands) {
 		case <-ctx.Done():
 			for id := range d.apps {
 				h.mute(id, false)
+				h.fade(id, false, 0)
 			}
 			return
 		case <-l.multi.wake:
@@ -610,7 +638,7 @@ func (d *director) follow(again bool) {
 	l.mu.Lock()
 	m := &l.multi
 	list, layer, main, quiet := m.stage.List(), m.stage.Layer(), m.stage.Main(), m.quiet || m.voices > 0
-	corner := freeCorner(m.place, m.room)
+	corner, transparency := freeCorner(m.place, m.room), l.cfg.UI.Transparency
 	raise, menu := m.raise, l.menu.Open || floats(l.screen)
 	m.raise = false
 	l.mu.Unlock()
@@ -633,7 +661,17 @@ func (d *director) follow(again bool) {
 			d.hands.mute(o.ID, muted)
 		}
 	}
+	if again {
+		// The small picture may have gone back to full screen by itself.
+		for id, s := range d.apps {
+			if s.place != apps.Full && d.hands.strays(id, s.place) {
+				s.place = ""
+			}
+		}
+	}
+	d.fade(list, transparency, false, again) // before it fills the screen
 	moved := d.arrange(list, main, corner)
+	d.fade(list, transparency, true, again)
 	d.change(layer, main, raise, menu)
 	if moved && menu && layer != stage.App {
 		d.stack(layer, menu)
@@ -656,6 +694,21 @@ func (d *director) follow(again bool) {
 				s.resume = true
 			}
 		}
+	}
+}
+
+// fade follows the transparency chosen, for the applications in the corner or for the
+// others. With again, it repeats it: some players make a new window in full screen.
+func (d *director) fade(list []stage.Open, transparency int, corner, again bool) {
+	for _, o := range list {
+		if (o.Mode == stage.Corner) != corner {
+			continue
+		}
+		s, wanted := d.apps[o.ID], faded{corner, transparency}
+		if again || s.faded != wanted && (corner || s.faded.corner || o.ID == playerID) {
+			d.hands.fade(o.ID, corner, transparency)
+		}
+		s.faded = wanted
 	}
 }
 

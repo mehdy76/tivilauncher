@@ -2,11 +2,14 @@
   import AlertIcon from "./AlertIcon.svelte";
   import type { MenuAction, MenuView } from "./types";
 
-  /** With asks, the menu is a question and its answers, in so many columns. */
-  let { menu, asks, open, columns = 2 }: { menu: MenuView; asks: boolean; open: boolean; columns?: number } = $props();
+  /** With asks, the menu is a question and its answers. Any menu with a text has its title above. */
+  let { menu, asks, open, columns = 4 }: { menu: MenuView; asks: boolean; open: boolean; columns?: number } = $props();
 
   // Stroked on a 24 x 24 grid.
   const icons: Record<Exclude<MenuAction, "cancel" | "after">, string> = {
+    power: "M12 3v8.5 M7 6a8 8 0 1 0 10 0",
+    screenoff: "M3 4.5h18v12H3Z M8.5 20.5h7 M12 16.5v4 M9.5 8l5 5 M14.5 8l-5 5",
+    black: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z M12 3.5v17 M15 5v14 M18 7.5v9",
     timer: "M12 9v4l3 2 M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z M9.5 2.5h5",
     sleep: "M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5Z",
     restart: "M20 12a8 8 0 1 1-2.6-5.9 M20.5 3v4.5H16",
@@ -19,11 +22,11 @@
 
 <div class={["scrim", { open }]} data-key="Escape"></div>
 <div class={["panel", { open }]} role="menu" aria-label={menu.title} aria-hidden={!open} data-hover>
-  {#if asks}
+  {#if menu.text}
     <h2>{menu.title}</h2>
-    <p class="text">{menu.text}</p>
+    <p class={["text", { steady: !asks }]}>{menu.text}</p>
   {/if}
-  <ul class={{ asks }} style:--columns={asks ? columns : 4}>
+  <ul class={{ asks }} style:--columns={columns}>
     {#each menu.items as item, i (item.minutes ?? item.action)}
       <li role="menuitem" class={{ focused: i === menu.focused }} aria-current={i === menu.focused} data-i={i}>
         {#if !asks && item.action !== "cancel" && item.action !== "after"}
@@ -158,6 +161,11 @@
     color: var(--ink-soft);
     font-size: calc(34 * var(--u));
     line-height: 1.35;
+  }
+
+  /* What it says changes with the focus: the buttons stay in place. */
+  .steady {
+    min-height: 2.7em;
   }
 
   /* Under the label, without moving the line below. */

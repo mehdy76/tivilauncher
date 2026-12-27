@@ -17,6 +17,9 @@ const ground = document.createElement("div");
 ground.style.cssText = "position:absolute;inset:0;background:black";
 document.body.prepend(ground);
 
+/** What F8 adds, one after the other. */
+const more = ["ponce", "kamet0", "zerator"];
+
 let hear: (word: Word) => void = () => {};
 const shown = new Map<number, { element: HTMLElement; status: Status; position: number }>();
 
@@ -75,7 +78,7 @@ export const simulated: Link = {
     parts.forEach((part, i) => {
       if (!shown.has(part.id)) open(part);
       const { style } = shown.get(part.id)!.element;
-      Object.assign(style, { left: `${part.x * 100}%`, top: `${part.y * 100}%`, width: `${part.width * 100}%`, height: `${part.height * 100}%`, zIndex: i });
+      Object.assign(style, { left: `${part.x * 100}%`, top: `${part.y * 100}%`, width: `${part.width * 100}%`, height: `${part.height * 100}%`, zIndex: part.behind ? 0 : i + 1 });
     });
   },
   tell: (id, command) => {
@@ -97,11 +100,13 @@ export const simulated: Link = {
     others: strangers.filter(({ login }) => [...shown.values()].some(({ element }) => element.dataset["login"] === login)),
   }),
   onWord: (listener) => (hear = listener),
-  onOrder: (listener) =>
+  onOrder: (listener) => {
+    let added = 0;
     window.addEventListener("keydown", ({ key }) => {
-      const order: Order = { kind: "channel", value: "ponce", beside: key === "F8" };
+      const order: Order = { kind: "channel", value: key === "F8" ? more[added++ % more.length]! : "ponce", beside: key === "F8" };
       if (key === "F8" || key === "F9") listener(order);
-    }),
+    });
+  },
 };
 
 const lines = ["Bonsoir tout le monde !", "GG", "Quel jeu ce soir ?", "Il a vraiment fait ça mdrrr je n’y crois pas du tout", "+1", "La musique est trop bien, c’est quoi le titre ?"];

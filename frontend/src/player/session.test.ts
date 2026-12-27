@@ -139,10 +139,13 @@ describe("orders", () => {
   test("closing the last one closes the player", () => {
     const { session, watch, report, press, names, close } = start();
     watch("a", "b");
+    press("do");
+    session.focus.bar = session.bar.indexOf("multi");
     press("o");
-    session.focus.bar = session.bar.indexOf("close");
-    press("o");
+    expect(session.panel).toBe("multi");
+    press("ldo"); // the first one, then its button to close it
     expect(names()).toEqual(["b"]);
+    press("b");
     expect(session.panel).toBe("");
     expect(close).not.toHaveBeenCalled();
     report("b", "ended");
@@ -242,16 +245,18 @@ describe("keys", () => {
     const { session, watch, press, add } = start();
     watch("a");
     press("o");
-    expect(session.bar.slice(0, 2)).toEqual(["pause", "add"]);
+    expect(session.bar.slice(0, 2)).toEqual(["pause", "multi"]);
     press("ro");
+    expect(session.panel).toBe("multi");
+    expect(session.picked).toBeUndefined(); // on the tile that adds one
+    press("o");
     expect(session.panel).toBe("");
     expect(add).toHaveBeenCalledOnce();
     watch("b", "c", "d");
     press("o");
-    session.focus.bar = session.bar.indexOf("add");
-    press("o");
-    expect(add).toHaveBeenCalledOnce();
-    expect(session.notice?.what).toBe("full");
+    session.focus.bar = session.bar.indexOf("multi");
+    press("orrrr");
+    expect(session.multi.stream).toBe(3); // no tile to add one
   });
 
   test("Up again in the list leads to all the channels, Down closes it", () => {
@@ -417,9 +422,46 @@ describe("a break for advertisements", () => {
     const { session, watch, report, press, of } = start();
     watch("a", "b");
     report("a", "ad");
-    press("ro");
+    vi.advanceTimersByTime(60_000);
+    expect(session.panel).toBe("break"); // as long as it lasts
+    expect(session.breakActions).toEqual(["next", "switch", "ads", "stay"]);
+    press("o");
     expect(session.main).toBe(of("b").id);
     expect(session.panel).toBe("");
+  });
+
+  test("tells when it is over, and offers to return to the stream that was left", () => {
+    const { session, watch, report, press, of } = start();
+    watch("a", "b");
+    vi.advanceTimersByTime(10_000);
+    report("a", "ad");
+    press("b"); // stays
+    report("a", "playing");
+    expect(session.notice).toEqual({ what: "adOver", name: "A" });
+    report("a", "ad");
+    press("o");
+    report("a", "loading");
+    expect(session.panel).toBe("");
+    report("a", "playing");
+    expect(session.panel).toBe("over");
+    expect(session.returned!.value).toBe("a");
+    press("o");
+    expect(session.main).toBe(of("a").id);
+    // One that was never in front says nothing.
+    vi.advanceTimersByTime(10_000);
+    report("b", "ad");
+    report("b", "playing");
+    expect([session.panel, session.notice]).toEqual(["", undefined]);
+  });
+
+  test("does not cover a panel to tell that it is over", () => {
+    const { session, watch, report, press } = start();
+    watch("a", "b");
+    report("a", "ad");
+    press("ou"); // to the other one, then the list
+    report("a", "playing");
+    expect(session.panel).toBe("lives");
+    expect(session.notice?.what).toBe("adOver");
   });
 });
 
@@ -470,6 +512,56 @@ describe("the buttons", () => {
     watch("b");
     press("r");
     expect(session.arrows).toMatchObject({ right: "hide", left: "next" });
+    press("d");
+    expect(session.arrows).toEqual({ up: "lives", right: "after", down: "close", left: "before" });
+    expect(session.ring!.y + session.ring!.height).toBeLessThan(0.78); // above the buttons
+  });
+});
+
+describe("several streams", () => {
+  test("one fills the screen while the others go on behind", () => {
+    const { session, watch, play, report, press, of, save } = start();
+    watch("a", "b");
+    press("d");
+    session.focus.bar = session.bar.indexOf("multi");
+    press("oullll"); // the layouts, the first one
+    press("o");
+    expect(session.settings.layout).toBe("full");
+    expect(save).toHaveBeenLastCalledWith(session.settings);
+    expect(session.behind.map(({ value }) => value)).toEqual(["b"]);
+    press("do"); // the second one
+    expect(session.main).toBe(of("b").id);
+    expect(session.behind.map(({ value }) => value)).toEqual(["a"]);
+    play("c", true);
+    report("c", "ad");
+    expect(session.behind.map(({ value }) => value)).toEqual(["a"]); // c shows its advertisement
+    report("c", "playing");
+    expect(session.behind).toHaveLength(2);
+  });
+
+  test("OK again on the small pictures moves them", () => {
+    const { session, watch, press } = start({ layout: "corner", corner: "bottom-right" });
+    watch("a", "b");
+    session.obey({ kind: "channel", value: "a", beside: false, do: "manage" });
+    press("uo");
+    expect(session.settings).toMatchObject({ layout: "corner" });
+    expect(session.settings.corner).not.toBe("bottom-right");
+    expect(session.panel).toBe("multi");
+  });
+
+  test("the launcher shows, manages and closes one", () => {
+    const { session, watch, names, save } = start();
+    const ask = (value: string, what: "full" | "close" | "manage") => session.obey({ kind: "channel", value, beside: false, do: what });
+    watch("a", "b", "c");
+    ask("b", "full");
+    expect(session.current!.value).toBe("b");
+    expect(session.behind).toHaveLength(2);
+    expect(save).not.toHaveBeenCalled();
+    ask("c", "manage");
+    expect([session.panel, session.picked!.value]).toEqual(["multi", "c"]);
+    ask("c", "close");
+    ask("gone", "close");
+    expect(names()).toEqual(["a", "b"]);
   });
 });
 

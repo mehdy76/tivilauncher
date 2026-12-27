@@ -25,8 +25,8 @@
   <div class="facts fits">
     {#each pairs as pair (pair[0]!.label)}
       <dl>
-        {#each pair as { label, value, level } (label)}
-          <div><dt>{label}</dt><dd data-level={level}>{value}</dd></div>
+        {#each pair as { label, value, level, heading } (label)}
+          <div><dt>{label}</dt><dd data-level={level}>{value}{#if heading !== undefined}<svg class="arrow" viewBox="0 0 24 24" style:rotate="{heading}deg" aria-hidden="true"><path d="M12 21V4M5 11l7-7 7 7" /></svg>{/if}</dd></div>
         {/each}
       </dl>
     {/each}
@@ -34,17 +34,20 @@
 {/if}
 <div class={["bar", "fits", view.aside]}>
   {#if view.glance}
-    <section>
-      <span class="icon"><LineIcon path={view.glance.icon} /></span>
-      <div>
-        <strong>{view.glance.value}</strong>
-        <p>{view.glance.words}</p>
-      </div>
-    </section>
+    <span class="icon"><LineIcon path={view.glance.icon} /></span>
   {/if}
-  <div class="now">
-    <time>{view.clock}</time>
-    <p>{view.date}</p>
+  <!-- Line by line: a long town takes the room that the clock leaves above the date. -->
+  <div class="lines">
+    <div class="line">
+      {#if view.glance}
+        <div class="value"><strong>{view.glance.value}</strong>{#if view.glance.place}<span>{view.glance.place}</span>{/if}</div>
+      {/if}
+      <time>{view.clock}</time>
+    </div>
+    <div class="line">
+      {#if view.glance}<p class="words">{view.glance.words}</p>{/if}
+      <p class="date">{view.date}</p>
+    </div>
   </div>
 </div>
 
@@ -65,15 +68,68 @@
   .bar {
     right: calc(96 * var(--u));
     display: flex;
-    align-items: flex-start;
+    align-items: center;
+    gap: calc(20 * var(--u));
+    /* The tabs are not far. */
+    max-width: calc(664 * var(--u));
+  }
+
+  .lines {
+    min-width: 0;
+  }
+
+  .line {
+    display: flex;
+    justify-content: space-between;
     gap: calc(48 * var(--u));
   }
 
-  /* An application covers the corner on the right. */
+  .line:first-child {
+    gap: calc(30 * var(--u));
+  }
+
+  time,
+  .date {
+    margin-left: auto;
+  }
+
+  /* An application covers the corner on the right: the clock comes first. */
   .bar.right {
     right: auto;
     left: calc(96 * var(--u));
-    flex-direction: row-reverse;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, auto);
+    gap: 0;
+  }
+
+  .right .lines,
+  .right .line {
+    display: contents;
+  }
+
+  .right time,
+  .right .date {
+    grid-column: 1;
+    margin-left: 0;
+  }
+
+  .right .icon {
+    grid-area: 1 / 2 / 3 / 3;
+    margin: 0 calc(20 * var(--u)) 0 calc(48 * var(--u));
+  }
+
+  .right .value,
+  .right .words {
+    grid-column: 3;
+  }
+
+  .right .value,
+  .right time {
+    grid-row: 1;
+  }
+
+  .right p {
+    grid-row: 2;
   }
 
   .facts,
@@ -135,13 +191,34 @@
     color: var(--alert);
   }
 
-  section {
+  .value {
     display: flex;
-    align-items: center;
-    gap: calc(20 * var(--u));
+    align-items: baseline;
+    gap: calc(14 * var(--u));
+    min-width: 0;
+  }
+
+  .value span {
+    overflow: hidden;
+    color: var(--ink);
+    font-weight: 650;
+    text-overflow: ellipsis;
+  }
+
+  .arrow {
+    width: 0.8em;
+    height: 0.8em;
+    margin-left: 0.3em;
+    vertical-align: -0.06em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .icon {
+    flex: none;
     width: calc(88 * var(--u));
     height: calc(88 * var(--u));
   }
@@ -166,13 +243,5 @@
 
   p {
     margin-top: calc(8 * var(--u));
-  }
-
-  .now {
-    text-align: right;
-  }
-
-  .right .now {
-    text-align: left;
   }
 </style>

@@ -5,7 +5,7 @@ import { locate, moveInGrid, type Place } from "../layouts/grid";
 import { trial } from "../saver/trial.svelte";
 import type { Snapshot } from "../types";
 import type { Choices, MenuId, Setting } from "./build";
-import { turned, type RowId } from "./discover";
+import { turned } from "./discover";
 import type { Press } from "./entry.svelte";
 import { buildSettings, isSwitch, linesOf, menus, columnsOf } from "./settings";
 
@@ -36,7 +36,7 @@ export class SettingsPage {
   /** Answer that has the focus, when signing out waits for one. */
   private asking = $state<number>();
   private saves = $state(0);
-  /** What the switches of Discover were turned to, which the snapshot tells later. */
+  /** What the switches of a list were turned to, which the snapshot tells later. */
   private off = $state<string>();
   private turning = false;
   private failed = $state("");
@@ -182,7 +182,7 @@ export class SettingsPage {
     const { current, values } = this;
     const value = values?.[this.valueIndex];
     // The list stays: there may be others to turn.
-    if (current && "switches" in current) return void this.turn(current.off, value as RowId);
+    if (current && "switches" in current) return void this.turn(current.id, current.off, value!);
     this.choosing = undefined;
     // The one already in use as well: in the evening, another one may show.
     if (current?.id === "theme" && value !== undefined) this.context.themeChosen?.();
@@ -190,14 +190,14 @@ export class SettingsPage {
   }
 
   /** One change at a time, each with what the ones before it did. */
-  private async turn(saved: string, row: RowId): Promise<void> {
+  private async turn(option: Setting["id"], saved: string, row: string): Promise<void> {
     this.off = turned(this.off ?? saved, row);
     if (this.turning) return;
     this.turning = true;
     let sent: string | undefined;
     while (this.off !== sent && !(sent !== undefined && this.failed)) {
       sent = this.off;
-      await this.save("discoverOff", sent!);
+      await this.save(option, sent!);
     }
     this.turning = false;
     // It was not kept, or nobody looks any more.

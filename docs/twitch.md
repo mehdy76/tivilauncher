@@ -20,13 +20,20 @@ streams and the chat, never over them, unless they leave no room.
 With the buttons, and when a live stream starts, its title, category and viewers
 show, followed or not. They are at most about a minute old.
 
+The same ring shows above the buttons, with what the arrows do there.
+
+"Multistream" shows the streams that play, and how they share the screen: full screen, small
+pictures (OK again moves them to the next corner), a column or a mosaic. OK on a stream
+brings it to the front, Down then OK closes it, and the last tile adds one. In full
+screen, the others go on behind, without sound.
+
 "Suivre ou s'abonner" shows a QR code of the page of the channel, where a phone has both
 buttons: Twitch lets no other application do either.
 
 While the player is open, OK on Twitch on the home screen goes back to it. Down on
 Twitch opens the Twitch screens, to choose another channel or add one beside.
 
-"Ajouter un direct" opens these screens too, on all the channels. The player goes on
+"Ajouter un direct", in the same panel, opens these screens too, on all the channels. The player goes on
 in the corner meanwhile. OK adds the channel beside, OK held opens its page, and Back
 from the tabs returns to the player without a change.
 
@@ -54,7 +61,13 @@ four. The line under the tabs says which of the two OK does.
   Twitch does not document it.
 - When one interrupts the main stream, its sound goes down as "Son des publicités" says,
   and a panel offers to change stream, with this one in the corner, to change the sound,
-  or to go on. It closes with the advertisement, after 15 s, or with Back.
+  or to go on. It closes with the advertisement or with Back, and after 15 s when no other
+  stream plays. With others, it first offers the next one, for as long as the advertisement
+  lasts.
+- When the advertisement is over, a message says so. If the user went to another stream
+  meanwhile, a panel offers to return, for 15 s.
+- A stream hidden behind the main one has a window as large, right below it. It only goes
+  there once it has played: its first advertisement shows in the corner.
 - Before some channels, Twitch asks to confirm that the content, for certain
   audiences, is wanted. The player accepts for the user, before the advertisement or
   after it. The page of Twitch is out of reach of ours, so Windows finds the button by
@@ -80,7 +93,9 @@ four. The line under the tabs says which of the two OK does.
 - The player says which channels are on its screen in `twitch-playing.json`, and the
   launcher asks Twitch about those that are not followed, then answers in
   `twitch-others.json`. These are not offered among the other live channels. The first
-  file also tells the launcher whether a channel can go next to what plays.
+  file also tells the launcher whether a channel can go next to what plays, and which streams
+  to list among the open applications, the main one first. An event of Windows says that it
+  changed. The launcher answers with `--channel <login> --do full`, `close` or `manage`.
 
 ## Development
 

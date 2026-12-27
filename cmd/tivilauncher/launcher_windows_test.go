@@ -41,7 +41,7 @@ func TestSettings(t *testing.T) {
 	if err := l.Show("settings"); err != nil || l.Snapshot().Menu.Open || l.Snapshot().Screen != "settings" {
 		t.Fatalf("snapshot = %+v, %v", l.Snapshot(), err)
 	}
-	for name, value := range map[string]string{"theme": "graphite", "language": "en", "layout": "shelf", "chat": "true", "streams": "all", "engine": "claude"} {
+	for name, value := range map[string]string{"theme": "graphite", "language": "en", "layout": "shelf", "chat": "true", "streams": "all", "streamCards": "one", "engine": "claude"} {
 		if err := l.SetOption(name, value); err != nil {
 			t.Error(err)
 		}
@@ -49,7 +49,7 @@ func TestSettings(t *testing.T) {
 	s := l.Snapshot()
 	saved, err := config.LoadLauncher(at.config)
 	if want := (config.UI{Language: "en", Theme: "graphite", Layout: "shelf", Keyboard: "azerty"}); err != nil || s.UI != want || saved.UI != want ||
-		s.Settings.Streams != "all" || saved.Assistant.Engine != "claude" || !s.Settings.Chat || !saved.Twitch.Chat || s.Settings.Unsaved {
+		s.Settings.Streams != "all" || s.Settings.Cards != "one" || !saved.Twitch.Grouped || saved.Assistant.Engine != "claude" || !s.Settings.Chat || !saved.Twitch.Chat || s.Settings.Unsaved {
 		t.Errorf("now %+v %+v, saved %+v, %v", s.UI, s.Settings, saved, err)
 	}
 	if l.SetOption("x", "y") == nil || l.Show("x") == nil || l.SignOut("x") == nil || l.PlayItem("x") == nil || l.PlayVideo("x") == nil {
@@ -135,6 +135,21 @@ func TestDiscoverSetting(t *testing.T) {
 		}
 	}
 	if _ = l.SetOption("discoverOff", "news,,../x"); !l.Snapshot().Settings.Unsaved {
+		t.Error("an invalid list was saved")
+	}
+}
+
+func TestWeatherSetting(t *testing.T) {
+	at := testPaths(t)
+	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
+	l.emit = func(Snapshot) {}
+	if err := l.SetOption("weatherOff", "air,uv"); err != nil {
+		t.Error(err)
+	}
+	if saved, err := config.LoadLauncher(at.config); err != nil || saved.UI.WeatherOff != "air,uv" {
+		t.Errorf("saved %+v, %v", saved.UI, err)
+	}
+	if _ = l.SetOption("weatherOff", "../x"); !l.Snapshot().Settings.Unsaved {
 		t.Error("an invalid list was saved")
 	}
 }

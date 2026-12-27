@@ -4,6 +4,8 @@ import (
 	"errors"
 	"time"
 
+	"tivilauncher/internal/keyboard"
+	"tivilauncher/internal/power"
 	"tivilauncher/internal/sleeptimer"
 	"tivilauncher/internal/stage"
 	"tivilauncher/internal/volume"
@@ -25,11 +27,28 @@ func (noVolume) SetLevel(float32) error  { return errors.New("no volume") }
 // sound: main_windows.go gives it what does.
 func (l *Launcher) newSleeper() {
 	l.suspend, l.pauseAll = func() error { return errors.New("this launcher cannot sleep") }, func() {}
+	l.screenOff = func() error { return errors.New("this launcher cannot turn the screen off") }
 	l.sleeper = l.newTimer(noVolume{})
 }
 
 func (l *Launcher) newTimer(sound sleeptimer.Volume) *sleeptimer.Timer {
 	return sleeptimer.New(time.Now, sound, l.sleepAtEnd, l.sleepChanged, l.log.With("source", "sleep"))
+}
+
+// darkMargin lets the screen show black, and the mouse rest, before it turns off.
+const darkMargin = 500 * time.Millisecond
+
+// turnScreenOff waits for the button to be up: its release would turn the screen on.
+func (l *Launcher) turnScreenOff() error {
+	keyboard.WaitReleased(releaseWait)
+	time.Sleep(darkMargin)
+	l.mu.Lock()
+	black := l.menu.Black
+	l.mu.Unlock()
+	if !black {
+		return nil // the user is back already
+	}
+	return power.ScreenOff()
 }
 
 // SetSleepTimer puts the PC to sleep in so many minutes. 0 stops the timer.

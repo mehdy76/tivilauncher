@@ -216,6 +216,7 @@ const state: Snapshot = {
     highlight: query.get("highlight") ?? "",
     scale: Number(query.get("scale")),
     // ?evening=1, and from=, until=, night= for the rest
+    weatherOff: query.get("noweather") ?? "", // ?noweather=air,uv
     discoverOff: query.get("off") ?? "", // ?off=news,latest
     evening: query.has("evening"),
     eveningFrom: query.get("from") ?? "",
@@ -247,6 +248,7 @@ const state: Snapshot = {
   settings: {
     chat: false,
     streams: "fr",
+    streamCards: query.get("cards") === "one" ? "one" : "each",
     engine: "ollama",
     models: ["ministral-3:3b", "qwen3.5:4b"],
     voices: query.has("novoices") ? null : ["estelle", "fabien", "canadienne-1", "canadienne-2"],
@@ -317,8 +319,8 @@ let giveUp = (): void => {};
 
 addEventListener("keydown", ({ key }) => key === "F8" && void simulated.voiceButton());
 
-function setMenu(open: boolean, failed = false): void {
-  state.menu = { open, failed };
+function setMenu(open: boolean, failed = false, black = false): void {
+  state.menu = { open, failed, black };
   if (open && state.stage.layer !== "") state.stage.layer = "menu";
   if (!open && state.stage.layer === "menu") state.stage.layer = "app";
   notify(structuredClone(state));
@@ -427,12 +429,14 @@ export const simulated: Backend = {
     else if (name === "chat") state.settings.chat = value === "true";
     else if (name === "voice") state.settings.voice = value;
     else if (name === "recognition") state.settings.recognition = value;
+    else if (name === "streamCards") state.settings.streamCards = value as "each" | "one";
     else if (name === "streams") state.settings.streams = value;
     else if (name === "engine") {
       state.settings.engine = state.assistant.engine = value;
       state.settings.models = value === "claude" ? ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"] : value === "groq" ? ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"] : ["ministral-3:3b", "qwen3.5:4b"];
       state.assistant.model = state.settings.models[0]!;
     } else if (name === "model") state.assistant.model = value;
+    else if (name === "transparency") state.ui.transparency = Number(value);
     else if (name === "saverDelay") state.ui.saverDelay = Number(value);
     else state.ui = { ...state.ui, [name]: value };
     notify(structuredClone(state));
@@ -549,7 +553,10 @@ export const simulated: Backend = {
   cancel: async () => state.apps.filter((a) => a.status === "starting").forEach((a) => set(a.id, "idle")),
   toggleMenu: async () => setMenu(!state.menu.open),
   closeMenu: async () => setMenu(false),
-  power: async () => setMenu(true, true),
+  power: async (action) => {
+    const black = action === "black" || action === "screenoff";
+    setMenu(true, !black, black);
+  },
   setSleepTimer: async (minutes) => {
     state.sleep = { minutes, warning: minutes === 1 };
     notify(structuredClone(state));

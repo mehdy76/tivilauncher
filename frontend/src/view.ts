@@ -77,7 +77,10 @@ export function buildTileMenu(name: string, count: number, focused: number, t: M
 }
 
 /** In the menu's order: the first one has the focus when it opens. */
-export const menuActions = ["sleep", "timer", "restart", "shutdown", "settings", "phone", "desktop"] as const satisfies MenuAction[];
+export const menuActions = ["power", "settings", "phone", "desktop"] as const satisfies MenuAction[];
+/** Under "power". */
+export const powerActions = ["sleep", "timer", "screenoff", "black", "restart", "shutdown"] as const satisfies MenuAction[];
+export const powerColumns = 3;
 export const menuColumns = 4;
 export const timerColumns = 3;
 /** What the sleep timer offers, in minutes; 0 stops it. */
@@ -133,14 +136,24 @@ export function moveInRows(focused: number, count: number, columns: number, dire
   return sideways && Math.floor(next / columns) !== Math.floor(focused / columns) ? focused : next;
 }
 
-export function buildMenu(failed: boolean, focused: number, t: Messages, left = 0): MenuView {
+export function buildMenu(failed: boolean, focused: number, t: Messages): MenuView {
   return {
     title: t.power.title,
-    items: menuActions.map((action) => ({ action, label: t.power[action], detail: action === "timer" && left ? t.power.after(left) : "" })),
+    items: menuActions.map((action) => ({ action, label: t.power[action] })),
     focused,
     button: t.ok,
     text: "",
     message: failed ? t.power.failed : "",
+  };
+}
+
+/** What turns the PC or the screen off. left is what remains of the sleep timer, 0 without one. */
+export function buildPowerMenu(failed: boolean, focused: number, t: Messages, left = 0): MenuView {
+  return {
+    ...buildMenu(failed, focused, t),
+    title: t.power.power,
+    items: powerActions.map((action) => ({ action, label: t.power[action], detail: action === "timer" && left ? t.power.after(left) : "" })),
+    text: t.power.about[powerActions[focused] ?? "sleep"],
   };
 }
 

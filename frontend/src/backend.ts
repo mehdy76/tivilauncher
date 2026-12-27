@@ -1,7 +1,7 @@
 import { Call, Events } from "@wailsio/runtime";
 import type { EndResult, ProcessID, Sample } from "./screens/stats";
 import type { TwitchApi } from "./screens/twitch/api";
-import type { Album, Corner, Facts, Intent, LivePicture, ModuleId, Photo, PowerAction, Screen, Shelf, Snapshot, Video } from "./types";
+import type { Album, Corner, Facts, Intent, LivePicture, ModuleId, Photo, PowerAction, Screen, Shelf, Snapshot, StreamAction, Video } from "./types";
 
 export interface Backend {
   snapshot(): Promise<Snapshot>;
@@ -106,6 +106,8 @@ export interface Backend {
   putInCorner(id: string): Promise<void>;
   moveCorner(place: Corner): Promise<void>;
   closeApp(id: string): Promise<void>;
+  /** Acts on a channel that the player of Twitch shows. */
+  stream(login: string, action: StreamAction): Promise<void>;
   /** Shows live pictures of applications, or none. */
   preview(pictures: LivePicture[]): Promise<void>;
   /** The page needs this side: the application in a corner, drawn above it, leaves it meanwhile. */
@@ -202,6 +204,7 @@ const wails: Backend = {
   putInCorner: (id) => Call.ByName("main.Launcher.PutInCorner", id),
   moveCorner: (place) => Call.ByName("main.Launcher.MoveCorner", place),
   closeApp: (id) => Call.ByName("main.Launcher.CloseApp", id),
+  stream: (login, action) => Call.ByName("main.Launcher.Stream", login, action),
   preview: (pictures) => Call.ByName("main.Launcher.Preview", pictures),
   makeRoom: (side) => Call.ByName("main.Launcher.MakeRoom", side),
   soon: (action, id) => Call.ByName("main.Launcher.Soon", action, id),

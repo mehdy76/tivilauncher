@@ -6,6 +6,7 @@ import type { Corner, OpenApp, Snapshot, Stage } from "./types";
 // Development only: applications behind the page, as pictures.
 // ?layer=home (or switcher, card, app) plays YouTube, or &main=jellyfin, or &main=none
 // &paused=jellyfin,twitch and &corner=twitch (&place=top-left) are other open applications
+// &streams=Domingo,Kamet0,Zerator are what the player of Twitch shows, &cards=one groups them
 // &pending=open (or close, play), &undo, &voice and &say as elsewhere, &answer=long
 // F7 stands for the Home button, F9 for a long press on it, F8 for OK held on a phone.
 const known: OpenApp[] = [
@@ -31,8 +32,9 @@ export function simulatedStage(query: URLSearchParams): Stage {
   const corner = query.get("corner") ?? "";
   const paused = (query.get("paused") ?? "").split(",");
   const pick = (names: string[], mode: OpenApp["mode"]) =>
-    names.flatMap((name) => known.filter((app) => same(app, name)).map((app) => ({ ...app, mode })));
+    names.flatMap((name) => known.filter((app) => same(app, name)).map((app) => ({ ...app, mode, ...(app.app === "twitch" && { streams }) })));
   const action = query.get("pending") as "open" | "close" | "play" | null;
+  const streams = (query.get("streams") ?? "Domingo").split(",").map((name) => ({ login: name.toLowerCase(), name }));
   const stage: Stage = {
     layer,
     open: [...pick([main], "main"), ...pick([corner], "corner"), ...pick(paused, "paused")],
@@ -52,7 +54,7 @@ function hear(stage: Stage): void {
 
 type Methods = Pick<
   Backend,
-  | "goHome" | "returnToApp" | "switchTo" | "fillScreen" | "putInCorner" | "moveCorner" | "closeApp" | "preview"
+  | "goHome" | "returnToApp" | "switchTo" | "fillScreen" | "putInCorner" | "moveCorner" | "closeApp" | "stream" | "preview"
   | "makeRoom" | "soon" | "cancelPending" | "undo" | "layerReady" | "onHold"
 >;
 
@@ -71,7 +73,7 @@ export function simulateStage(state: Snapshot, publish: () => void, open: (id: s
   let hold = (): void => {};
 
   const picture = (id: string, style: string) =>
-    `<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" style="position:absolute;${style}">${scenes[id]}</svg>`;
+    `<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" style="position:absolute;filter:hue-rotate(${(id.split(":")[1]?.length ?? 0) * 70}deg);${style}">${scenes[id.split(":")[0]!]}</svg>`;
 
   function draw(): void {
     const main = stage.open.find(({ mode }) => mode === "main");
@@ -146,6 +148,17 @@ export function simulateStage(state: Snapshot, publish: () => void, open: (id: s
     closeApp: async (id) => {
       stage.open.splice(stage.open.findIndex((app) => app.id === id), 1);
       show(stage.open.length > 0 ? stage.layer : "");
+    },
+    stream: async (login, action) => {
+      console.info("stream", login, action);
+      const app = find("twitch-player")!;
+      const streams = app.streams ?? [];
+      const rest = streams.filter((one) => one.login !== login);
+      if (action === "close" && rest.length === 0) return methods.closeApp(app.id);
+      app.streams = action === "close" ? rest : [...streams.filter((one) => one.login === login), ...rest];
+      if (action === "close") show();
+      else if (action === "corner") await methods.putInCorner(app.id);
+      else fill(app.id, "corner");
     },
     preview: async (list) => {
       pictures = list;

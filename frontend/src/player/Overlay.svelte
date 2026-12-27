@@ -8,9 +8,10 @@
   import type { Hint } from "../types";
   import Chat from "./Chat.svelte";
   import { followChat, type ChatMessage } from "./irc";
+  import type { Rect } from "./geometry";
   import type { Link } from "./link";
-  import { Session, tuneSteps, type Arrow, type BarAction, type BreakAction, type Choice, type Kind } from "./session.svelte";
-  import { readSettings } from "./settings";
+  import { maxStreams, Session, tuneSteps, type Arrow, type BarAction, type BreakAction, type Choice, type Kind, type MultiRow, type Stream } from "./session.svelte";
+  import { layouts, readSettings, type Layout } from "./settings";
   import { wordsFor } from "./words";
 
   // Everything above the streams: the chat, the buttons and the messages.
@@ -145,23 +146,24 @@
   });
 
   // Stroked on a 24 x 24 grid.
+  const nextIcon = "M4 8h13 M13.5 4.5 17 8l-3.5 3.5 M20 16H7 M10.5 12.5 7 16l3.5 3.5";
+  const addIcon = "M3 5h18v14H3Z M12 9v6 M9 12h6";
+  const mutedIcon = "M4 10v4h3l8 4.5v-13L7 10Z M18 10l4 4 M22 10l-4 4";
   const icons: Record<BarAction | "play", string> = {
     pause: "M8.5 5v14 M15.5 5v14",
     play: "M8 5.5v13l10.5-6.5Z",
-    add: "M3 5h18v14H3Z M12 9v6 M9 12h6",
+    multi: "M3 5h18v14H3Z M12 5v14 M3 12h18",
     lives: "M3 5h18v14H3Z M8 9.5h8 M8 14.5h8",
-    next: "M4 8h13 M13.5 4.5 17 8l-3.5 3.5 M20 16H7 M10.5 12.5 7 16l3.5 3.5",
-    layout: "M3 5h18v14H3Z M14 5v14 M14 12h7",
-    corner: "M3 5h18v14H3Z M13 12.5h5v3.5h-5Z M7 9h3 M7 9v3",
     chat: "M4 5h16v11H11l-4.5 3.5V16H4Z",
     tune: "M4 7h9 M19 7h1 M4 17h1 M11 17h9 M16 4.5v5 M8 14.5v5",
     ads: "M4 10v4h3l8 4.5v-13L7 10Z M18.5 9.5a4 4 0 0 1 0 5",
     quality: "M3 5h18v14H3Z M7 9v6 M7 12h3.5 M10.5 9v6 M14 9v6h1a2.5 3 0 0 0 0-6Z",
     phone: "M12 20 4.7 12.6a4.6 4.6 0 0 1 7.3-5.5 4.6 4.6 0 0 1 7.3 5.5Z",
-    close: "M6 6l12 12 M18 6 6 18",
   };
 
-  const arrowIcons: Record<Arrow, string> = { lives: icons.lives, next: icons.next, chat: icons.chat, hide: icons.chat, options: icons.tune };
+  /** What is written stops before the ring. */
+  const before = (ring: Rect): string => `calc(${ring.x * 100}vw - ${96 + 40} * var(--u))`;
+  const arrowIcons: Record<Arrow, string> = { lives: icons.lives, next: nextIcon, chat: icons.chat, hide: icons.chat, options: icons.tune, before: "m15 6-6 6 6 6", after: "m9 6 6 6-6 6", close: "m6 9 6 6 6-6" };
 
   const stopped = $derived(main?.status === "paused");
   const barIcon = (action: BarAction): string => icons[action === "pause" && stopped ? "play" : action];
@@ -173,10 +175,10 @@
   }
 
   function barLabel(action: BarAction): string {
-    const { layout, chat, ads } = session.settings;
+    const { chat, ads } = session.settings;
     if (action === "pause" && stopped) return t.resume;
     const state = {
-      layout: words.layouts[layout],
+      multi: session.streams.length > 1 ? words.streams(session.streams.length) : "",
       chat: words.chat[session.chatShown ? chat.mode : "off"],
       ads: words.ads[ads],
       quality: qualityName(),
@@ -184,7 +186,40 @@
     return state ? `${words.bar[action]} : ${state}` : words.bar[action];
   }
 
-  const breakIcons: Record<BreakAction, BarAction | "play"> = { switch: "corner", next: "next", ads: "ads", stay: "play" };
+  const breakIcons: Record<BreakAction, string> = { switch: icons.lives, next: nextIcon, return: nextIcon, ads: icons.ads, stay: icons.play };
+
+  function breakLabel(action: BreakAction): string {
+    const label = words.breakActions[action];
+    if (action === "ads") return `${label} : ${words.ads[session.settings.ads]}`;
+    if (action === "next") return `${label} ${session.nameOf(session.following)}`;
+    return action === "return" ? `${label} ${session.nameOf(session.returned)}` : label;
+  }
+
+  /** What each layout looks like, in percent of a small screen: x, y, width, height. */
+  const looks: Record<Layout, number[][]> = {
+    full: [[0, 0, 100, 100]],
+    corner: [[0, 0, 100, 100], [64, 54, 30, 38]],
+    side: [[0, 14, 66, 72], [67, 14, 33, 35], [67, 51, 33, 35]],
+    grid: [[0, 0, 50, 50], [50, 0, 50, 50], [0, 50, 50, 50], [50, 50, 50, 50]],
+  };
+
+  const list = $derived(new Intl.ListFormat(t.locale));
+  const hidden = $derived(session.behind);
+
+  function stateOf({ id, status, started }: Stream): string {
+    if (status === "ad") return words.states.ad;
+    if (status === "opening" || (status === "loading" && !started)) return words.states.starting;
+    if (status !== "playing" && status !== "loading") return words.states.stopped;
+    return id === session.main ? words.states.main : words.states.playing;
+  }
+
+  const multiKey = $derived.by(() => {
+    const { row, layout } = session.multi;
+    if (row === "close") return words.multiKeys.close;
+    if (row === "layouts") return layouts[layout] === "corner" && session.settings.layout === "corner" ? words.multiKeys.corner : words.multiKeys.lay;
+    if (!session.picked) return words.multiKeys.add;
+    return session.picked.id === session.main ? words.multiKeys.stay : words.multiKeys.front;
+  });
 
   const compact = (n: number): string => new Intl.NumberFormat(t.locale, { notation: "compact", maximumFractionDigits: 1 }).format(n);
   const facts = $derived(live ? [live.game, t.twitch.viewers(live.viewers, compact(live.viewers))].filter(Boolean).join(" · ") : "");
@@ -224,7 +259,7 @@
   function onclick(event: MouseEvent): void {
     const place = (event.target as Element).closest<HTMLElement>("[data-i]");
     if (place) {
-      session.point(Number(place.dataset["i"]));
+      session.point(Number(place.dataset["i"]), place.dataset["row"] as MultiRow | undefined);
       session.press("Enter", false);
     } else if (session.panel) session.press("Escape", false);
     else session.press("Enter", false);
@@ -260,6 +295,18 @@
   </div>
 {/snippet}
 
+{#snippet keys(ring: Rect)}
+  <ul class="ring" style:left="{ring.x * 100}%" style:top="{ring.y * 100}%">
+    {#each Object.entries(session.arrows) as [key, arrow] (key)}
+      <li class={[key, { idle: !arrow }]}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={arrow ? arrowIcons[arrow] : "m15 6-6 6 6 6"} /></svg>
+        {#if arrow}{words.arrows[arrow]}{/if}
+      </li>
+    {/each}
+    <li class="ok">{t.ok}</li>
+  </ul>
+{/snippet}
+
 {#if session.chat}
   <Chat
     {messages}
@@ -279,8 +326,12 @@
 
 {#if session.notice}
   <p class="notice" role="status">
-    {#if session.notice.what !== "coming"}<AlertIcon />{/if}{words.notices[session.notice.what](session.notice.name)}
+    {#if session.notice.what !== "coming" && session.notice.what !== "adOver"}<AlertIcon />{/if}{words.notices[session.notice.what](session.notice.name)}
   </p>
+{/if}
+
+{#if hidden.length > 0 && (session.panel === "bar" || session.welcome) && !session.notice}
+  <p class="notice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={mutedIcon} /></svg>{words.goesOn(list.format(hidden.map((one) => session.nameOf(one))), hidden.length)}</p>
 {/if}
 
 {#if message || timed}
@@ -300,24 +351,15 @@
   {const ring = $derived(session.ring)}
   <section class="message" style:right={column}>
     <!-- What is written stops where the ring starts, if it is as low. -->
-    <div class="room" style:max-width={ring && ring.y + ring.height > 0.8 ? `calc(${ring.x * 100}vw - ${96 + 40} * var(--u))` : null}>{@render who()}</div>
+    <div class="room" style:max-width={ring && ring.y + ring.height > 0.8 ? before(ring) : null}>{@render who()}</div>
   </section>
-  {#if ring}
-    <ul class="ring" style:left="{ring.x * 100}%" style:top="{ring.y * 100}%">
-      {#each Object.entries(session.arrows) as [key, arrow] (key)}
-        <li class={[key, { idle: !arrow }]}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={arrow ? arrowIcons[arrow] : "m15 6-6 6 6 6"} /></svg>
-          {#if arrow}{words.arrows[arrow]}{/if}
-        </li>
-      {/each}
-      <li class="ok">{t.ok}</li>
-    </ul>
-  {/if}
+  {#if ring}{@render keys(ring)}{/if}
 {/if}
 
 {#if session.panel === "bar"}
+  {const ring = $derived(main?.kind === "channel" ? session.ring : undefined)}
   <section class="bar" style:right={column}>
-    {@render who()}
+    <div style:max-width={ring ? before(ring) : null}>{@render who()}</div>
     <ul>
       {#each session.bar as action, i (action)}
         {const focused = $derived(i === Math.min(session.focus.bar, session.bar.length - 1))}
@@ -328,18 +370,57 @@
       {/each}
     </ul>
   </section>
-{:else if session.panel === "break"}
+  {#if ring}{@render keys(ring)}{/if}
+{:else if session.panel === "break" || session.panel === "over"}
   <section class="bar break" style:right={column}>
-    <h2>{words.break}</h2>
+    <h2>{session.panel === "over" ? words.over(session.nameOf(session.returned)) : words.break}</h2>
     <ul>
       {#each session.breakActions as action, i (action)}
         {const focused = $derived(i === Math.min(session.focus.break, session.breakActions.length - 1))}
         <li class={{ focused }} aria-current={focused} data-i={i}>
-          <span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[breakIcons[action]]} /></svg></span>
-          <span class="label">{words.breakActions[action]}{action === "ads" ? ` : ${words.ads[session.settings.ads]}` : ""}</span>
+          <span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={breakIcons[action]} /></svg></span>
+          <span class="label">{breakLabel(action)}</span>
         </li>
       {/each}
     </ul>
+  </section>
+{:else if session.panel === "multi"}
+  {const { row, layout, stream } = $derived(session.multi)}
+  <section class="lives">
+    <div class="layouts">
+      <h2>{words.multi}</h2>
+      {#if session.streams.length > 1}
+        {#each layouts as name, i (name)}
+          {const focused = $derived(row === "layouts" && i === layout)}
+          <span class={{ focused, used: name === session.settings.layout }} aria-current={focused} data-row="layouts" data-i={i}>
+            <i>{#each looks[name] as [x, y, width, height], n (n)}<b style="left: {x}%; top: {y}%; width: {width}%; height: {height}%"></b>{/each}</i>{words.layouts[name]}
+          </span>
+        {/each}
+      {/if}
+    </div>
+    <ol>
+      {#each session.streams as one, i (one.id)}
+        {const live = $derived(session.infoOf(one.value))}
+        <li aria-current={row !== "layouts" && i === stream} data-row="streams" data-i={i}>
+          <Tile tile={{ id: one.value, name: session.nameOf(one), title: live?.title ?? "", details: stateOf(one), image: live?.thumbnail ?? "", progress: 0 }} focused={row !== "layouts" && i === stream} />
+        </li>
+      {/each}
+      {#if session.hasRoom}
+        {const focused = $derived(row === "streams" && !session.picked)}
+        <li class={["add", { focused }]} aria-current={focused} data-row="streams" data-i={session.streams.length}>
+          <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d={addIcon} /></svg></div>
+          <h3>{words.add}</h3>
+          <p>{words.room(maxStreams - session.streams.length)}</p>
+        </li>
+      {/if}
+    </ol>
+    <div class="offers">
+      <ActionHint action={{ button: t.ok, label: multiKey }} />
+      {#if session.streams.length > 1 && session.picked && row !== "layouts"}
+        <span class={{ focused: row === "close" }} aria-current={row === "close"} data-row="close" data-i="0">{words.multiKeys.close}</span>
+      {/if}
+      <ActionHint action={{ button: t.back, label: words.done }} />
+    </div>
   </section>
 {:else if session.panel === "lives" || session.panel === "choice"}
   <section class="lives">
@@ -528,10 +609,10 @@
 
   .ring {
     box-sizing: border-box;
-    width: calc(368 * var(--u));
-    height: calc(368 * var(--u));
+    width: calc(288 * var(--u));
+    height: calc(288 * var(--u));
     border-radius: 50%;
-    background: linear-gradient(color-mix(in oklab, var(--ground) 84%, var(--ink)), color-mix(in oklab, var(--ground) 94%, var(--ink)));
+    background: linear-gradient(color-mix(in oklab, color-mix(in oklab, var(--ground) 84%, var(--ink)) 74%, transparent), color-mix(in oklab, color-mix(in oklab, var(--ground) 94%, var(--ink)) 74%, transparent));
     box-shadow: 0 0 0 calc(2 * var(--u)) var(--line), inset 0 calc(2 * var(--u)) calc(2 * var(--u)) oklch(1 0 0 / 0.18), 0 calc(14 * var(--u)) calc(36 * var(--u)) oklch(0 0 0 / 0.55);
     pointer-events: none;
   }
@@ -541,8 +622,8 @@
     display: grid;
     justify-items: center;
     gap: calc(4 * var(--u));
-    width: calc(136 * var(--u));
-    font-size: calc(28 * var(--u));
+    width: calc(108 * var(--u));
+    font-size: calc(22 * var(--u));
     font-weight: 650;
     line-height: 1.2;
     white-space: nowrap;
@@ -550,8 +631,8 @@
   }
 
   .ring svg {
-    width: calc(38 * var(--u));
-    height: calc(38 * var(--u));
+    width: calc(30 * var(--u));
+    height: calc(30 * var(--u));
   }
 
   .ring .up { left: 50%; top: 18%; }
@@ -564,12 +645,12 @@
     left: 50%;
     top: 50%;
     align-content: center;
-    width: calc(90 * var(--u));
-    height: calc(90 * var(--u));
+    width: calc(62 * var(--u));
+    height: calc(62 * var(--u));
     border-radius: 50%;
     background: var(--key);
     color: var(--key-ink);
-    font-size: calc(32 * var(--u));
+    font-size: calc(25 * var(--u));
     font-weight: 750;
   }
 
@@ -665,6 +746,94 @@
 
   .lives h2 {
     font-size: calc(40 * var(--u));
+  }
+
+  .layouts {
+    display: flex;
+    align-items: center;
+    gap: calc(24 * var(--u));
+  }
+
+  .layouts h2 {
+    margin-right: calc(24 * var(--u));
+  }
+
+  .layouts > span {
+    display: flex;
+    align-items: center;
+    gap: calc(22 * var(--u));
+    padding: calc(14 * var(--u)) calc(28 * var(--u)) calc(14 * var(--u)) calc(16 * var(--u));
+    border-radius: var(--round-row);
+    background: color-mix(in oklab, var(--ink) 9%, transparent);
+    font-size: calc(34 * var(--u));
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .layouts .used {
+    box-shadow: inset 0 0 0 calc(4 * var(--u)) var(--ink-soft);
+  }
+
+  .layouts .focused {
+    background: var(--key);
+    color: var(--key-ink);
+  }
+
+  .layouts i {
+    position: relative;
+    width: calc(96 * var(--u));
+    height: calc(54 * var(--u));
+  }
+
+  .layouts b {
+    position: absolute;
+    box-sizing: border-box;
+    border: calc(3 * var(--u)) solid currentColor;
+    border-radius: calc(5 * var(--u));
+  }
+
+  /* The main one. */
+  .layouts b:first-child {
+    background: color-mix(in oklab, currentColor 40%, transparent);
+  }
+
+  .add {
+    color: var(--ink-soft);
+  }
+
+  .add div {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--round-tile);
+    background: color-mix(in oklab, var(--ink) 9%, transparent);
+    outline: var(--ring-width) solid transparent;
+    outline-offset: var(--ring-gap);
+  }
+
+  .add svg {
+    width: calc(90 * var(--u));
+    height: calc(90 * var(--u));
+  }
+
+  .add h3 {
+    margin-top: calc(22 * var(--u));
+    font-size: calc(34 * var(--u));
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .add p {
+    font-size: calc(28 * var(--u));
+  }
+
+  .add.focused {
+    color: var(--ink);
+  }
+
+  .add.focused div {
+    outline-color: var(--key);
+    box-shadow: var(--focus-shadow);
   }
 
   .lives ol {

@@ -116,7 +116,7 @@ describe("the remote", () => {
 describe("the screensaver of photos", () => {
   const snapshot = (photos: Snapshot["photos"]) =>
     ({
-      ui: { language: "fr", saver: "photos" }, photos, sleep: { minutes: 0, warning: false }, screen: "", stage: { layer: "", open: [], pending: null }, voice: { status: "" },
+      ui: { language: "fr", saver: "photos" }, photos, sleep: { minutes: 0, warning: false }, menu: { open: false, failed: false }, screen: "", stage: { layer: "", open: [], pending: null }, voice: { status: "" },
       assistant: { busy: false, model: "" }, update: { status: "current" }, apps: [], twitch: { status: "ready", player: { status: "idle" } },
       jellyfin: { status: "ready" }, youtube: { status: "ready" }, settings: { models: [] }, browser: {},
     }) as unknown as Snapshot;

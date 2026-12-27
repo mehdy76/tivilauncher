@@ -28,10 +28,10 @@ export const rowOrder = (): RowId[] =>
 const namesOf = (off = ""): string[] => off.split(",").filter(Boolean);
 
 /** Whether the user wants it. */
-export const isOn = (off: string | undefined, id: RowId): boolean => !namesOf(off).includes(id);
+export const isOn = (off: string | undefined, id: string): boolean => !namesOf(off).includes(id);
 
 /** What to keep once a row is turned on or off. Names that are not known here stay: they may be of another version. */
-export const turned = (off: string | undefined, id: RowId): string =>
+export const turned = (off: string | undefined, id: string): string =>
   (isOn(off, id) ? [...namesOf(off), id] : namesOf(off).filter((name) => name !== id)).join();
 
 /** Every row for the settings, with why it has nothing to show, if its service is not set up. */

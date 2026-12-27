@@ -1,7 +1,10 @@
 import type { Messages } from "../../i18n";
 import { buildEntry, capital } from "../../screens/build";
+import { isOn } from "../../screens/discover";
 import type { Entry } from "../../screens/entry.svelte";
 import type { Card, Fact, FactForAssistant, KeyboardView, Level, ListView, Snapshot } from "../../types";
+import type { WeatherTexts } from "./fr";
+import type { ShownName } from "./shown";
 import { weatherTextsFor } from "./texts";
 import type { DayForecast, Forecast, HourForecast, HourView, Place, Sky, WeatherGlance, WeatherView } from "./types";
 
@@ -53,6 +56,12 @@ const wordsOf = (condition: Sky["condition"], t: Messages): string => {
   return conditions[condition] ?? conditions.unknown;
 };
 
+/** Where the wind goes, for an arrow: it is told by where it comes from. */
+const headingOf = (from: Value): number | undefined => (from == null ? undefined : (from + 180) % 360);
+
+const windOf = ({ windSpeed, windDirection }: { windSpeed: Value; windDirection: Value }, text: WeatherTexts): string =>
+  write(windSpeed, (n) => `${text.speed(Math.round(n))} ${write(windDirection, (from) => text.winds[Math.round(from / 45) % 8]!)}`.trim());
+
 /** Today in a few words, for the home screen. */
 export function glanceOf(snapshot: Snapshot, now: Date, t: Messages): WeatherGlance | undefined {
   const sky = skyOf(snapshot);
@@ -63,15 +72,17 @@ export function glanceOf(snapshot: Snapshot, now: Date, t: Messages): WeatherGla
   const there = thereNow(forecast, now);
   const today = daysFrom(forecast, there).find(({ date }) => date === there.slice(0, 10));
   const [uv, aqi] = [uvLevel(today?.uv), airLevel(forecast.air?.aqi)];
-  const facts: Fact[] = [
-    { label: text.range, value: between(degrees(today?.min), degrees(today?.max), " / ") },
-    { label: text.rain, value: percent(today?.probability) },
-    { label: text.wind, value: write(current.windSpeed, (n) => text.speed(Math.round(n))) },
-    { label: text.feels, value: degrees(current.apparent) },
-    { label: text.uv, value: whole(today?.uv), level: uv },
-    { label: text.air, value: aqi === undefined ? "" : text.airLevels[aqi]!, level: aqi },
+  const on = (name: ShownName) => isOn(snapshot.ui.weatherOff, name);
+  // Two by two above each other: the long ones together, for all of them to fit.
+  const facts: (Fact & { id: ShownName })[] = [
+    { id: "range", label: text.range, value: between(degrees(today?.min), degrees(today?.max), " / ") },
+    { id: "wind", label: text.wind, value: windOf(current, text), heading: current.windSpeed == null ? undefined : headingOf(current.windDirection) },
+    { id: "rain", label: text.rain, value: percent(today?.probability) },
+    { id: "feels", label: text.feels, value: degrees(current.apparent) },
+    { id: "uv", label: text.uv, value: whole(today?.uv), level: uv },
+    { id: "air", label: text.air, value: aqi === undefined ? "" : text.airLevels[aqi]!, level: aqi },
   ];
-  return { ...sky, words: wordsOf(sky.condition, t), facts: facts.filter(known) };
+  return { ...sky, place: on("city") ? (snapshot.weather.place?.name ?? "") : "", words: wordsOf(sky.condition, t), facts: facts.filter((fact) => known(fact) && on(fact.id)) };
 }
 
 /** What its tile says besides its name. */
@@ -161,7 +172,7 @@ function hoursOf(forecast: Forecast, there: string, date: string): HourView[] {
       time: clock(time), condition, day, temperature: degrees(temperature),
       height: temperature === null ? 0.5 : (temperature - (low + high) / 2) / span + 0.5,
       rain: percent(probability), chance: (probability ?? 0) / 100,
-      wind: whole(windSpeed), heading: windDirection == null ? undefined : (windDirection + 180) % 360,
+      wind: whole(windSpeed), heading: headingOf(windDirection),
       uv: whole(uv), uvLevel: uvLevel(uv), air: whole(aqi), airLevel: airLevel(aqi),
     } satisfies HourView;
   });
@@ -175,16 +186,15 @@ type Measures = Pick<DayForecast, "windSpeed" | "windDirection" | "gusts" | "uv"
 /** What is worth reading first, then the rest. */
 function measuresOf(day: DayForecast | undefined, measures: Measures, feels: string, t: Messages): { facts: Fact[]; more: Fact[] } {
   const text = weatherTextsFor(t);
-  const { windSpeed, windDirection, gusts, uv, aqi, humidity, pressure, visibility, clouds } = measures;
+  const { gusts, uv, aqi, humidity, pressure, visibility, clouds } = measures;
   const number = new Intl.NumberFormat(t.locale, { maximumFractionDigits: 1 });
-  const from = write(windDirection, (n) => text.winds[Math.round(n / 45) % 8]!);
   const fallen = day?.snowfall ? text.snow(number.format(day.snowfall)) : day?.precipitation ? text.millimetres(number.format(day.precipitation)) : text.dry;
   const minutes = Math.round((day?.sunshine ?? 0) / 60);
   const [uvAt, airAt] = [uvLevel(uv), airLevel(aqi)];
   return {
     facts: [
       { label: text.rain, value: percent(day?.probability), note: day?.precipitation == null ? "" : fallen },
-      { label: text.wind, value: write(windSpeed, (n) => `${text.speed(Math.round(n))} ${from}`.trim()), note: write(gusts, (n) => text.gusts(Math.round(n))) },
+      { label: text.wind, value: windOf(measures, text), note: write(gusts, (n) => text.gusts(Math.round(n))) },
       { label: text.uv, value: whole(uv), note: uvAt === undefined ? "" : text.uvLevels[uvAt], level: uvAt },
       {
         label: text.sun,

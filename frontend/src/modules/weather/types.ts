@@ -120,6 +120,8 @@ export interface Sky {
 
 /** Today in a few words. */
 export interface WeatherGlance extends Sky {
+  /** Empty when it is not wanted. */
+  place: string;
   words: string;
   facts: Fact[];
 }

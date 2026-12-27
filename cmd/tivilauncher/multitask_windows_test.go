@@ -16,19 +16,30 @@ import (
 type fakeHands struct {
 	done    []string
 	playing map[string]bool
+	strayed string // the one that left its place
 }
 
 func (h *fakeHands) note(format string, args ...any) {
 	h.done = append(h.done, fmt.Sprintf(format, args...))
 }
 func (h *fakeHands) place(id string, p apps.Place) { h.note("%s %s", id, p) }
-func (h *fakeHands) focus(id string)               { h.note("focus %s", id) }
-func (h *fakeHands) mute(id string, muted bool)    { h.note("%s muted=%v", id, muted) }
-func (h *fakeHands) resume(id string)              { h.note("resume %s", id); h.playing[id] = true }
-func (h *fakeHands) raise()                        { h.note("raise") }
-func (h *fakeHands) lower()                        { h.note("lower") }
-func (h *fakeHands) onTop(id string)               { h.note("top %s", id) }
-func (h *fakeHands) under(id string)               { h.note("under %s", id) }
+func (h *fakeHands) strays(id string, _ apps.Place) bool {
+	is := h.strayed == id
+	h.strayed = ""
+	return is
+}
+func (h *fakeHands) fade(id string, corner bool, transparency int) {
+	if transparency > 0 {
+		h.note("%s corner=%v through=%d", id, corner, transparency)
+	}
+}
+func (h *fakeHands) focus(id string)            { h.note("focus %s", id) }
+func (h *fakeHands) mute(id string, muted bool) { h.note("%s muted=%v", id, muted) }
+func (h *fakeHands) resume(id string)           { h.note("resume %s", id); h.playing[id] = true }
+func (h *fakeHands) raise()                     { h.note("raise") }
+func (h *fakeHands) lower()                     { h.note("lower") }
+func (h *fakeHands) onTop(id string)            { h.note("top %s", id) }
+func (h *fakeHands) under(id string)            { h.note("under %s", id) }
 func (h *fakeHands) pause(id string) int {
 	h.note("pause %s", id)
 	if !h.playing[id] {
@@ -108,6 +119,64 @@ func TestHoldHome(t *testing.T) {
 		if s := l.Snapshot(); s.Stage.Layer != stage.Switcher || s.Menu.Open || s.Screen != screenHome {
 			t.Errorf("from %s: layer %q, menu %v, screen %q", name, s.Stage.Layer, s.Menu.Open, s.Screen)
 		}
+	}
+}
+
+func TestStrayedCorner(t *testing.T) {
+	l := testLauncher(t)
+	h := &fakeHands{playing: map[string]bool{}}
+	d := &director{l: l, hands: h, apps: make(map[string]*shown)}
+	l.arrange(func(s *stage.Stage) { s.Full("a"); s.Full("b"); s.ToCorner("a") })
+	d.follow(false)
+	h.take()
+	h.strayed = "b" // the main one is left alone
+	d.follow(true)
+	if got := h.take(); strings.Contains(got, "bottom") {
+		t.Errorf("moved: %s", got)
+	}
+	h.strayed = "a"
+	d.follow(true)
+	if got := h.take(); !strings.Contains(got, "a bottom-right") {
+		t.Errorf("not put back: %s", got)
+	}
+}
+
+func TestTransparency(t *testing.T) {
+	l := testLauncher(t)
+	h := &fakeHands{playing: map[string]bool{}}
+	d := &director{l: l, hands: h, apps: make(map[string]*shown)}
+	choose := func(value string) {
+		if err := l.SetOption("transparency", value); err != nil {
+			t.Error(err)
+		}
+	}
+	faded := func() string {
+		h.done = nil
+		d.follow(false)
+		return strings.Join(slices.DeleteFunc(h.done, func(s string) bool { return !strings.Contains(s, "through") }), ", ")
+	}
+	for i, step := range []struct {
+		do   func()
+		want string
+	}{
+		{func() { l.arrange(func(s *stage.Stage) { s.Full("a"); s.Full("b"); s.ToCorner("a") }) }, ""},
+		{func() { choose("30") }, "a corner=true through=30"},
+		{func() {}, ""},
+		{func() { choose("50") }, "a corner=true through=50"},
+		{func() { _ = l.SwitchTo("a") }, "a corner=false through=50, b corner=true through=50"},
+		// The player shows small pictures in full screen too.
+		{func() { l.arrange(func(s *stage.Stage) { s.Full(playerID) }) }, playerID + " corner=false through=50"},
+	} {
+		step.do()
+		if got := faded(); got != step.want {
+			t.Errorf("step %d:\n got %s\nwant %s", i, got, step.want)
+		}
+	}
+	if l.SetOption("transparency", "x") == nil {
+		t.Error("accepted what is not a number")
+	}
+	if saved, err := config.LoadLauncher(l.configPath); err != nil || saved.UI.Transparency != 50 {
+		t.Errorf("saved %+v, %v", saved.UI, err)
 	}
 }
 

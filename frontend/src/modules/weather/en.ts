@@ -67,6 +67,8 @@ const en: WeatherTexts = {
     summary: (name: string) => `Weather: ${name}`,
     noSummary: "Weather: no town chosen",
   },
+  /** What the home screen can tell, for the settings. */
+  shown: { city: "Town", range: "Lowest and highest", wind: "Wind and its direction", rain: "Chance of rain", feels: "Feels like", uv: "UV index", air: "Air quality" },
   /** What the assistant is told, and what it may be asked. */
   facts: { city: "City", weather: "Weather" },
   suggestion: "What will the weather be like tomorrow?",

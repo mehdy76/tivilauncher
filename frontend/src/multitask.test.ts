@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { languages } from "./i18n";
 import fr from "./i18n/fr";
 import {
-  actionsOf, buildAnswerCard, buildSwitcher, cardStep, firstFocus, freshCard, iconOf, paginate, readingTime, towards,
+  actionsOf, buildAnswerCard, buildSwitcher, cardsOf, cardStep, firstFocus, freshCard, iconOf, paginate, readingTime, towards,
 } from "./multitask";
 import type { Exchange } from "./screens/assistant";
 import type { OpenApp, Snapshot, Stage } from "./types";
@@ -16,9 +16,9 @@ const focus = { card: 1, action: undefined, moving: undefined };
 
 describe("open applications", () => {
   test("the focus starts on the previous one", () => {
-    expect(firstFocus(stage())).toBe(1);
-    expect(firstFocus(stage({ open: [app("a", "main")] }))).toBe(1); // the home screen
-    expect(firstFocus(stage({ open: [app("a", "corner"), app("b", "paused")] }))).toBe(0);
+    expect(firstFocus(stage(), false)).toBe(1);
+    expect(firstFocus(stage({ open: [app("a", "main")] }), false)).toBe(1); // the home screen
+    expect(firstFocus(stage({ open: [app("a", "corner"), app("b", "paused")] }), false)).toBe(0);
   });
 
   test.each(Object.entries(languages))("%s words every card", (_, t) => {
@@ -32,12 +32,48 @@ describe("open applications", () => {
 
   test("offers what each one can do", () => {
     const all = stage();
-    expect(actionsOf(all.open[0], all)).toEqual(["corner", "close"]);
-    expect(actionsOf(all.open[1], all)).toEqual(["full", "move", "close"]);
+    const cards = cardsOf(all, false);
+    expect(actionsOf(cards[0], all)).toEqual(["corner", "close"]);
+    expect(actionsOf(cards[1], all)).toEqual(["full", "move", "close"]);
     expect(actionsOf(undefined, all)).toEqual([]);
     const alone = stage({ open: [app("b", "corner", true)] });
-    expect(actionsOf(alone.open[0], alone)).toEqual(["move", "close"]);
+    expect(actionsOf(cardsOf(alone, false)[0], alone)).toEqual(["move", "close"]);
     expect(buildSwitcher(alone, { ...focus, card: 0 }, fr).ok.label).toBe(fr.multitask.full);
+  });
+
+  describe("with several streams", () => {
+    const streams = ["x", "y", "z"].map((login) => ({ login, name: login.toUpperCase() }));
+    const twitch = (mode: OpenApp["mode"]) => ({ ...app("t", mode, mode === "main"), streams });
+    const text = fr.multitask;
+
+    test("each one has its card, and OK goes from one to the other", () => {
+      const all = stage({ open: [twitch("main"), app("b", "paused")] });
+      const view = buildSwitcher(all, { ...focus, card: 1 }, fr);
+      expect(view.cards.map(({ id }) => id)).toEqual(["t:x", "t:y", "t:z", "b", ""]);
+      expect(view.cards.slice(0, 2)).toMatchObject([
+        { name: "X", badge: "T", sign: "sound", state: text.withSound(text.main) },
+        { name: "Y", badge: "T", sign: "mute", state: text.behind },
+      ]);
+      expect(firstFocus(all, false)).toBe(1);
+      expect(view.ok.label).toBe(text.full);
+      expect(view.actions.map(({ label }) => label)).toEqual([text.actions.manage, text.actions.corner, text.closeStream]);
+    });
+
+    test("behind another application, they are paused with it", () => {
+      const { cards } = buildSwitcher(stage({ open: [app("a", "main", true), twitch("paused")] }), focus, fr);
+      expect(cards.slice(1, 4).map(({ state }) => state)).toEqual([text.paused, text.paused, text.paused]);
+    });
+
+    test("one card has them all, with a list to choose from", () => {
+      const all = stage({ open: [twitch("main"), app("b", "paused")] });
+      expect(firstFocus(all, true)).toBe(1);
+      const view = buildSwitcher(all, { ...focus, card: 0, action: 0, stream: 2 }, fr, true);
+      expect(view.cards[0]).toMatchObject({ id: "t", name: "T", badge: "", state: text.streams(3), pictures: ["t:x", "t:y", "t:z"] });
+      expect(view.actions.map(({ action }) => action)).toEqual(["choose", "corner", "close"]);
+      expect(view.streams.map(({ focused }) => focused)).toEqual([false, false, true]);
+      expect(view.ok.label).toBe(text.full);
+      expect(buildSwitcher(all, { ...focus, card: 0 }, fr, true).streams).toEqual([]);
+    });
   });
 
   test("keeps the focus on the screen", () => {

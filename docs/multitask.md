@@ -12,7 +12,10 @@ wait behind, paused. Only one is heard.
 | Microphone | The answer shows over the video, which is silent while you speak | As before |
 
 In the list, OK goes to the application (hold Home, then OK: the previous one), Down
-offers the corner and closing. What was said aloud and would replace or close
+offers the corner and closing. Each stream that the Twitch player shows has its own card:
+OK fills the screen with it while the others go on behind, without sound, and Down also
+opens the panel of the streams or closes only that one. Settings > Accounts and services >
+Twitch groups them in one card, with a list to choose from. What was said aloud and would replace or close
 something waits 3 seconds, for Back to refuse it.
 
 ## How it works
@@ -23,12 +26,22 @@ something waits 3 seconds, for Back to refuse it.
   every 2 seconds: a video may start late, or follow another.
 - `internal/apps` moves and closes windows, and draws the live pictures of the list
   (DWM thumbnails, above the page). `internal/sound` silences one program.
+- `ui.transparency` (Settings > Appearance and language) shows what is behind the small pictures
+  through them: `Fade` makes the window of the application a layered one, only while it is in the
+  corner. The streams of the Twitch player are windows of its own, so the launcher only tells it
+  the value (a window property, `SetTransparency`) and the player fades those that are over the
+  main one. In the corner its windows are piled up: only the first stream is drawn, and the
+  others go on playing, fully transparent.
 - The home window itself is laid over the application, transparent. Go waits for the page
   to have drawn a layer (`LayerReady`) before it raises the window.
 
 Learnt on the real applications:
 
 - VacuumTube refuses to be moved unless `SWP_NOSENDCHANGING` is set.
+- Without the focus, VacuumTube goes on drawing at the size of the screen, so its corner shows
+  only a part of the picture, unless it is asked for the new size before it is imposed.
+- When it loses the focus in a corner, it goes back to full screen by itself. The director puts
+  it back, within 2 seconds.
 - A window over a Chromium video stops its picture, unless it is a tool window
   (`WS_EX_TOOLWINDOW`).
 - A covered Chromium window draws nothing, so its live picture is black, unless
@@ -52,3 +65,8 @@ Learnt on the real applications:
 | 10 | Close the last application from the list | The home screen |
 | 11 | Presses of OK in each application, then long ones | A press acts at once, and a long one reaches the application |
 | 12 | End `tivilauncher.exe` with a small picture showing, start again | Every application has its sound |
+| 13 | Two Twitch streams, hold Home, then OK | The other stream fills the screen, with its sound; the first one goes on behind |
+| 14 | The same, then Down, "Fermer ce direct" | Only that stream closes, and the list stays |
+| 15 | YouTube playing: hold Home, Down, "Mettre dans un coin", then open something else | The whole picture of YouTube in the corner, not a part of it |
+| 16 | YouTube in the corner over a stream, Settings > "Transparence des petites images" | The corner changes at once, and is opaque again in full screen |
+| 17 | The same with two streams, the small one over the main one, then the player in the corner | The small stream is transparent, then only the main stream shows |

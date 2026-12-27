@@ -32,15 +32,23 @@ const forecast = (): Forecast => ({
   air: { aqi: 34, pm25: 11.8, pm10: null, no2: 21, ozone: 48, pollens: [{ kind: "birch", level: 12 }] },
 });
 const snapshot = (change: Partial<Forecast> = {}): Snapshot =>
-  ({ weather: { place: { name: "Lyon" }, forecast: { ...forecast(), ...change }, failed: false }, apps: [], settings: { unsaved: false } }) as unknown as Snapshot;
+  ({ ui: {}, weather: { place: { name: "Lyon" }, forecast: { ...forecast(), ...change }, failed: false }, apps: [], settings: { unsaved: false } }) as unknown as Snapshot;
 const find = (facts: { label: string }[] | undefined, label: string) => facts?.find((fact) => fact.label === label);
 
 describe("home screen", () => {
   test("tells today without opening anything", () => {
     const glance = glanceOf(snapshot(), now, fr)!;
     expect(glance).toMatchObject({ temperature: "0°", words: "Ciel dégagé" });
-    expect(glance.facts.map(({ value }) => value)).toEqual(["0° / 6°", "60 %", "14 km/h", "-5°", "6", "Correct"]);
+    expect(glance.facts.map(({ value }) => value)).toEqual(["0° / 6°", "14 km/h SO", "60 %", "-5°", "6", "Correct"]);
     expect(glance.facts[4]!.level).toBe(3);
+    // From the south-west, so towards the north-east.
+    expect(glance).toMatchObject({ place: "Lyon", facts: [{}, { heading: 45 }, {}, {}, {}, {}] });
+  });
+
+  test("tells only what is wanted", () => {
+    const glance = glanceOf({ ...snapshot(), ui: { weatherOff: "air,city,uv,later" } } as Snapshot, now, fr)!;
+    expect(glance.place).toBe("");
+    expect(glance.facts.map(({ label }) => label)).toEqual([texts.range, texts.wind, texts.rain, texts.feels]);
   });
 
   test("leaves out what is unknown", () => {

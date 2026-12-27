@@ -68,11 +68,6 @@ func showWindow(stubborn bool, ready func(handle uintptr)) {
 	}
 }
 
-func rect(handle uintptr) (r windows.Rect) {
-	_, _, _ = procGetWindowRect.Call(handle, uintptr(unsafe.Pointer(&r)))
-	return r
-}
-
 // above reports whether a comes before b in the order of the windows.
 func above(a, b uintptr) bool {
 	for _, w := range topLevelWindows() {
@@ -142,6 +137,20 @@ func TestLive(t *testing.T) {
 	}
 	if !above(polite, stubborn) {
 		t.Error("the corner is hidden")
+	}
+
+	layered := func() bool {
+		style, _, _ := procGetWindowLong.Call(polite, gwlExStyle)
+		return style&wsExLayered != 0
+	}
+	for _, transparency := range []int{40, 60, 0, 0} {
+		if err := Fade(polite, transparency); err != nil || layered() != (transparency > 0) {
+			t.Errorf("transparency %d: layered %v, %v", transparency, layered(), err)
+		}
+	}
+	SetTransparency(polite, 30)
+	if got := Transparency(polite); got != 30 || Transparency(stubborn) != 0 {
+		t.Errorf("told %d", got)
 	}
 
 	hosts := make(chan uintptr)

@@ -35,6 +35,9 @@ type order struct {
 	Kind   string `json:"kind"` // "channel", "video" or "clip"
 	Value  string `json:"value"`
 	Beside bool   `json:"beside"` // next to what plays, rather than instead
+	// Do is for a channel that plays: "full" fills the screen with it, "close" closes
+	// it, and "manage" shows the panel of the streams.
+	Do string `json:"do,omitempty"`
 }
 
 func (o order) valid() bool {
@@ -59,6 +62,7 @@ func parse(args []string) (request, error) {
 	video := flags.String("video", "", "identifier of a video to play")
 	clip := flags.String("clip", "", "identifier of a clip to play")
 	flags.BoolVar(&r.Beside, "beside", false, "play next to what a running player shows")
+	flags.StringVar(&r.Do, "do", "", "full, close or manage: what to do with a channel that plays")
 	flags.StringVar(&r.language, "language", "fr", "language of the messages")
 	flags.StringVar(&r.theme, "theme", "velvet", "theme of the messages")
 	flags.StringVar(&r.highlight, "highlight", "", "how much what has the focus stands out")
@@ -82,6 +86,9 @@ func parse(args []string) (request, error) {
 	if given != 1 {
 		return r, errors.New("expected one of --channel, --video or --clip")
 	}
+	if r.Do != "" && (r.Kind != "channel" || !slices.Contains([]string{"full", "close", "manage"}, r.Do)) {
+		return r, errors.New("--do: expected full, close or manage, for a channel")
+	}
 	return r, nil
 }
 
@@ -94,6 +101,31 @@ type part struct {
 	Y      float64 `json:"y"`
 	Width  float64 `json:"width"`
 	Height float64 `json:"height"`
+	Behind bool    `json:"behind"` // covered by the main stream, and playing
+}
+
+// fromTop sorts what shows by height: the main stream, the first one, is below the
+// others, except those that it covers.
+func fromTop(parts []part) []part {
+	var above, behind []part
+	for _, p := range parts {
+		if p.Behind {
+			behind = append(behind, p)
+		} else {
+			above = append(above, p)
+		}
+	}
+	slices.Reverse(above)
+	return append(above, behind...)
+}
+
+// over reports whether a stream is a small picture over the main one, rather than next
+// to it, where the edges may touch.
+func (p part) over(main part) bool {
+	const touch = 0.002
+	return p.ID != main.ID && !p.Behind &&
+		p.X+touch < main.X+main.Width && main.X+touch < p.X+p.Width &&
+		p.Y+touch < main.Y+main.Height && main.Y+touch < p.Y+p.Height
 }
 
 func validParts(parts []part) bool {
@@ -128,6 +160,7 @@ type server struct {
 	click   func(id int, x, y float64) // parts of the window
 	confirm func(id int)               // that the content is for the user
 	add     func() error               // lets the user choose one more channel, in the launcher
+	told    func() error               // the launcher reads again which channels show
 	leave   func() error               // goes to the list of channels there, while the stream goes on
 	arrange func([]part)
 }
@@ -243,7 +276,8 @@ func (s *server) onArrange(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// tellPlaying lets the launcher ask about the channels, which may not be followed.
+// tellPlaying lets the launcher list the channels, the main one first, and ask about
+// those that are not followed.
 func (s *server) tellPlaying(parts []part) {
 	logins := []string{}
 	for _, p := range parts {
@@ -251,7 +285,6 @@ func (s *server) tellPlaying(parts []part) {
 			logins = append(logins, p.Value)
 		}
 	}
-	slices.Sort(logins)
 	data, err := json.Marshal(logins)
 	if err != nil || bytes.Equal(data, s.shown) {
 		return
@@ -261,6 +294,7 @@ func (s *server) tellPlaying(parts []part) {
 		return
 	}
 	s.shown = data
+	_ = s.told() // without a launcher, nobody needs to know
 }
 
 // onOrder answers once the launcher asks for something else to play, or with nothing

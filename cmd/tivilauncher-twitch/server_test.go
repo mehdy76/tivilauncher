@@ -23,7 +23,7 @@ func testServer(t *testing.T) *server {
 		files:    http.FileServerFS(fstest.MapFS{"player.html": {Data: []byte("page")}}),
 		settings: filepath.Join(dir, "settings.json"), lives: filepath.Join(dir, "lives.json"),
 		others: filepath.Join(dir, "others.json"), playing: filepath.Join(dir, "playing.json"),
-		close: func() {}, focus: func() {}, click: func(int, float64, float64) {}, confirm: func(int) {}, add: func() error { return nil }, leave: func() error { return errors.New("no launcher") }, arrange: func([]part) {},
+		close: func() {}, focus: func() {}, click: func(int, float64, float64) {}, confirm: func(int) {}, add: func() error { return nil }, told: func() error { return errors.New("no launcher") }, leave: func() error { return errors.New("no launcher") }, arrange: func([]part) {},
 	}
 }
 
@@ -265,6 +265,9 @@ func TestParse(t *testing.T) {
 		{"--clip=Good-clip_1", request{order: order{Kind: "clip", Value: "Good-clip_1"}}},
 		{"--channel=kodi --beside", request{order: order{Kind: "channel", Value: "kodi", Beside: true}}},
 		{"--channel=kodi --chat=true --windowed", request{order: order{Kind: "channel", Value: "kodi"}, chat: true, windowed: true}},
+		{"--channel=kodi --do=full", request{order: order{Kind: "channel", Value: "kodi", Do: "full"}}},
+		{"--channel=kodi --do=x", request{}},
+		{"--video=123 --do=close", request{}},
 		{"", request{}},
 		{"--beside", request{}},
 		{"--channel=kodi --video=123", request{}},
@@ -306,6 +309,33 @@ func TestReceive(t *testing.T) {
 	}
 }
 
+func TestFromTop(t *testing.T) {
+	var got []int
+	for _, p := range fromTop([]part{{ID: 1}, {ID: 2, Behind: true}, {ID: 3}, {ID: 4}}) {
+		got = append(got, p.ID)
+	}
+	if want := []int{4, 3, 1, 2}; !slices.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
+}
+
+func TestOver(t *testing.T) {
+	main := part{ID: 1, Width: 0.7, Height: 1}
+	for name, test := range map[string]struct {
+		part
+		want bool
+	}{
+		"itself":      {main, false},
+		"in a corner": {part{ID: 2, X: 0.4, Y: 0.6, Width: 0.28, Height: 0.28}, true},
+		"next to it":  {part{ID: 2, X: 0.6999, Width: 0.3, Height: 0.3}, false},
+		"behind it":   {part{ID: 2, Width: 0.7, Height: 1, Behind: true}, false},
+	} {
+		if got := test.over(main); got != test.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
 func TestTellsWhatPlays(t *testing.T) {
 	s := testServer(t)
 	arranged := `[{"id":1,"kind":"channel","value":"zed","width":1,"height":1},
@@ -314,7 +344,7 @@ func TestTellsWhatPlays(t *testing.T) {
 	if w := post(s, "/arrange", arranged); w.Code != 204 {
 		t.Fatalf("status %d", w.Code)
 	}
-	if data, err := os.ReadFile(s.playing); err != nil || string(data) != `["kodi","zed"]` {
+	if data, err := os.ReadFile(s.playing); err != nil || string(data) != `["zed","kodi"]` {
 		t.Errorf("playing = %s, %v", data, err)
 	}
 }

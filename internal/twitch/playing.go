@@ -14,7 +14,7 @@ import (
 )
 
 // The player may show any channel, but LivesFile only holds the followed ones. It
-// says in PlayingFile which channels are on its screen, a list of logins, and the
+// says in PlayingFile which channels play, a list of logins, the main one first, and the
 // launcher answers in OthersFile, a list of Live like the other one. Two files apart
 // leave LivesFile as it was, for a player or a launcher of another version.
 const (
@@ -88,6 +88,25 @@ func shownIn(path string) (logins []string, err error) {
 		err = json.Unmarshal(data, &logins)
 	}
 	return logins, err
+}
+
+// Playing returns the channels that the player shows, the main one first, given the
+// folder of PlayingFile. None is a video, a clip, or a player that does not tell.
+func Playing(dir string) []string {
+	logins, err := shownIn(filepath.Join(dir, PlayingFile))
+	if err != nil {
+		return nil
+	}
+	logins = slices.DeleteFunc(logins, func(login string) bool { return !ValidLogin(login) })
+	return logins[:min(len(logins), maxPlaying)]
+}
+
+// Others returns what OthersFile, in dir, tells.
+func Others(dir string) (others []Live) {
+	if data, err := os.ReadFile(filepath.Join(dir, OthersFile)); err == nil {
+		_ = json.Unmarshal(data, &others) // only names are missing without it
+	}
+	return others
 }
 
 // HasRoom reports whether a channel can go next to what the player shows, given the

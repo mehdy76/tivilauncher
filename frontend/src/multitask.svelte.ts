@@ -3,7 +3,7 @@ import type { Messages } from "./i18n";
 import type { Direction } from "./layouts";
 import { moveInRow } from "./layouts/grid";
 import {
-  actionsOf, buildAnswerCard, buildSwitcher, cardStep, corners, firstFocus, freshCard, mostChoices, openAs, paginate, towards,
+  actionsOf, buildAnswerCard, buildSwitcher, cardsOf, cardStep, corners, firstFocus, freshCard, mostChoices, openAs, paginate, towards,
   type SwitcherFocus,
 } from "./multitask";
 import { isModule } from "./modules";
@@ -25,35 +25,46 @@ export class SwitcherPage {
   /** Something else was chosen: the backend is about to change the layer. */
   private leaving = $state(false);
   readonly open = $derived.by(() => this.context.snapshot().stage.layer === "switcher" && !this.leaving);
-  readonly view = $derived.by(() => buildSwitcher(this.context.snapshot().stage, this.focus, this.context.t()));
+  readonly view = $derived.by(() => buildSwitcher(this.context.snapshot().stage, this.focus, this.context.t(), this.grouped));
 
   constructor(private readonly context: Context) {
     if (context.snapshot().stage.layer === "switcher") this.reset();
   }
 
+  private get grouped(): boolean {
+    return this.context.snapshot().settings.streamCards === "one";
+  }
+
   /** The list opens. */
   reset(): void {
     this.leaving = false;
-    this.focus = { card: firstFocus(this.context.snapshot().stage), action: undefined, moving: undefined };
+    this.focus = { card: firstFocus(this.context.snapshot().stage, this.grouped), action: undefined, moving: undefined };
   }
 
   /** The list of applications changed: the focus stays on the same one, or near. */
   follow(before: Snapshot): void {
-    const { open } = this.context.snapshot().stage;
-    const card = Math.min(this.focus.card, before.stage.open.length);
-    const id = before.stage.open[card]?.id;
-    const index = open.findIndex((app) => app.id === id);
+    const open = cardsOf(this.context.snapshot().stage, this.grouped);
+    const old = cardsOf(before.stage, before.settings.streamCards === "one");
+    const card = Math.min(this.focus.card, old.length);
+    const id = old[card]?.id;
+    const index = open.findIndex((one) => one.id === id);
+    if (this.focus.stream !== undefined) {
+      const left = open[index]?.app.streams?.length ?? 0;
+      this.focus.stream = left > 1 ? Math.min(this.focus.stream, left - 1) : undefined;
+    }
     if (id === undefined) this.focus.card = open.length;
     else if (index >= 0) this.focus.card = index;
     else {
       this.focus.card = Math.min(card, Math.max(0, open.length - 1));
-      this.focus.action = this.focus.moving = undefined;
+      this.focus.action = this.focus.moving = this.focus.stream = undefined;
     }
   }
 
   /** With the mouse. */
   point(index: number, row: number): void {
     if (this.focus.moving) return this.move(corners[index]!);
+    if (row === 2) return void (this.focus.stream = index);
+    this.focus.stream = undefined;
     if (row === 0) this.focus.card = index;
     this.focus.action = row === 0 ? undefined : index;
   }
@@ -63,10 +74,22 @@ export class SwitcherPage {
     const { backend } = this.context;
     const { stage } = this.context.snapshot();
     const { moving, action } = this.focus;
-    const card = Math.min(this.focus.card, stage.open.length);
-    const app = stage.open[card];
-    const actions = actionsOf(app, stage);
-    if (moving) {
+    const cards = cardsOf(stage, this.grouped);
+    const card = Math.min(this.focus.card, cards.length);
+    const { app, stream, first } = cards[card] ?? {};
+    const actions = actionsOf(cards[card], stage);
+    if (this.focus.stream !== undefined && app?.streams) {
+      const { streams } = app;
+      if (direction === "up" || direction === "down") {
+        this.focus.stream = Math.max(0, Math.min(this.focus.stream + (direction === "up" ? -1 : 1), streams.length - 1));
+      } else if (direction || event.repeat) {
+        // The list goes up and down.
+      } else if (event.key === "Escape") this.focus.stream = undefined;
+      else {
+        const { login } = streams[this.focus.stream]!;
+        this.leave(() => backend.stream(login, "full"));
+      }
+    } else if (moving) {
       if (direction) return this.move(towards(moving, direction));
       if (event.repeat) return;
       if (event.key === "Escape") this.move(this.movedFrom);
@@ -77,7 +100,7 @@ export class SwitcherPage {
     } else if (direction === "down") {
       if (actions.length > 0) this.focus.action ??= 0;
     } else if (direction) {
-      if (action === undefined) this.focus.card = moveInRow(card, stage.open.length + 1, direction);
+      if (action === undefined) this.focus.card = moveInRow(card, cards.length + 1, direction);
       else this.focus.action = moveInRow(action, actions.length, direction);
     } else if (event.repeat) {
       // A press, one choice.
@@ -86,10 +109,14 @@ export class SwitcherPage {
     } else if (!app) {
       this.leave(() => backend.goHome());
     } else if (action === undefined) {
-      this.leave(() => (app.mode === "main" ? backend.returnToApp() : backend.switchTo(app.id)));
+      if (stream && !first) this.leave(() => backend.stream(stream.login, "full"));
+      else this.leave(() => (app.mode === "main" ? backend.returnToApp() : backend.switchTo(app.id)));
     } else {
       const chosen = actions[action];
-      if (chosen === "corner") this.leave(() => backend.putInCorner(app.id));
+      if (chosen === "choose") this.focus.stream = 0;
+      else if (stream && chosen === "close") void backend.stream(stream.login, "close");
+      else if (stream && (chosen === "manage" || chosen === "corner")) this.leave(() => backend.stream(stream.login, chosen));
+      else if (chosen === "corner") this.leave(() => backend.putInCorner(app.id));
       else if (chosen === "full") this.leave(() => backend.fillScreen(app.id));
       else if (chosen === "close") void backend.closeApp(app.id);
       else if (chosen === "move") this.focus.moving = this.movedFrom = stage.place;

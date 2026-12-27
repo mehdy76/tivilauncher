@@ -33,6 +33,14 @@ func TestInPlace(t *testing.T) {
 	}
 }
 
+func TestAlpha(t *testing.T) {
+	for transparency, want := range map[int]uintptr{-5: 255, 0: 255, 40: 153, 100: 0, 120: 0} {
+		if got := alpha(transparency); got != want {
+			t.Errorf("%d%%: %d", transparency, got)
+		}
+	}
+}
+
 func TestFit(t *testing.T) {
 	half := Preview{X: 0.25, Y: 0.25, Width: 0.5, Height: 0.5}
 	for _, test := range []struct {

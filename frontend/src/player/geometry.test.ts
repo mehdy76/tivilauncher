@@ -41,7 +41,7 @@ describe("arrange", () => {
     }
   });
 
-  test.each(cases.filter(({ layout, clear }) => layout !== "corner" || clear))("nothing overlaps: $count $layout $screen.height $beside $clear", (one) => {
+  test.each(cases.filter(({ layout, clear }) => layout !== "full" && (layout !== "corner" || clear)))("nothing overlaps: $count $layout $screen.height $beside $clear", (one) => {
     expect(collisions(run(one)), name(one)).toEqual([]);
   });
 
@@ -49,6 +49,14 @@ describe("arrange", () => {
     const [main, ...others] = run({ screen: full, layout: "corner", beside: false, clear: false, count: 3 });
     expect(others.every((other) => overlap(main!, other))).toBe(true);
     expect(collisions(others)).toEqual([]);
+  });
+
+  test("full screen, the others play behind, except those that start", () => {
+    const places = arrange([1, 2, 3], 2, { layout: "full", corner: "top-left", clear: false, beside: false, screen: full, starting: [3] });
+    expect(places.get(2)).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+    expect(places.get(1)).toEqual({ x: 0, y: 0, width: 1, height: 1, behind: true });
+    expect(places.get(3)!.behind).toBeUndefined();
+    expect(places.get(3)!.width).toBeLessThan(0.3);
   });
 
   // Twitch does not play in less than 400 x 300 CSS pixels.

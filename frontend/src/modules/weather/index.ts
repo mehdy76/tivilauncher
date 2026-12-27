@@ -22,7 +22,7 @@ export const weather: Module<WeatherPage> = {
   card: (card, snapshot, t) => cardOf(card, snapshot, t),
   glance(snapshot, now, t) {
     const glance = glanceOf(snapshot, now, t);
-    return glance && { icon: skyPath(glance.condition, glance.day), value: glance.temperature, words: glance.words, facts: glance.facts };
+    return glance && { icon: skyPath(glance.condition, glance.day), value: glance.temperature, words: glance.words, place: glance.place, facts: glance.facts };
   },
   facts: (snapshot, t) => factsOf(snapshot, t),
   suggestion: ({ weather: { place } }, t) => (place ? weatherTextsFor(t).suggestion : ""),

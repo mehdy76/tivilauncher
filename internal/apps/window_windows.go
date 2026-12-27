@@ -42,6 +42,10 @@ const (
 	wsExTaskbar    = 0x00040000 // WS_EX_APPWINDOW
 	wsExFrames     = 0x00020301 // all the edges
 
+	wsExLayered = 0x00080000
+
+	lwaAlpha = 2
+
 	placeTolerance = 2 // pixels
 )
 
@@ -55,10 +59,23 @@ var (
 	procSetProp           = user32.NewProc("SetPropW")
 	procGetProp           = user32.NewProc("GetPropW")
 	procIsWindow          = user32.NewProc("IsWindow")
+	procRemoveProp        = user32.NewProc("RemovePropW")
+	procSetLayered        = user32.NewProc("SetLayeredWindowAttributes")
 )
 
-// pictureProperty is where a window names the one that shows what it plays.
-var pictureProperty = windows.StringToUTF16Ptr("TiviLauncher.Picture")
+// pictureProperties are where a window names those that show what it plays, the main
+// one first.
+var pictureProperties = [...]*uint16{
+	windows.StringToUTF16Ptr("TiviLauncher.Picture"), windows.StringToUTF16Ptr("TiviLauncher.Picture2"),
+	windows.StringToUTF16Ptr("TiviLauncher.Picture3"), windows.StringToUTF16Ptr("TiviLauncher.Picture4"),
+}
+
+var (
+	// fadedProperty is on a window that Fade made transparent.
+	fadedProperty = windows.StringToUTF16Ptr("TiviLauncher.Faded")
+	// transparencyProperty is what SetTransparency tells a window, in percent.
+	transparencyProperty = windows.StringToUTF16Ptr("TiviLauncher.Transparency")
+)
 
 // screenOf returns the rectangle of the monitor that shows most of a window.
 func screenOf(handle uintptr) (windows.Rect, error) {
@@ -139,6 +156,13 @@ func (windowsSystem) place(w window, p Place) error {
 	} else if iconic, _, _ := procIsIconic.Call(handle); iconic != 0 {
 		_, _, _ = procShowWindow.Call(handle, swShowNoActivate)
 	}
+	if p != Full && hung == 0 {
+		// In full screen without the focus, Electron keeps drawing at its former size
+		// unless it is asked first. It refuses, but follows the size imposed below.
+		if err := setPos(handle, 0, want, swpNoActivate|swpNoZOrder); err != nil {
+			return err
+		}
+	}
 	// Going through topmost is the only way to pass the window that has the
 	// focus: Windows leaves HWND_TOP behind it.
 	err = setPos(handle, hwndTopmost, want, flags)
@@ -158,6 +182,23 @@ func (windowsSystem) place(w window, p Place) error {
 	return nil
 }
 
+// Strays reports whether a window left its place by itself: Electron goes back to full
+// screen when it loses the focus.
+func (windowsSystem) strays(w window, p Place) bool {
+	screen, err := screenOf(uintptr(w))
+	if err != nil {
+		return false
+	}
+	want, err := inPlace(screen, p)
+	return err == nil && !near(rect(uintptr(w)), want)
+}
+
+// rect is empty for a window that has gone.
+func rect(handle uintptr) (r windows.Rect) {
+	_, _, _ = procGetWindowRect.Call(handle, uintptr(unsafe.Pointer(&r)))
+	return r
+}
+
 func near(a, b windows.Rect) bool {
 	for _, d := range []int32{a.Left - b.Left, a.Top - b.Top, a.Right - b.Right, a.Bottom - b.Bottom} {
 		if max(d, -d) > placeTolerance {
@@ -171,6 +212,47 @@ func near(a, b windows.Rect) bool {
 func Topmost(handle uintptr) bool {
 	style, _, _ := procGetWindowLong.Call(handle, gwlExStyle)
 	return style&wsExTopmost != 0
+}
+
+// Fade shows what is behind a window through it, by a percentage: at 100, nothing of the
+// window can be seen, but its program still draws it. At 0, the window is as it was
+// before: Windows draws a layered one more slowly, even opaque.
+func Fade(handle uintptr, transparency int) error {
+	faded, _, _ := procGetProp.Call(handle, uintptr(unsafe.Pointer(fadedProperty)))
+	style, _, _ := procGetWindowLong.Call(handle, gwlExStyle)
+	if transparency <= 0 {
+		if faded == 0 {
+			return nil
+		}
+		_, _, _ = procSetWindowLong.Call(handle, gwlExStyle, style&^wsExLayered)
+		_, _, _ = procRemoveProp.Call(handle, uintptr(unsafe.Pointer(fadedProperty)))
+		return nil
+	}
+	if style&wsExLayered == 0 {
+		_, _, _ = procSetWindowLong.Call(handle, gwlExStyle, style|wsExLayered)
+		_, _, _ = procSetProp.Call(handle, uintptr(unsafe.Pointer(fadedProperty)), 1)
+	}
+	if ok, _, err := procSetLayered.Call(handle, 0, alpha(transparency), lwaAlpha); ok == 0 {
+		return fmt.Errorf("SetLayeredWindowAttributes: %w", err)
+	}
+	return nil
+}
+
+// alpha is the opacity that Windows wants, from 0 to 255.
+func alpha(transparency int) uintptr {
+	return uintptr(255 * (100 - min(max(transparency, 0), 100)) / 100)
+}
+
+// SetTransparency tells a window how transparent its small pictures must be, for a
+// program that shows them in windows of its own. It reads it with Transparency.
+func SetTransparency(handle uintptr, percent int) {
+	_, _, _ = procSetProp.Call(handle, uintptr(unsafe.Pointer(transparencyProperty)), uintptr(percent))
+}
+
+// Transparency returns what SetTransparency last told a window.
+func Transparency(handle uintptr) int {
+	percent, _, _ := procGetProp.Call(handle, uintptr(unsafe.Pointer(transparencyProperty)))
+	return int(percent)
 }
 
 // Overlay prepares a window of this program to be shown transparent above the
@@ -201,14 +283,15 @@ func Lower(handle uintptr) error {
 	return setPos(handle, hwndBottom, windows.Rect{}, swpNoMove|swpNoSize|swpNoActivate)
 }
 
-// Under puts a window right below another one, without the focus.
+// Under puts a window right below another one, without the focus. It is not asked
+// first: Electron would go back to full screen.
 func Under(handle, other uintptr) error {
-	return setPos(handle, other, windows.Rect{}, swpNoMove|swpNoSize|swpNoActivate)
+	return setPos(handle, other, windows.Rect{}, swpNoMove|swpNoSize|swpNoActivate|swpNoSendChanges)
 }
 
 // OnTop puts a window above everything, without the focus.
 func OnTop(handle uintptr) error {
-	return setPos(handle, hwndTopmost, windows.Rect{}, swpNoMove|swpNoSize|swpNoActivate)
+	return setPos(handle, hwndTopmost, windows.Rect{}, swpNoMove|swpNoSize|swpNoActivate|swpNoSendChanges)
 }
 
 // Attach makes a window of this program part of another one, its owner: it stays
@@ -251,15 +334,19 @@ func Small(handle uintptr) bool {
 	return err == nil && ok != 0 && (r.Right-r.Left)*2 < screen.Right-screen.Left
 }
 
-// SetPicture names the window that shows what a window plays, for Picture.
-func SetPicture(handle, picture uintptr) {
-	_, _, _ = procSetProp.Call(handle, uintptr(unsafe.Pointer(pictureProperty)), picture)
+// SetPicture names the window that shows the i-th thing that a window plays, for
+// Picture, or 0 for none.
+func SetPicture(handle uintptr, i int, picture uintptr) {
+	_, _, _ = procSetProp.Call(handle, uintptr(unsafe.Pointer(pictureProperties[i])), picture)
 }
 
-// Picture returns the window to draw as the live picture of another one: itself,
-// unless its program plays in a window attached to it.
-func Picture(handle uintptr) uintptr {
-	picture, _, _ := procGetProp.Call(handle, uintptr(unsafe.Pointer(pictureProperty)))
+// Picture returns the window to draw as the i-th live picture of another one: itself,
+// unless its program plays in windows attached to it.
+func Picture(handle uintptr, i int) uintptr {
+	if i < 0 || i >= len(pictureProperties) {
+		return handle
+	}
+	picture, _, _ := procGetProp.Call(handle, uintptr(unsafe.Pointer(pictureProperties[i])))
 	if exists, _, _ := procIsWindow.Call(picture); exists == 0 {
 		return handle
 	}

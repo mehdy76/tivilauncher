@@ -7,6 +7,7 @@ import { delayOf, hasPhotos, saverDelays, saverNames, saverOf } from "../saver/o
 import { endOf, eveningEnds, eveningStarts, eveningThemeOf, startOf } from "../evening";
 import { pick } from "../registry";
 import { assistantLanguages } from "./assistant";
+import { shownNames, type ShownName } from "../modules/weather/shown";
 import { rowOrder, type RowId } from "./discover";
 import { boardFor, firstKey } from "./keyboard";
 import { modules } from "../modules";
@@ -270,10 +271,11 @@ export type Setting = {
   /** Heading above it, in a menu that has several. */
   group?: GroupId;
 } & (
-  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "keyboard" | "chat" | "streams" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "transparency" | "keyboard" | "chat" | "streams" | "streamCards" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   /** A switch for each of them; off has the names of those that are turned off, between commas. */
   | { id: "discoverOff"; switches: RowId[]; off: string }
+  | { id: "weatherOff"; switches: ShownName[]; off: string }
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "saverTry"; trial: true }
   | { id: "apps" | "server" | "phone" | "feeds" | "stats"; screen: "apps" | "server" | "phone" | "feeds" | "stats" }
@@ -281,6 +283,9 @@ export type Setting = {
 );
 
 const moduleLine = ({ setting: { menu, group } }: Module): { menu: MenuId; group?: GroupId } => (group ? { menu, group } : { menu });
+
+/** Of the small pictures, in percent. Go accepts up to 80. */
+const transparencies = [0, 10, 20, 30, 40, 50, 60];
 
 /** The search engines that Go knows, the default one first. */
 const engines = ["duckduckgo", "qwant", "startpage", "brave"];
@@ -301,6 +306,7 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     { menu: "look", id: "motion", values: motionNames, value: motionOf(ui.motion) },
     { menu: "look", id: "scale", values: scales.map(String), value: String(scaleOf(ui.scale)) },
     { menu: "look", id: "highlight", values: highlightNames, value: highlightOf(ui.highlight) },
+    { menu: "look", id: "transparency", values: transparencies.map(String), value: String(ui.transparency ?? 0) },
     { menu: "look", id: "language", values: Object.keys(choices.language), value: ui.language },
     { menu: "look", group: "saver", id: "saver", values: hasPhotos(photos) ? saverNames : saverNames.filter((name) => name !== "photos"), value: saverOf(ui, photos) },
     { menu: "look", group: "saver", id: "saverDelay", values: saverDelays.map(String), value: String(delayOf(ui)) },
@@ -318,12 +324,14 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
       : []),
 
     { menu: "home", id: "apps", screen: "apps" },
+    { menu: "home", id: "weatherOff", switches: [...shownNames], off: ui.weatherOff ?? "" },
     { menu: "home", id: "discoverOff", switches: rowOrder(), off: ui.discoverOff ?? "" },
 
     { menu: "services", group: "youtube", id: "youtube", account: account(youtube.status) },
     { menu: "services", group: "twitch", id: "twitch", account: account(twitch.status) },
     { menu: "services", group: "twitch", id: "chat", values: ["false", "true"], value: String(settings.chat) },
     { menu: "services", group: "twitch", id: "streams", values: streamLanguages, value: settings.streams },
+    { menu: "services", group: "twitch", id: "streamCards", values: ["each", "one"], value: settings.streamCards },
     { menu: "services", group: "jellyfin", id: "server", screen: "server" },
     { menu: "services", group: "jellyfin", id: "jellyfin", account: account(jellyfin.status) },
     // Those of the modules: after these two menus, and first in the next ones.

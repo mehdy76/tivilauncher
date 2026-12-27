@@ -82,8 +82,9 @@ type system interface {
 	find(app config.App) window
 	focus(w window) bool
 	place(w window, p Place) error // without focus
-	ask(app config.App)            // to close, all its windows
-	owner(app config.App) process  // of its window, never nil
+	strays(w window, p Place) bool
+	ask(app config.App)           // to close, all its windows
+	owner(app config.App) process // of its window, never nil
 }
 
 // process is a started application, children included, or the only process that
@@ -188,12 +189,25 @@ func (m *Manager) Open(id string, extraArgs ...string) error {
 // already running gets them from a second one, which must then end by itself:
 // only for applications known to work that way.
 func (m *Manager) OpenWith(id string, args ...string) error {
+	err := m.Tell(id, args...)
+	if errors.Is(err, ErrNoWindow) {
+		return m.Open(id, args...)
+	}
+	if err != nil {
+		return err
+	}
+	return m.Open(id)
+}
+
+// Tell gives args to an instance already running, as OpenWith does, but leaves it
+// where it is.
+func (m *Manager) Tell(id string, args ...string) error {
 	app, ok := m.lookup(id)
 	if !ok {
 		return ErrUnknown
 	}
 	if m.sys.find(app) == 0 {
-		return m.Open(id, args...)
+		return ErrNoWindow
 	}
 	app.Args = append(slices.Clone(app.Args), args...)
 	proc, err := m.sys.start(app)
@@ -201,7 +215,7 @@ func (m *Manager) OpenWith(id string, args ...string) error {
 		return err
 	}
 	proc.release()
-	return m.Open(id)
+	return nil
 }
 
 // Close ends an application, whoever started it, and waits until it can be
@@ -248,6 +262,16 @@ func (m *Manager) Place(id string, p Place) error {
 		return ErrNoWindow
 	}
 	return m.sys.place(w, p)
+}
+
+// Strays reports whether the window of an application left the place it was given.
+func (m *Manager) Strays(id string, p Place) bool {
+	app, ok := m.lookup(id)
+	if !ok {
+		return false
+	}
+	w := m.sys.find(app)
+	return w != 0 && m.sys.strays(w, p)
 }
 
 // Window returns the handle of the window of an application, 0 when it has none.

@@ -161,6 +161,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 
 	launcher.listModels = assistant.Downloaded
 	launcher.suspend, launcher.pauseAll = power.Sleep, func() { launcher.pauseNow() }
+	launcher.screenOff = launcher.turnScreenOff
 	launcher.sleeper = launcher.newTimer(systemVolume{})
 	launcher.emit = func(s Snapshot) { app.Event.Emit("snapshot", s) }
 	cover := func() {
@@ -207,6 +208,12 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	go func() {
 		if err := twitch.OnLeave(ctx, launcher.leavePlayer); err != nil {
 			log.Warn("the player cannot go to the corner", "error", err)
+		}
+	}()
+	go func() {
+		launcher.streamsChanged() // the player may have been open before the launcher
+		if err := twitch.OnStreams(ctx, launcher.streamsChanged); err != nil {
+			log.Warn("the player cannot tell which channels it shows", "error", err)
 		}
 	}()
 	go launcher.followBrowser(ctx)

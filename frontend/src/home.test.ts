@@ -14,7 +14,7 @@ import { rowShift } from "./layouts/shelf/geometry";
 import { pick } from "./registry";
 import type { LiveStream } from "./screens/twitch/api";
 import type { Item, Snapshot, TwitchSnapshot, Video } from "./types";
-import { buildConfirmation, buildMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, moveInRows } from "./view";
+import { buildConfirmation, buildMenu, buildPowerMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, moveInRows } from "./view";
 
 const snapshot = (status = "idle", reason = ""): Snapshot => ({
   ui: { language: "fr", theme: "velvet", layout: "columns", keyboard: "azerty" },
@@ -39,7 +39,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   assistant: { turns: [], busy: false, code: "", engine: "ollama", model: "ministral-3:3b", choices: [], launched: "", standIn: "" },
   voice: { available: true, status: "", source: "", level: 0, code: "" },
   phone: { status: "ready", enabled: false, url: "https://192.168.1.2:8443/#123456", site: "https://192.168.1.2:8443", code: "123456", paired: false, addresses: null },
-  settings: { chat: false, streams: "fr", engine: "ollama", models: null, voices: ["estelle"], voice: "estelle", recognitions: null, recognition: "auto", unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
+  settings: { chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: null, voices: ["estelle"], voice: "estelle", recognitions: null, recognition: "auto", unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
   update: { status: "current", current: "1.2.0", available: "" },
   twitch: { status: "signed-out", code: "", url: "", items: null, player: { channel: "", status: "idle", reason: "" }, adding: false, replacing: false, leaving: false },
 });
@@ -70,7 +70,12 @@ describe("view", () => {
 
   test.each(Object.entries(languages))("%s words the Power menu", (_, t) => {
     const menu = buildMenu(false, 0, t);
-    expect(menu.items.map((item) => item.action)).toEqual(["sleep", "timer", "restart", "shutdown", "settings", "phone", "desktop"]);
+    expect(menu.items.map((item) => item.action)).toEqual(["power", "settings", "phone", "desktop"]);
+    const power = buildPowerMenu(false, 3, t);
+    expect(power.items.map((item) => item.action)).toEqual(["sleep", "timer", "screenoff", "black", "restart", "shutdown"]);
+    expect(power.items.every((item) => item.label)).toBe(true);
+    expect(power.text).toBe(t.power.about.black);
+    expect(buildPowerMenu(true, 0, t).message).toBe(t.power.failed);
     expect(menu.items.every((item) => item.label)).toBe(true);
     expect(menu.message).toBe("");
     expect(buildMenu(true, 0, t).message).toBe(t.power.failed);
@@ -82,8 +87,8 @@ describe("view", () => {
   });
 
   test.each(Object.entries(languages))("%s words the sleep timer", (_, t) => {
-    expect(buildMenu(false, 0, t).items[1]!.detail).toBe("");
-    expect(buildMenu(false, 0, t, 28).items[1]!.detail).toContain("28");
+    expect(buildPowerMenu(false, 0, t).items[1]!.detail).toBe("");
+    expect(buildPowerMenu(false, 0, t, 28).items[1]!.detail).toContain("28");
     const delays = buildTimerMenu(0, 0, t);
     expect(delays.items.map((item) => item.minutes)).toEqual([15, 30, 45, 60, 90, 0]);
     expect(delays.items.every((item) => item.label)).toBe(true);

@@ -8,6 +8,12 @@ export interface Rect {
   height: number;
 }
 
+/** Of a stream. */
+export interface Place extends Rect {
+  /** Covered by the main one, and playing. */
+  behind?: true;
+}
+
 export interface Arrangement {
   layout: Layout;
   corner: Corner;
@@ -15,6 +21,8 @@ export interface Arrangement {
   clear: boolean;
   /** The chat is next to the video. */
   beside: boolean;
+  /** Those that have not played yet: their advertisement is never hidden. */
+  starting?: readonly number[];
   /** Of the screen, in CSS pixels. */
   screen: { width: number; height: number };
 }
@@ -34,7 +42,7 @@ export function overlap(a: Rect, b: Rect): boolean {
 }
 
 /** The ring that tells the keys, in pixels of the 1080p page. */
-const ring = { size: 368, x: 48, y: 30 };
+const ring = { size: 288, x: 48, y: 30 };
 
 /** At the bottom right of the main stream, beside what else is there: another stream may show an advertisement. */
 export function ringPlace(main: Rect, others: readonly Rect[]): Rect {
@@ -50,15 +58,22 @@ export function ringPlace(main: Rect, others: readonly Rect[]): Rect {
  * Where each stream goes. A stream that moves goes on playing, one that starts again
  * shows its advertisement again: nothing here ever restarts one.
  */
-export function arrange(ids: readonly number[], main: number, options: Arrangement): Map<number, Rect> {
+export function arrange(ids: readonly number[], main: number, options: Arrangement): Map<number, Place> {
   const { screen, beside } = options;
   const area = beside ? 1 - chatColumn : 1;
   const tall = (width: number) => (width * screen.width * 9) / 16 / screen.height;
   const least = smallest / screen.width;
-  const places = new Map<number, Rect>();
+  const places = new Map<number, Place>();
   const others = ids.filter((id) => id !== main);
   if (others.length === 0) {
     if (ids.length > 0) places.set(main, { x: 0, y: 0, width: area, height: 1 });
+    return places;
+  }
+
+  if (options.layout === "full") {
+    const seen = ids.filter((id) => id === main || options.starting?.includes(id));
+    const shown = arrange(seen, main, { ...options, layout: "corner" });
+    for (const id of ids) places.set(id, shown.get(id) ?? { ...shown.get(main)!, behind: true });
     return places;
   }
 

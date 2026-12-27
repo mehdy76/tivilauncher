@@ -80,7 +80,8 @@ the TV in Power menu > Settings. Both write
 ```
 
 After 5 minutes without a press, the TV shows a screensaver, to spare an OLED
-screen: see [screensaver](docs/screensaver.md). The Power menu has a sleep timer, and
+screen: see [screensaver](docs/screensaver.md). The Power menu has a sleep timer, a
+black screen for music, and
 an optional evening mode darkens TiviLauncher at night: see [evening](docs/evening.md).
 
 Missing `ui` fields keep their default; `apps` replaces the default list. An
@@ -314,7 +315,7 @@ They are independent, and an unknown name falls back to the default.
 | Setting | Values | To add one |
 |---|---|---|
 | `language` | `fr`, `en` | Copy `src/i18n/en.ts`, list it in `src/i18n/index.ts`. A missing text is a type error |
-| `theme` | `velvet`, `graphite`, `glass`, `oled`, `cinema`, `nordic`, `synthwave`, `daylight` (light), `contrast` | Copy `src/themes/velvet.css`, list it in `src/themes/index.ts` |
+| `theme` | `velvet`, `graphite`, `glass`, `oled`, `cinema`, `nordic`, `synthwave`, `miami`, `console`, `daylight` (light), `contrast` | Copy `src/themes/velvet.css`, list it in `src/themes/index.ts` |
 | `layout` | `columns`, `shelf` | Create a folder in `src/layouts`, list it in `src/layouts/index.ts` |
 
 A layout is a whole interface. It draws a `HomeView` (`src/types.ts`) and says

@@ -1,7 +1,8 @@
 import type { Rect } from "./geometry";
 import { readQuality, type Quality } from "./quality";
 
-export const layouts = ["corner", "side", "grid"] as const;
+/** With "full", the others play behind the main one. */
+export const layouts = ["full", "corner", "side", "grid"] as const;
 export type Layout = (typeof layouts)[number];
 /** In the order of a clock, for one button to go through them. */
 export const corners = ["bottom-right", "bottom-left", "top-left", "top-right"] as const;

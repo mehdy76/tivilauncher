@@ -22,6 +22,8 @@ export interface Part {
   y: number;
   width: number;
   height: number;
+  /** Below the main stream, rather than above it. */
+  behind?: true;
 }
 
 /** From one page to another. */

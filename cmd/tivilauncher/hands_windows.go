@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -43,6 +44,22 @@ func (h *windowHands) prepare() {
 
 func (h *windowHands) place(id string, place apps.Place) {
 	h.warn("place "+id, h.l.apps.Place(id, place))
+}
+
+func (h *windowHands) strays(id string, place apps.Place) bool { return h.l.apps.Strays(id, place) }
+
+func (h *windowHands) fade(id string, corner bool, transparency int) {
+	w := h.l.apps.Window(id)
+	switch {
+	case w == 0:
+	case id == playerID:
+		// Its streams are windows of their own, some of them small ones over another.
+		apps.SetTransparency(w, transparency)
+	case corner:
+		h.warn("fade "+id, apps.Fade(w, transparency))
+	default:
+		h.warn("fade "+id, apps.Fade(w, 0))
+	}
 }
 
 func (h *windowHands) focus(id string) {
@@ -110,8 +127,9 @@ func (h *windowHands) previewing() func([]PreviewArea) {
 	return func(areas []PreviewArea) {
 		var list []apps.Preview
 		for _, a := range areas {
-			if w := h.l.apps.Window(a.ID); w != 0 {
-				list = append(list, apps.Preview{Source: apps.Picture(w), X: a.X, Y: a.Y, Width: a.Width, Height: a.Height})
+			id, login, _ := strings.Cut(a.ID, ":")
+			if w := h.l.apps.Window(id); w != 0 {
+				list = append(list, apps.Preview{Source: apps.Picture(w, h.l.streamIndex(login)), X: a.X, Y: a.Y, Width: a.Width, Height: a.Height})
 			}
 		}
 		if len(list) == 0 {

@@ -7,6 +7,30 @@ import (
 	"tivilauncher/internal/stage"
 )
 
+func TestScreenOffAndBlack(t *testing.T) {
+	l := testLauncher(t)
+	off := make(chan bool, 1)
+	l.screenOff = func() error { off <- true; return errors.New("the TV stays on") }
+	l.arrange(func(s *stage.Stage) { s.Full("a") })
+	black := Menu{Open: true, Black: true}
+	for _, action := range []string{"black", "screenoff"} {
+		l.togglePower()
+		if err := l.Power(action); err != nil || l.Snapshot().Menu != black || l.layer() != stage.Menu {
+			t.Errorf("%s: %+v on %q, %v", action, l.Snapshot().Menu, l.layer(), err)
+		}
+		if action == "screenoff" {
+			<-off
+		}
+		l.CloseMenu()
+		if l.Snapshot().Menu.Open || l.layer() != stage.App {
+			t.Errorf("%s: not back to the application", action)
+		}
+	}
+	if len(off) != 0 {
+		t.Error("black turned the screen off")
+	}
+}
+
 // The PC of these tests never sleeps: suspend is the fake one.
 func TestSleepFromTheMenuAndTheTimer(t *testing.T) {
 	l := testLauncher(t)

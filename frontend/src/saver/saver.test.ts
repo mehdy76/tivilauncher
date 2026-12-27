@@ -23,6 +23,7 @@ const alone = (change: Record<string, unknown> = {}) =>
     phone: { status: "ready" },
     weather: { place: null, forecast: null },
     sleep: { minutes: 0, warning: false },
+    menu: { open: false, failed: false },
     ...change,
   }) as unknown as Snapshot;
 
@@ -54,6 +55,7 @@ describe("when the screen protects itself", () => {
     ["a dictation", { voice: { status: "listening" } }],
     ["an answer being written", { assistant: { busy: true } }],
     ["an answer read aloud", { reading: true }],
+    ["the black screen", { menu: { open: true, failed: false, black: true } }],
     ["an update", { update: { status: "installing" } }],
     ["a stream starting", { twitch: { status: "ready", player: { status: "starting" } } }],
     ["an application starting", { apps: [{ status: "starting" }] }],
