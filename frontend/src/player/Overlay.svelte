@@ -353,7 +353,7 @@
     align-items: center;
     gap: calc(18 * var(--u));
     padding: calc(20 * var(--u)) calc(36 * var(--u));
-    border-radius: calc(999 * var(--u));
+    border-radius: var(--round-pill);
     background: color-mix(in oklch, var(--ground) 92%, transparent);
     font-size: calc(32 * var(--u));
     font-weight: 600;
@@ -420,9 +420,9 @@
     height: calc(12 * var(--u));
     appearance: none;
     border: 0;
-    border-radius: calc(999 * var(--u));
+    border-radius: var(--round-pill);
     overflow: hidden;
-    background: oklch(1 0 0 / 0.25);
+    background: color-mix(in oklab, var(--ink) 25%, transparent);
   }
 
   progress::-webkit-progress-bar {
@@ -452,8 +452,8 @@
     place-items: center;
     width: calc(104 * var(--u));
     height: calc(104 * var(--u));
-    border-radius: 50%;
-    background: oklch(1 0 0 / 0.14);
+    border-radius: var(--round-pill);
+    background: color-mix(in oklab, var(--ink) 14%, transparent);
     transition: transform var(--move, 200ms);
   }
 
@@ -534,8 +534,8 @@
 
   .offers > span[data-i] {
     padding: 0 calc(40 * var(--u));
-    border-radius: calc(20 * var(--u));
-    background: oklch(1 0 0 / 0.09);
+    border-radius: var(--round-row);
+    background: color-mix(in oklab, var(--ink) 9%, transparent);
     color: var(--ink-soft);
     font-size: calc(36 * var(--u));
     font-weight: 600;
@@ -557,7 +557,7 @@
     align-items: center;
     gap: calc(56 * var(--u));
     padding: calc(24 * var(--u)) calc(36 * var(--u));
-    border-radius: calc(36 * var(--u));
+    border-radius: var(--round-row);
     background: color-mix(in oklch, var(--ground) 94%, transparent);
   }
 
@@ -574,7 +574,7 @@
 
   .tune li {
     padding: calc(14 * var(--u)) calc(30 * var(--u));
-    border-radius: calc(20 * var(--u));
+    border-radius: var(--round-row);
     color: var(--ink-soft);
     font-size: calc(34 * var(--u));
     font-weight: 600;

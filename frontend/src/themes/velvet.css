@@ -1,7 +1,15 @@
 /* Each source owns a field of deep, saturated colour, like a lit stage curtain. */
 [data-theme="velvet"] {
   --font: "Schibsted Grotesk Variable", "Segoe UI", sans-serif;
+  /* Titles and names: the font, how bold it is, how close its letters are, and
+     "uppercase" for capitals only. */
+  --display: "Schibsted Grotesk Variable", "Segoe UI", sans-serif;
+  --display-weight: 700;
+  --display-space: -0.03em;
+  --display-case: none;
   --ground: oklch(0.1 0.012 300);
+  /* Drawn over the ground: gradients that let it show, or "none". */
+  --page: none;
   --ink: oklch(0.95 0.012 90);
   --ink-soft: oklch(0.78 0.02 90);
   --alert: oklch(0.85 0.14 80);
@@ -12,6 +20,10 @@
   --rest-c: 0.055;
   --lit-l: 0.38;
   --lit-c: 0.135;
+  /* What is left of the lightness of a field at its bottom. */
+  --deep: 0.6;
+  /* Around fields and pictures, for the themes that draw them with lines. */
+  --line: transparent;
   /* The key cap that tells what OK does. */
   --key: var(--ink);
   --key-ink: oklch(0.2 0.03 300);
@@ -21,12 +33,23 @@
   /* The focus: the frame around a picture or a card, how much these and the
      rows of a list grow, and the shadow under them. */
   --ring: var(--ink);
+  --ring-width: calc(7 * var(--u));
+  --ring-gap: calc(6 * var(--u));
   --tile-scale: 1;
   --row-scale: 1;
   --focus-shadow: 0 0 transparent;
   /* Opacity of the light that the focused source casts on the shelf. */
   --glow: 0;
+
+  /* Corners of the pictures, of the rows and buttons, of the panels, and of what is
+     round in most themes. */
+  --round-tile: calc(16 * var(--u));
+  --round-row: calc(20 * var(--u));
+  --round-panel: calc(48 * var(--u));
+  --round-pill: calc(999 * var(--u));
+
   /* What slides over a screen: the power menu and the voice panel. */
   --panel: var(--ground);
+  --panel-edge: oklch(1 0 0 / 0.16);
   --panel-filter: none;
 }

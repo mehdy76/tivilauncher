@@ -177,7 +177,7 @@ const en: Messages = {
     twitch: "Twitch account",
     jellyfin: "Jellyfin account",
     youtube: "YouTube account",
-    names: { estelle: "Estelle, from France", fabien: "Fabien, from France", "canadienne-1": "Canadian woman 1", "canadienne-2": "Canadian woman 2", off: "None", velvet: "Velvet", graphite: "Graphite", glass: "Glass", columns: "Columns", shelf: "Shelf", azerty: "AZERTY", qwerty: "QWERTY", abc: "ABC", ollama: "Ollama, on this PC", claude: "Claude, over the Internet", "qwen3.5:4b": "qwen3.5:4b, advised", "claude-haiku-5-5": "Haiku 5.5, the cheapest", "claude-sonnet-5-6": "Sonnet 5.6", "claude-opus-5-6": "Opus 5.6, the dearest" },
+    names: { estelle: "Estelle, from France", fabien: "Fabien, from France", "canadienne-1": "Canadian woman 1", "canadienne-2": "Canadian woman 2", off: "None", velvet: "Velvet", graphite: "Graphite", glass: "Glass", oled: "OLED black", cinema: "Cinema", nordic: "Nordic", synthwave: "Synthwave", daylight: "Daylight", contrast: "High contrast", columns: "Columns", shelf: "Shelf", azerty: "AZERTY", qwerty: "QWERTY", abc: "ABC", ollama: "Ollama, on this PC", claude: "Claude, over the Internet", "qwen3.5:4b": "qwen3.5:4b, advised", "claude-haiku-5-5": "Haiku 5.5, the cheapest", "claude-sonnet-5-6": "Sonnet 5.6", "claude-opus-5-6": "Opus 5.6, the dearest" },
     yes: "Yes",
     no: "No",
     signIn: "Sign in",

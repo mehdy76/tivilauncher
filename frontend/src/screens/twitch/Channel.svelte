@@ -194,8 +194,8 @@
   li {
     height: calc(84 * var(--u));
     padding: 0 calc(40 * var(--u));
-    border-radius: calc(20 * var(--u));
-    background: oklch(1 0 0 / 0.09);
+    border-radius: var(--round-row);
+    background: color-mix(in oklab, var(--ink) 9%, transparent);
     color: var(--ink-soft);
     font-size: calc(36 * var(--u));
     font-weight: 600;

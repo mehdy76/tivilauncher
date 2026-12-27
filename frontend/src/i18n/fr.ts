@@ -177,7 +177,7 @@ const fr = {
     twitch: "Compte Twitch",
     jellyfin: "Compte Jellyfin",
     youtube: "Compte YouTube",
-    names: { estelle: "Estelle, de France", fabien: "Fabien, de France", "canadienne-1": "Canadienne 1", "canadienne-2": "Canadienne 2", off: "Aucune", velvet: "Velours", graphite: "Graphite", glass: "Verre", columns: "Colonnes", shelf: "Étagère", azerty: "AZERTY", qwerty: "QWERTY", abc: "ABC", ollama: "Ollama, sur ce PC", claude: "Claude, par Internet", "qwen3.5:4b": "qwen3.5:4b, conseillé", "claude-haiku-5-5": "Haiku 5.5, le moins cher", "claude-sonnet-5-6": "Sonnet 5.6", "claude-opus-5-6": "Opus 5.6, le plus cher" } as Record<string, string>,
+    names: { estelle: "Estelle, de France", fabien: "Fabien, de France", "canadienne-1": "Canadienne 1", "canadienne-2": "Canadienne 2", off: "Aucune", velvet: "Velours", graphite: "Graphite", glass: "Verre", oled: "Noir OLED", cinema: "Cinéma", nordic: "Nordique", synthwave: "Synthwave", daylight: "Plein jour", contrast: "Contraste élevé", columns: "Colonnes", shelf: "Étagère", azerty: "AZERTY", qwerty: "QWERTY", abc: "ABC", ollama: "Ollama, sur ce PC", claude: "Claude, par Internet", "qwen3.5:4b": "qwen3.5:4b, conseillé", "claude-haiku-5-5": "Haiku 5.5, le moins cher", "claude-sonnet-5-6": "Sonnet 5.6", "claude-opus-5-6": "Opus 5.6, le plus cher" } as Record<string, string>,
     yes: "Oui",
     no: "Non",
     signIn: "Se connecter",

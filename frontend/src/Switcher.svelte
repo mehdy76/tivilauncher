@@ -155,14 +155,15 @@
      plate keeps the frame of the focus and its round corners out of it. */
   .plate {
     padding: calc(10 * var(--u));
-    border-radius: calc(20 * var(--u));
+    border-radius: var(--round-row);
     background: oklch(var(--rest-l) var(--rest-c) var(--hue));
     outline: calc(7 * var(--u)) solid transparent;
     outline-offset: calc(4 * var(--u));
+    box-shadow: 0 0 0 calc(3 * var(--u)) var(--line);
   }
 
   .home {
-    background: oklch(1 0 0 / 0.08);
+    background: color-mix(in oklab, var(--ink) 8%, transparent);
   }
 
   .picture {
@@ -185,7 +186,7 @@
   }
 
   .focused .home {
-    background: oklch(1 0 0 / 0.2);
+    background: color-mix(in oklab, var(--ink) 20%, transparent);
   }
 
   /* The focus is on its actions. */
@@ -239,7 +240,7 @@
 
   kbd {
     padding: calc(9 * var(--u)) calc(22 * var(--u));
-    border-radius: calc(999 * var(--u));
+    border-radius: var(--round-pill);
     background: var(--key);
     color: var(--key-ink);
     font: inherit;
@@ -250,8 +251,8 @@
 
   .more span {
     padding: calc(12 * var(--u)) calc(28 * var(--u));
-    border-radius: calc(20 * var(--u));
-    background: oklch(1 0 0 / 0.12);
+    border-radius: var(--round-row);
+    background: color-mix(in oklab, var(--ink) 12%, transparent);
     transition: transform var(--move);
   }
 
@@ -306,7 +307,7 @@
     display: flex;
     gap: calc(48 * var(--u));
     padding: calc(24 * var(--u)) calc(36 * var(--u));
-    border-radius: calc(24 * var(--u));
+    border-radius: var(--round-row);
     background: var(--ground);
     color: var(--ink);
     white-space: nowrap;

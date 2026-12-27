@@ -73,9 +73,11 @@
 
   h2 {
     margin: 0 0 calc(48 * var(--u)) calc(36 * var(--u));
+    font-family: var(--display);
     font-size: calc(64 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.025em;
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-space);
+    text-transform: var(--display-case);
     line-height: 1;
   }
 
@@ -93,7 +95,7 @@
     gap: calc(28 * var(--u));
     height: calc(112 * var(--u));
     padding: 0 calc(36 * var(--u));
-    border-radius: calc(20 * var(--u));
+    border-radius: var(--round-row);
     color: var(--ink-soft);
     font-size: calc(40 * var(--u));
     font-weight: 550;
@@ -122,7 +124,7 @@
   kbd {
     margin-left: auto;
     padding: calc(9 * var(--u)) calc(22 * var(--u));
-    border-radius: calc(999 * var(--u));
+    border-radius: var(--round-pill);
     background: var(--key-ink);
     color: var(--key);
     font: inherit;

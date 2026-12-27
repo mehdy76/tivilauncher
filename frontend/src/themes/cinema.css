@@ -1,0 +1,42 @@
+/* The lights go down in an old picture house: brown and burgundy, brass around what
+   is chosen, titles set like those of a film. */
+[data-theme="cinema"] {
+  --font: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --display: "Constantia", "Georgia", serif;
+  --display-weight: 700;
+  --display-space: -0.015em;
+  --display-case: none;
+  --ground: oklch(0.13 0.022 40);
+  --page: radial-gradient(ellipse 75% 62% at 50% -12%, oklch(0.55 0.11 60 / 0.3), transparent 72%),
+    repeating-linear-gradient(90deg, oklch(0 0 0 / 0.14) 0 calc(6 * var(--u)), transparent calc(44 * var(--u)) calc(88 * var(--u)));
+  --ink: oklch(0.94 0.035 85);
+  --ink-soft: oklch(0.77 0.045 75);
+  --alert: oklch(0.8 0.15 55);
+
+  --rest-l: 0.21;
+  --rest-c: 0.045;
+  --lit-l: 0.36;
+  --lit-c: 0.1;
+  --deep: 0.55;
+  --line: transparent;
+  --key: oklch(0.8 0.115 82);
+  --key-ink: oklch(0.2 0.04 50);
+
+  --rest-opacity: 0.72;
+  --ring: oklch(0.8 0.115 82);
+  --ring-width: calc(5 * var(--u));
+  --ring-gap: calc(7 * var(--u));
+  --tile-scale: 1;
+  --row-scale: 1;
+  --focus-shadow: 0 0 calc(60 * var(--u)) oklch(0.75 0.13 70 / 0.38);
+  --glow: 0.35;
+
+  --round-tile: calc(6 * var(--u));
+  --round-row: calc(8 * var(--u));
+  --round-panel: calc(14 * var(--u));
+  --round-pill: calc(10 * var(--u));
+
+  --panel: oklch(0.17 0.03 38);
+  --panel-edge: oklch(0.8 0.115 82 / 0.5);
+  --panel-filter: none;
+}

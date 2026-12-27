@@ -108,11 +108,11 @@
     height: calc(144 * var(--u));
     padding: calc(10 * var(--u)) calc(20 * var(--u));
     box-sizing: border-box;
-    border-radius: calc(20 * var(--u));
+    border-radius: var(--round-row);
     color: var(--ink-soft);
     font-size: calc(30 * var(--u));
-    outline: calc(5 * var(--u)) solid transparent;
-    outline-offset: calc(4 * var(--u));
+    outline: var(--ring-width) solid transparent;
+    outline-offset: calc(3 * var(--u));
     transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
@@ -223,8 +223,8 @@
     position: absolute;
     inset: calc(536 * var(--u)) calc(96 * var(--u)) auto;
     padding: calc(16 * var(--u)) 0;
-    border-radius: calc(20 * var(--u));
-    background: oklch(1 0 0 / 0.07);
+    border-radius: var(--round-row);
+    background: color-mix(in oklab, var(--ink) 7%, transparent);
     font-size: calc(30 * var(--u));
     font-weight: 600;
   }

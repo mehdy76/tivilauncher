@@ -67,11 +67,9 @@
     inset: 0;
     z-index: 120;
     color: var(--ink);
-    background: linear-gradient(
-        180deg,
-        oklch(var(--rest-l) var(--rest-c) var(--hue)),
-        oklch(calc(var(--rest-l) * 0.6) var(--rest-c) var(--hue))
-      )
+    background:
+      var(--page),
+      linear-gradient(180deg, oklch(var(--rest-l) var(--rest-c) var(--hue)), oklch(calc(var(--rest-l) * var(--deep)) var(--rest-c) var(--hue)))
       var(--ground);
     transform: translateX(100%);
     visibility: hidden;
@@ -104,10 +102,10 @@
 
   main.floating {
     inset: calc(90 * var(--u)) calc(210 * var(--u));
-    border-radius: calc(48 * var(--u));
+    border-radius: var(--round-panel);
     background: var(--panel);
     backdrop-filter: var(--panel-filter);
-    box-shadow: 0 0 0 calc(3 * var(--u)) oklch(1 0 0 / 0.16), 0 calc(20 * var(--u)) calc(80 * var(--u)) oklch(0 0 0 / 0.7);
+    box-shadow: 0 0 0 calc(3 * var(--u)) var(--panel-edge), 0 calc(20 * var(--u)) calc(80 * var(--u)) oklch(0 0 0 / 0.7);
     overflow: hidden;
     opacity: 0;
     transform: scale(0.94);
@@ -148,7 +146,7 @@
 
   .button {
     padding: calc(20 * var(--u)) calc(40 * var(--u));
-    border-radius: calc(999 * var(--u));
+    border-radius: var(--round-pill);
     background: var(--key);
     color: var(--key-ink);
     font-size: calc(34 * var(--u));
@@ -172,9 +170,11 @@
   }
 
   h1 {
+    font-family: var(--display);
     font-size: calc(64 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.025em;
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-space);
+    text-transform: var(--display-case);
     line-height: 1.1;
   }
 
@@ -213,9 +213,11 @@
   }
 
   .panel h2 {
+    font-family: var(--display);
     font-size: calc(80 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.03em;
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-space);
+    text-transform: var(--display-case);
     line-height: 1.05;
     text-wrap: balance;
   }
@@ -244,8 +246,8 @@
     flex: none;
     width: calc(480 * var(--u));
     height: calc(480 * var(--u));
-    border-radius: calc(24 * var(--u));
-    background: var(--ink);
+    border-radius: var(--round-row);
+    background: oklch(0.95 0.012 90);
     overflow: hidden;
   }
 
@@ -281,7 +283,7 @@
     align-items: center;
     gap: calc(20 * var(--u));
     padding: calc(6 * var(--u)) calc(20 * var(--u));
-    border-radius: calc(14 * var(--u));
+    border-radius: var(--round-row);
     font-size: calc(30 * var(--u));
     font-weight: 600;
   }
@@ -312,7 +314,7 @@
     width: calc(420 * var(--u));
     height: calc(6 * var(--u));
     border-radius: calc(3 * var(--u));
-    background: oklch(1 0 0 / 0.18);
+    background: color-mix(in oklab, var(--ink) 18%, transparent);
     overflow: hidden;
   }
 

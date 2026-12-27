@@ -1,0 +1,41 @@
+/* Pixels that are off: black everywhere, and thin lines instead of fields. Colour
+   only comes with the pictures and, darkly, with what has the focus. */
+[data-theme="oled"] {
+  --font: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --display: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --display-weight: 400;
+  --display-space: -0.04em;
+  --display-case: none;
+  --ground: oklch(0 0 0);
+  --page: none;
+  --ink: oklch(0.9 0 0);
+  --ink-soft: oklch(0.68 0 0);
+  --alert: oklch(0.8 0.13 75);
+
+  --rest-l: 0;
+  --rest-c: 0;
+  --lit-l: 0.2;
+  --lit-c: 0.07;
+  --deep: 0;
+  --line: oklch(0.27 0 0);
+  --key: var(--ink);
+  --key-ink: oklch(0 0 0);
+
+  --rest-opacity: 0.62;
+  --ring: var(--ink);
+  --ring-width: calc(3 * var(--u));
+  --ring-gap: calc(9 * var(--u));
+  --tile-scale: 1;
+  --row-scale: 1;
+  --focus-shadow: 0 0 transparent;
+  --glow: 0;
+
+  --round-tile: calc(4 * var(--u));
+  --round-row: calc(4 * var(--u));
+  --round-panel: calc(8 * var(--u));
+  --round-pill: calc(8 * var(--u));
+
+  --panel: var(--ground);
+  --panel-edge: oklch(0.35 0 0);
+  --panel-filter: none;
+}

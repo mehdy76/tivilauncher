@@ -62,10 +62,10 @@
     width: calc(1060 * var(--u));
     padding: calc(56 * var(--u));
     box-sizing: border-box;
-    border-radius: calc(48 * var(--u));
+    border-radius: var(--round-panel);
     background: var(--panel);
     backdrop-filter: var(--panel-filter);
-    box-shadow: 0 0 0 calc(3 * var(--u)) oklch(1 0 0 / 0.16), 0 calc(20 * var(--u)) calc(80 * var(--u)) oklch(0 0 0 / 0.7);
+    box-shadow: 0 0 0 calc(3 * var(--u)) var(--panel-edge), 0 calc(20 * var(--u)) calc(80 * var(--u)) oklch(0 0 0 / 0.7);
     color: var(--ink);
     text-align: center;
     opacity: 0;
@@ -111,8 +111,8 @@
     place-items: center;
     width: calc(160 * var(--u));
     height: calc(160 * var(--u));
-    border-radius: 50%;
-    background: oklch(1 0 0 / 0.1);
+    border-radius: var(--round-pill);
+    background: color-mix(in oklab, var(--ink) 10%, transparent);
     color: var(--ink);
     transition: transform var(--move);
   }
@@ -141,9 +141,11 @@
 
   h2 {
     margin: 0;
+    font-family: var(--display);
     font-size: calc(56 * var(--u));
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-space);
+    text-transform: var(--display-case);
     line-height: 1.15;
   }
 
@@ -161,8 +163,8 @@
 
   .asks li {
     padding: calc(30 * var(--u)) 0;
-    border-radius: calc(999 * var(--u));
-    background: oklch(1 0 0 / 0.1);
+    border-radius: var(--round-pill);
+    background: color-mix(in oklab, var(--ink) 10%, transparent);
     font-size: calc(40 * var(--u));
   }
 

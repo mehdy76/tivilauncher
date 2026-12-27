@@ -17,7 +17,7 @@
 
   kbd {
     padding: calc(9 * var(--u)) calc(22 * var(--u));
-    border-radius: calc(999 * var(--u));
+    border-radius: var(--round-pill);
     background: var(--key);
     color: var(--key-ink);
     font: inherit;
