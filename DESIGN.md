@@ -45,7 +45,8 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
 - **Twitch player.** The video fills the screen and the menus come only when asked:
   round buttons at the bottom, with the name of the focused one, a row of live
   channels, or a strip to adjust the chat. A short reminder of the keys shows when a
-  stream starts. Up to four streams: small pictures, a column or a mosaic, where a
+  stream starts. Above both, a live stream shows its name, its title on two lines at
+  most, then "live", the category and the viewers. Up to four streams: small pictures, a column or a mosaic, where a
   frame marks the one heard while menus show. The chat is over the video, on an
   adjustable dark ground, or next to it. It hides over a stream that shows an
   advertisement.

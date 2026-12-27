@@ -15,7 +15,7 @@ export interface Stream {
   duration: number;
 }
 
-/** A followed channel, as the launcher tells. */
+/** A live channel, as the launcher tells. */
 export interface Live {
   login: string;
   name: string;
@@ -78,6 +78,8 @@ export class Session {
   settings = $state.raw<PlayerSettings>()!;
   chatShown = $state(false);
   lives = $state.raw<Live[]>([]);
+  /** Channels on the screen that are not followed: not offered once closed. */
+  others = $state.raw<Live[]>([]);
   panel = $state<"" | "bar" | "lives" | "choice" | "tune">("");
   /** Of the buttons, of the pictures, and of what one of these offers. */
   focus = $state({ bar: 0, lives: 0, choice: 0 });
@@ -138,11 +140,16 @@ export class Session {
     return actions;
   }
 
+  /** What is known of a live channel, followed or not. */
+  infoOf(login: string): Live | undefined {
+    const known = (live: Live) => live.login === login;
+    return this.lives.find(known) ?? this.others.find(known);
+  }
+
   get choices(): Choice[] {
     const playing = this.streams.filter(({ kind }) => kind === "channel");
-    const known = (login: string) => this.lives.find((live) => live.login === login);
     return [
-      ...playing.map((stream) => ({ login: stream.value, live: known(stream.value), stream })),
+      ...playing.map((stream) => ({ login: stream.value, live: this.infoOf(stream.value), stream })),
       ...this.lives.filter(({ login }) => !playing.some(({ value }) => value === login)).map((live) => ({ login: live.login, live })),
     ];
   }
@@ -163,7 +170,7 @@ export class Session {
 
   nameOf(stream?: Pick<Stream, "kind" | "value">): string {
     if (stream?.kind !== "channel") return "Twitch";
-    return this.lives.find(({ login }) => login === stream.value)?.name ?? stream.value;
+    return this.infoOf(stream.value)?.name ?? stream.value;
   }
 
   /** What the launcher asks for, or the first thing to play. */
