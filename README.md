@@ -234,6 +234,12 @@ Menu > Settings > System > Stats for nerds shows the processor, memory, graphics
 every network card and disk, and the programs of the PC, and can end a program of
 yours. It costs nothing when closed, see [stats](docs/stats.md).
 
+### Network and Bluetooth
+
+Menu > Settings > Network and Bluetooth turns the Wi-Fi and the Bluetooth on or off,
+connects to a network, pairs a remote or a controller, and tells whether the cable is
+plugged in. See [settings](docs/settings.md#network-and-bluetooth).
+
 ### Weather and assistant
 
 The weather comes from [Open-Meteo](https://open-meteo.com), without an account,
@@ -316,10 +322,11 @@ They are independent, and an unknown name falls back to the default.
 |---|---|---|
 | `language` | `fr`, `en` | Copy `src/i18n/en.ts`, list it in `src/i18n/index.ts`. A missing text is a type error |
 | `theme` | `velvet`, `graphite`, `glass`, `oled`, `cinema`, `nordic`, `synthwave`, `miami`, `console`, `daylight` (light), `contrast` | Copy `src/themes/velvet.css`, list it in `src/themes/index.ts` |
-| `layout` | `columns`, `shelf` | Create a folder in `src/layouts`, list it in `src/layouts/index.ts` |
+| `layout` | `columns`, `shelf`, `mosaic`, `summary` | Create a folder in `src/layouts`, list it in `src/layouts/index.ts` |
 
 A layout is a whole interface. It draws a `HomeView` (`src/types.ts`) and says
-where the arrows lead; it holds no state, text or launching code.
+where the arrows lead; it holds no state, text or launching code. With a `discover`
+of its own, it also arranges the Discover tab; without one, that tab is a page of rows.
 
 ### Settings of the TV
 

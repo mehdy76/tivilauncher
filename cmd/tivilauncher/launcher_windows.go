@@ -20,6 +20,7 @@ import (
 	"tivilauncher/internal/bridgestate"
 	"tivilauncher/internal/browser"
 	"tivilauncher/internal/config"
+	"tivilauncher/internal/connections"
 	"tivilauncher/internal/jellyfin"
 	"tivilauncher/internal/media"
 	"tivilauncher/internal/netstate"
@@ -77,20 +78,21 @@ type Snapshot struct {
 	// Revision grows, for the page to ignore a snapshot that arrives late.
 	Revision uint64 `json:"revision"`
 	// Screen is the built-in screen shown, empty for the home screen.
-	Screen    string                       `json:"screen"`
-	Twitch    TwitchView                   `json:"twitch"`
-	Jellyfin  source.State[jellyfin.Items] `json:"jellyfin"`
-	YouTube   source.State[youtube.Items]  `json:"youtube"`
-	Assistant assistant.State              `json:"assistant"`
-	Voice     VoiceView                    `json:"voice"`
-	Settings  Settings                     `json:"settings"`
-	Update    update.State                 `json:"update"`
-	Phone     phone.State                  `json:"phone"`
-	Stage     StageView                    `json:"stage"`
-	News      news.State                   `json:"news"`
-	Photos    photos.State                 `json:"photos"`
-	Browser   browser.State                `json:"browser"`
-	Radio     radio.State                  `json:"radio"`
+	Screen      string                       `json:"screen"`
+	Twitch      TwitchView                   `json:"twitch"`
+	Jellyfin    source.State[jellyfin.Items] `json:"jellyfin"`
+	YouTube     source.State[youtube.Items]  `json:"youtube"`
+	Assistant   assistant.State              `json:"assistant"`
+	Voice       VoiceView                    `json:"voice"`
+	Settings    Settings                     `json:"settings"`
+	Update      update.State                 `json:"update"`
+	Phone       phone.State                  `json:"phone"`
+	Stage       StageView                    `json:"stage"`
+	News        news.State                   `json:"news"`
+	Photos      photos.State                 `json:"photos"`
+	Browser     browser.State                `json:"browser"`
+	Radio       radio.State                  `json:"radio"`
+	Connections connections.State            `json:"connections"`
 	// Modules are the states of internal/modules, by ID.
 	Modules map[string]any `json:"modules"`
 	// Reading: an answer is being read aloud.
@@ -141,6 +143,9 @@ const (
 	screenBrowser   = config.ViewBrowser
 	screenPhotos    = config.ViewPhotos
 	screenStats     = "stats" // what the PC is doing
+	screenWiFi      = connections.ScreenWiFi
+	screenEthernet  = connections.ScreenEthernet
+	screenBluetooth = connections.ScreenBluetooth
 )
 
 // TwitchView is what the Twitch screen shows.
@@ -187,6 +192,7 @@ type Launcher struct {
 	news         *news.Service
 	photos       *photos.Library
 	radio        *radio.Radio
+	connections  *connections.Service
 	assistant    *assistant.Session
 	media        assistant.Memory // of what was played and found
 	names        spokenNames
@@ -300,6 +306,7 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	l.newNews(at.data)
 	l.newPhotos(at.data)
 	l.newRadio(at.data)
+	l.newConnections()
 	l.newBrowser(at.data, at.programs)
 	l.newAssistant(at.data)
 	l.newVoice(at.data)
@@ -365,6 +372,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.News = l.news.State()
 	s.Photos = l.photos.State()
 	s.Radio = l.radio.State()
+	s.Connections = l.connections.State()
 	s.Twitch.Player = player(s.Twitch.Player.Channel, states[playerID])
 	return s
 }
@@ -496,7 +504,7 @@ func (l *Launcher) PlayVideo(id string) error {
 
 // Show opens a built-in screen, from the home screen or the Power menu.
 func (l *Launcher) Show(screen string) error {
-	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenApps, screenServer, screenAssistant, screenPhone, screenNews, screenFeeds, screenBrowser, screenStats, screenPhotos, screenRadio}, screen) && !l.ofModule(screen) {
+	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenApps, screenServer, screenAssistant, screenPhone, screenNews, screenFeeds, screenBrowser, screenStats, screenPhotos, screenRadio, screenWiFi, screenEthernet, screenBluetooth}, screen) && !l.ofModule(screen) {
 		return fmt.Errorf("unknown screen %q", screen)
 	}
 	if screen == screenPhone {
@@ -512,7 +520,7 @@ func (l *Launcher) Show(screen string) error {
 	if l.layer() != stage.Page {
 		l.arrange(func(s *stage.Stage) {
 			if !floats(screen) || !s.Over(stage.Menu) {
-				s.Leave()
+				s.Keep() // heard until something else is
 			}
 		})
 	}
@@ -869,6 +877,7 @@ func (l *Launcher) setScreen(screen string) {
 		l.jellyfin.Leave()
 		l.youtube.Leave()
 		l.phone.AllowPairing(screen == screenPhone)
+		l.connections.Wake()
 		switch screen {
 		case screenAssistant:
 			// Not under this lock, which it takes.
@@ -899,7 +908,8 @@ func (l *Launcher) Cancel() {
 }
 
 // goHome is what the Home button does. Over an application, the first press shows
-// the home screen without hiding it, and the second one pauses it.
+// the home screen without hiding it, and the second one pauses it. What is heard behind
+// another screen goes on until Home is pressed on the home screen.
 func (l *Launcher) goHome() {
 	l.hush()
 	l.setMenu(Menu{})
@@ -907,9 +917,12 @@ func (l *Launcher) goHome() {
 	l.CancelPending()
 	l.Cancel()
 	over := l.layer()
+	l.mu.Lock()
+	elsewhere := l.screen != screenHome
+	l.mu.Unlock()
 	l.setScreen(screenHome)
 	l.arrange(func(s *stage.Stage) {
-		if over == stage.Home || !s.Over(stage.Home) {
+		if over == stage.Home || !s.Over(stage.Home) && !elsewhere {
 			s.Leave()
 		}
 	})

@@ -1,10 +1,11 @@
 import type { Backend } from "./backend";
 import type { Messages } from "./i18n";
-import type { Direction } from "./layouts";
+import type { Direction, Layout } from "./layouts";
 import type { Place } from "./layouts/grid";
+import type { Room } from "./layouts/mosaic/geometry";
 import {
   buildMessage, buildRows, choiceAt, discoverTextsFor, failureOf, focusOn, moveFocus, rowAt, startFocus,
-  type Act, type Choice, type DiscoverView, type Focus,
+  type Act, type Choice, type DiscoverView, type Focus, type Row,
 } from "./screens/discover";
 import type { Press } from "./screens/entry.svelte";
 import type { HomeTab, ModuleId, Snapshot, TabsView } from "./types";
@@ -18,6 +19,10 @@ interface Context {
   openEntry(id: ModuleId, entry: string): Promise<void>;
   /** The focus on the leftmost application. */
   firstApplication(): void;
+  /** The one of the home screen. */
+  layout?(): Layout;
+  /** What the page has to leave free. */
+  room?(): Room;
 }
 
 const tabs = ["discover", "apps"] as const satisfies HomeTab[];
@@ -43,7 +48,11 @@ export class HomePage {
 
   /** The page only tells the age of the news: once a minute is enough. */
   private readonly minute = $derived.by(() => Math.floor(this.context.now().getTime() / 60_000));
-  private readonly rows = $derived.by(() => buildRows(this.context.snapshot(), new Date(this.minute * 60_000), this.context.t()));
+  private readonly all = $derived.by(() => buildRows(this.context.snapshot(), new Date(this.minute * 60_000), this.context.t()));
+  private readonly message = $derived.by(() => buildMessage(this.context.snapshot(), this.all));
+  /** Of the layout, unless there is only a message to show. */
+  readonly own = $derived.by(() => (this.message ? undefined : this.context.layout?.().discover));
+  private readonly rows = $derived.by((): Row[] => this.own?.arrange(this.all) ?? this.all);
   /** Something always has the focus. */
   readonly onTabs = $derived.by(() => this.above || (this.tab === "discover" && this.rows.length === 0));
 
@@ -60,10 +69,13 @@ export class HomePage {
     return {
       rows: this.rows.map((one) => ({ ...one, focused: choiceAt(one, at) })),
       row: this.onTabs ? -1 : row,
-      message: buildMessage(snapshot(), this.rows),
+      chosen: row,
+      inside: Boolean(at.inside) && !this.onTabs,
+      atTop: this.rows.length === 0 || this.next("up") === "tabs",
+      message: this.message,
       note: failureOf(snapshot(), t()),
       ok: t().ok,
-      hints: choice ? [{ button: t().ok, label: choice.ok }, ...hold] : [],
+      hints: !choice ? [] : this.own?.lists && !at.inside ? [{ button: t().ok, label: discoverTextsFor(snapshot().ui.language).choose }] : [{ button: t().ok, label: choice.ok }, ...hold],
     };
   });
 
@@ -86,6 +98,19 @@ export class HomePage {
   private get choice(): Choice | undefined {
     const row = this.rows[rowAt(this.rows, this.at)];
     return row?.choices[choiceAt(row, this.at)];
+  }
+
+  /** Where an arrow leads. */
+  private next(direction: Direction): Focus | "tabs" | "apps" {
+    const { rows, own, at } = this;
+    if (!own) return moveFocus(rows, at, direction);
+    const row = rowAt(rows, at);
+    if (!rows[row]) return "tabs";
+    const spot = { row, index: choiceAt(rows[row], at), inside: Boolean(at.inside) };
+    const to = own.move(rows, spot, direction, this.context.room?.() ?? { place: "", aside: "", over: false });
+    if (typeof to === "string") return to;
+    const index = to.row === row ? to.index : choiceAt(rows[to.row]!, at);
+    return { ...focusOn(rows, at, to.row, index), inside: to.inside };
   }
 
   /** From the first row. Holding the arrow stops there first. */
@@ -141,7 +166,9 @@ export class HomePage {
   back(event: Press): void {
     if (event.repeat) return;
     if (this.above) this.above = false;
-    else if (this.tab === "discover") this.focus = { ...this.focus, row: "" };
+    else if (this.tab !== "discover") return;
+    else if (this.own?.lists && this.focus.inside) this.focus = { ...this.at, inside: false };
+    else this.focus = { ...this.focus, row: "" };
   }
 
   /** Whether the press was for the tabs or for Discover, rather than for the applications. */
@@ -153,7 +180,7 @@ export class HomePage {
     }
     if (this.tab !== "discover") return false;
     if (direction) {
-      const next = moveFocus(this.rows, this.at, direction);
+      const next = this.next(direction);
       if (next === "tabs") this.toTabs(event);
       else if (next !== "apps") this.focus = next;
       else if (!event.repeat) {
@@ -163,9 +190,14 @@ export class HomePage {
     } else if (!event.repeat) {
       const { choice } = this;
       if (!choice) return true;
+      if (this.own?.lists && !this.at.inside) {
+        const chosen = rowAt(this.rows, this.at);
+        hold(() => (this.focus = { ...focusOn(this.rows, this.at, chosen, choiceAt(this.rows[chosen]!, this.at)), inside: true }), () => this.options(choice));
+        return true;
+      }
       // The page may change before the button is released.
       const row = rowAt(this.rows, this.at);
-      this.focus = focusOn(this.rows, this.at, row, choiceAt(this.rows[row]!, this.at));
+      this.focus = { ...focusOn(this.rows, this.at, row, choiceAt(this.rows[row]!, this.at)), inside: this.at.inside };
       hold(() => this.act(choice.act), () => this.options(choice));
     }
     return true;
@@ -176,11 +208,13 @@ export class HomePage {
     if (choice && !this.onTabs) void this.context.backend.show(choice.screen);
   }
 
-  /** With the mouse. */
+  /** With the mouse. An index of -1 is the name of the row. */
   point(index: number, row: number): void {
     this.above = row < 0;
     if (row < 0) this.show(tabs[index] ?? this.tab);
-    else if (this.tab === "discover" && this.rows[row]) this.focus = focusOn(this.rows, this.at, row, index);
+    else if (this.tab === "discover" && this.rows[row]) {
+      this.focus = index < 0 ? { ...focusOn(this.rows, this.at, row, choiceAt(this.rows[row], this.at)), inside: false } : { ...focusOn(this.rows, this.at, row, index), inside: true };
+    }
   }
 
   private act(act: Act): void {

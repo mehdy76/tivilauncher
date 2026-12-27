@@ -1,11 +1,13 @@
 <script lang="ts">
   import type { Tile } from "./types";
 
-  let { tile, focused = false, shape = "wide" }: {
+  let { tile, focused = false, shape = "wide", bare = false }: {
     tile: Tile;
     focused?: boolean;
     /** Of the picture: a video, a box art or an avatar. */
     shape?: "wide" | "tall" | "round";
+    /** Only the picture. */
+    bare?: boolean;
   } = $props();
 
   let broken = $state("");
@@ -24,9 +26,11 @@
     {/if}
     {#if tile.progress > 0}<div class="watched"><i style:--done={tile.progress}></i></div>{/if}
   </div>
-  <h3>{tile.name}</h3>
-  {#if tile.title}<p>{tile.title}</p>{/if}
-  {#if tile.details}<p class="soft">{tile.details}</p>{/if}
+  {#if !bare}
+    <h3>{tile.name}</h3>
+    {#if tile.title}<p>{tile.title}</p>{/if}
+    {#if tile.details}<p class="soft">{tile.details}</p>{/if}
+  {/if}
 </div>
 
 <style>

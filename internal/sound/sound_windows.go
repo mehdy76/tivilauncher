@@ -21,10 +21,11 @@ var (
 	iidDeviceEnumerator   = windows.GUID{Data1: 0xA95664D2, Data2: 0x9614, Data3: 0x4F35, Data4: [8]byte{0xA7, 0x46, 0xDE, 0x8D, 0xB6, 0x36, 0x17, 0xE6}}
 	iidSessionManager     = windows.GUID{Data1: 0x77AA99A0, Data2: 0x1BD6, Data3: 0x484F, Data4: [8]byte{0x8B, 0xC7, 0x2C, 0x65, 0x4C, 0x9A, 0x9B, 0x6F}}
 	iidSessionControl     = windows.GUID{Data1: 0xBFB7FF88, Data2: 0x7239, Data3: 0x4FC9, Data4: [8]byte{0x8F, 0xA2, 0x07, 0xC9, 0x50, 0xBE, 0x9C, 0x6D}}
+	iidMeter              = windows.GUID{Data1: 0xC02216F6, Data2: 0x8C67, Data3: 0x4B5B, Data4: [8]byte{0x9D, 0x00, 0xD0, 0x08, 0xE7, 0x3E, 0x00, 0x64}}
 	iidSimpleVolume       = windows.GUID{Data1: 0x87CE5498, Data2: 0x68D6, Data3: 0x44E5, Data4: [8]byte{0x92, 0x15, 0x6D, 0xA4, 0x7E, 0xF8, 0x83, 0xD8}}
 )
 
-// Vtable slots, from mmdeviceapi.h, audiopolicy.h and audioclient.h.
+// Vtable slots, mostly from mmdeviceapi.h, audiopolicy.h and audioclient.h.
 const (
 	slotQueryInterface = 0
 	slotRelease        = 2
@@ -37,6 +38,7 @@ const (
 	slotGetSession   = 4  // the same
 	slotGetProcessID = 14 // IAudioSessionControl2
 	slotSetMute      = 5  // ISimpleAudioVolume
+	slotGetPeak      = 3  // IAudioMeterInformation, from endpointvolume.h
 
 	clsctxAll   = 0x17
 	flowRender  = 0
@@ -98,6 +100,32 @@ func Mute(exe string, muted bool) (found int, err error) {
 		return nil
 	})
 	return found, err
+}
+
+// silence is under what a program that plays nothing may leave.
+const silence = 0.0005
+
+// Heard reports whether the program exe, or one that it started, makes a sound right now.
+// Between two words of a film, none does.
+func Heard(exe string) (heard bool, err error) {
+	exe = filepath.Clean(exe)
+	err = eachSession(func(session *object, pid uint32) error {
+		if heard || !runs(pid, exe, lookUp) {
+			return nil
+		}
+		meter, err := session.as(&iidMeter)
+		if err != nil {
+			return err
+		}
+		defer meter.release()
+		var peak float32
+		if err := meter.call("GetPeakValue", slotGetPeak, uintptr(unsafe.Pointer(&peak))); err != nil {
+			return err
+		}
+		heard = peak > silence
+		return nil
+	})
+	return heard, err
 }
 
 // eachSession calls f for every audio session of the default output, silent ones

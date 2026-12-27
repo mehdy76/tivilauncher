@@ -32,6 +32,10 @@ export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Mes
   };
 }
 
+/** For a layout where Right leads to the content, rather than Down. */
+export const withRight = (view: HomeView, right: boolean, t: Messages): HomeView =>
+  right ? { ...view, cards: view.cards.map((card) => (card.more?.button === t.down ? { ...card, more: { ...card.more, button: t.twitch.right } } : card)) } : view;
+
 function buildTile(app: AppSnapshot, snapshot: Snapshot, t: Messages): Card {
   const card =
     app.view === "twitch"
@@ -61,11 +65,12 @@ const movingWords = (t: Messages): Partial<Card> => ({
 });
 
 /** What holding OK on an application offers. The last one cannot be hidden, nor moved. */
-export function buildTileMenu(name: string, count: number, focused: number, t: Messages, open?: OpenApp, site = false): MenuView<TileAction> {
+export function buildTileMenu(name: string, count: number, focused: number, t: Messages, open?: OpenApp, site = false, browse = false): MenuView<TileAction> {
   const actions: TileAction[] = count > 1 ? ["move", "hide"] : [];
   if (site && count > 1) actions.push("unpin");
   if (open) actions.unshift("close");
   if (open && open.mode !== "corner") actions.unshift("corner");
+  if (browse) actions.unshift("browse");
   return {
     title: name,
     items: actions.map((action) => ({ action, label: t.tile[action] })),

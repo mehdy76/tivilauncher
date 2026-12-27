@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"tivilauncher/internal/winrt"
 )
 
 // TestLive pauses and resumes a program that is playing:
@@ -17,8 +19,8 @@ func TestLive(t *testing.T) {
 	}
 	for _, status := range []int32{statusPlaying, statusPaused} {
 		if _, err := run(testContext(t), func(_, settle context.Context) (int, error) {
-			return 0, eachSession(settle, status, func(session *object) error {
-				id, err := session.getString("get_SourceAppUserModelId", slotSessionAppID)
+			return 0, eachSession(settle, status, func(session *winrt.Object) error {
+				id, err := session.GetString("get_SourceAppUserModelId", slotSessionAppID)
 				t.Logf("status %d: %q, matches %v", status, id, matches(id, exe))
 				return err
 			})

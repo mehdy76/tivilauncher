@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Backend } from "../backend";
 import { HomePage } from "../home.svelte";
 import fr from "../i18n/fr";
+import { layoutFor } from "../layouts";
 import type { Torrent } from "../modules/qbittorrent/types";
 import type { Idea } from "../modules/seerr/types";
 import type { Article, Item, Snapshot, Video } from "../types";
@@ -510,5 +511,49 @@ describe("the rows that are turned off", () => {
   test("names fit what the settings accept", () => {
     expect(rowOrder().length).toBeLessThanOrEqual(33);
     for (const id of rowOrder()) expect(id).toMatch(/^[a-z0-9-]{1,32}$/);
+  });
+});
+
+describe("the page of a layout with a list", () => {
+  const press = { key: "Enter", repeat: false };
+  let calls: string[];
+  let snapshot: Snapshot;
+  let page: HomePage;
+  const hold = (tap: () => void) => tap();
+
+  beforeEach(() => {
+    calls = [];
+    snapshot = full();
+    const log = (name: string) => (...args: unknown[]) => (calls.push([name, ...args].join(" ")), Promise.resolve());
+    const backend = { playItem: log("item"), playVideo: log("video"), show: log("show") } as unknown as Backend;
+    page = new HomePage({ backend, snapshot: () => snapshot, t: () => fr, now: () => now, firstApplication: log("first"), openEntry: log("entry"), layout: () => layoutFor("summary") });
+  });
+
+  test("OK goes from the name to the choices, and Back returns", () => {
+    page.press(press, "down", hold);
+    expect(page.view).toMatchObject({ row: 1, chosen: 1, inside: false, atTop: false, hints: [{ label: "Choisir" }] });
+    page.press(press, undefined, hold);
+    expect(page.view).toMatchObject({ row: 1, inside: true, hints: [{ label: "Reprendre" }, {}] });
+    page.press(press, "right", hold);
+    page.press(press, undefined, hold);
+    expect(calls).toEqual(["item r2"]);
+    expect(page.view.inside).toBe(true);
+    page.back(press);
+    expect(page.view).toMatchObject({ row: 1, inside: false });
+    page.back(press);
+    expect(page.view).toMatchObject({ row: 0, atTop: true });
+  });
+
+  test("the mouse points at names and at choices", () => {
+    page.point(1, 3);
+    expect(page.view).toMatchObject({ row: 3, inside: true });
+    page.point(-1, 2);
+    expect(page.view).toMatchObject({ row: 2, inside: false });
+  });
+
+  test("a message is that of the page of rows", () => {
+    snapshot = nothing("signed-out");
+    expect(page.own).toBeUndefined();
+    expect(page.view.message?.title).toBe(fr && discoverLanguages["fr"]!.nothing);
   });
 });

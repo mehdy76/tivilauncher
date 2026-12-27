@@ -13,6 +13,7 @@ import { boardFor, firstKey } from "./keyboard";
 import { modules } from "../modules";
 import type { Module } from "../modules/module";
 import type { Facts, Hint, Channel, Item, KeyboardView, ModuleScreen, Panel, Question, ScreenView, Shelf, ShelfRow, ShelfView, Snapshot, Tile, Video } from "../types";
+import { connectionScreens, type ConnectionScreen } from "./connections";
 import type { LiveStream } from "./twitch/api";
 
 export function streamTile({ login, name, title, game, viewers, thumbnail }: LiveStream, t: Messages): Tile {
@@ -279,6 +280,7 @@ export type Setting = {
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "saverTry"; trial: true }
   | { id: "apps" | "server" | "phone" | "feeds" | "stats"; screen: "apps" | "server" | "phone" | "feeds" | "stats" }
+  | { id: ConnectionScreen; screen: ConnectionScreen }
   | { id: ModuleScreen; screen: ModuleScreen; module: Module }
 );
 
@@ -351,6 +353,8 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
 
     { menu: "remote", id: "phone", screen: "phone" },
     { menu: "remote", id: "keyboard", values: choices.keyboard, value: ui.keyboard },
+
+    ...connectionScreens.map((id) => ({ menu: "network" as const, id, screen: id })),
 
     { menu: "system", id: "update", next: installable ? "install" : checkable ? "check" : "" },
     { menu: "system", id: "stats", screen: "stats" },
