@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -143,6 +144,36 @@ func TestInUse(t *testing.T) {
 	}
 }
 
+// junction leads to a folder, as a symbolic link does, but without an administrator.
+func junction(t *testing.T, folder, link string) {
+	t.Helper()
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, folder).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+// Windows may name a private folder by a link or by a short name.
+func TestPrivateBehindLink(t *testing.T) {
+	s, system, dir := fake(t)
+	moved := folder(t, dir, "moved")
+	secret := folder(t, moved, "secret")
+	write(t, filepath.Join(secret, "token"), 3)
+	link := filepath.Join(dir, "link")
+	junction(t, moved, link)
+	system.closed = []string{filepath.Join(link, "secret")}
+	for _, path := range []string{secret, filepath.Join(secret, "token"), filepath.Join(link, "secret", "token")} {
+		if err := s.visible(path); err == nil {
+			t.Errorf("shows %s", path)
+		}
+		if err := s.changeable(path); err == nil {
+			t.Errorf("changes %s", path)
+		}
+	}
+	if err := s.visible(moved); err != nil {
+		t.Errorf("hides what is beside: %v", err)
+	}
+}
+
 func TestWhatPhonesSee(t *testing.T) {
 	s, system, dir := fake(t)
 	secret := folder(t, dir, "secret")
@@ -155,7 +186,7 @@ func TestWhatPhonesSee(t *testing.T) {
 	write(t, filepath.Join(dir, "photo.jpg"), 5)
 	write(t, filepath.Join(dir, partial+"1.part"), 5)
 	link := filepath.Join(dir, "lien")
-	linked := os.Symlink(secret, link) == nil // Windows may keep links for administrators
+	junction(t, secret, link)
 
 	listing := s.listForPhone(t.Context(), dir)
 	var seen []string
@@ -163,17 +194,12 @@ func TestWhatPhonesSee(t *testing.T) {
 		seen = append(seen, entry.Name)
 	}
 	slices.Sort(seen)
-	want := []string{"photo.jpg", "secret"}
-	if linked {
-		want = []string{"lien", "photo.jpg", "secret"}
-	}
+	want := []string{"lien", "photo.jpg", "secret"}
 	if listing.Status != Ready || listing.Hidden != 0 || !slices.Equal(seen, want) {
 		t.Errorf("listing = %+v", listing)
 	}
-	refused := []string{secret, filepath.Join(secret, "token"), hiddenFolder, filepath.Join(hiddenFolder, "x.txt"), filepath.Join(dir, ".ssh", "id")}
-	if linked {
-		refused = append(refused, link, filepath.Join(link, "token"))
-	}
+	refused := []string{secret, filepath.Join(secret, "token"), hiddenFolder, filepath.Join(hiddenFolder, "x.txt"), filepath.Join(dir, ".ssh", "id"),
+		link, filepath.Join(link, "token")}
 	for _, path := range refused {
 		// Every other method for phones starts with this.
 		if err := s.visible(path); err == nil {
