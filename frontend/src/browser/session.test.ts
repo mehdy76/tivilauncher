@@ -50,6 +50,16 @@ test("an address is typed with the remote or a keyboard, while the page loads", 
   expect(orders).toEqual([{ do: "go", value: "arte" }]);
 });
 
+test("the buttons of a controller", () => {
+  const { orders, session, press } = start({ show: "keyboard", purpose: "search", value: "Lyon" });
+  press("Erase", "NextTab", "PreviousTab", "PageDown", "Enter");
+  expect(orders).toEqual([{ do: "fill", value: "Lyo " }]);
+  expect(session.entry?.upper).toBe(true);
+  const list = start({ show: "list", purpose: "select", options: Array.from("abcdefgh"), selected: 1 });
+  list.press("PageDown", "ScrollDown", "PageUp");
+  expect(list.session.focused).toBe(2);
+});
+
 test("a certificate that proves nothing leaves no way in", () => {
   const { session } = start({ show: "error", kind: "certificate", label: "a.fr" });
   expect(session.buttons.map(({ order }) => order)).toEqual(["close"]);

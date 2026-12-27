@@ -26,8 +26,12 @@ func TestSample(t *testing.T) {
 	if got.Memory == nil || got.Memory.Used == 0 || got.Memory.Used > got.Memory.Total {
 		t.Errorf("memory = %+v", got.Memory)
 	}
-	if got.Disk.Total == nil || got.Uptime <= 0 || got.Host == "" {
-		t.Errorf("disk = %+v, uptime = %d", got.Disk, got.Uptime)
+	// The disk of Windows comes first.
+	if len(got.Disks) == 0 || got.Disks[0].Total == nil || got.Disks[0].Size == nil || got.Disks[0].Read == nil || got.Uptime <= 0 || got.Host == "" {
+		t.Errorf("disks = %+v, uptime = %d", got.Disks, got.Uptime)
+	}
+	if _, ok := route(); ok && (len(got.Networks) == 0 || !got.Networks[0].Connected || got.Networks[0].Down == nil) {
+		t.Errorf("networks = %+v", got.Networks)
 	}
 	self := uint32(os.Getpid())
 	at := slices.IndexFunc(got.Programs, func(p Program) bool {
@@ -54,10 +58,18 @@ func TestSample(t *testing.T) {
 	if g := got.GPU; g != nil {
 		t.Logf("gpu %q %s%%", g.Name, show(g.Load))
 	}
-	if n := got.Network; n != nil {
-		t.Logf("network %q %s down %s", n.Name, n.Type, show(n.Down))
+	size := func(v *uint64) uint64 {
+		if v == nil {
+			return 0
+		}
+		return *v
 	}
-	t.Logf("disk read %s write %s active %s", show(got.Disk.Read), show(got.Disk.Write), show(got.Disk.Active))
+	for _, n := range got.Networks {
+		t.Logf("network %q (%s) %s connected=%v link %d down %s up %s", n.Name, n.Model, n.Type, n.Connected, size(n.Link), show(n.Down), show(n.Up))
+	}
+	for _, d := range got.Disks {
+		t.Logf("disk %q %v size %d free %d of %d read %s write %s active %s", d.Model, d.Drives, size(d.Size), size(d.Free), size(d.Total), show(d.Read), show(d.Write), show(d.Active))
+	}
 }
 
 // Ends a program that the test started, never another one.

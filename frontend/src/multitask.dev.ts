@@ -89,7 +89,7 @@ export function simulateStage(state: Snapshot, publish: () => void, open: (id: s
 
   function show(layer: Stage["layer"] = stage.layer): void {
     stage.layer = layer;
-    const rank = { main: 0, corner: 1, paused: 2 };
+    const rank = { main: 0, corner: 1, behind: 2, paused: 3 };
     stage.open.sort((a, b) => rank[a.mode] - rank[b.mode]);
     hear(stage);
     for (const app of state.apps) {

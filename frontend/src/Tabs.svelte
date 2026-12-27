@@ -1,16 +1,19 @@
 <script lang="ts">
   import type { TabsView } from "./types";
+  import Shoulder from "./input/Shoulder.svelte";
 
   /** With reachable, an arrow tells that Up leads here. */
   let { view, reachable }: { view: TabsView; reachable: boolean } = $props();
 </script>
 
 <nav class={["fits", { focused: view.focused }]}>
+  {#if !view.focused}<Shoulder name="LB" tight />{/if}
   <svg class={{ shown: reachable && !view.focused }} viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 7-7 7 7" /></svg>
   {#each view.items as { id, label }, i (id)}
     {const selected = $derived(id === view.selected)}
     <span class={{ selected }} aria-current={selected} data-row="-1" data-i={i} data-pick>{label}</span>
   {/each}
+  {#if !view.focused}<Shoulder name="RB" tight />{/if}
 </nav>
 
 <style>

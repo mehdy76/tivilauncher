@@ -12,12 +12,16 @@ const fr = {
     latest: "Derniers ajouts Jellyfin",
     connect: "À connecter",
   },
+  /** Of those whose name is long, for a list. The icon of the service is next to it. */
+  short: { live: "En direct", videos: "Abonnements", "video-ideas": "À découvrir", "item-ideas": "Suggestions", latest: "Derniers ajouts" },
   /** Above the title at the top of the page. */
   kickers: { resume: "À reprendre", live: "En direct", video: "Nouvelle vidéo", idea: "Une idée pour vous" },
   resume: "Reprendre",
   watch: "Regarder",
   read: "Lire",
   open: "Ouvrir",
+  /** On the name of a row. */
+  choose: "Choisir",
   /** Next to what OK does. */
   hold: (screen: string) => `Maintenir OK : ${screen}`,
   allNews: "toutes les actualités",

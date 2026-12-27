@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Entry } from "../screens/entry.svelte";
-  import { keyAt, type KeyAction } from "../screens/keyboard";
+  import Cap from "../input/Cap.svelte";
+  import { device } from "../input/device.svelte";
+  import { keyAt, keyButtons, type KeyAction } from "../screens/keyboard";
 
   /** A keyboard at the bottom, for the page to stay visible. */
   let { entry, title, labels, secret = false }: { entry: Entry; title: string; labels: Record<KeyAction, string>; secret?: boolean } = $props();
@@ -21,7 +23,7 @@
       {/each}
     {/each}
     {#each entry.board.actions as { id, span } (id)}
-      <span class={["wide", { focused: id === action, on: id === "shift" && entry.upper }]} style:--span={span} aria-current={id === action}>{labels[id]}</span>
+      <span class={["wide", { focused: id === action, on: id === "shift" && entry.upper }]} style:--span={span} aria-current={id === action}>{#if device.pad}<kbd><Cap name={keyButtons[id]} /></kbd>{/if}{labels[id]}</span>
     {/each}
   </div>
 </div>
@@ -101,6 +103,15 @@
   .keys .wide {
     grid-column: span var(--span);
     font-size: calc(32 * var(--u));
+  }
+
+  .keys kbd {
+    margin-right: calc(14 * var(--u));
+    background: color-mix(in oklab, currentColor 18%, transparent);
+    color: inherit;
+    font: inherit;
+    font-size: calc(25 * var(--u));
+    line-height: 1;
   }
 
   .keys .on {

@@ -31,7 +31,7 @@ var (
 	// The keys of the remote, and of a keyboard.
 	keyNames = map[uintptr]string{
 		0x25: "ArrowLeft", 0x26: "ArrowUp", 0x27: "ArrowRight", 0x28: "ArrowDown",
-		0x0D: keyEnter, 0x1B: keyEscape, 0xA6: keyEscape /* VK_BROWSER_BACK */, 0x08: keyBackspace, 0x5D: "Menu" /* VK_APPS */, vkF10: "Menu",
+		0x0D: keyEnter, 0x1B: keyEscape, 0xA6: keyEscape /* VK_BROWSER_BACK */, 0x08: keyBackspace, 0x5D: keyMenu /* VK_APPS */, vkF10: keyMenu,
 	}
 )
 
@@ -58,7 +58,7 @@ func onMessage(window, message, w, l, _, _ uintptr) uintptr {
 			break
 		}
 		up, repeat := message == wmKeyUp, l&repeated != 0
-		d.post(func() { d.key(name, repeat && !up, up) })
+		d.post(func() { d.remote(name, repeat && !up, up) })
 		return 0
 	case wmChar:
 		if text := character(uint16(w)); text != "" {

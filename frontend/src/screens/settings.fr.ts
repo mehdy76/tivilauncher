@@ -8,6 +8,7 @@ const fr = {
     voice: "Voix et assistant",
     web: "Actualités et navigateur",
     remote: "Télécommande et clavier",
+    network: "Réseau et Bluetooth",
     system: "Système",
   },
   /** Headings, in the menus that have several. */
@@ -60,6 +61,9 @@ const fr = {
     search: "Le site qui cherche quand vous n’écrivez pas une adresse. Tous les quatre annoncent ne pas suivre leurs visiteurs.",
     phone: "Votre téléphone sert de télécommande, de clavier et de micro.",
     keyboard: "L’ordre des lettres du clavier qui s’affiche pour écrire avec la télécommande.",
+    wifi: "Activer ou couper le Wi-Fi, voir les réseaux, s’y connecter ou les oublier.",
+    ethernet: "Si le câble est branché, à quelle vitesse, et l’adresse du PC.",
+    bluetooth: "Activer ou couper le Bluetooth, associer ou oublier une télécommande, une manette, un casque.",
     update: "TiviLauncher cherche seul les nouvelles versions. Ce qui change se montre avant l’installation.",
     autoUpdate: "Installe les nouvelles versions sans demander, quand la TV ne sert pas depuis 30 minutes. Sinon, l’accueil les annonce.",
     stats: "Ce que fait le PC : processeur, mémoire, réseau, disques et programmes ouverts.",
@@ -68,6 +72,8 @@ const fr = {
   values: {
     columns: "Une grande colonne par application. Celle qui est choisie s’ouvre et montre son contenu.",
     shelf: "Les applications sur une ligne, en bas, et le contenu de celle qui est choisie au-dessus.",
+    mosaic: "Des tuiles de plusieurs tailles, avec leur contenu, aussi dans Discover.",
+    summary: "Une liste à gauche, et le contenu de ce qui est choisi à droite, aussi dans Discover.",
     system: "Suit « Effets d’animation », dans les réglages de Windows.",
     full: "Animées, même quand Windows désactive les animations.",
     reduced: "Les écrans changent d’un coup, sans transition.",

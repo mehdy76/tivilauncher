@@ -4,6 +4,7 @@
   import AlertIcon from "../AlertIcon.svelte";
   import { columns, type NewsView, type Story } from "./news";
   import Screen from "./Screen.svelte";
+  import Shoulder from "../input/Shoulder.svelte";
 
   let { view, open, clock, labels }: { view: NewsView; open: boolean; clock: string; labels: { previous: string; next: string } } = $props();
 
@@ -64,9 +65,11 @@
 
 <Screen {view} {open} {clock} full>
   <nav>
+    <Shoulder name="LB" />
     {#each view.chips as chip, i (chip.id)}
       <span class={{ current: chip.current, focused: chip.focused, last: chip.id === "sources" }} aria-current={chip.focused} data-i={i} data-row="1">{chip.label}</span>
     {/each}
+    <Shoulder name="RB" />
   </nav>
 
   <div class="window">

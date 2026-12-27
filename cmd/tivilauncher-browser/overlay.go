@@ -109,6 +109,7 @@ type overlay struct {
 	scene   scene
 	keys    []key
 	lastKey int
+	device  string        // what was used last: the hints name its buttons
 	changed chan struct{} // closed at each change
 }
 
@@ -135,6 +136,22 @@ func (o *overlay) press(name string, repeat bool) {
 	})
 }
 
+// use tells which device is in use.
+func (o *overlay) use(device string) {
+	o.mu.Lock()
+	same := o.device == device
+	o.mu.Unlock()
+	if !same {
+		o.change(func() { o.device = device })
+	}
+}
+
+func (o *overlay) inUse() string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.device
+}
+
 func (o *overlay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case pathNext:
@@ -156,15 +173,17 @@ func (o *overlay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (o *overlay) next(w http.ResponseWriter, r *http.Request) {
 	number, _ := strconv.Atoi(r.URL.Query().Get("scene"))
 	last, _ := strconv.Atoi(r.URL.Query().Get("key"))
+	device := r.URL.Query().Get("device")
 	timeout := time.NewTimer(longPoll)
 	defer timeout.Stop()
 	for over := false; ; {
 		o.mu.Lock()
 		answer := struct {
-			Number int   `json:"number"`
-			Scene  scene `json:"scene"`
-			Keys   []key `json:"keys"`
-		}{o.number, o.scene, []key{}}
+			Number int    `json:"number"`
+			Scene  scene  `json:"scene"`
+			Keys   []key  `json:"keys"`
+			Device string `json:"device"`
+		}{o.number, o.scene, []key{}, o.device}
 		for _, k := range o.keys {
 			if k.Number > last {
 				answer.Keys = append(answer.Keys, k)
@@ -172,7 +191,7 @@ func (o *overlay) next(w http.ResponseWriter, r *http.Request) {
 		}
 		changed := o.changed
 		o.mu.Unlock()
-		if over || answer.Number != number || len(answer.Keys) > 0 {
+		if over || answer.Number != number || len(answer.Keys) > 0 || answer.Device != device {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Cache-Control", "no-store")
 			_ = json.NewEncoder(w).Encode(answer)

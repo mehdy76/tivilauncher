@@ -14,6 +14,7 @@ const row = (list: "movies" | "series"): ModuleRow => ({
   shape: "wide",
   name: "Seerr",
   title: (t) => seerrTextsFor(t).discover[list],
+  short: (t) => seerrTextsFor(t).discover.short[list],
   missing: ({ seerr: { address } }, t) => (address ? "" : seerrTextsFor(t).discover.missing),
   entries(snapshot, _, t) {
     const text = seerrTextsFor(t);

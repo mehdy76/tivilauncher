@@ -12,8 +12,8 @@ export const openAs = ({ open }: Stage, app: string): OpenApp | undefined => ope
 /** The icon of an open application on the home screen. */
 export function iconOf({ mode }: OpenApp, layer: Stage["layer"], t: Messages): NonNullable<Card["open"]> {
   if (mode === "corner") return { state: "corner", label: t.multitask.corner };
-  // Behind the opaque page, nothing plays.
-  const playing = mode === "main" && layer !== "";
+  // Behind the opaque page, only what is still heard plays.
+  const playing = mode === "behind" || (mode === "main" && layer !== "");
   return playing ? { state: "playing", label: t.multitask.playing } : { state: "paused", label: t.multitask.paused };
 }
 
@@ -100,7 +100,7 @@ export function buildSwitcher(stage: Stage, focus: SwitcherFocus, t: Messages, g
   const card = Math.min(focus.card, all.length);
   const chosen = all[card];
   const app = chosen?.app;
-  const states = { main: text.main, corner: text.corner, paused: text.paused };
+  const states = { main: text.main, corner: text.corner, paused: text.paused, behind: text.background };
   /** Behind the main one, the other streams play without sound. */
   const stateOf = ({ mode, heard }: OpenApp, first: boolean): string =>
     !first && mode !== "paused" ? text.behind : heard ? text.withSound(states[mode]) : states[mode];
@@ -113,7 +113,7 @@ export function buildSwitcher(stage: Stage, focus: SwitcherFocus, t: Messages, g
       badge: stream ? name : "",
       pictures: several ? streams.map((one) => pictureOf(app, one)) : [id],
       state: several && mode !== "paused" ? text.streams(streams.length) : stateOf(app, first),
-      sign: !first && mode !== "paused" ? "mute" : mode !== "main" ? mode : heard ? "sound" : "mute",
+      sign: !first && mode !== "paused" ? "mute" : mode === "corner" || mode === "paused" ? mode : heard ? "sound" : "mute",
       focused: i === card,
     };
   });

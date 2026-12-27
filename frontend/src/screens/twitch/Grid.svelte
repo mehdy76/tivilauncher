@@ -1,6 +1,7 @@
 <script lang="ts">
   import Tile from "../../Tile.svelte";
   import type { GridView } from "./view";
+  import Phrase from "../../input/Phrase.svelte";
 
   /** compact leaves room above the two rows, and gives the names two lines. */
   let { grid, compact = false }: { grid: GridView; compact?: boolean } = $props();
@@ -17,7 +18,7 @@
       style:grid-area="{Math.floor(index / grid.columns) + 1} / {(index % grid.columns) + 1}"
     >
       <Tile {tile} {focused} shape={grid.shape} />
-      {#if focused && grid.hint}<p>{grid.hint}</p>{/if}
+      {#if focused && grid.hint}<p><Phrase text={grid.hint} /></p>{/if}
     </li>
   {/each}
 </ul>

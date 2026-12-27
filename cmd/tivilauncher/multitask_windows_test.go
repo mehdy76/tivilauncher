@@ -17,6 +17,7 @@ type fakeHands struct {
 	done    []string
 	playing map[string]bool
 	strayed string // the one that left its place
+	sound   bool   // the browser makes one
 }
 
 func (h *fakeHands) note(format string, args ...any) {
@@ -35,6 +36,7 @@ func (h *fakeHands) fade(id string, corner bool, transparency int) {
 }
 func (h *fakeHands) focus(id string)            { h.note("focus %s", id) }
 func (h *fakeHands) mute(id string, muted bool) { h.note("%s muted=%v", id, muted) }
+func (h *fakeHands) sounds(string) bool         { return h.sound }
 func (h *fakeHands) resume(id string)           { h.note("resume %s", id); h.playing[id] = true }
 func (h *fakeHands) raise()                     { h.note("raise") }
 func (h *fakeHands) lower()                     { h.note("lower") }
@@ -203,6 +205,61 @@ func TestLateVideo(t *testing.T) {
 	d.follow(false)
 	if !h.playing["a"] {
 		t.Error("did not go on")
+	}
+}
+
+func TestSoundGoesOn(t *testing.T) {
+	l := testLauncher(t)
+	h := &fakeHands{playing: map[string]bool{"a": true}}
+	d := &director{l: l, hands: h, apps: make(map[string]*shown)}
+	heard := func() string {
+		d.follow(false)
+		var ids []string
+		for _, o := range l.Snapshot().Stage.Open {
+			if o.Heard {
+				ids = append(ids, o.ID+" "+string(o.Mode))
+			}
+		}
+		if !h.playing["a"] {
+			ids = append(ids, "a paused")
+		}
+		return strings.Join(ids, ", ")
+	}
+	full := func(id string) func() { return func() { l.arrange(func(s *stage.Stage) { s.Full(id) }) } }
+	for i, step := range []struct {
+		do   func()
+		want string
+	}{
+		{full("a"), "a main"},
+		{l.goHome, "a main"},
+		{func() { l.LayerReady(stage.Page); _ = l.Show(screenNews) }, "a behind"},
+		{func() { _ = l.Show(screenAssistant) }, "a behind"},
+		{l.goHome, "a behind"},
+		{full(browserID), browserID + " main, a behind"},
+		{d.listen, browserID + " main, a behind"},
+		{func() { h.sound = true; d.listen() }, browserID + " main, a behind"}, // a click
+		{d.listen, browserID + " main, a paused"},
+		{full("a"), "a main"},
+		{func() { _ = l.Show(screenNews); l.CloseScreen() }, "a behind"},
+		{l.goHome, "a paused"},
+	} {
+		step.do()
+		if got := heard(); got != step.want {
+			t.Errorf("step %d: got %s, want %s", i, got, step.want)
+		}
+	}
+	if err := l.PlayRadio("fip"); err != nil {
+		t.Fatal(err)
+	}
+	h.sound = false
+	full(browserID)()
+	if d.listen(); !l.radio.Playing() {
+		t.Error("the browser stops the radio without a sound")
+	}
+	h.sound = true
+	d.listen()
+	if d.listen(); l.radio.Playing() {
+		t.Error("the radio plays over a page")
 	}
 }
 

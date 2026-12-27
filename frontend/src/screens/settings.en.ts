@@ -8,6 +8,7 @@ const en: SettingsWords = {
     voice: "Voice and assistant",
     web: "News and browser",
     remote: "Remote and keyboard",
+    network: "Network and Bluetooth",
     system: "System",
   },
   groups: {
@@ -58,6 +59,9 @@ const en: SettingsWords = {
     search: "The site that searches when you do not type an address. All four say that they do not follow their visitors.",
     phone: "Your phone becomes a remote, a keyboard and a microphone.",
     keyboard: "The order of the letters on the keyboard that shows to type with the remote.",
+    wifi: "Turn the Wi-Fi on or off, see the networks, connect to them or forget them.",
+    ethernet: "Whether the cable is plugged in, its speed, and the address of the PC.",
+    bluetooth: "Turn the Bluetooth on or off, pair or forget a remote, a controller, a headset.",
     update: "TiviLauncher looks for new versions by itself. What changes shows before it is installed.",
     autoUpdate: "Installs new versions without asking, when the TV has not been used for 30 minutes. Otherwise the home screen tells about them.",
     stats: "What the PC is doing: processor, memory, network, disks and open programs.",
@@ -65,6 +69,8 @@ const en: SettingsWords = {
   values: {
     columns: "A tall column for each application. The chosen one opens and shows its content.",
     shelf: "The applications on a line at the bottom, and the content of the chosen one above.",
+    mosaic: "Tiles of several sizes with their content, in Discover as well.",
+    summary: "A list on the left, and the content of what is chosen on the right, in Discover as well.",
     system: "Follows “Animation effects”, in the settings of Windows.",
     full: "Animated, even when Windows turns animations off.",
     reduced: "Screens change at once, without a transition.",

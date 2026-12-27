@@ -2,6 +2,7 @@ import "@fontsource-variable/schibsted-grotesk";
 import { mount } from "svelte";
 import "../app.css";
 import { messagesFor } from "../i18n";
+import { device } from "../input/device.svelte";
 import { applyMotion } from "../motion.svelte";
 import { applyScale } from "../scale.svelte";
 import { applyHighlight, applyTheme } from "../themes";
@@ -24,6 +25,8 @@ applyTheme(query.get("theme") ?? "");
 applyHighlight(query.get("highlight") ?? "");
 applyScale(Number(query.get("scale")));
 applyMotion();
+device.follow(query.get("device") ?? (query.has("pad") ? "pad" : ""));
+device.language = t.locale;
 document.documentElement.dataset.over = "";
 document.documentElement.lang = t.locale;
 

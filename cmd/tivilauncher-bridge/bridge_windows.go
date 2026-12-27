@@ -203,7 +203,11 @@ func (b *bridge) handleReport(r timedReport) {
 func (b *bridge) inject(actions []remote.Action) bool {
 	pressed := false
 	for _, a := range actions {
-		if err := keyboard.Send(a.Key, a.Down); err != nil {
+		send := keyboard.Send
+		if a.Button == remote.ButtonNone {
+			send = keyboard.Replay
+		}
+		if err := send(a.Key, a.Down); err != nil {
 			if !a.Down {
 				if b.stuck == nil {
 					b.stuck = make(map[remote.Key]bool)

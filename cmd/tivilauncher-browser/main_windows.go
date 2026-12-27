@@ -21,6 +21,7 @@ import (
 	"tivilauncher/internal/gamepad"
 	"tivilauncher/internal/logfile"
 	"tivilauncher/internal/programs"
+	"tivilauncher/internal/rawinput"
 )
 
 const (
@@ -100,6 +101,7 @@ func run() error {
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go d.run()
 		s.watchPads(pads)
+		s.watchKeys(pads)
 	})
 	return app.Run()
 }
@@ -121,19 +123,32 @@ func (d *driver) receive(args []string) {
 	})
 }
 
+// watchKeys follows whether the keys come from a keyboard or from the remote.
+func (s *screen) watchKeys(ctx context.Context) {
+	last := deviceRemote
+	listener, err := rawinput.WatchOrigins(func(origin rawinput.Origin) {
+		device := deviceRemote
+		if origin == rawinput.Typed {
+			device = deviceKeyboard
+		}
+		if device != last {
+			last = device
+			s.driver.post(func() { s.driver.keysFrom(device) })
+		}
+	})
+	if err != nil {
+		s.driver.log.Warn("the hints will not follow the keyboard", "error", err)
+		return
+	}
+	context.AfterFunc(ctx, func() { _ = listener.Stop() })
+}
+
 // watchPads lets controllers drive the browser, as the remote does.
 func (s *screen) watchPads(ctx context.Context) {
-	names := map[gamepad.Button]string{
-		gamepad.Up: "ArrowUp", gamepad.Down: "ArrowDown", gamepad.Left: "ArrowLeft", gamepad.Right: "ArrowRight",
-		gamepad.A: keyEnter, gamepad.B: keyEscape, gamepad.Y: "Menu",
-	}
 	_, err := gamepad.Watch(ctx, func(e gamepad.Event) {
-		name := names[e.Button]
-		up := e.Kind == gamepad.Release
-		if name == "" || !up && !s.inFront() {
-			return
+		if e.Button != gamepad.None && (e.Kind == gamepad.Release || s.inFront()) {
+			s.driver.post(func() { s.driver.controller(e) })
 		}
-		s.driver.post(func() { s.driver.key(name, e.Kind == gamepad.Repeat, up) })
 	})
 	if err != nil {
 		s.driver.log.Warn("controllers will not work", "error", err)

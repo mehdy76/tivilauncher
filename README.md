@@ -210,9 +210,27 @@ from Power menu > Settings. With a mouse, the right button does the same as hold
 
 `ui.keyboard` is the arrangement of the letters on the TV: `azerty` by default,
 `qwerty` or `abc`. A real keyboard types directly, and a mouse points at what the
-remote would focus on. With an Xbox controller, A is OK, B is Back, X erases, Y is
-the microphone and Menu opens the power menu. View and Menu together are Home, from
-any application; held for half a second, they are the long OK.
+remote would focus on.
+
+The hints on the screen name the buttons of what was used last: the remote, a
+controller, a keyboard or the mouse. Plugging something in changes nothing.
+
+| Xbox controller | Does |
+| --- | --- |
+| Left stick or cross, A, B | Arrows, OK, Back; A held is OK held |
+| X, Y | Erases while typing; the microphone |
+| LB, RB | The tab, the list or the day before and after; while typing, capitals and space |
+| LT, RT | Goes several places at once; while typing, the first letter and the last key |
+| Right stick | Scrolls |
+| Menu | The power menu |
+| View | The open applications |
+| View and Menu | Home, from any application; held for half a second, Home held |
+| View and Up or Down | The volume |
+
+The Twitch player and the browser have their own: see [twitch](docs/twitch.md) and
+[browser](docs/browser.md). YouTube and Jellyfin read the controller by themselves, so
+the launcher only keeps View and Menu there: nothing acts twice. Windows keeps the
+Xbox button. A remote that Windows takes for a keyboard gets the hints of a keyboard.
 
 ### Microphone
 
@@ -231,8 +249,14 @@ layout that each phone chooses. See [phone](docs/phone.md).
 ### Stats for nerds
 
 Menu > Settings > System > Stats for nerds shows the processor, memory, graphics card,
-network, disk and programs of the PC, and can end a program of yours. It costs
-nothing when closed, see [stats](docs/stats.md).
+every network card and disk, and the programs of the PC, and can end a program of
+yours. It costs nothing when closed, see [stats](docs/stats.md).
+
+### Network and Bluetooth
+
+Menu > Settings > Network and Bluetooth turns the Wi-Fi and the Bluetooth on or off,
+connects to a network, pairs a remote or a controller, and tells whether the cable is
+plugged in. See [settings](docs/settings.md#network-and-bluetooth).
 
 ### Weather and assistant
 
@@ -321,10 +345,11 @@ They are independent, and an unknown name falls back to the default.
 |---|---|---|
 | `language` | `fr`, `en` | Copy `src/i18n/en.ts`, list it in `src/i18n/index.ts`. A missing text is a type error |
 | `theme` | `velvet`, `graphite`, `glass`, `oled`, `cinema`, `nordic`, `synthwave`, `miami`, `console`, `daylight` (light), `contrast` | Copy `src/themes/velvet.css`, list it in `src/themes/index.ts` |
-| `layout` | `columns`, `shelf` | Create a folder in `src/layouts`, list it in `src/layouts/index.ts` |
+| `layout` | `columns`, `shelf`, `mosaic`, `summary` | Create a folder in `src/layouts`, list it in `src/layouts/index.ts` |
 
 A layout is a whole interface. It draws a `HomeView` (`src/types.ts`) and says
-where the arrows lead; it holds no state, text or launching code.
+where the arrows lead; it holds no state, text or launching code. With a `discover`
+of its own, it also arranges the Discover tab; without one, that tab is a page of rows.
 
 ### Settings of the TV
 

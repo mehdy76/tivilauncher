@@ -8,6 +8,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"tivilauncher/internal/winrt"
 )
 
 var procGetProcessHandleCount = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetProcessHandleCount")
@@ -23,7 +25,7 @@ func skipIfPlaying(t *testing.T) {
 	t.Helper()
 	playing, err := run(testContext(t), func(_, settle context.Context) (int, error) {
 		n := 0
-		err := eachPlaying(settle, func(*object) error { n++; return nil })
+		err := eachPlaying(settle, func(*winrt.Object) error { n++; return nil })
 		return n, err
 	})
 	if err != nil {

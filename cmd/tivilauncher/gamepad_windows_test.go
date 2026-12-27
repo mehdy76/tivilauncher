@@ -2,6 +2,7 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	"tivilauncher/internal/gamepad"
 )
@@ -18,9 +19,22 @@ func TestPadActions(t *testing.T) {
 		{gamepad.Press, gamepad.Down, padKey},
 		{gamepad.Repeat, gamepad.Down, padKey},
 		{gamepad.Release, gamepad.Down, padNothing},
-		{gamepad.Press, gamepad.LB, padNothing},
+		{gamepad.Press, gamepad.LB, padKey},
 		{gamepad.Press, gamepad.Menu, padMenu},
 		{gamepad.Release, gamepad.Menu, padNothing},
+		{gamepad.Press, gamepad.View, padNothing},
+		{gamepad.Release, gamepad.View, padList},
+		{gamepad.Press, gamepad.View, padNothing},
+		{gamepad.Press, gamepad.Up, padVolumeUp},
+		{gamepad.Repeat, gamepad.Up, padVolumeUp},
+		{gamepad.Release, gamepad.Up, padNothing},
+		{gamepad.Press, gamepad.Down, padVolumeDown},
+		{gamepad.Press, gamepad.Left, padNothing},
+		{gamepad.Release, gamepad.View, padNothing},
+		{gamepad.Press, gamepad.Menu, padMenu},
+		{gamepad.Press, gamepad.View, padBoth},
+		{gamepad.Release, gamepad.Menu, padHome},
+		{gamepad.Release, gamepad.View, padNothing},
 		{gamepad.Press, gamepad.View, padNothing},
 		{gamepad.Press, gamepad.Menu, padBoth},
 		{gamepad.Release, gamepad.View, padHome},
@@ -57,4 +71,45 @@ func TestPadLongPress(t *testing.T) {
 	}
 	press(gamepad.Release, gamepad.View, padNothing)
 	press(gamepad.Release, gamepad.Menu, padNothing)
+}
+
+func TestPadActsOnce(t *testing.T) {
+	for _, test := range []struct {
+		front  padFront
+		action padAction
+		button gamepad.Button
+		want   bool
+	}{
+		{frontHome, padKey, gamepad.A, true},
+		{frontHome, padMenu, gamepad.Menu, true},
+		// Other applications read the controllers: nothing is done twice.
+		{frontOther, padKey, gamepad.Y, false},
+		{frontOther, padVolumeUp, gamepad.Up, false},
+		{frontOther, padList, gamepad.View, false},
+		{frontPlayer, padKey, gamepad.A, false},
+		{frontPlayer, padMenu, gamepad.Menu, false},
+		{frontPlayer, padKey, gamepad.Y, true},
+		{frontPlayer, padVolumeDown, gamepad.Down, true},
+		{frontBrowser, padKey, gamepad.Y, false},
+		{frontBrowser, padList, gamepad.View, true},
+	} {
+		if got := test.front.takes(test.action, test.button); got != test.want {
+			t.Errorf("in front %d, action %d of %v: %v", test.front, test.action, test.button, got)
+		}
+	}
+}
+
+func TestPadLeads(t *testing.T) {
+	for _, test := range []struct {
+		pad, input time.Duration
+		want       bool
+	}{
+		{time.Second, time.Minute, true},
+		{time.Minute, time.Second, false},
+		{200 * time.Millisecond, 0, true}, // a key that the controller made
+	} {
+		if got := padLeads(test.pad, test.input); got != test.want {
+			t.Errorf("a controller %v ago and a key %v ago: %v", test.pad, test.input, got)
+		}
+	}
 }

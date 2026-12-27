@@ -4,6 +4,7 @@
   import ActionHint from "../ActionHint.svelte";
   import AlertIcon from "../AlertIcon.svelte";
   import type { ScreenView } from "../types";
+  import Phrase from "../input/Phrase.svelte";
 
   /** With floating, a panel in the middle, over what was there. */
   let {
@@ -45,7 +46,7 @@
     <section class="panel">
       <div>
         <h2>{view.panel.title}</h2>
-        {#if view.panel.text}<p>{view.panel.text}</p>{/if}
+        {#if view.panel.text}<p><Phrase text={view.panel.text} /></p>{/if}
         {#if view.panel.code}
           <p class="site">{view.panel.code.site}</p>
           <p class="code">{view.panel.code.value}</p>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Screen from "../screens/Screen.svelte";
   import { columns, type RadioView } from "./radio";
+  import Phrase from "../input/Phrase.svelte";
 
   let { view, open, clock }: { view: RadioView; open: boolean; clock: string } = $props();
 
@@ -28,7 +29,7 @@
     </ul>
   </div>
 
-  <p class="hint">{view.hint}</p>
+  <p class="hint"><Phrase text={view.hint} /></p>
 </Screen>
 
 <style>

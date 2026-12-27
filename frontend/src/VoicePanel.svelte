@@ -2,6 +2,7 @@
   import ActionHint from "./ActionHint.svelte";
   import Tile from "./Tile.svelte";
   import type { VoiceView } from "./view";
+  import Phrase from "./input/Phrase.svelte";
 
   let { view }: { view: VoiceView | undefined } = $props();
 </script>
@@ -19,7 +20,7 @@
       {/if}
       <div class="words">
         {#if view.asked}<p class="asked">{view.asked}</p>{/if}
-        {#if view.answer}<p class="answer">{view.answer}</p>{:else}<h2>{view.title}</h2>{/if}
+        {#if view.answer}<p class="answer">{view.answer}</p>{:else}<h2><Phrase text={view.title} /></h2>{/if}
         {#if view.text}<p>{view.text}</p>{/if}
       </div>
       <div class="hints">

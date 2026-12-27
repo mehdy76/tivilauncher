@@ -58,6 +58,8 @@ type driver struct {
 	tools   *devtools
 	page    page
 	overlay *overlay
+	pad     pad
+	keys    string // what the keys come from: the remote or a keyboard
 
 	mu    sync.Mutex
 	tasks []func()
@@ -85,7 +87,7 @@ type driver struct {
 }
 
 func newDriver(r request, dataDir string, log *slog.Logger) *driver {
-	d := &driver{log: log, request: r, dataDir: dataDir, wake: make(chan struct{}, 1), pointer: make(map[string]bool)}
+	d := &driver{log: log, request: r, dataDir: dataDir, wake: make(chan struct{}, 1), pointer: make(map[string]bool), keys: deviceRemote}
 	d.address.Store("")
 	d.blocking.Store(true)
 	return d
@@ -146,7 +148,7 @@ func (d *driver) key(name string, repeat, up bool) {
 		return
 	}
 	d.log.Debug("key", "name", name, "repeat", repeat, "show", d.scene.Show)
-	if name == "Menu" {
+	if name == keyMenu {
 		if d.scene.Show == showMenu {
 			d.show(scene{})
 		} else {

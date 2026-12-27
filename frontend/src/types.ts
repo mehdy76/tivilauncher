@@ -1,4 +1,5 @@
 import type { AssistantSnapshot } from "./screens/assistant";
+import type { ConnectionScreen, ConnectionsSnapshot } from "./screens/connections";
 import type { LiveStream } from "./screens/twitch/api";
 import type { Board, KeyAction, KeyPlace } from "./screens/keyboard";
 
@@ -26,11 +27,14 @@ export interface Snapshot extends ModuleStates {
   menu: { open: boolean; failed: boolean; /** Nothing shows until the next press. */ black?: boolean };
   /** Grows with every snapshot. */
   revision: number;
+  /** A controller was used last, rather than the remote. */
+  device?: string;
   stage: Stage;
   news: NewsSnapshot;
   photos: PhotosSnapshot;
   radio: RadioSnapshot;
   browser: BrowserSnapshot;
+  connections: ConnectionsSnapshot;
   screen: "" | Screen;
   twitch: TwitchSnapshot;
   jellyfin: SourceSnapshot<{ resume: Item[] | null; latest: Item[] | null; /** What the server advises. */ suggested: Item[] | null }>;
@@ -107,7 +111,8 @@ export interface OpenApp {
   /** Of a site, as a data: address. */
   image: string;
   hue: number;
-  mode: "main" | "corner" | "paused";
+  /** "behind" is hidden like a paused one, but heard. */
+  mode: "main" | "corner" | "paused" | "behind";
   heard: boolean;
   /** Channels that the player of Twitch shows, the main one first. */
   streams?: OpenStream[];
@@ -133,7 +138,7 @@ export interface LivePicture {
   height: number;
 }
 
-export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats" | "photos" | "radio" | ModuleScreen;
+export type Screen = "twitch" | Shelf | "settings" | "apps" | "server" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats" | "photos" | "radio" | ConnectionScreen | ModuleScreen;
 
 /** Services shown as rows of videos, that another application plays. */
 export type Shelf = "jellyfin" | "youtube";
@@ -448,6 +453,7 @@ export interface Panel {
 }
 
 export interface Hint {
+  /** As the remote names it: input/buttons.ts knows what a controller has instead. */
   button: string;
   label: string;
 }
@@ -531,7 +537,7 @@ export interface MenuView<Action = MenuAction> {
 export type MenuAction = PowerAction | "power" | "settings" | "phone" | "update" | "timer" | "after" | "cancel";
 
 /** What holding OK on an application offers. */
-export type TileAction = "corner" | "close" | "move" | "hide" | "unpin";
+export type TileAction = "browse" | "corner" | "close" | "move" | "hide" | "unpin";
 
 /** What holding OK on a site offers. */
 export type SiteAction = "keep" | "pin" | "unpin" | "rename" | "remove";

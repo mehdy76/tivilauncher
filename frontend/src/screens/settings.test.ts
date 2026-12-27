@@ -26,6 +26,11 @@ const snapshotOf = () =>
     twitch: { status: "ready" },
     assistant: { model: "a" },
     phone: { enabled: false },
+    connections: {
+      wifi: { status: "on", hidden: false, connected: true, address: "192.168.1.20", networks: [{ id: "a", name: "Maison", signal: 90, security: "key", known: true, inReach: true, connected: true }], joining: "" },
+      ethernet: null,
+      bluetooth: { status: "off", devices: null, found: null, searching: false, pairing: { id: "", name: "", ask: "", code: "" } },
+    },
     browser: { blocker: true, search: "duckduckgo", cookies: "hidden" },
     settings: {
       chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: ["a", "b"], voices: ["estelle", "fabien"], voice: "estelle", recognitions: ["auto", "fast", "accurate"], recognition: "auto", autoUpdate: false, unsaved: false, server: "",
@@ -295,7 +300,7 @@ describe("the settings page", () => {
 
   test("what is new shows before a version is installed", () => {
     snapshot.update = { status: "ready", current: "1.2.0", available: "1.3.0", notes: { fr: ["Un"], en: ["One"] } };
-    press("down+ down+ down+ down+ down+ down+ ok ok");
+    press("down+ down+ down+ down+ down+ down+ down+ ok ok");
     expect([note.open, calls]).toEqual([true, []]);
     note.open = false;
     expect(buildNote(snapshot, 1, fr)).toMatchObject({ text: "", lines: ["Un"], focused: 1 });
@@ -311,7 +316,7 @@ describe("the settings page", () => {
     press("down down ok down+ down+ down+ down+ down+ down+ ok right");
     expect(at()).toBe("services jellyfin");
     snapshot.update.status = "checking";
-    press("back down+ down+ down+ down+ ok ok");
+    press("back down+ down+ down+ down+ down+ ok ok");
     expect(at()).toBe("system update");
     expect(calls).toEqual([]);
   });

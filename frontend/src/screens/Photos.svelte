@@ -4,6 +4,7 @@
   import { fade } from "svelte/transition";
   import type { PhotosView } from "./photos";
   import Screen from "./Screen.svelte";
+  import Cap from "../input/Cap.svelte";
 
   let { view, open, clock }: { view: PhotosView; open: boolean; clock: string } = $props();
 
@@ -61,7 +62,7 @@
         <span data-key="Escape">‹ {one.labels.back}</span>
         <strong>{one.date}</strong>
         <span>{one.position}</span>
-        <span class="hint" data-key="Enter"><kbd>OK</kbd>{one.labels.hint}</span>
+        <span class="hint" data-key="Enter"><kbd><Cap name="OK" /></kbd>{one.labels.hint}</span>
       </footer>
     </div>
   {/if}

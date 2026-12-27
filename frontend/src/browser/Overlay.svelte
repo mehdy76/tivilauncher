@@ -1,5 +1,6 @@
 <script lang="ts">
   import AlertIcon from "../AlertIcon.svelte";
+  import Phrase from "../input/Phrase.svelte";
   import Keys from "./Keys.svelte";
   import { clock, type MenuAction, type Session } from "./session.svelte";
 
@@ -42,7 +43,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={bar.video.playing ? "M8 5v14 M16 5v14" : "M8 5l11 7-11 7Z"} /></svg>
       <span>{clock(bar.video.time)}{bar.video.length ? ` / ${clock(bar.video.length)}` : ""}</span>
     {:else if bar.note}
-      <span>{w.notes[bar.note]}</span>
+      <span><Phrase text={w.notes[bar.note] ?? ""} /></span>
     {:else}
       {#if !bar.secure && !bar.loading}<AlertIcon />{/if}
       <span>{bar.host}</span>

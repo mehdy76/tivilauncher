@@ -276,6 +276,7 @@ func TestParse(t *testing.T) {
 		{"--video=v123", request{}},
 		{"--clip=a&parent=evil", request{}},
 		{"--channel=kodi --video=v1", request{}},
+		{"--channel=kodi --device=pad", request{order: order{Kind: "channel", Value: "kodi"}, device: "pad"}},
 		{"--channel=kodi --chat=maybe", request{}},
 		{"--channel=kodi --unknown", request{}},
 	} {

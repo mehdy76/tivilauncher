@@ -1,7 +1,7 @@
 import type { SeerrTexts } from "./fr";
 
 const en: SeerrTexts = {
-  discover: { movies: "Films to discover on Seerr", series: "Series to discover on Seerr", missing: "Seerr is not connected", open: "See its page" },
+  discover: { movies: "Films to discover on Seerr", series: "Series to discover on Seerr", short: { movies: "Film ideas", series: "Series ideas" }, missing: "Seerr is not connected", open: "See its page" },
   chips: { search: "Search", trending: "Trending", movies: "Films", series: "Series", upcoming: "Coming soon", requests: "Requests" },
   found: (text: string) => `“${text}”`,
   marks: { pending: "Requested", processing: "On its way", partial: "In part", available: "Available", blocked: "Blocked" },

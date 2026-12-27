@@ -45,6 +45,8 @@ export interface ModuleRow {
   /** Of what holding OK opens, when its tile is hidden. */
   name: string;
   title(t: Messages): string;
+  /** Next to the icon of the module, when the title is long. */
+  short?(t: Messages): string;
   /** Why it has nothing as long as its service is not set up, or "". */
   missing(snapshot: Snapshot, t: Messages): string;
   /** Known by the id of their tile. Without any, the row is left out. */
@@ -82,6 +84,8 @@ export interface ModulePage {
   asked(number: number): void;
   /** Not called while a line is being typed. */
   press(event: Press, direction?: Direction): void;
+  /** LB and RB of a controller: the tab, the list or the day before or after. */
+  turn?(by: -1 | 1): void;
   /** The mouse, on a place of a line of the screen. */
   point(index: number, line: number): void;
 }

@@ -17,6 +17,11 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   all change, so the focus never depends on colour alone. Five at most show, or the
   names would be cut: the others wait behind an edge and a number on each side. The top
   is quiet, for no seam to cross the tabs and the clock.
+- **Mosaic.** Tiles of 1 or 2 columns and lines on a grid of 400 × 266, 24 apart; the size
+  says what matters most. Words over a picture are light in every theme, on a dark veil. The
+  page slides by whole columns and the next one shows its edge.
+- **Contents.** A list of names on the left never changes size; the right belongs to the
+  chosen one, whose hue washes the page. One place has the focus, the other keeps a quiet mark.
 - **Colour.** Deep and saturated when focused, close to black at rest. Every
   field comes from one hue per source; a theme sets lightness and chroma.
   White is kept for text and the key cap. Amber means something needs attention.
@@ -88,7 +93,7 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   each with the picture of its site. Over a page, only a thick double ring shows where
   one is, readable on light and dark pages, and a small line with the address while it
   loads. The menu is a panel on the right, the page stays visible beside it.
-- **Settings.** Three levels at most: seven menus with their present state, the options
+- **Settings.** Three levels at most: eight menus with their present state, the options
   of one, the values of an option. The path is above the title, and a line at the
   bottom says what the focused option does, or why it cannot be used and what to do.
   Values are listed and applied by OK only, never gone through blindly; a switch is
@@ -104,13 +109,20 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
   for a code, an error or a wait.
 - **Typing.** A keyboard on the TV only for an address: 10 columns, no layers, and
   the two actions as wide keys below. A real keyboard also works.
+- **Hints.** A button is written with its name on the remote ("OK", "Retour"), and
+  `input/buttons.ts` alone knows what another device has instead. Always through
+  `ActionHint`, or `Cap` in a `<kbd>`, or `Phrase` for a sentence. `Shoulder` puts LB and
+  RB at the ends of tabs, and only a controller shows them. The drawings keep the colours
+  of the key: a letter or a shape tells the button, never a colour, and there is no logo.
 - **Windows on the PC.** Setup and configuration use the colours and the font of
   the TV, but normal pixels, a pointer and native controls. Changes are saved as
   they are made; what is refused is explained next to its field.
 - **Measures.** "Stats for nerds" is a wide panel: pages on the left, graphs of two
   minutes that fill from the right. Each measure has its colour (`--metric-*`),
   always next to its name and number; a second line is dashed. Graphs move for a
-  quarter of a second a second, so that looking costs little.
+  quarter of a second a second, so that looking costs little. Under the graph of
+  the network and of the disk, a list of all of them: moving in it changes the
+  graph; the one shown is in bold with a bar at its left.
 - **OLED.** Dark grounds. After 5 idle minutes (1 to 30, in the settings) a screensaver
   covers the page, which is not drawn: by default the symbol, dim, drifting and coming
   back elsewhere. Every saver is almost all black, has nothing that stays in place,

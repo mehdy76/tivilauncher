@@ -62,6 +62,16 @@ export class Entry {
     }
   }
 
+  /** The buttons of a controller that the remote does not have. */
+  shortcut(key: string): void {
+    const has = (id: string) => this.board.actions.some((action) => action.id === id);
+    if (key === "Erase") this.erase();
+    else if (key === "PreviousTab" && has("shift")) this.upper = !this.upper;
+    else if (key === "NextTab" && has("space")) this.insert(" ");
+    else if (key === "PageUp") this.place = firstKey();
+    else if (key === "PageDown") this.place = actionPlace(this.board, "done");
+  }
+
   submit(): void {
     this.options.submit(this.options.use === "text" ? this.value.trim() : this.value);
   }

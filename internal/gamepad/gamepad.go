@@ -26,12 +26,17 @@ const (
 	RT
 	Menu
 	View
+	ScrollUp // the right stick
+	ScrollDown
+	ScrollLeft
+	ScrollRight
 
 	buttonCount
 )
 
 var buttonNames = [buttonCount]string{"None", "Up", "Down", "Left", "Right",
-	"A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Menu", "View"}
+	"A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Menu", "View",
+	"ScrollUp", "ScrollDown", "ScrollLeft", "ScrollRight"}
 
 func (b Button) String() string {
 	if b >= buttonCount {
@@ -45,7 +50,7 @@ type Kind uint8
 
 const (
 	Press        Kind = iota
-	Repeat            // a direction still held
+	Repeat            // a direction or a trigger still held
 	Release           // also sent by Pause and when the controller goes
 	Connected         // one controller more
 	Disconnected      // one controller less
@@ -72,6 +77,11 @@ const (
 
 	repeatDelay    = 400 * time.Millisecond
 	repeatInterval = 120 * time.Millisecond
+	// The right stick goes through long lists: faster than the pad.
+	scrollDelay    = 250 * time.Millisecond
+	scrollInterval = 60 * time.Millisecond
+	// A trigger jumps a page at a time.
+	pageInterval = 250 * time.Millisecond
 	// pollInterval is about 60 times a second, short enough to miss no tap.
 	pollInterval = 16 * time.Millisecond
 	// probeInterval spaces the looks at empty slots, which XInput is slow at.
@@ -87,6 +97,19 @@ const (
 	// give way to it: a stick held diagonally does not alternate.
 	stickTurn = 4000
 )
+
+// pace is how a button held repeats.
+type pace struct{ delay, interval time.Duration }
+
+// paces are those of the buttons that repeat.
+var paces = map[Button]pace{
+	Up: {repeatDelay, repeatInterval}, Down: {repeatDelay, repeatInterval},
+	Left: {repeatDelay, repeatInterval}, Right: {repeatDelay, repeatInterval},
+	X:  {repeatDelay, repeatInterval}, // erases
+	LT: {repeatDelay, pageInterval}, RT: {repeatDelay, pageInterval},
+	ScrollUp: {scrollDelay, scrollInterval}, ScrollDown: {scrollDelay, scrollInterval},
+	ScrollLeft: {scrollDelay, scrollInterval}, ScrollRight: {scrollDelay, scrollInterval},
+}
 
 // Bits of XINPUT_GAMEPAD.wButtons.
 const (
@@ -119,13 +142,14 @@ type state struct {
 // source reads the controller of a slot, and reports false if there is none.
 type source func(slot int) (state, bool)
 
-// set holds one bit for each Button, plus the directions of the stick apart
-// from those of the pad.
-type set uint32
+// set holds one bit for each Button, plus the directions of the left stick
+// apart from those of the pad.
+type set uint64
 
 const (
-	stickShift     = 16
+	stickShift     = 32
 	directions set = 1<<Up | 1<<Down | 1<<Left | 1<<Right
+	scrolls    set = 1<<ScrollUp | 1<<ScrollDown | 1<<ScrollLeft | 1<<ScrollRight
 	stickBits      = directions << stickShift
 )
 
@@ -142,7 +166,8 @@ type controller struct {
 	connected bool
 	read      bool // since it connected, or since a pause
 	packet    uint32
-	stick     Button // direction of the stick, None at rest
+	stick     Button // direction of the left stick, None at rest
+	scroll    Button // the same for the right one, as Up to Right
 	lt, rt    bool
 	arrow     Button // direction of the pad
 	blocked   set    // held when first read: ignored until released
@@ -156,6 +181,7 @@ func (c *controller) update(s state) {
 	}
 	c.packet = s.packet
 	c.stick = stickDirection(c.stick, int(s.leftX), int(s.leftY))
+	c.scroll = stickDirection(c.scroll, int(s.rightX), int(s.rightY))
 	c.lt = pulled(c.lt, s.leftTrigger)
 	c.rt = pulled(c.rt, s.rightTrigger)
 
@@ -175,12 +201,18 @@ func (c *controller) update(s state) {
 		raw |= 1 << c.stick << stickShift
 	}
 
+	if c.scroll != None {
+		raw |= 1 << (c.scroll - Up + ScrollUp)
+	}
+
 	if !c.read {
 		c.read, c.blocked = true, raw
 	}
 	// A blocked stick has to come back to rest, not merely change direction.
-	if c.blocked&stickBits != 0 {
-		c.blocked |= raw & stickBits
+	for _, stick := range [...]set{stickBits, scrolls} {
+		if c.blocked&stick != 0 {
+			c.blocked |= raw & stick
+		}
 	}
 	c.blocked &= raw
 	visible := raw &^ c.blocked
@@ -246,7 +278,7 @@ type machine struct {
 	controllers [slots]controller
 	count       int
 	held        set // of all the controllers together
-	repeatAt    [Right + 1]time.Duration
+	repeatAt    [buttonCount]time.Duration
 	probeAt     time.Duration
 }
 
@@ -281,13 +313,14 @@ func (m *machine) poll(now time.Duration) []Event {
 		held |= c.held
 	}
 	events = m.change(events, held, now)
-	for b := Up; b <= Right; b++ {
-		if m.held&(1<<b) != 0 && now >= m.repeatAt[b] {
+	for b := Up; b < buttonCount; b++ {
+		pace, repeats := paces[b]
+		if repeats && m.held&(1<<b) != 0 && now >= m.repeatAt[b] {
 			events = append(events, Event{Repeat, b, m.count})
-			m.repeatAt[b] += repeatInterval
+			m.repeatAt[b] += pace.interval
 			// After a stall, carry on at the usual pace rather than catch up.
 			if m.repeatAt[b] <= now {
-				m.repeatAt[b] = now + repeatInterval
+				m.repeatAt[b] = now + pace.interval
 			}
 		}
 	}
@@ -304,9 +337,7 @@ func (m *machine) change(events []Event, held set, now time.Duration) []Event {
 	for b := Up; b < buttonCount; b++ {
 		if held&^m.held&(1<<b) != 0 {
 			events = append(events, Event{Press, b, m.count})
-			if b <= Right {
-				m.repeatAt[b] = now + repeatDelay
-			}
+			m.repeatAt[b] = now + paces[b].delay
 		}
 	}
 	m.held = held

@@ -1,3 +1,5 @@
+import { device } from "../input/device.svelte";
+
 // The window over the site speaks to the program that shows it: see overlay.go in
 // cmd/tivilauncher-browser. The site has no way to do the same.
 
@@ -62,10 +64,12 @@ export const send: Send = (order) => void fetch("/do", { method: "POST", body: J
 export async function follow(change: (scene: Scene) => void, press: (key: Key) => void): Promise<never> {
   let scene = 0;
   let last = 0;
+  let told = "";
   for (;;) {
     try {
-      const response = await fetch(`/next?scene=${scene}&key=${last}`);
-      const news = (await response.json()) as { number: number; scene: Scene; keys: Key[] };
+      const response = await fetch(`/next?scene=${scene}&key=${last}&device=${told}`);
+      const news = (await response.json()) as { number: number; scene: Scene; keys: Key[]; device: string };
+      if (news.device !== told) device.follow((told = news.device));
       if (news.number !== scene) {
         scene = news.number;
         change(news.scene);

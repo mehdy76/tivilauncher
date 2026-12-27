@@ -3,6 +3,8 @@ import { expect, test } from "vitest";
 import { clock, left, percent, release, size } from "../../internal/phone/page/format.js";
 // @ts-expect-error: the same
 import { arranged, cleaned, parts } from "../../internal/phone/page/files.js";
+// @ts-expect-error: the same
+import { looked, trace } from "../../internal/phone/page/pc.js";
 
 test("the names of downloads", () => {
   expect(release("The.Bear.S03E01.1080p.WEB-GRP").title).toBe("The Bear");
@@ -41,4 +43,17 @@ test("the names of files", () => {
   expect(cleaned("a/b:c?.jpg")).toBe("a_b_c_.jpg");
   expect(cleaned("..")).not.toBe("");
   expect(cleaned(".profile. ")).toBe("profile");
+});
+
+test("the graphs of the PC on the phone", () => {
+  // The newest is at the right, and what is absent is a gap.
+  expect(trace([0, 50, 100], 100)).toBe("M45 100 L46 52 L47 4");
+  expect(trace([10, null, 30], 100).match(/M/g)).toHaveLength(2);
+  const sample = { networks: [{ id: "a", down: 1, up: 2 }], disks: [{ id: "0", read: 3, write: 4 }] };
+  const first = looked(null, sample, 1000);
+  const second = looked(first, sample, 3500);
+  expect(second.lines.d0).toEqual([[3, 3], [4, 4]]);
+  // What is gone is forgotten, and a pause starts again.
+  expect(Object.keys(looked(second, { networks: [], disks: sample.disks }, 6000).lines)).toEqual(["d0"]);
+  expect(looked(second, sample, 60_000).lines.na).toEqual([[1], [2]]);
 });

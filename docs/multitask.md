@@ -7,7 +7,7 @@ wait behind, paused. Only one is heard.
 | --- | --- | --- |
 | Hold Home | The list of the open applications | The same, over the application behind, if there is one |
 | Hold OK | The application gets it | The options of the application |
-| Home | The home screen over the video, which goes on; again: the video pauses | |
+| Home | The home screen over the video, which goes on; again: the video pauses | What is heard behind pauses |
 | Back | The application gets it | Back to the video, when there is one behind |
 | Microphone | The answer shows over the video, which is silent while you speak | As before |
 
@@ -17,6 +17,11 @@ OK fills the screen with it while the others go on behind, without sound, and Do
 opens the panel of the streams or closes only that one. Settings > Accounts and services >
 Twitch groups them in one card, with a list to choose from. What was said aloud and would replace or close
 something waits 3 seconds, for Back to refuse it.
+
+What was heard goes on behind a screen of the launcher (Seerr, the assistant, the news, the
+settings...) and behind the browser, until something else is heard: another application, a
+station of the radio, or a page of the browser that makes a sound for almost a second. It
+does not start again by itself. The radio follows the same rule behind the browser.
 
 ## How it works
 
@@ -32,6 +37,8 @@ something waits 3 seconds, for Back to refuse it.
   the value (a window property, `SetTransparency`) and the player fades those that are over the
   main one. In the corner its windows are piled up: only the first stream is drawn, and the
   others go on playing, fully transparent.
+- `Stage.Keep` and `Stage.Quiet` are what goes on behind. While the browser covers something
+  that is heard, the director looks at the level of its sound (`sound.Heard`) every 400 ms.
 - The home window itself is laid over the application, transparent. Go waits for the page
   to have drawn a layer (`LayerReady`) before it raises the window.
 
@@ -70,3 +77,5 @@ Learnt on the real applications:
 | 15 | YouTube playing: hold Home, Down, "Mettre dans un coin", then open something else | The whole picture of YouTube in the corner, not a part of it |
 | 16 | YouTube in the corner over a stream, Settings > "Transparence des petites images" | The corner changes at once, and is opaque again in full screen |
 | 17 | The same with two streams, the small one over the main one, then the player in the corner | The small stream is transparent, then only the main stream shows |
+| 18 | YouTube playing: Home, then Seerr, the assistant, the news | The sound goes on; Home, then Home again: it pauses |
+| 19 | YouTube playing: Home, the browser, then a video in a page | YouTube is heard until the video of the page is, then pauses |

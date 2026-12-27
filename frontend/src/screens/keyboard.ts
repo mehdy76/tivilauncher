@@ -4,6 +4,9 @@ import type { Direction } from "../layouts";
 export type KeyboardUse = "address" | "text" | "web" | "secret";
 export type KeyAction = "shift" | "space" | "voice" | "delete" | "done";
 
+/** The buttons of a controller that do the same from anywhere: see Entry.shortcut. */
+export const keyButtons: Record<KeyAction, string> = { shift: "LB", space: "RB", voice: "Y", delete: "X", done: "RT" };
+
 export interface Board {
   rows: string[][];
   /** The last row: wide keys, whose spans add up to keyColumns. */

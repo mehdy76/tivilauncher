@@ -3,6 +3,8 @@
   import Bar from "./Bar.svelte";
   import Sign from "./Sign.svelte";
   import type { DetailsView } from "./types";
+  import Cap from "../../input/Cap.svelte";
+  import Phrase from "../../input/Phrase.svelte";
 
   let { view }: { view: DetailsView | undefined } = $props();
 
@@ -34,7 +36,7 @@
       {#if shown.folder}<div class="folder"><dt>{shown.folder.label}</dt><dd>{shown.folder.value}</dd></div>{/if}
     </dl>
 
-    {#if shown.message}<p class="problem" role="alert"><AlertIcon />{shown.message}</p>{/if}
+    {#if shown.message}<p class="problem" role="alert"><AlertIcon /><Phrase text={shown.message} /></p>{/if}
     <ul role="menu" data-hover>
       {#each shown.actions as { id, label, busy }, i (id === "close" ? id : "change")}
         <li role="menuitem" class={{ focused: i === shown.focused, busy }} aria-current={i === shown.focused} aria-busy={busy} data-i={i}>
@@ -46,7 +48,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500Z" /></svg>
           {/if}
           <span>{label}</span>
-          {#if !busy}<kbd>{shown.button}</kbd>{/if}
+          {#if !busy}<kbd><Cap name={shown.button} /></kbd>{/if}
         </li>
       {/each}
     </ul>

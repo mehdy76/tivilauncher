@@ -13,7 +13,7 @@ func say(s *Stage) string {
 		if o.Heard {
 			part += " heard"
 		}
-		if o.Plays != (o.Mode != Paused) {
+		if o.Plays != (o.Mode != Paused) || o.Mode == Behind && !o.Heard {
 			part += " WRONG"
 		}
 		parts = append(parts, part)
@@ -36,6 +36,8 @@ func TestStage(t *testing.T) {
 	over := func(l Layer) func(*Stage) { return func(s *Stage) { s.Over(l) } }
 	leave := func(s *Stage) { s.Leave() }
 	back := func(s *Stage) { s.Return() }
+	keep := func(s *Stage) { s.Keep() }
+	alone := func(s *Stage) { s.Alone() }
 	for name, steps := range map[string][]step{
 		"a second application pauses the first": {
 			{full("a"), "app: a main heard"},
@@ -94,6 +96,51 @@ func TestStage(t *testing.T) {
 			{leave, "page: b paused, a corner heard"},
 			{full("a"), "app: a main heard, b paused"},
 		},
+		"the sound goes on behind a page": {
+			{full("a"), "app: a main heard"},
+			{over(Home), "home: a main heard"},
+			{keep, "page: a behind heard"},
+			{keep, "page: a behind heard"},
+			{full("a"), "app: a main heard"},
+			{keep, "page: a behind heard"},
+			{full("b"), "app: b main heard, a paused"},
+			{keep, "page: b behind heard, a paused"},
+			{leave, "page: b paused, a paused"},
+			{keep, "page: b paused, a paused"},
+			{full("b"), "app: b main heard, a paused"},
+			{keep, "page: b behind heard, a paused"},
+			{back, "app: b main heard, a paused"},
+			{keep, "page: b behind heard, a paused"},
+			{closed("b"), "page: a paused"},
+		},
+		"the sound goes on behind a page, not that of the corner": {
+			{full("a"), "app: a main heard"},
+			{full("b"), "app: b main heard, a paused"},
+			{corner("a"), "app: b main heard, a corner"},
+			{keep, "page: b behind heard, a corner"},
+			{alone, "page: b paused, a corner heard"},
+			{full("web"), "app: web main heard, a corner heard, b paused"},
+			{keep, "page: web paused, a corner heard, b paused"},
+			{full("web"), "app: web main heard, a corner heard, b paused"},
+			{corner("b"), "app: web main heard, b corner, a paused"},
+		},
+		"the sound goes on behind the browser": {
+			{full("a"), "app: a main heard"},
+			{full("web"), "app: web main heard, a behind heard"},
+			{full("web"), "app: web main heard, a behind heard"},
+			{over(Home), "home: web main heard, a behind heard"},
+			{keep, "page: web paused, a behind heard"},
+			{full("web"), "app: web main heard, a behind heard"},
+			{closed("web"), "app: a main heard"},
+			{full("web"), "app: web main heard, a behind heard"},
+			{corner("web"), "app: a main heard, web corner"},
+			{full("web"), "app: web main heard, a corner heard"},
+			{alone, "app: web main heard, a corner"},
+			{keep, "page: web behind heard, a corner"},
+			{full("b"), "app: b main heard, a corner, web paused"},
+			{full("web"), "app: web main heard, a corner, b behind heard"},
+			{leave, "page: web paused, a corner heard, b paused"},
+		},
 		"closing behind the page": {
 			{full("a"), "app: a main heard"},
 			{full("b"), "app: b main heard, a paused"},
@@ -104,7 +151,7 @@ func TestStage(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			var s Stage
+			s := Stage{Quiet: "web"}
 			for i, step := range steps {
 				step.do(&s)
 				if got := say(&s); got != step.want {

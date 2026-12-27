@@ -10,6 +10,9 @@
 | Back | Leaves the full screen, else the page before, else closes the browser |
 | Left, Right | On a video in full screen, 10 s back or on |
 
+A controller has more: ☰ or Y opens the menu, LB and RB go to the page before and after,
+LT and RT move by a page, and the right stick scrolls. LB never closes the browser.
+
 With "Pointeur", the arrows move a pointer that speeds up, and the edges scroll. It is
 for sites where the focus is not enough, and it is kept for each site, like the zoom and
 the choice about advertisements. A keyboard types directly in the fields.
@@ -77,6 +80,6 @@ With `npm --prefix frontend run dev`, `/browser.html?show=menu` shows the menus 
 | 8 | Unplug the network, reload | A clear message; OK tries again |
 | 9 | `https://expired.badssl.com` | Refused, without a way round |
 | 10 | Home, hold Home, corner | As with other applications |
-| 11 | A game controller | Same moves; A is OK, B is Back, Y the menu |
+| 11 | A game controller | Same moves; A is OK, B is Back, Y the menu, LB and RB the pages before and after, LT, RT and the right stick scroll |
 | 12 | OK on a headline in News and in Discover | The article opens |
 | 13 | With `extensions\cookies`, a site that asks about cookies, then again with the setting on "Affichés" | No banner, then the banner |

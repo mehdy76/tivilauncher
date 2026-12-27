@@ -1,4 +1,5 @@
 import { offers } from "./quality";
+import { simulatePad } from "../input/dev";
 import type { ChatMessage, followChat } from "./irc";
 import type { Link, Part, Word } from "./link";
 import type { Order, Status } from "./session.svelte";
@@ -7,7 +8,7 @@ import { simulatedFollowing } from "../screens/twitch/dev";
 // Development only: /player.html?channel=domingo&chat=true (or video=1) shows the page
 // above pictures that stand for the streams. &ad=6 is how long the advertisements last,
 // in seconds, and &break=5 when another one comes in the middle. "voisin" and "discret" are not followed: a very long title, and no
-// category. F9 does what the launcher does to play "ponce" instead, F8 next to it.
+// category. &pad for a controller: see ../input/dev.ts. F9 does what the launcher does to play "ponce" instead, F8 next to it.
 const query = new URLSearchParams(location.search);
 const adTime = Number(query.get("ad") ?? 6) * 1000;
 const breakAt = Number(query.get("break") ?? 0) * 1000;
@@ -99,7 +100,10 @@ export const simulated: Link = {
     lives: query.has("alone") ? [] : simulatedFollowing,
     others: strangers.filter(({ login }) => [...shown.values()].some(({ element }) => element.dataset["login"] === login)),
   }),
-  onWord: (listener) => (hear = listener),
+  onWord: (listener) => {
+    hear = listener;
+    simulatePad(({ up, key, repeat }) => !up && hear({ from: "host", key, repeat, pad: true }), { F10: "Menu" });
+  },
   onOrder: (listener) => {
     let added = 0;
     window.addEventListener("keydown", ({ key }) => {

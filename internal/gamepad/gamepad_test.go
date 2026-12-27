@@ -185,6 +185,37 @@ func TestRepeatTimings(t *testing.T) {
 	r.after(time.Millisecond, "Repeat:Down")
 }
 
+func TestRightStick(t *testing.T) {
+	r := plugged(t, 1)
+	r.set(0, state{rightY: -32768})
+	r.next("Press:ScrollDown")
+	r.after(scrollDelay-time.Millisecond, "")
+	r.after(time.Millisecond, "Repeat:ScrollDown")
+	r.after(scrollInterval, "Repeat:ScrollDown")
+	r.set(0, state{rightX: 32767})
+	r.next("Release:ScrollDown Press:ScrollRight")
+	// Both sticks at once are two different things.
+	r.set(0, state{leftY: 32767, rightX: 32767})
+	r.next("Press:Up")
+	r.m.suspend()
+	r.next("")
+	r.set(0, state{rightY: 32767})
+	r.next("") // it turned without coming to rest
+	r.set(0, state{})
+	r.next("")
+	r.set(0, state{rightY: 32767})
+	r.next("Press:ScrollUp")
+}
+
+func TestTriggersRepeat(t *testing.T) {
+	r := plugged(t, 1)
+	r.set(0, state{rightTrigger: 255})
+	r.next("Press:RT")
+	r.after(repeatDelay, "Repeat:RT")
+	r.after(pageInterval-time.Millisecond, "")
+	r.after(time.Millisecond, "Repeat:RT")
+}
+
 func TestDisconnectWhileHeld(t *testing.T) {
 	r := plugged(t, 1)
 	r.set(0, buttons(padLeft|padB))

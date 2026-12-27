@@ -1,5 +1,6 @@
 import type { Messages } from "../i18n";
 import type { Direction } from "../layouts";
+import { arrowsOf } from "../input/pad";
 import { Entry } from "../screens/entry.svelte";
 import type { Failure, Key, PageState, Scene, Send } from "./link";
 import type { Words } from "./words";
@@ -16,6 +17,9 @@ export interface MenuItem {
 }
 
 const directions: Record<string, Direction> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+
+/** The triggers and the right stick, in an article. An arrow is 1. */
+const articleSteps: Record<string, number> = { PageUp: -1.3, PageDown: 1.3, ScrollUp: -0.2, ScrollDown: 0.2 };
 
 export function menuItems(page: PageState, w: Words): MenuItem[] {
   const item = (action: MenuAction, value?: string, off?: boolean): MenuItem => ({ action, label: w.menu[action], ...(value && { value }), ...(off && { off }) });
@@ -101,6 +105,10 @@ export class Session {
 
   press({ key, repeat }: Pick<Key, "key" | "repeat">): void {
     const direction = directions[key];
+    if (this.entry && /^(Erase|(Previous|Next)Tab|Page(Up|Down))$/.test(key)) return this.entry.shortcut(key);
+    if (this.scene.show === "article" && articleSteps[key]) return this.scroll?.(articleSteps[key]);
+    const arrows = arrowsOf(key, false);
+    if (arrows.length > 0) return arrows.forEach((arrow) => this.press(arrow));
     if (this.entry) {
       if (key.startsWith("+")) this.entry.type(key.slice(1));
       else if (key === "Backspace") this.entry.erase();

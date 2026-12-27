@@ -1,4 +1,5 @@
 import { Call, Events } from "@wailsio/runtime";
+import type { ConnectionsApi } from "./screens/connections";
 import type { EndResult, ProcessID, Sample } from "./screens/stats";
 import type { TwitchApi } from "./screens/twitch/api";
 import type { Album, Corner, Facts, Intent, LivePicture, ModuleId, Photo, PowerAction, Screen, Shelf, Snapshot, StreamAction, Video } from "./types";
@@ -37,6 +38,8 @@ export interface Backend {
   /** Adds the feed of an address, which may be that of a site. */
   addFeed(address: string): Promise<"" | "invalid" | "unreachable" | "none" | "known">;
   removeFeed(id: string): Promise<void>;
+  /** The Wi-Fi and the Bluetooth of the PC. */
+  connections: ConnectionsApi;
   show(screen: Screen): Promise<void>;
   /** What the PC is doing, null when the panel is not open. */
   stats(): Promise<Sample | null>;
@@ -81,6 +84,8 @@ export interface Backend {
   onVoice(listener: () => void): void;
   /** The buttons of a controller, named like keys. */
   onPad(listener: (press: { key: string; repeat: boolean; up: boolean }) => void): void;
+  /** The keys come from a keyboard, or from the remote again. */
+  onKeys(listener: (device: string) => void): void;
   /** Checks for an update, or installs the one that is ready. */
   continueUpdate(): Promise<void>;
   /** Tells that the page works. Go asks with onPing, and reloads it otherwise. */
@@ -163,6 +168,17 @@ const wails: Backend = {
   addFeed: (address) => Call.ByName("main.Launcher.AddFeed", address),
   removeFeed: (id) => Call.ByName("main.Launcher.RemoveFeed", id),
   playVideo: (id) => Call.ByName("main.Launcher.PlayVideo", id),
+  connections: {
+    switchWiFi: (on) => Call.ByName("main.Launcher.SwitchWiFi", on),
+    joinWiFi: (id, password) => Call.ByName("main.Launcher.JoinWiFi", id, password),
+    leaveWiFi: () => Call.ByName("main.Launcher.LeaveWiFi"),
+    forgetWiFi: (id) => Call.ByName("main.Launcher.ForgetWiFi", id),
+    switchBluetooth: (on) => Call.ByName("main.Launcher.SwitchBluetooth", on),
+    searchBluetooth: () => Call.ByName("main.Launcher.SearchBluetooth"),
+    pairBluetooth: (id) => Call.ByName("main.Launcher.PairBluetooth", id),
+    answerPairing: (typed, ok) => Call.ByName("main.Launcher.AnswerPairing", typed, ok),
+    forgetBluetooth: (id) => Call.ByName("main.Launcher.ForgetBluetooth", id),
+  },
   show: (screen) => Call.ByName("main.Launcher.Show", screen),
   stats: () => Call.ByName("main.Launcher.Stats"),
   endProgram: (processes) => Call.ByName("main.Launcher.EndProgram", processes),
@@ -196,6 +212,7 @@ const wails: Backend = {
   usePhoneCard: (card) => Call.ByName("main.Launcher.UsePhoneCard", card),
   onVoice: (listener) => void Events.On("voice", listener),
   onPad: (listener) => void Events.On("pad", (event) => listener(event.data)),
+  onKeys: (listener) => void Events.On("device", (event) => listener(event.data)),
   onPing: (listener) => void Events.On("ping", listener),
   goHome: () => Call.ByName("main.Launcher.GoHome"),
   returnToApp: () => Call.ByName("main.Launcher.ReturnToApp"),

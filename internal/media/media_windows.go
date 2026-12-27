@@ -6,13 +6,44 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"runtime"
 	"time"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
+
+	"tivilauncher/internal/winrt"
+)
+
+// Interface IDs, method order and enum values were read on Windows 11 build
+// 26300 from C:\Windows\System32\WinMetadata\Windows.Media.winmd, as in internal/winrt.
+var iidManagerStatics = windows.GUID{Data1: 0x2050c4ee, Data2: 0x11a0, Data3: 0x57de, Data4: [8]byte{0xae, 0xd7, 0xc9, 0x7c, 0x70, 0x33, 0x82, 0x45}}
+
+const managerClass = "Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager"
+
+// Vtable slots.
+const (
+	slotStaticsRequestAsync = 6 // IGlobalSystemMediaTransportControlsSessionManagerStatics
+	slotManagerGetSessions  = 7 // IGlobalSystemMediaTransportControlsSessionManager
+
+	slotSessionAppID        = 6 // IGlobalSystemMediaTransportControlsSession
+	slotSessionPlaybackInfo = 9
+	slotSessionTryPlay      = 10
+	slotSessionTryPause     = 11
+	slotSessionTryNext      = 16
+	slotSessionTryPrevious  = 17
+
+	slotPlaybackInfoStatus = 7 // IGlobalSystemMediaTransportControlsSessionPlaybackInfo
+
+	slotVectorSize = 7 // IVectorView<T>
+)
+
+// GlobalSystemMediaTransportControlsSessionPlaybackStatus.
+const (
+	statusPlaying int32 = 4
+	statusPaused  int32 = 5
 )
 
 const (
-	pollInterval = 2 * time.Millisecond
 	// settleTime is how long a worker outlives its cancelled caller, to let
 	// pending operations finish before their apartment goes away.
 	settleTime = 2 * time.Second
@@ -73,7 +104,7 @@ func run(ctx context.Context, work func(caller, settle context.Context) (int, er
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	if err := loadCombase(); err != nil {
+	if err := winrt.Load(); err != nil {
 		return 0, err
 	}
 	select {
@@ -94,7 +125,7 @@ func run(ctx context.Context, work func(caller, settle context.Context) (int, er
 		defer context.AfterFunc(ctx, func() { time.AfterFunc(settleTime, stop) })()
 
 		var r result
-		r.err = inApartment(func() (err error) {
+		r.err = winrt.InApartment(func() (err error) {
 			r.count, err = work(ctx, settle)
 			return err
 		})
@@ -106,20 +137,6 @@ func run(ctx context.Context, work func(caller, settle context.Context) (int, er
 	case <-ctx.Done():
 		return 0, ctx.Err()
 	}
-}
-
-// inApartment runs f on a thread of the multithreaded apartment, which needs
-// no message loop for asynchronous operations to complete.
-func inApartment(f func() error) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	r, _, _ := procRoInitialize.Call(roInitMultithreaded)
-	if err := checkHRESULT("RoInitialize", r); err != nil {
-		return err // a failed call must not be balanced
-	}
-	// S_FALSE (already initialised) counts as a reference too.
-	defer func() { _, _, _ = procRoUninitialize.Call() }()
-	return f()
 }
 
 // playingOrPaused is any session that has something to play.
@@ -148,28 +165,28 @@ func pausePlaying(caller, settle context.Context) (int, error) {
 func request(caller, settle context.Context, what order, wanted func(appID string) bool) (int, error) {
 	type request struct {
 		appID     string
-		operation *object
+		operation *winrt.Object
 	}
 	var requests []request
 	defer func() {
 		for _, r := range requests {
-			r.operation.release()
+			r.operation.Release()
 		}
 	}()
 
 	// Ask every session before waiting for any, so a slow one delays nobody.
-	err := eachSession(settle, what.status, func(session *object) error {
+	err := eachSession(settle, what.status, func(session *winrt.Object) error {
 		if err := caller.Err(); err != nil {
 			return err
 		}
-		appID, err := session.getString("get_SourceAppUserModelId", slotSessionAppID)
+		appID, err := session.GetString("get_SourceAppUserModelId", slotSessionAppID)
 		if err != nil {
 			appID = "unknown application"
 		}
 		if !wanted(appID) {
 			return nil
 		}
-		operation, err := session.getObject(what.method, what.slot)
+		operation, err := session.GetObject(what.method, what.slot)
 		if err != nil {
 			return fmt.Errorf("%s %s: %w", what.verb, appID, err)
 		}
@@ -181,7 +198,7 @@ func request(caller, settle context.Context, what order, wanted func(appID strin
 	done := 0
 	for _, r := range requests {
 		var accepted bool
-		if err := await(settle, what.method, r.operation, unsafe.Pointer(&accepted)); err != nil {
+		if err := winrt.Await(settle, what.method, r.operation, unsafe.Pointer(&accepted)); err != nil {
 			errs = append(errs, fmt.Errorf("%s %s: %w", what.verb, r.appID, err))
 		} else if !accepted {
 			errs = append(errs, fmt.Errorf("%s %s: the application refused", what.verb, r.appID))
@@ -192,38 +209,38 @@ func request(caller, settle context.Context, what order, wanted func(appID strin
 	return done, errors.Join(errs...)
 }
 
-func eachPlaying(ctx context.Context, f func(session *object) error) error {
+func eachPlaying(ctx context.Context, f func(session *winrt.Object) error) error {
 	return eachSession(ctx, statusPlaying, f)
 }
 
 // eachSession calls f for each session that has the given status. The session is
 // only valid during the call. Errors are collected and do not stop the walk.
-func eachSession(ctx context.Context, status int32, f func(session *object) error) error {
-	statics, err := activationFactory(managerClass, &iidManagerStatics)
+func eachSession(ctx context.Context, status int32, f func(session *winrt.Object) error) error {
+	statics, err := winrt.Factory(managerClass, &iidManagerStatics)
 	if err != nil {
 		return err
 	}
-	defer statics.release()
-	operation, err := statics.getObject("RequestAsync", slotStaticsRequestAsync)
+	defer statics.Release()
+	operation, err := statics.GetObject("RequestAsync", slotStaticsRequestAsync)
 	if err != nil {
 		return err
 	}
-	defer operation.release()
-	var manager *object
-	if err := await(ctx, "RequestAsync", operation, unsafe.Pointer(&manager)); err != nil {
+	defer operation.Release()
+	var manager *winrt.Object
+	if err := winrt.Await(ctx, "RequestAsync", operation, unsafe.Pointer(&manager)); err != nil {
 		return err
 	}
 	if manager == nil {
 		return errors.New("RequestAsync returned no session manager")
 	}
-	defer manager.release()
-	sessions, err := manager.getObject("GetSessions", slotManagerGetSessions)
+	defer manager.Release()
+	sessions, err := manager.GetObject("GetSessions", slotManagerGetSessions)
 	if err != nil {
 		return err
 	}
-	defer sessions.release()
+	defer sessions.Release()
 	var size uint32
-	if err := sessions.get("IVectorView.get_Size", slotVectorSize, unsafe.Pointer(&size)); err != nil {
+	if err := sessions.Get("IVectorView.get_Size", slotVectorSize, unsafe.Pointer(&size)); err != nil {
 		return err
 	}
 	var errs []error
@@ -233,19 +250,19 @@ func eachSession(ctx context.Context, status int32, f func(session *object) erro
 	return errors.Join(errs...)
 }
 
-func visit(sessions *object, index uint32, wanted int32, f func(session *object) error) error {
-	session, err := sessions.at(index)
+func visit(sessions *winrt.Object, index uint32, wanted int32, f func(session *winrt.Object) error) error {
+	session, err := sessions.At(index)
 	if err != nil {
 		return err
 	}
-	defer session.release()
-	info, err := session.getObject("GetPlaybackInfo", slotSessionPlaybackInfo)
+	defer session.Release()
+	info, err := session.GetObject("GetPlaybackInfo", slotSessionPlaybackInfo)
 	if err != nil {
 		return err
 	}
-	defer info.release()
+	defer info.Release()
 	var status int32
-	if err := info.get("get_PlaybackStatus", slotPlaybackInfoStatus, unsafe.Pointer(&status)); err != nil {
+	if err := info.Get("get_PlaybackStatus", slotPlaybackInfoStatus, unsafe.Pointer(&status)); err != nil {
 		return err
 	}
 	if status != wanted && (wanted != playingOrPaused || status != statusPlaying && status != statusPaused) {
@@ -254,47 +271,10 @@ func visit(sessions *object, index uint32, wanted int32, f func(session *object)
 	return f(session)
 }
 
-// await polls an IAsyncOperation, which spares implementing a COM callback in
-// Go, then stores its result in out. The caller keeps ownership of operation:
-// releasing it while it is still running is safe, it holds its own references.
-func await(ctx context.Context, name string, operation *object, out unsafe.Pointer) error {
-	info, err := operation.queryInterface(&iidAsyncInfo)
-	if err != nil {
-		return err
-	}
-	defer info.release()
-	for {
-		var status int32
-		if err := info.get("IAsyncInfo.get_Status", slotAsyncInfoStatus, unsafe.Pointer(&status)); err != nil {
-			return err
-		}
-		switch status {
-		case asyncCompleted:
-			return operation.get(name, slotOperationGetResults, out)
-		case asyncCanceled:
-			return fmt.Errorf("%s was cancelled by Windows", name)
-		case asyncStarted:
-			if err := ctx.Err(); err != nil {
-				return fmt.Errorf("%s: %w", name, err)
-			}
-			time.Sleep(pollInterval)
-		default:
-			var code int32
-			if err := info.get("IAsyncInfo.get_ErrorCode", slotAsyncInfoErrorCode, unsafe.Pointer(&code)); err != nil {
-				return err
-			}
-			if err := checkHRESULT(name, uintptr(uint32(code))); err != nil {
-				return err
-			}
-			return fmt.Errorf("%s failed with status %d", name, status)
-		}
-	}
-}
-
 // Playing returns how many sessions are playing.
 func Playing(ctx context.Context) (int, error) {
 	return run(ctx, func(_, settle context.Context) (count int, err error) {
-		err = eachPlaying(settle, func(*object) error {
+		err = eachPlaying(settle, func(*winrt.Object) error {
 			count++
 			return nil
 		})

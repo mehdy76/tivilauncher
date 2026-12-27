@@ -10,6 +10,7 @@ import { words } from "./words.js";
 import { asking, downloading, everything, doors, watching, sheets } from "./screens.js";
 import { browsing, channelSheet } from "./twitch.js";
 import { exploring, fileSheet, filing, fresh } from "./files.js";
+import { looked, machine } from "./pc.js";
 
 const text = words.tv;
 const $ = (id) => document.getElementById(id);
@@ -36,6 +37,8 @@ export const state = {
   files: fresh(),
   from: "", // the screen that led to Twitch or to the files
   filter: "all",
+  pc: null, // what was last seen of the PC, see pc.js
+  pcFailed: false,
   busy: new Set(), // torrents being changed
   sheet: null,
 };
@@ -68,6 +71,16 @@ async function refresh() {
   if (mine !== asked) return;
   state.tv = next;
   state.door ??= next.apps[0]?.id ?? "";
+  draw();
+  if (state.view !== "pc") return;
+  // The TV only looks at the PC while it is asked to.
+  try {
+    const sample = await json("stats", {});
+    if (mine !== asked) return;
+    [state.pc, state.pcFailed] = [looked(state.pc, sample, Date.now()), false];
+  } catch {
+    state.pcFailed = true;
+  }
   draw();
 }
 
@@ -319,7 +332,7 @@ const keyOf = (item) => (item.state ? `request${item.id}` : `${item.kind}${item.
 // --- Drawing
 
 const tops = {}; // how far each screen was scrolled
-const drawings = { watch: watching, ask: asking, downloads: downloading, all: everything, doors, twitch: browsing, files: exploring };
+const drawings = { watch: watching, ask: asking, downloads: downloading, all: everything, doors, twitch: browsing, files: exploring, pc: machine };
 const sheetsOf = { ...sheets, channel: channelSheet, file: fileSheet };
 let shown; // the sheet that is drawn
 
@@ -348,7 +361,7 @@ function bar() {
   const torrents = tv?.modules.qbittorrent?.torrents ?? [];
   const wrong = torrents.some(({ state }) => state === "error" || state === "missing");
   if (mode === "tabs") {
-    const tabs = [["remote", "remote", text.remote], ["watch", "watch", text.watch], ["ask", "ask", text.ask], ["downloads", "down", text.downloadsShort]];
+    const tabs = [["remote", "remote", text.remote], ["watch", "watch", text.watch], ["ask", "ask", text.ask], ["downloads", "down", text.downloadsShort], ["pc", "pc", text.pc.title]];
     return tabs.map(([id, picture, name]) =>
       el("button", { type: "button", class: "tab", "aria-current": (view === id || ((view === "twitch" || view === "files") && id === "watch")) && "page", onclick: () => act.go(id) },
         el("span", { class: id === "downloads" && wrong ? "wrong" : undefined }, icon(picture)), name));
@@ -364,7 +377,7 @@ function bar() {
   if (mode === "drawer") return [el("button", { type: "button", class: "handle", "aria-label": text.shut, onclick: () => act.go("remote") }, el("span", { class: "grip" }))];
   if (mode === "doors" && view === "remote") return [el("button", { type: "button", class: "return", onclick: act.home }, icon("doors"), text.toDoors)];
   if (mode === "doors") {
-    return [["watch", text.discover], ["doors", text.apps]].map(([id, name]) =>
+    return [["watch", text.discover], ["doors", text.apps], ["pc", text.pc.title]].map(([id, name]) =>
       el("button", { type: "button", class: "head", "aria-current": view === id && "page", onclick: () => act.go(id) }, name));
   }
   return [];

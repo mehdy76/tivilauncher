@@ -5,6 +5,8 @@ import type { ShownName } from "../modules/weather/shown";
 import { weatherTextsFor } from "../modules/weather/texts";
 import type { ListView, Row, Screen, Snapshot } from "../types";
 import { confirmation, join, settingsOf, type Choices, type MenuId, type Setting } from "./build";
+import { stateOf as connectionOf, summaryOf } from "./connections";
+import { connectionsTextsFor } from "./connections.texts";
 import { isOn, rowWords, type RowId } from "./discover";
 
 type Account = Extract<Setting, { account: string }>;
@@ -56,6 +58,11 @@ export const menus: Menu[] = [
     id: "remote",
     icon: "M8 2.500h8v19H8Z M12 6.500v.1 M12 11.500v.1 M10.500 17h3",
     summary: ({ phone, ui }, _, { settings: { names, menu } }) => join(menu.summary.phone(phone.enabled), menu.summary.keyboard(names[ui.keyboard] ?? ui.keyboard)),
+  },
+  {
+    id: "network",
+    icon: "M2.500 9.500a14 14 0 0 1 19 0 M5.700 13a9.200 9.200 0 0 1 12.600 0 M8.900 16.400a4.600 4.600 0 0 1 6.200 0 M12 19.900v.1",
+    summary: (snapshot) => summaryOf(snapshot, connectionsTextsFor(snapshot.ui.language)),
   },
   {
     id: "system",
@@ -233,7 +240,8 @@ function rowOf(setting: Setting, snapshot: Snapshot, choices: Choices, t: Messag
 }
 
 /** Of what a screen of its own changes. */
-function stateOf(id: Exclude<Extract<Setting, { screen: string }>, { words: unknown }>["id"], { settings, news, phone }: Snapshot, text: Messages["settings"]): string {
+function stateOf(id: Exclude<Extract<Setting, { screen: string }>, { words: unknown }>["id"], snapshot: Snapshot, text: Messages["settings"]): string {
+  const { settings, news, phone } = snapshot;
   switch (id) {
     case "apps":
       return text.appCount(settings.apps.filter(({ hidden }) => !hidden).length, settings.apps.length);
@@ -245,6 +253,8 @@ function stateOf(id: Exclude<Extract<Setting, { screen: string }>, { words: unkn
       return settings.server.replace(/^https:\/\//, "") || text.noServer;
     case "stats":
       return "";
+    default:
+      return connectionOf(id, snapshot, connectionsTextsFor(snapshot.ui.language));
   }
 }
 
