@@ -78,6 +78,12 @@ four. The line under the tabs says which of the two OK does.
   its name, in French or in English (`confirm_windows.go`), when the player says that
   it is "Idle". If Twitch renames it, "La lecture n'a pas démarré" shows after about
   10 s. A channel that asks to sign in or to prove an age does not play.
+- While the page of Twitch waits for a button, a click of the mouse on a stream goes to that
+  page, at the same place, whatever the button is called. The buttons and messages of the
+  player keep their own clicks, and a click shows the buttons again once the stream plays.
+- The cache of the pages is limited to 256 MB (`cache.go`). Chromium sets no such limit to the
+  code it compiles: when the player starts, a cache above 512 MB is deleted, and is made again
+  while the stream starts. The sign-in and the choices are not in it.
 - The player asks the launcher for its Twitch screens through an event of Windows, as
   it has no other link to it. Without a launcher, "Ajouter un direct" and Up only offer
   the followed channels.
@@ -139,3 +145,4 @@ Automatic tests cannot check the real player, the remote or the TV.
 | 22 | The same on a video, on a clip, and with four streams | The line says "Regarder à la place"; the channel replaces the video or the main stream |
 | 23 | Hold Up over the video | It stops at the followed channels |
 | 24 | Wait for an advertisement in the middle of a stream | The sound goes down and "Pause publicitaire" shows; OK opens the channels, with the player in the corner |
+| 25 | A channel where a button of Twitch stays on the screen: click on it with the mouse | Twitch gets the click; once it plays, a click shows the buttons of the player |

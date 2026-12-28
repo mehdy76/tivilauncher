@@ -18,6 +18,8 @@ export interface Stream {
   duration: number;
   /** What Twitch has for it, once it plays. */
   qualities?: QualityOffer[];
+  /** Its page waits for a button of Twitch, that only a click can press. */
+  asking?: boolean;
 }
 
 /** A live channel, as the launcher tells. */
@@ -283,7 +285,7 @@ export class Session {
   }
 
   /** News of a stream, from its own page. */
-  report(id: number, news: Partial<Pick<Stream, "status" | "position" | "duration" | "qualities">>): void {
+  report(id: number, news: Partial<Pick<Stream, "status" | "position" | "duration" | "qualities" | "asking">>): void {
     const before = this.streams.find((stream) => stream.id === id);
     if (!before) return;
     // The page moves the place of the video before the player does.
@@ -477,6 +479,25 @@ export class Session {
     else if (this.panel === "lives") this.focus.lives = index;
     else if (this.panel === "choice") this.focus.choice = index;
     else if (this.panel === "break" || this.panel === "over") this.focus.break = index;
+  }
+
+  /**
+   * The stream that a click is for, and where in it, all as parts from 0 to 1. Only when
+   * its page asks for something: a click otherwise shows the buttons.
+   */
+  asked(x: number, y: number): { id: number; x: number; y: number } | undefined {
+    if (this.panel) return undefined;
+    const { places } = this;
+    // From the top: the last one, and the main one below the others.
+    const shown = this.streams.toSorted((a, b) => Number(a.id === this.main) - Number(b.id === this.main) || b.id - a.id);
+    for (const { id, asking } of shown) {
+      const place = places.get(id);
+      if (!place || place.behind) continue;
+      const inside = { id, x: (x - place.x) / place.width, y: (y - place.y) / place.height };
+      if (Math.min(inside.x, inside.y) < 0 || Math.max(inside.x, inside.y) > 1) continue;
+      return asking ? inside : undefined;
+    }
+    return undefined;
   }
 
   private pressVideo(key: string, repeat: boolean): void {

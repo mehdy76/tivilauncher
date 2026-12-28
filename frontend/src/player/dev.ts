@@ -8,7 +8,7 @@ import { simulatedFollowing } from "../screens/twitch/dev";
 // Development only: /player.html?channel=domingo&chat=true (or video=1) shows the page
 // above pictures that stand for the streams. &ad=6 is how long the advertisements last,
 // in seconds, and &break=5 when another one comes in the middle. "voisin" and "discret" are not followed: a very long title, and no
-// category. &pad for a controller: see ../input/dev.ts. F9 does what the launcher does to play "ponce" instead, F8 next to it.
+// category. &confirm for a button of Twitch that only the mouse can press. &pad for a controller: see ../input/dev.ts. F9 does what the launcher does to play "ponce" instead, F8 next to it.
 const query = new URLSearchParams(location.search);
 const adTime = Number(query.get("ad") ?? 6) * 1000;
 const breakAt = Number(query.get("break") ?? 0) * 1000;
@@ -46,6 +46,15 @@ function open({ id, value }: Part): void {
   ground.append(element);
   shown.set(id, { element, status: "opening", position: 600 });
   setTimeout(() => become(id, "loading"), 200);
+  if (query.has("confirm")) {
+    const button = document.createElement("div");
+    button.className = "confirm";
+    button.textContent = "Commencer";
+    button.style.cssText = "position:absolute;left:40%;top:45%;width:20%;height:10%;background:purple;text-align:center";
+    element.append(button);
+    setTimeout(() => (become(id, "blocked"), hear({ from: "stream", id, asking: true })), 700);
+    return;
+  }
   setTimeout(() => hear({ from: "stream", id, qualities: simulatedQualities }), 900);
   setTimeout(() => become(id, value === "etoiles" ? "ended" : video ? "playing" : "ad"), 700);
   setTimeout(() => shown.get(id)?.status === "ad" && become(id, "playing"), 700 + adTime);
@@ -87,6 +96,14 @@ export const simulated: Link = {
     else if (command.do === "play") become(id, "playing");
     else if (command.do === "seek") shown.get(id)!.position = command.to;
     console.info("stream", id, JSON.stringify(command));
+  },
+  click: (id, x, y) => {
+    console.info("click", id, x.toFixed(3), y.toFixed(3));
+    const button = shown.get(id)?.element.querySelector(".confirm");
+    if (!button || Math.abs(x - 0.5) > 0.1 || Math.abs(y - 0.5) > 0.05) return;
+    button.remove();
+    hear({ from: "stream", id, asking: false });
+    become(id, "playing");
   },
   save: (settings) => console.info("save", JSON.stringify(settings)),
   close: () => console.info("close"),

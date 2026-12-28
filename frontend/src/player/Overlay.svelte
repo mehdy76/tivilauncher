@@ -275,7 +275,11 @@
       session.point(Number(place.dataset["i"]), place.dataset["row"] as MultiRow | undefined);
       session.press("Enter", false);
     } else if (session.panel) session.press("Escape", false);
-    else session.press("Enter", false);
+    else {
+      const asked = session.asked(event.clientX / innerWidth, event.clientY / innerHeight);
+      if (asked) link.click(asked.id, asked.x, asked.y);
+      else session.press("Enter", false);
+    }
   }
 
   function oncontextmenu(event: MouseEvent): void {

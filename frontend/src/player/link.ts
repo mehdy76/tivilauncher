@@ -30,7 +30,7 @@ export interface Part {
 export type Word =
   | { from: "host"; key: string; repeat: boolean; /** Of a controller: see gamepad.ts. */ pad?: boolean }
   | { from: "keys"; device: string }
-  | ({ from: "stream"; id: number } & Partial<Pick<Stream, "status" | "position" | "duration" | "qualities">>)
+  | ({ from: "stream"; id: number } & Partial<Pick<Stream, "status" | "position" | "duration" | "qualities" | "asking">>)
   | { from: "overlay"; id: number; command: Command };
 
 export function post(path: string, body?: unknown): Promise<Response> {
@@ -48,6 +48,8 @@ export const onWord = (listener: (word: Word) => void): void => channel.addEvent
 export interface Link {
   arrange(parts: Part[]): void;
   tell(id: number, command: Command): void;
+  /** Presses a place of a stream, from 0 to 1: its page is out of reach of the mouse. */
+  click(id: number, x: number, y: number): void;
   save(settings: PlayerSettings): void;
   close(): void;
   /** Shows the Twitch screens of the launcher, to choose a channel. False without a launcher. */
@@ -82,6 +84,7 @@ export function latest<T>(send: (value: T) => Promise<unknown>): (value: T) => v
 export const link: Link = {
   arrange: latest((parts) => post("/arrange", parts)),
   tell: (id, command) => tell({ from: "overlay", id, command }),
+  click: (id, x, y) => ask(`/click?id=${id}&x=${x}&y=${y}`),
   save: latest((settings) => post("/settings", settings)),
   close: () => ask("/close"),
   add: () => post("/add").then(({ ok }) => ok, () => false),

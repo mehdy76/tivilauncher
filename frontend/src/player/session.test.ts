@@ -636,3 +636,43 @@ describe("quality", () => {
     expect(session.quality!.name).toBe("720p60");
   });
 });
+
+describe("a click for Twitch", () => {
+  const ask = (session: Session, id: number, asking = true) => session.report(id, { asking });
+
+  test("goes to the stream that asks, at the same place", () => {
+    const { session, watch, of, press } = start();
+    watch("a");
+    expect(session.asked(0.5, 0.6)).toBeUndefined();
+    ask(session, of("a").id);
+    expect(session.asked(0.5, 0.6)).toEqual({ id: of("a").id, x: 0.5, y: 0.6 });
+    press("d"); // the buttons are above it
+    expect(session.asked(0.5, 0.6)).toBeUndefined();
+    press("b");
+    ask(session, of("a").id, false);
+    expect(session.asked(0.5, 0.6)).toBeUndefined();
+  });
+
+  test("goes to the one on top, inside its picture", () => {
+    const { session, watch, of } = start({ layout: "corner" });
+    watch("a", "b");
+    const small = session.streams.find(({ id }) => id !== session.main)!;
+    const { x, y, width, height } = session.places.get(small.id)!;
+    const middle = [x + width / 2, y + height / 2] as const;
+    ask(session, session.main);
+    expect(session.asked(...middle)).toBeUndefined(); // the small one covers it, and asks nothing
+    ask(session, small.id);
+    const asked = session.asked(...middle)!;
+    expect(asked.id).toBe(small.id);
+    expect(asked.x).toBeCloseTo(0.5);
+    expect(asked.y).toBeCloseTo(0.5);
+    expect(of("a")).toBeDefined();
+  });
+
+  test("never goes to one that is hidden", () => {
+    const { session, watch } = start({ layout: "full" });
+    watch("a", "b");
+    ask(session, session.streams.find(({ id }) => id !== session.main)!.id);
+    expect(session.asked(0.5, 0.5)).toBeUndefined();
+  });
+});

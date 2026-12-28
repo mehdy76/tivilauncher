@@ -70,6 +70,7 @@ func run() error {
 	if r.windowed {
 		instance += "-windowed"
 	}
+	webview := filepath.Join(dataDir, "webview-twitch")
 	app := application.New(application.Options{
 		Name:      "TiviLauncher Twitch",
 		Logger:    log,
@@ -83,13 +84,23 @@ func run() error {
 			},
 		},
 		Windows: application.WindowsOptions{
-			WebviewUserDataPath: filepath.Join(dataDir, "webview-twitch"),
-			// There is no mouse to click "play" with.
-			AdditionalBrowserArgs: []string{"--autoplay-policy=no-user-gesture-required"},
+			WebviewUserDataPath: webview,
+			// Nobody should have to click "play".
+			AdditionalBrowserArgs: []string{"--autoplay-policy=no-user-gesture-required", cacheArgument()},
 			// Keeps the video drawn while something covers it.
 			DisabledFeatures: []string{"CalculateNativeWinOcclusion"},
 		},
 	})
+	// Not before: a second instance has ended by now, and no page is open yet.
+	clean, err := trimCache(webview, cacheLimit)
+	if err != nil {
+		log.Warn("cache not made smaller", "error", err)
+	}
+	go func() {
+		if err := clean(); err != nil {
+			log.Warn("old cache not deleted", "error", err)
+		}
+	}()
 	if err := s.listen(); err != nil {
 		return err
 	}

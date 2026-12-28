@@ -51,6 +51,7 @@
   let clicks = 0;
   let confirms = 0;
   let confirming = false;
+  let asking = false;
   /** The user paused it. */
   let resting = false;
   /** It paused by itself. */
@@ -64,7 +65,7 @@
     const refocus = () => setTimeout(() => ask("/focus"));
     window.addEventListener("blur", refocus);
     window.addEventListener("focus", refocus);
-    tell({ from: "stream", id, status });
+    tell({ from: "stream", id, status, asking });
     if (kind === "clip") {
       // A frame of its own: there is nothing to start or to follow.
       become("playing");
@@ -76,6 +77,7 @@
     const waiting = setInterval(() => {
       checkWaiting();
       void checkWarning();
+      sayAsking();
       applyQuality();
     }, waitCheck);
     const checking = setInterval(check, statusCheck);
@@ -153,8 +155,8 @@
   }
 
   /** Twitch asks to confirm that the content is for the user: before or after the advertisement. */
-  function warned(): boolean {
-    if (!player || resting || !["loading", "ad", "playing"].includes(status)) return false;
+  function warned(more: Status[] = []): boolean {
+    if (!player || resting || !["loading", "ad", "playing", ...more].includes(status)) return false;
     return player.getPlayerState().playback === "Idle" && (stopped || player.getDuration() !== 0);
   }
 
@@ -166,6 +168,16 @@
     confirming = true;
     await post(`/confirm?id=${id}`).catch(() => {});
     confirming = false;
+  }
+
+  /** The page of Twitch waits for a button: the mouse of the user can press it, whatever its name. */
+  function sayAsking(): void {
+    const playback = player?.getPlayerState().playback;
+    const unanswered = playback === "Ready" && clicks >= maxClicks && ["loading", "blocked"].includes(status);
+    const now = warned(["blocked", "paused"]) || unanswered;
+    if (now === asking) return;
+    asking = now;
+    tell({ from: "stream", id, asking });
   }
 
   function check(): void {

@@ -208,13 +208,13 @@ func (s *screen) fade(small bool) {
 	}
 }
 
-// click presses the play button of a stream.
+// click presses a place of a stream: its play button, or where the user clicked.
 func (s *screen) click(id int, x, y float64) {
 	s.mu.Lock()
 	window := s.streams[id]
 	s.mu.Unlock()
 	if window != nil {
-		s.warn("press play", click(uintptr(window.NativeWindow()), x, y))
+		s.warn("press a stream", click(uintptr(window.NativeWindow()), x, y))
 	}
 }
 
