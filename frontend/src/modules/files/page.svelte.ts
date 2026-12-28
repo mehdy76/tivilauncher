@@ -4,9 +4,10 @@ import { pageWidth } from "../../scale.svelte";
 import type { Press } from "../../screens/entry.svelte";
 import type { ModuleContext, ModulePage } from "../module";
 import { Entry } from "../../screens/entry.svelte";
-import { actionOf, buildDeletion, buildFolder, buildOptions, buildRename, buildStart, canForget, detailIds, hue, isFavourite, joined, letterOf, moveInGroups, optionsFor, parts, phonesId, refusalOf, shorten, sorted, stride, type Deletion, type OptionId } from "./files";
+import { actionOf, buildDeletion, buildFolder, buildOptions, buildRename, buildStart, canForget, detailIds, driveOf, hue, isFavourite, joined, moveInGroups, optionsFor, parts, phonesId, refusalOf, shorten, sorted, stride, type Deletion, type OptionId } from "./files";
 import { filesTextsFor } from "./texts";
-import type { FileEntry, Listing, Outcome, Sort, Start, Status, Volume } from "./types";
+import { mayLeave } from "./paths";
+import type { Drive, FileEntry, Listing, Outcome, Sort, Start, Status, Volume } from "./types";
 
 /** A folder that answers sooner replaces the one before it at once, without a word in between. */
 export const patience = 250;
@@ -187,9 +188,8 @@ export class FilesPage implements ModulePage {
   /** The folder that shows, when its drive leaves or comes back. */
   private async follow({ drives }: Start): Promise<void> {
     const level = this.level;
-    const letter = level && letterOf(level.path);
-    if (!level || !letter) return;
-    const drive = drives.find(({ path }) => letterOf(path) === letter);
+    if (!level || !mayLeave(level.path)) return;
+    const drive = driveOf(level.path, drives);
     const away = level.listing?.status === "unplugged";
     if (!drive) {
       if (!away) this.lose();
@@ -295,7 +295,7 @@ export class FilesPage implements ModulePage {
     } else if (direction === "right") {
       if (!ready || event.repeat) return;
       this.option = 0;
-      this.options = optionsFor(level.path, this.entries[this.focused]);
+      this.options = optionsFor(level.path, this.entries[this.focused], this.drives);
     } else if (direction === "up" || direction === "down") {
       this.move(direction, event.repeat);
     } else if (direction || event.repeat || !this.listing) {
@@ -396,10 +396,16 @@ export class FilesPage implements ModulePage {
     }
   }
 
-  /** Only disks that stay in the PC have a recycle bin. Windows still tells in the end. */
+  private get drives(): Drive[] {
+    return this.start && this.start !== "failed" ? this.start.drives : [];
+  }
+
+  /**
+   * On Windows, only disks that stay in the PC have a recycle bin. Linux makes one on most
+   * disks: only the answer of the launcher tells. Windows still tells in the end too.
+   */
   private binless(path: string): boolean {
-    const drives = this.start && this.start !== "failed" ? this.start.drives : [];
-    return drives.find((drive) => letterOf(drive.path) === letterOf(path))?.type !== "fixed";
+    return !path.startsWith("/") && driveOf(path, this.drives)?.type !== "fixed";
   }
 
   private onquestionkey(event: Press, direction?: Direction): void {

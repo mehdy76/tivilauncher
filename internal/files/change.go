@@ -10,9 +10,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unicode/utf16"
-
-	"golang.org/x/sys/windows"
 )
 
 // Statuses of a change, besides those of a folder. Ready means that it was done.
@@ -28,12 +25,6 @@ const (
 // changeTime is long: a folder deleted for good may hold thousands of files. What is
 // not over by then goes on.
 const changeTime = 90 * time.Second
-
-// under tells whether a path is a folder, or in it.
-func under(path, folder string) bool {
-	folder = strings.TrimSuffix(folder, `\`)
-	return len(path) >= len(folder) && strings.EqualFold(path[:len(folder)], folder) && (len(path) == len(folder) || path[len(folder)] == '\\')
-}
 
 func (s *service) isPrivate(path string) bool {
 	return slices.ContainsFunc(s.system.private(), func(folder string) bool { return under(path, folder) })
@@ -71,7 +62,7 @@ func (s *service) changeable(path string) error {
 		return errProtected
 	}
 	attributes, err := s.system.attributes(path)
-	if err == nil && attributes&windows.FILE_ATTRIBUTE_SYSTEM != 0 {
+	if err == nil && attributes&attrSystem != 0 {
 		return errProtected
 	}
 	return err
@@ -83,16 +74,8 @@ var (
 	errName      = errors.New("not a name for a file")
 )
 
-// validName is stricter than Windows, which would drop a last dot, and refuses the two
-// files that tell it how to show a folder and a disk.
-func validName(name string) bool {
-	return name != "" && name == strings.TrimSpace(name) && !strings.HasSuffix(name, ".") && filepath.IsLocal(name) &&
-		len(utf16.Encode([]rune(name))) <= 255 && !strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || strings.ContainsRune(`\/:*?"<>|`, r) }) &&
-		!strings.EqualFold(name, "desktop.ini") && !strings.EqualFold(name, "autorun.inf")
-}
-
 // change does something to a file or a folder. For a phone, only to one that it sees.
-func (s *service) change(ctx context.Context, path string, phone bool, work func() error) Status {
+func (s *service) change(ctx context.Context, path string, phone bool, work func(at string) error) Status {
 	volume, err := s.validate(path)
 	if err != nil {
 		return Failed
@@ -101,15 +84,27 @@ func (s *service) change(ctx context.Context, path string, phone bool, work func
 		return Unplugged
 	}
 	status, ok := within(ctx, s, volume, changeTime, func(context.Context) Status {
-		if phone {
-			if err := s.visible(path); err != nil {
+		folder, real, done, err := pin(filepath.Dir(path))
+		if err != nil {
+			return s.statusOf(volume, err)
+		}
+		defer done()
+		// Also where the folder really is, when a link led there.
+		paths := []string{path}
+		if real != filepath.Dir(path) {
+			paths = append(paths, filepath.Join(real, filepath.Base(path)))
+		}
+		for _, path := range paths {
+			if phone {
+				if err := s.visible(path); err != nil {
+					return s.statusOf(volume, err)
+				}
+			}
+			if err := s.changeable(path); err != nil {
 				return s.statusOf(volume, err)
 			}
 		}
-		if err := s.changeable(path); err != nil {
-			return s.statusOf(volume, err)
-		}
-		return s.statusOf(volume, work())
+		return s.statusOf(volume, work(filepath.Join(folder, filepath.Base(path))))
 	})
 	if !ok {
 		return Slow
@@ -121,7 +116,7 @@ func (s *service) rename(ctx context.Context, path, name string, phone bool) Sta
 	if !validName(name) || phone && strings.HasPrefix(name, ".") {
 		return BadName
 	}
-	return s.change(ctx, path, phone, func() error { return place(path, filepath.Join(filepath.Dir(path), name)) })
+	return s.change(ctx, path, phone, func(at string) error { return place(at, filepath.Join(filepath.Dir(at), name)) })
 }
 
 var errPermanent = errors.New("not to the recycle bin")
@@ -129,19 +124,19 @@ var errPermanent = errors.New("not to the recycle bin")
 // remove deletes to the recycle bin. Only when the disk has none for it, and with
 // forever, is it deleted for good.
 func (s *service) remove(ctx context.Context, path string, forever, phone bool) Status {
-	return s.change(ctx, path, phone, func() error {
-		lost, err := s.system.recycle(path)
+	return s.change(ctx, path, phone, func(at string) error {
+		lost, err := s.system.recycle(at)
 		switch {
 		case lost && !forever:
 			return errPermanent
 		case lost:
-			return s.system.erase(path)
+			return s.system.erase(at)
 		}
-		if _, there := os.Lstat(path); errors.Is(there, fs.ErrNotExist) {
+		if _, there := os.Lstat(at); errors.Is(there, fs.ErrNotExist) {
 			return nil
 		}
-		// Windows has its own codes there: asking again gives a usual one.
-		return errors.Join(held(path), err, errNotDone)
+		// The system may have its own codes there: asking again gives a usual one.
+		return errors.Join(held(at), err, errNotDone)
 	})
 }
 
@@ -160,14 +155,7 @@ func statusOfChange(err error) Status {
 		return Denied
 	}
 	if code, ok := errors.AsType[syscall.Errno](err); ok {
-		switch code {
-		case windows.ERROR_ALREADY_EXISTS, windows.ERROR_FILE_EXISTS:
-			return Exists
-		case windows.ERROR_SHARING_VIOLATION, windows.ERROR_LOCK_VIOLATION, windows.ERROR_USER_MAPPED_FILE:
-			return InUse
-		case windows.ERROR_DISK_FULL, windows.ERROR_HANDLE_DISK_FULL, windows.ERROR_FILE_TOO_LARGE:
-			return Full
-		}
+		return statusOfChangeCode(code)
 	}
 	return ""
 }

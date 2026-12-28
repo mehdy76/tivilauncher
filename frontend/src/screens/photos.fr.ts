@@ -1,3 +1,5 @@
+import type { Overrides } from "../system";
+
 const fr = {
   title: "Photos",
   count: (n: number) => (n > 1 ? `${n} photos` : `${n} photo`),
@@ -16,6 +18,10 @@ const fr = {
   back: "Retour",
   previous: "Photo précédente",
   next: "Photo suivante",
+};
+
+export const linux: Overrides<PhotoTexts> = {
+  noFolderText: "Sur le PC, ouvrez « Configurer TiviLauncher », puis ajoutez vos dossiers à la partie « Photos ».",
 };
 
 export default fr;

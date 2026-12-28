@@ -1,0 +1,21 @@
+# What TiviLauncher needs of the input devices, without being root. The number must stay
+# below 73, where "uaccess" is applied, and the name after 70-power-switch.rules.
+
+ACTION=="remove", GOTO="tivilauncher_end"
+
+# The keyboard of tivilauncher-bridge. static_node also loads the module when it is needed.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
+
+SUBSYSTEM!="input", GOTO="tivilauncher_end"
+KERNEL!="event*", GOTO="tivilauncher_end"
+
+# The remote, the controllers, and the keyboards for the hints on the screen: for the user
+# in front of the screen only. Any program of that user can then read them all, as X11
+# already lets it.
+TAG+="uaccess"
+
+# The remote belongs to the bridge. X11 must not read it, or a button pressed before the
+# bridge takes the remote would stay down, and its power button must not turn the PC off.
+ATTRS{id/vendor}=="2717", ATTRS{id/product}=="32b2", ENV{LIBINPUT_IGNORE_DEVICE}="1", TAG-="power-switch"
+
+LABEL="tivilauncher_end"

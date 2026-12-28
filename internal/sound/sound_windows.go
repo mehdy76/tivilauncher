@@ -102,9 +102,6 @@ func Mute(exe string, muted bool) (found int, err error) {
 	return found, err
 }
 
-// silence is under what a program that plays nothing may leave.
-const silence = 0.0005
-
 // Heard reports whether the program exe, or one that it started, makes a sound right now.
 // Between two words of a film, none does.
 func Heard(exe string) (heard bool, err error) {
@@ -196,23 +193,8 @@ type process struct {
 	started int64 // in any unit
 }
 
-// runs reports whether a process, or one that it descends from, runs exe.
-// Windows gives the identifiers of the dead to new processes, so a parent
-// younger than its child is not its parent.
-func runs(pid uint32, exe string, look func(pid uint32) (process, error)) bool {
-	var child process
-	for depth := 0; pid != 0 && depth < 16; depth++ {
-		p, err := look(pid)
-		if err != nil || (depth > 0 && p.started > child.started) {
-			return false
-		}
-		if strings.EqualFold(p.image, exe) {
-			return true
-		}
-		pid, child = p.parent, p
-	}
-	return false
-}
+// is compares the program of a process: the case of a path says nothing on Windows.
+func (p process) is(exe string) bool { return strings.EqualFold(p.image, exe) }
 
 func lookUp(pid uint32) (process, error) {
 	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)

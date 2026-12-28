@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -196,8 +195,8 @@ func TestHandlerGivesOnlyWhatWasFound(t *testing.T) {
 	write(t, filepath.Join(outside, "private.jpg"), content, now)
 	// Links that lead outside: a junction needs no rights, a symlink may.
 	junction := filepath.Join(root, "link")
-	if out, err := exec.Command("cmd", "/c", "mklink", "/J", junction, outside).CombinedOutput(); err != nil {
-		t.Fatalf("%s: %v", out, err)
+	if err := linkFolder(junction, outside); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.Symlink(filepath.Join(outside, "private.jpg"), filepath.Join(root, "symlink.jpg")); err != nil {
 		t.Log("no symlink here:", err)
@@ -234,8 +233,8 @@ func TestHandlerGivesOnlyWhatWasFound(t *testing.T) {
 	if err := os.RemoveAll(sub); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command("cmd", "/c", "mklink", "/J", sub, outside).CombinedOutput(); err != nil {
-		t.Fatalf("%s: %v", out, err)
+	if err := linkFolder(sub, outside); err != nil {
+		t.Fatal(err)
 	}
 	for _, size := range []string{"full", "small"} {
 		if w := get(h, "/photos/"+size+"/"+ids["b.jpg"]); w.Code != http.StatusNotFound {

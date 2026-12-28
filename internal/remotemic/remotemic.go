@@ -1,5 +1,5 @@
 // Package remotemic records from the microphone of the Bluetooth remote, which
-// Windows does not show as a microphone. Nothing is opened, and nothing asked of
+// no system shows as a microphone. Nothing is opened, and nothing asked of
 // the remote, outside Record.
 package remotemic
 

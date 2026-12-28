@@ -1,0 +1,18 @@
+Package: tivilauncher
+Version: @VERSION@
+Architecture: amd64
+Section: video
+Priority: optional
+Maintainer: TiviLauncher <noreply@github.com>
+Homepage: https://github.com/mehdy76/tivilauncher
+Installed-Size: @SIZE@
+Depends: @SHLIBS@, ca-certificates, dbus, dbus-user-session | dbus-x11, libgcc-s1, libgomp1, libpam-systemd, libstdc++6, lxpolkit | policykit-1-gnome | mate-polkit, mpv, openbox, pci.ids, picom, pkexec, polkitd, udev, x11-utils, x11-xserver-utils, xserver-xorg | xserver
+Recommends: bluez, gstreamer1.0-libav, gstreamer1.0-plugins-good, lightdm | gdm3, network-manager, pipewire-pulse | pulseaudio
+Suggests: ufw
+Description: home screen for a TV, driven with a remote
+ TiviLauncher turns a PC into a TV box: YouTube, Jellyfin, Twitch, videos,
+ photos, news and the web on one screen, with the remote of a TV box, a
+ controller, a phone or a keyboard.
+ .
+ It adds the session "TiviLauncher" to the login screen. Automatic login is off
+ until "tivilauncher-shell install" turns it on.

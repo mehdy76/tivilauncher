@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<policyconfig>
+  <vendor>TiviLauncher</vendor>
+  <icon_name>tivilauncher</icon_name>
+
+  <!-- No password, as the TV has no keyboard: the program takes no option, and only
+       installs a newer version of TiviLauncher that is signed with the key it holds. -->
+  <action id="org.tivilauncher.update">
+    <description>Install a signed update of TiviLauncher</description>
+    <description xml:lang="fr">Installer une mise à jour signée de TiviLauncher</description>
+    <message>Authentication is required to update TiviLauncher</message>
+    <message xml:lang="fr">Il faut s’authentifier pour mettre TiviLauncher à jour</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/tivilauncher/tivilauncher-update</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install</annotate>
+  </action>
+
+  <action id="org.tivilauncher.autologin">
+    <description>Log an account in when the PC starts</description>
+    <description xml:lang="fr">Ouvrir un compte au démarrage du PC</description>
+    <message>Authentication is required to log this account in to TiviLauncher without a password when the PC starts</message>
+    <message xml:lang="fr">Il faut s’authentifier pour ouvrir ce compte sur TiviLauncher sans mot de passe au démarrage du PC</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/tivilauncher/tivilauncher-shell</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">autologin-on</annotate>
+  </action>
+
+  <action id="org.tivilauncher.autologin-off">
+    <description>Ask for a password again when the PC starts</description>
+    <description xml:lang="fr">Redemander un mot de passe au démarrage du PC</description>
+    <message>Authentication is required to change what this PC starts on</message>
+    <message xml:lang="fr">Il faut s’authentifier pour changer ce que ce PC ouvre au démarrage</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/tivilauncher/tivilauncher-shell</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">autologin-off</annotate>
+  </action>
+</policyconfig>

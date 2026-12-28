@@ -2,7 +2,7 @@
 // and releases of a remote: all of them act as one.
 //
 // The Guide button is missing: XInput does not report it, short of calling it
-// by an ordinal Microsoft does not document.
+// by an ordinal Microsoft does not document. Linux does; it is left out there too.
 package gamepad
 
 import "time"
@@ -271,7 +271,7 @@ func pulled(was bool, value uint8) bool {
 	return value >= triggerPress
 }
 
-// machine holds everything but the calls to Windows and the waiting. Its times
+// machine holds everything but the calls to the system and the waiting. Its times
 // are on any clock that only goes forward.
 type machine struct {
 	read        source

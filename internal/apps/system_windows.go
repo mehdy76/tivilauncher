@@ -355,6 +355,12 @@ func Focus(handle uintptr) error {
 	return nil
 }
 
+// Foreground returns the window in front, 0 when there is none.
+func Foreground() uintptr { return uintptr(windows.GetForegroundWindow()) }
+
+// Handle turns what Wails gives as the native window into what this package takes.
+func Handle(native unsafe.Pointer) uintptr { return uintptr(native) }
+
 // InFront reports whether a window of this program has the foreground.
 func InFront() bool {
 	var pid uint32

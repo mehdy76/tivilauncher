@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -32,12 +31,6 @@ type file struct {
 	cloud bool
 }
 
-// Attributes of the files that OneDrive and the like keep online.
-const (
-	attributeOffline = 0x1000
-	attributeRecall  = 0x400000
-)
-
 // kind tells what an entry of a folder is, links never being followed: they could
 // lead anywhere. A junction is one too, though Go does not call it a symlink.
 func kind(info fs.FileInfo) (dir, regular, cloud bool) {
@@ -48,11 +41,9 @@ func kind(info fs.FileInfo) (dir, regular, cloud bool) {
 	if mode.IsDir() {
 		return true, false, false
 	}
-	if data, ok := info.Sys().(*syscall.Win32FileAttributeData); ok {
-		if data.FileAttributes&syscall.FILE_ATTRIBUTE_DIRECTORY != 0 {
-			return false, false, false // a junction
-		}
-		cloud = data.FileAttributes&(attributeOffline|attributeRecall) != 0
+	junction, cloud := attributes(info)
+	if junction {
+		return false, false, false
 	}
 	// Irregular files are those of the cloud, of deduplication and the like.
 	return false, mode&(fs.ModeDevice|fs.ModeNamedPipe|fs.ModeSocket) == 0, cloud

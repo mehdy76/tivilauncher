@@ -10,7 +10,6 @@ import (
 )
 
 const (
-	library      = "sherpa-onnx-c-api.dll"
 	temperature  = 0.3 // advised by the model
 	steps        = 5
 	seed         = 1     // the same sentence is always said the same way
@@ -20,7 +19,7 @@ const (
 
 // files are what the model needs besides the voices.
 var files = []string{
-	library, "onnxruntime.dll", "lm_flow.int8.onnx", "lm_main.int8.onnx", "encoder.onnx", "decoder.onnx",
+	library, runtimeLibrary, "lm_flow.int8.onnx", "lm_main.int8.onnx", "encoder.onnx", "decoder.onnx",
 	"text_conditioner.onnx", "vocab.json", "token_scores.json",
 }
 

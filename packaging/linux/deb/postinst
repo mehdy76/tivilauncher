@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+	# The rights on the remote and the controllers, without a restart. A container has
+	# no udev.
+	if [ -d /run/udev ] && command -v udevadm >/dev/null; then
+		modprobe --quiet uinput || :
+		udevadm control --reload || :
+		udevadm trigger --subsystem-match=input --subsystem-match=misc || :
+	fi
+	# Phones, if ufw is on. The launcher offers it again otherwise.
+	/usr/lib/tivilauncher/tivilauncher-shell package-installed ||
+		echo "tivilauncher: the firewall was not opened for phones" >&2
+fi

@@ -1,3 +1,4 @@
+import type { Overrides } from "../system";
 import type { DesktopMessages } from "./fr";
 
 const en: DesktopMessages = {
@@ -187,6 +188,15 @@ const en: DesktopMessages = {
       claude: "Questions are then sent to Anthropic, and billed to your account.",
       groq: "Questions, what was watched recently and the titles found are then sent to Groq, in the United States. The number of requests a day is limited. Beyond it, or without the Internet, the Ollama model answers instead if it is on this PC.",
     },
+    noBrowser: "The browser and Twitch need Google Chrome, from google.com/chrome (.deb package).",
+    parts: {
+      listen: "Speech recognition, to talk to TiviLauncher",
+      speak: "French and Canadian voices, to read the answers of the assistant",
+    },
+    partInstall: (mb) => `Download (${mb} MB)`,
+    partInstalling: "Downloading, which can take several minutes. Keep this window open.",
+    partInstalled: "Installed. TiviLauncher uses it once back on the home screen, or in the next session.",
+    partFailed: "The download failed, and nothing has changed. Check the Internet and the disk space, then try again.",
     keyNames: { claude: "Claude API key", groq: "Groq API key, made on console.groq.com" },
     keyHelp: "Encrypted for this Windows account. It is never shown again.",
     keyKept: "A key is saved.",
@@ -207,6 +217,8 @@ const en: DesktopMessages = {
       "not-installed": "TiviLauncher is not installed. Run the installer first.",
       "no-rescue": "Refused: this account is the only administrator. Keep another administrator account with a desktop, to be able to repair the PC.",
       "other-shell": "Another program already replaces the desktop of this account.",
+      refused: "Nothing has changed: an administrator has to agree.",
+      "login-screen": "This login screen is not supported: it takes LightDM or GDM.",
       failed: "Windows refused this change.",
     },
     startup: "Programs started with TiviLauncher",
@@ -225,7 +237,28 @@ const en: DesktopMessages = {
       failed: "The removal did not complete. Restart Windows, then try again.",
     },
     close: "Close",
+    removal: "",
   },
+};
+
+export const linux: Overrides<DesktopMessages["config"]> = {
+  refused: { photos: "Give the full path of a folder, for example /home/me/Pictures or /mnt/share." },
+  folderPath: "Or the path of a folder",
+  qbittorrentReady: (address: string) => `Connected to ${address}. The password is encrypted for this account, and never shown again.`,
+  youtubeKeptSafe: "Encrypted for this account. It is never shown again.",
+  ollamaErrors: { not_installed: "Ollama is not installed. It can be downloaded from ollama.com." },
+  keyHelp: "Encrypted for this account. It is never shown again.",
+  boots: "Open TiviLauncher when the PC starts, without a password",
+  bootsHelp: "Without this option, choose \"TiviLauncher\" on the login screen.",
+  bootsConfirm: "Whoever turns this PC on will get into this account. \"Desktop\", in the Power menu of the remote, goes back to the login screen.",
+  bootsYes: "Open at startup",
+  bootsErrors: {
+    "not-installed": "TiviLauncher is not installed. Install its package first.",
+    "other-shell": "An account is already logged in by itself when this PC starts. Turn that automatic login off first.",
+    failed: "This change could not be made.",
+  },
+  startupHelp: "The TiviLauncher session does not run the startup programs of this account. Add the ones you want to keep.",
+  removal: "To uninstall: sudo apt remove tivilauncher",
 };
 
 export default en;

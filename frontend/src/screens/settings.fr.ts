@@ -1,3 +1,5 @@
+import type { Overrides } from "../system";
+
 /** What the settings say besides the names of the options, which are in i18n. */
 const fr = {
   /** The first level, that the settings window of the PC names the same way. */
@@ -150,4 +152,12 @@ const fr = {
 };
 
 export type SettingsWords = typeof fr;
+
+export const linux: Overrides<SettingsWords> = {
+  values: {
+    system: "Suit le réglage des animations du système.",
+    full: "Animées, même quand le système désactive les animations.",
+  },
+  reasons: { voiceMissing: "Aucune voix n’est installée sur le PC." },
+};
 export default fr;

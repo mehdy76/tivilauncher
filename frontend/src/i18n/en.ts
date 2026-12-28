@@ -1,6 +1,28 @@
 import desktop from "../desktop/en";
-import menu from "../screens/settings.en";
+import menu, { linux as menuLinux } from "../screens/settings.en";
+import type { Overrides } from "../system";
 import type { Messages } from "./fr";
+
+export const linux: Overrides<Messages> = {
+  errors: { "launch-failed": (app) => `The system could not start ${app}.` },
+  settings: { menu: menuLinux, motionNames: { system: "Like the system", systemOff: "Like the system, which turns them off" } },
+  voice: {
+    codes: {
+      not_installed: "Speech recognition is not installed on the PC.",
+      microphone_blocked: "The system blocks the microphone. Check on the PC that it is plugged in and turned on.",
+    },
+  },
+  videoEngine: {
+    about: "TiviLauncher plays your videos with mpv, a free and open program. Install the “mpv” package on the PC, then play the video again.",
+    download: "Try again",
+    downloading: "Looking for the video player",
+    problems: {
+      disk: "The system disk is full. Free some room, then try again.",
+      failed: "Install the “mpv” package on the PC, with the administrator password, then play the video again.",
+    },
+  },
+  power: { failed: "The system refused. Try again, or use the button on the PC." },
+};
 
 const en: Messages = {
   name: "English",

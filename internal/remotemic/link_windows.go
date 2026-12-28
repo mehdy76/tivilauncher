@@ -6,19 +6,9 @@ import (
 	"fmt"
 	"strings"
 	"sync"
-	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-)
-
-const (
-	voiceService = "ab5e0001-5a21-4f05-bc7d-af01f617b664"
-	toRemote     = "ab5e0002-5a21-4f05-bc7d-af01f617b664"
-	fromAudio    = "ab5e0003-5a21-4f05-bc7d-af01f617b664"
-	fromControl  = "ab5e0004-5a21-4f05-bc7d-af01f617b664"
-
-	openTime = 2 * time.Second // Windows waits far longer for a device asleep
 )
 
 // gattLink is a link through Windows.
@@ -35,11 +25,10 @@ type gattLink struct {
 // Windows calls back with a number, not a Go pointer. There is a single
 // callback, as Go never frees one.
 var (
-	linksMu    sync.Mutex
-	links      = map[uintptr]*gattLink{}
-	lastLink   uintptr
-	onChanged  = sync.OnceValue(func() uintptr { return windows.NewCallback(changed) })
-	errTooLong = errors.New("the remote does not connect in time")
+	linksMu   sync.Mutex
+	links     = map[uintptr]*gattLink{}
+	lastLink  uintptr
+	onChanged = sync.OnceValue(func() uintptr { return windows.NewCallback(changed) })
 )
 
 func changed(_ uintptr, event *changedEvent, id uintptr) uintptr {

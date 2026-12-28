@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TiviLauncher
+Comment=The home screen of the TV, driven with a remote
+Comment[fr]=L’accueil de la TV, piloté à la télécommande
+Exec=/usr/lib/tivilauncher/tivilauncher-session
+TryExec=/usr/lib/tivilauncher/tivilauncher-session
+DesktopNames=TiviLauncher

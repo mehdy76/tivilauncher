@@ -34,7 +34,7 @@ func release(t *testing.T, key ed25519.PrivateKey, version string, files map[str
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := Sign(version, archive, key)
+	m, err := Windows.Sign(version, archive, key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestLoad(t *testing.T) {
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
-			for file, data := range map[string][]byte{ManifestName: test.description, ArchiveName: test.archive} {
+			for file, data := range map[string][]byte{Windows.Manifest: test.description, Windows.Archive: test.archive} {
 				if err := os.WriteFile(filepath.Join(dir, file), data, 0o600); err != nil {
 					t.Fatal(err)
 				}
@@ -98,15 +98,15 @@ func TestClient(t *testing.T) {
 	description, archive := release(t, private, "1.2.0", map[string][]byte{"tivilauncher.exe": []byte("new")})
 	downloads := 0
 	mux := http.NewServeMux()
-	mux.HandleFunc("/latest/download/"+ManifestName, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(description) })
-	mux.HandleFunc("/download/v1.2.0/"+ArchiveName, func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/latest/download/"+Windows.Manifest, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(description) })
+	mux.HandleFunc("/download/v1.2.0/"+Windows.Archive, func(w http.ResponseWriter, _ *http.Request) {
 		downloads++
 		_, _ = w.Write(archive)
 	})
 	server := httptest.NewServer(mux)
 	defer server.Close()
 	c := newClient(t.TempDir())
-	c.base, c.key = server.URL, public
+	c.base, c.key, c.Format = server.URL, public, Windows
 
 	for range 2 { // the second time, nothing to download
 		m, data, err := c.latest(context.Background())
@@ -123,5 +123,38 @@ func TestClient(t *testing.T) {
 	c.base += "/nowhere"
 	if _, _, err := c.latest(context.Background()); !errors.Is(err, errNoRelease) {
 		t.Errorf("no release: %v", err)
+	}
+}
+
+// The programs already installed only know these names and this message.
+func TestWindowsFormatNeverChanges(t *testing.T) {
+	public, private, _ := ed25519.GenerateKey(nil)
+	description, archive := release(t, private, "1.2.0", map[string][]byte{"tivilauncher.exe": []byte("new")})
+	var m struct {
+		Version   string
+		SHA256    string
+		Signature []byte
+	}
+	if err := json.Unmarshal(description, &m); err != nil {
+		t.Fatal(err)
+	}
+	if Windows.Manifest != "tivilauncher.json" || Windows.published("1.2.0") != "tivilauncher.zip" ||
+		!ed25519.Verify(public, []byte("tivilauncher release\n1.2.0\n"+m.SHA256+"\n"), m.Signature) {
+		t.Error("the versions already installed would refuse it")
+	}
+	// Neither system takes the file of the other.
+	if _, err := Linux.parse(description, public); err == nil {
+		t.Error("Linux took a release for Windows")
+	}
+	other, err := Linux.Sign("1.2.0", archive, private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := json.Marshal(other)
+	if _, err := Windows.parse(data, public); err == nil {
+		t.Error("Windows took a release for Linux")
+	}
+	if _, err := Linux.parse(data, public); err != nil || Linux.published("1.2.0") != "tivilauncher_1.2.0_amd64.deb" {
+		t.Error("Linux refused its own release", err)
 	}
 }

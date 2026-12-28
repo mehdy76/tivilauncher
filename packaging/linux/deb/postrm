@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+# The settings of the users stay in their folders.
+if [ "$1" = purge ]; then
+	rm -rf /var/lib/tivilauncher /var/log/tivilauncher
+fi
+if [ "$1" = remove ] && [ -d /run/udev ] && command -v udevadm >/dev/null; then
+	udevadm control --reload || :
+fi

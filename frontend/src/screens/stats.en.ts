@@ -1,4 +1,13 @@
+import type { Overrides } from "../system";
 import type { StatsText } from "./stats.fr";
+
+export const linux: Overrides<StatsText> = {
+  refused: {
+    system: "A program of the system: cannot be ended here.",
+    elevated: "Protected or run by the administrator: cannot be ended here.",
+  },
+  results: { failed: (name) => `The system could not end ${name}.` },
+};
 
 const en: StatsText = {
   title: "Stats for nerds",

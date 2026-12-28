@@ -11,8 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/sys/windows"
-
 	"tivilauncher/internal/module"
 )
 
@@ -21,7 +19,7 @@ const (
 	// download much later.
 	maxTickets = 100
 	ticketTime = 12 * time.Hour
-	// spare is left on a disk, for Windows not to be short of room.
+	// spare is left on a disk, for the system not to be short of room.
 	spare = 500 << 20
 	// partial starts the name of a file while it comes.
 	partial = "~tivilauncher-"
@@ -48,6 +46,9 @@ func (s *service) shown(path, final string) error {
 	if s.leadsToPrivate(final) {
 		return errProtected
 	}
+	if !s.confined(final) {
+		return errProtected
+	}
 	for _, path := range []string{path, final} {
 		if s.isPrivate(path) {
 			return errProtected
@@ -57,7 +58,7 @@ func (s *service) shown(path, final string) error {
 			if err != nil {
 				return err
 			}
-			if attributes&(windows.FILE_ATTRIBUTE_HIDDEN|windows.FILE_ATTRIBUTE_SYSTEM) != 0 {
+			if attributes&(attrHidden|attrSystem) != 0 {
 				return errHidden
 			}
 		}
@@ -152,7 +153,7 @@ func (s *service) give(ctx context.Context, id string) (*os.File, error) {
 		err  error
 	}
 	got, ok := within(ctx, s, volume, listTime, func(ctx context.Context) opened {
-		file, err := os.Open(t.path)
+		file, err := openFile(t.path)
 		if err != nil {
 			return opened{err: withoutPath(err)}
 		}
@@ -179,7 +180,7 @@ func (s *service) givable(path string, file *os.File) error {
 	if !info.Mode().IsRegular() {
 		return errNoFile
 	}
-	final, err := pathOf(windows.Handle(file.Fd()))
+	final, err := openedPath(file)
 	if err != nil {
 		return err
 	}
@@ -194,14 +195,10 @@ func (s *service) room(ctx context.Context, folder, name string, size int64) Sta
 	if status := s.look(ctx, folder); status != Ready {
 		return status
 	}
-	volume, _ := volumeOf(folder)
+	volume, _ := s.validate(folder)
 	status, ok := within(ctx, s, volume, driveTime, func(context.Context) Status {
-		root, err := windows.UTF16PtrFromString(folder)
+		free, err := freeSpace(folder)
 		if err != nil {
-			return Failed
-		}
-		var free uint64
-		if err := windows.GetDiskFreeSpaceEx(root, &free, nil, nil); err != nil {
 			return s.statusOf(volume, err)
 		}
 		if free < spare || uint64(size) > free-spare {
@@ -221,11 +218,22 @@ func (s *service) take(ctx context.Context, sent module.Sent) (name string, stat
 	if status := s.room(ctx, sent.Folder, sent.Name, sent.Size); status != Ready {
 		return "", status, nil
 	}
-	volume, _ := volumeOf(sent.Folder)
+	volume, _ := s.validate(sent.Folder)
 	fail := func(err error) (string, Status, error) {
 		return "", s.statusOf(volume, err), withoutPath(err)
 	}
-	file, err := os.CreateTemp(sent.Folder, partial+"*.part")
+	// From here on, the folder that is looked at is the one that is written in.
+	folder, real, done, err := pin(sent.Folder)
+	if err != nil {
+		return fail(err)
+	}
+	defer done()
+	if real != sent.Folder {
+		if err := s.shown(real, real); err != nil {
+			return fail(err)
+		}
+	}
+	file, err := os.CreateTemp(folder, partial+"*.part")
 	if err != nil {
 		return fail(err)
 	}
@@ -251,7 +259,7 @@ func (s *service) take(ctx context.Context, sent module.Sent) (name string, stat
 	}
 	for i := 1; i < 1000; i++ {
 		name = numbered(sent.Name, i)
-		if err = place(file.Name(), filepath.Join(sent.Folder, name)); err == nil {
+		if err = place(file.Name(), filepath.Join(folder, name)); err == nil {
 			kept = true
 			return name, Ready, nil
 		}

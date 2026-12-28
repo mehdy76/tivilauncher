@@ -1,0 +1,108 @@
+#!/bin/sh
+# The session "TiviLauncher" of the login screen: a window manager, a compositor, then the
+# launcher. It ends with the launcher, back to the login screen.
+#
+# It relies on the login screen for an X server, and on pam_systemd for an active session
+# of logind: that is what polkit and the udev rules give their rights to.
+set -u
+lib=/usr/lib/tivilauncher
+share=/usr/share/tivilauncher
+
+export XDG_CURRENT_DESKTOP=TiviLauncher
+export XDG_SESSION_DESKTOP=tivilauncher
+
+helpers=
+ours=
+
+# pam_systemd makes this folder. Without it, one that lasts as long as the session.
+made=
+if [ ! -d "${XDG_RUNTIME_DIR:-}" ]; then
+	made=$(mktemp -d) || exit 1
+	export XDG_RUNTIME_DIR="$made"
+fi
+
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+	bus=$XDG_RUNTIME_DIR/bus
+	if [ ! -S "$bus" ]; then # without dbus-user-session
+		dbus-daemon --session --nofork --nopidfile --address="unix:path=$bus" &
+		helpers=$!
+		ours=$bus
+		for _ in 1 2 3 4 5 6 7 8 9 10; do
+			[ ! -S "$bus" ] || break
+			sleep 0.1
+		done
+	fi
+	export DBUS_SESSION_BUS_ADDRESS="unix:path=$bus"
+fi
+# What the bus and systemd start has to find the screen too.
+dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP 2>/dev/null ||
+	dbus-update-activation-environment DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP
+
+# The screen never blanks by itself: the launcher has its own screensaver. No delay, but
+# DPMS stays on, for "Turn the screen off" to work.
+xset s off s noblank
+xset dpms 0 0 0
+
+# keep starts a program again when it stops, as long as the X server is there. After a
+# failure, it adds the options of $otherwise. Always with &.
+keep() {
+	child=
+	trap '[ -z "$child" ] || kill "$child" 2>/dev/null; exit 0' TERM
+	while xdpyinfo >/dev/null 2>&1; do
+		"$@" &
+		child=$!
+		if ! wait "$child" && [ -n "$otherwise" ]; then
+			# shellcheck disable=SC2086 # several words
+			set -- "$@" $otherwise
+			otherwise=
+		fi
+		child=
+		sleep 1
+	done
+}
+
+otherwise=
+keep openbox --config-file "$share/openbox/rc.xml" &
+helpers="$helpers $!"
+
+# With an OpenGL that only the processor draws, picom may show a black screen without any
+# error. DRI3 is there with a graphics card only, except for the driver of NVIDIA.
+# TIVILAUNCHER_COMPOSITOR=glx or xrender, in ~/.profile for example, forces either.
+backend=${TIVILAUNCHER_COMPOSITOR:-}
+if [ "$backend" != glx ] && [ "$backend" != xrender ]; then
+	backend=xrender
+	case $(xdpyinfo 2>/dev/null) in *DRI3* | *NV-GLX*) backend=glx ;; esac
+fi
+otherwise='--backend xrender'
+keep picom --config "$share/picom.conf" --backend "$backend" &
+helpers="$helpers $!"
+
+# The question of polkit when something needs an administrator.
+otherwise=
+for agent in /usr/bin/lxpolkit /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 \
+	/usr/lib/*/polkit-mate/polkit-mate-authentication-agent-1; do
+	if [ -x "$agent" ]; then
+		keep "$agent" &
+		helpers="$helpers $!"
+		break
+	fi
+done
+
+"$lib/tivilauncher-shell" run &
+shell=$!
+# The login screen ends the session with a signal: the launcher first.
+trap 'kill "$shell" 2>/dev/null' TERM HUP INT
+wait "$shell"
+status=$?
+while kill -0 "$shell" 2>/dev/null; do # the signal only interrupted "wait"
+	wait "$shell"
+	status=$?
+done
+trap '' TERM HUP INT
+# shellcheck disable=SC2086 # several numbers
+kill $helpers 2>/dev/null
+# shellcheck disable=SC2086
+wait $helpers
+[ -z "$ours" ] || rm -f "$ours" # the next session would wait for it
+[ -z "$made" ] || rm -rf "$made"
+exit "$status"

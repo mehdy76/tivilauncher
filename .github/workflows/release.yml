@@ -61,11 +61,15 @@ jobs:
         with:
           name: programs
           path: bin
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: dist
       - name: Sign
         shell: bash
         env:
           TIVILAUNCHER_RELEASE_KEY: ${{ secrets.TIVILAUNCHER_RELEASE_KEY }}
-        run: go run ./cmd/tivilauncher-release pack --version "$VERSION" --bin bin --out release --notes "docs/releases/$VERSION.md"
+        run: go run ./cmd/tivilauncher-release pack --version "$VERSION" --bin bin --out release --notes "docs/releases/$VERSION.md" --deb "dist/tivilauncher_${VERSION}_amd64.deb"
       - name: Add the installer
         shell: bash
         run: cp bin/tivilauncher-setup.exe release/

@@ -34,7 +34,7 @@ var Module = module.Module{
 	}},
 	Phone: []string{"phone-start", "phone-drive", "phone-list", "phone-offer", "phone-room", "phone-rename", "phone-delete"},
 	New: func(host module.Host) module.Service {
-		return &hosted{service: newService(windowsSystem{}), host: host}
+		return &hosted{service: newService(newSystem()), host: host}
 	},
 }
 
@@ -259,7 +259,7 @@ func (h *hosted) start() Start {
 func (h *hosted) favourite(path string, on bool) (Start, error) {
 	h.saving.Lock()
 	defer h.saving.Unlock()
-	same := func(other string) bool { return strings.EqualFold(other, path) }
+	same := func(other string) bool { return samePath(other, path) }
 	saved := h.settings()
 	list := saved.Favourites
 	switch found := slices.ContainsFunc(list, same); {

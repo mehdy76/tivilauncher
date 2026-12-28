@@ -26,8 +26,9 @@ const (
 
 const usage = `usage, from the root of the project:
   tivilauncher-release keygen                                  create the signing key, once
-  tivilauncher-release pack --version 1.2.3 --bin bin --out release --notes docs/releases/1.2.3.md  sign, with the key in ` + keyVariable + `
-For build.ps1:
+  tivilauncher-release pack --version 1.2.3 --bin bin --out release --notes docs/releases/1.2.3.md [--deb tivilauncher_1.2.3_amd64.deb]
+                                                               sign, with the key in ` + keyVariable + `
+For build.ps1, and build.sh for the last one:
   tivilauncher-release icon program.exe...   give it an icon
   tivilauncher-release bundle bin programs.zip                 pack the programs for the installer
   tivilauncher-release filter remote-filter.zip                download the driver of the remote for it
@@ -125,7 +126,8 @@ func bundle(args []string) error {
 func pack(args []string) error {
 	flags := flag.NewFlagSet("pack", flag.ContinueOnError)
 	version := flags.String("version", "", "version, like 1.2.3")
-	bin := flags.String("bin", "bin", "directory of the programs")
+	bin := flags.String("bin", "bin", "directory of the programs for Windows, empty for none")
+	deb := flags.String("deb", "", "package for Linux, if any")
 	out := flags.String("out", "release", "directory to create")
 	text := flags.String("notes", "", "what is new, in Markdown")
 	if err := flags.Parse(args); err != nil {
@@ -148,11 +150,44 @@ func pack(args []string) error {
 	if err != nil {
 		return err
 	}
-	archive, err := archive(*bin)
-	if err != nil {
+	files := map[string][]byte{update.NotesName: news}
+	if *bin != "" {
+		programs, err := archive(*bin)
+		if err != nil {
+			return err
+		}
+		if err := sign(files, update.Windows, update.Windows.Archive, *version, programs, key); err != nil {
+			return err
+		}
+	}
+	if *deb != "" {
+		// Its own version is inside, and only root checks it on the TV.
+		name := update.PackageFile(*version)
+		if filepath.Base(*deb) != name {
+			return fmt.Errorf("%s is not %s", *deb, name)
+		}
+		linux, err := os.ReadFile(*deb)
+		if err != nil {
+			return err
+		}
+		if err := sign(files, update.Linux, name, *version, linux, key); err != nil {
+			return err
+		}
+	}
+	if err := os.MkdirAll(*out, 0o755); err != nil {
 		return err
 	}
-	manifest, err := update.Sign(*version, archive, key)
+	for name, data := range files {
+		if err := os.WriteFile(filepath.Join(*out, name), data, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// sign adds an archive, called name, and its description to the files to publish.
+func sign(files map[string][]byte, format update.Format, name, version string, archive []byte, key ed25519.PrivateKey) error {
+	manifest, err := format.Sign(version, archive, key)
 	if err != nil {
 		return err
 	}
@@ -161,14 +196,9 @@ func pack(args []string) error {
 		return err
 	}
 	// What the TV would refuse must not be published.
-	if err := update.Check(description, archive); err != nil {
-		return fmt.Errorf("%w: does the secret match %s?", err, publicKeyPath)
+	if err := format.Check(description, archive); err != nil {
+		return fmt.Errorf("%s: %w: does the secret match %s?", name, err, publicKeyPath)
 	}
-	if err := os.MkdirAll(*out, 0o755); err != nil {
-		return err
-	}
-	return errors.Join(
-		os.WriteFile(filepath.Join(*out, update.NotesName), news, 0o644),
-		os.WriteFile(filepath.Join(*out, update.ManifestName), description, 0o644),
-		os.WriteFile(filepath.Join(*out, update.ArchiveName), archive, 0o644))
+	files[format.Manifest], files[name] = description, archive
+	return nil
 }

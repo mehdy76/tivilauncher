@@ -1,6 +1,7 @@
 package speech
 
 import (
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"slices"
@@ -51,4 +52,14 @@ func TestReadWAV(t *testing.T) {
 			t.Errorf("accepted %q", bad)
 		}
 	}
+}
+
+func wavFile(s sound) []byte {
+	pcm, le := s.pcm(), binary.LittleEndian
+	out := le.AppendUint32([]byte("RIFF"), uint32(36+len(pcm)))
+	out = le.AppendUint32(append(out, "WAVEfmt "...), 16)
+	out = le.AppendUint32(append(out, 1, 0, 1, 0), uint32(s.rate))
+	out = le.AppendUint32(out, uint32(2*s.rate))
+	out = le.AppendUint32(append(append(out, 2, 0, 16, 0), "data"...), uint32(len(pcm)))
+	return append(out, pcm...)
 }

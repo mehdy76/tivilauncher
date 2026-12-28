@@ -1,3 +1,5 @@
+import type { Overrides } from "../system";
+
 /** Words of the statistics panel. The reference: its shape is that of every language. */
 const fr = {
   title: "Stats pour les nerds",
@@ -73,6 +75,14 @@ const fr = {
     refused: (name: string) => `${name} ne peut pas être arrêté.`,
     failed: (name: string) => `Windows n’a pas pu arrêter ${name}.`,
   } as Record<string, (name: string) => string>,
+};
+
+export const linux: Overrides<StatsText> = {
+  refused: {
+    system: "Programme du système : ne s’arrête pas d’ici.",
+    elevated: "Protégé ou lancé par l’administrateur : ne s’arrête pas d’ici.",
+  },
+  results: { failed: (name: string) => `Le système n’a pas pu arrêter ${name}.` },
 };
 
 export default fr;

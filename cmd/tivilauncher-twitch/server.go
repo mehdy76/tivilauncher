@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/json"
@@ -152,11 +153,13 @@ type server struct {
 	log      *slog.Logger
 	orders   chan order
 	keys     *hints.Keys
-	settings string // file of what the user chose in the player
-	lives    string // file in which the launcher tells who is live
-	others   string // and the one for the channels that are not followed
-	playing  string // file in which the launcher is told which channels are on the screen
-	shown    []byte // as last written there
+	words    http.Handler // what else it answers to our pages, on Linux only: see join
+	policy   string       // of the pages
+	settings string       // file of what the user chose in the player
+	lives    string       // file in which the launcher tells who is live
+	others   string       // and the one for the channels that are not followed
+	playing  string       // file in which the launcher is told which channels are on the screen
+	shown    []byte       // as last written there
 
 	// What the pages may ask of the windows.
 	close   func()
@@ -204,6 +207,10 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown host", http.StatusForbidden)
 		return
 	}
+	if s.words != nil && joins(r.URL.Path) {
+		s.words.ServeHTTP(w, r)
+		return
+	}
 	answer := map[string]http.HandlerFunc{
 		"/close": s.onClose, "/focus": s.onFocus, "/click": s.onClick, "/confirm": s.onConfirm, "/add": s.onAsk(func() error { return s.add() }), "/leave": s.onAsk(func() error { return s.leave() }), "/arrange": s.onArrange,
 		"/order": s.onOrder, "/state": s.onState, "/keys": s.keys.ServeHTTP, "/settings": s.onSettings,
@@ -217,7 +224,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(w, r)
 		return
 	}
-	w.Header().Set("Content-Security-Policy", policy)
+	w.Header().Set("Content-Security-Policy", cmp.Or(s.policy, policy))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	// Twitch checks which site embeds it, but needs no more than its name: the
 	// address holds the token.

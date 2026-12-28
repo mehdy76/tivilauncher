@@ -1,5 +1,6 @@
 // Package shell runs the launcher in place of the Windows desktop, for one
-// account, and brings the desktop back when the launcher cannot run.
+// account, and brings the desktop back when the launcher cannot run. On Linux it runs
+// it in a session of its own, which ends then, back to the login screen.
 package shell
 
 import (

@@ -5,12 +5,12 @@ package desktop
 import (
 	"io/fs"
 	"log/slog"
-	"os"
 	"path/filepath"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"tivilauncher/frontend"
+	"tivilauncher/internal/folders"
 )
 
 // Window describes the only window of a program.
@@ -28,7 +28,7 @@ func Run(w Window) error {
 	if err != nil {
 		return err
 	}
-	local, err := os.UserCacheDir()
+	local, err := folders.Data()
 	if err != nil {
 		return err
 	}

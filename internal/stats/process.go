@@ -40,13 +40,21 @@ func ownProcesses(list []process, self uint32) map[uint32]bool {
 			}
 			parent, ok := byID[at.parent]
 			// A parent that started later is another process with an old number.
-			if !strings.EqualFold(at.name, webView) || !ok || parent.created > at.created {
+			if !between(p.name, at.name) || !ok || parent.created > at.created {
 				break
 			}
 			at = parent
 		}
 	}
 	return own
+}
+
+// between tells whether a process is a link from a web view to its program. On
+// Linux, WebKitGTK may run its pages in a sandbox, bwrap, which alone says
+// nothing: other applications start in one too.
+func between(leaf, name string) bool {
+	webKit := func(name string) bool { return strings.HasPrefix(name, "WebKit") && strings.HasSuffix(name, "Process") }
+	return strings.EqualFold(name, webView) || webKit(name) || webKit(leaf) && (name == "bwrap" || name == "xdg-dbus-proxy")
 }
 
 // ownID groups the processes of TiviLauncher under one line.

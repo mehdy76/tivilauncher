@@ -1,5 +1,3 @@
-// Package rawinput reads the remote as an ordinary program can once the
-// xiaomi-remote-filter driver presents it as a consumer control.
 package rawinput
 
 import (

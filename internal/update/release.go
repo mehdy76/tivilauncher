@@ -22,11 +22,45 @@ import (
 	"strings"
 )
 
-// Names of the files of a release, on GitHub and on disk.
-const (
-	ManifestName = "tivilauncher.json"
-	ArchiveName  = "tivilauncher.zip"
-)
+// Format is what a release holds for one system. All of them are published together,
+// signed with the same key.
+type Format struct {
+	Manifest string // name of its description
+	Archive  string // name of what it describes, once downloaded
+	// published is the name of the archive on GitHub.
+	published func(version string) string
+	// header starts what is signed: a file for one system cannot pass for one of another.
+	header string
+	check  func(archive []byte) error
+}
+
+// Windows must never change: the programs already installed only know these names, and
+// this signature. They do not see the other files of a release.
+var Windows = Format{
+	Manifest: "tivilauncher.json", Archive: "tivilauncher.zip",
+	published: func(string) string { return "tivilauncher.zip" },
+	header:    "tivilauncher release",
+	check: func(archive []byte) error {
+		_, err := Unpack(archive)
+		return err
+	},
+}
+
+// Linux is a package for Debian and Ubuntu.
+var Linux = Format{
+	Manifest: "tivilauncher-linux.json", Archive: "tivilauncher.deb",
+	published: PackageFile,
+	header:    "tivilauncher linux release",
+	check: func(archive []byte) error {
+		if !bytes.HasPrefix(archive, []byte("!<arch>\ndebian-binary")) {
+			return errors.New("not a Debian package")
+		}
+		return nil
+	},
+}
+
+// PackageFile is the name of the package of a version.
+func PackageFile(version string) string { return "tivilauncher_" + version + "_amd64.deb" }
 
 const (
 	maxManifest = 4 << 10
@@ -36,7 +70,7 @@ const (
 // Repository is where releases are published, on GitHub.
 const Repository = "mehdy76/tivilauncher"
 
-// Version is set by build.ps1. A development build has none and never updates.
+// Version is set by build.ps1 and build.sh. A development build has none and never updates.
 var Version = "dev"
 
 // release.pub is written by "tivilauncher-release keygen", and empty until then.
@@ -66,27 +100,27 @@ type Manifest struct {
 	Signature []byte `json:"signature"`
 }
 
-func (m Manifest) message() []byte {
-	return []byte("tivilauncher release\n" + m.Version + "\n" + m.SHA256 + "\n")
+func (f Format) message(m Manifest) []byte {
+	return []byte(f.header + "\n" + m.Version + "\n" + m.SHA256 + "\n")
 }
 
 // Sign describes an archive.
-func Sign(version string, archive []byte, key ed25519.PrivateKey) (Manifest, error) {
+func (f Format) Sign(version string, archive []byte, key ed25519.PrivateKey) (Manifest, error) {
 	if _, err := parseVersion(version); err != nil {
 		return Manifest{}, err
 	}
 	sum := sha256.Sum256(archive)
 	m := Manifest{Version: version, SHA256: hex.EncodeToString(sum[:])}
-	m.Signature = ed25519.Sign(key, m.message())
+	m.Signature = ed25519.Sign(key, f.message(m))
 	return m, nil
 }
 
-func parseManifest(data []byte, key ed25519.PublicKey) (m Manifest, err error) {
+func (f Format) parse(data []byte, key ed25519.PublicKey) (m Manifest, err error) {
 	if err := json.Unmarshal(data, &m); err != nil {
 		return Manifest{}, fmt.Errorf("release description: %w", err)
 	}
 	// Verify panics on a key of the wrong size.
-	if len(key) != ed25519.PublicKeySize || !ed25519.Verify(key, m.message(), m.Signature) {
+	if len(key) != ed25519.PublicKeySize || !ed25519.Verify(key, f.message(m), m.Signature) {
 		return Manifest{}, errors.New("the release is not signed with the expected key")
 	}
 	if _, err := parseVersion(m.Version); err != nil {
@@ -100,25 +134,25 @@ func (m Manifest) matches(archive []byte) bool {
 	return hex.EncodeToString(sum[:]) == m.SHA256
 }
 
-// Load returns the programs of the release in dir, by name. Everything is
+// Load returns the programs of the release for Windows in dir, by name. Everything is
 // checked in memory, because other programs can write in dir meanwhile.
 func Load(dir string) (version string, files map[string][]byte, err error) {
 	return load(dir, publicKey(), Version)
 }
 
 func load(dir string, key ed25519.PublicKey, current string) (string, map[string][]byte, error) {
-	description, err := readFile(filepath.Join(dir, ManifestName), maxManifest)
+	description, err := readFile(filepath.Join(dir, Windows.Manifest), maxManifest)
 	if err != nil {
 		return "", nil, err
 	}
-	m, err := parseManifest(description, key)
+	m, err := Windows.parse(description, key)
 	if err != nil {
 		return "", nil, err
 	}
 	if !Newer(m.Version, current) {
 		return m.Version, nil, fmt.Errorf("%s is not newer than %s", m.Version, current)
 	}
-	archive, err := readFile(filepath.Join(dir, ArchiveName), maxArchive)
+	archive, err := readFile(filepath.Join(dir, Windows.Archive), maxArchive)
 	if err != nil {
 		return m.Version, nil, err
 	}
@@ -226,16 +260,15 @@ func Newer(a, b string) bool {
 }
 
 // Check verifies a release the way the TV does, whatever its version.
-func Check(description, archive []byte) error {
-	m, err := parseManifest(description, publicKey())
+func (f Format) Check(description, archive []byte) error {
+	m, err := f.parse(description, publicKey())
 	if err != nil {
 		return err
 	}
 	if !m.matches(archive) {
 		return errors.New("the archive is not the one that was signed")
 	}
-	_, err = Unpack(archive)
-	return err
+	return f.check(archive)
 }
 
 // Dir is where the launcher downloads releases, in its data directory.

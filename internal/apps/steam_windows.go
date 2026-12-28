@@ -6,7 +6,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"unicode"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -21,8 +20,6 @@ import (
 const (
 	steamKey    = `Software\Valve\Steam`
 	steamHelper = "steamwebhelper.exe"
-	// steamDesktop is the title of the usual window of Steam, in every language.
-	steamDesktop = "Steam"
 )
 
 // steamPath returns where Steam says it is, when it is not where path tells.
@@ -97,14 +94,6 @@ func bigPicture(app config.App) window {
 		}
 	}
 	return 0
-}
-
-// isBigPicture tells Big Picture from the other windows of Steam. Most languages keep its
-// name in the title, some with a hyphen or a no-break space. For the rest, it is the one
-// that fills the screen, as the usual window can also do.
-func isBigPicture(title string, fills bool) bool {
-	words := strings.FieldsFunc(strings.ToLower(title), func(r rune) bool { return !unicode.IsLetter(r) })
-	return strings.Contains(strings.Join(words, " "), "big picture") || fills && title != steamDesktop
 }
 
 func steamWindows(app config.App) []windows.HWND {

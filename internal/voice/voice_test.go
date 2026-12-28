@@ -236,7 +236,7 @@ func TestPrepareNeedsWhisper(t *testing.T) {
 		t.Error("recorded for a recognition that is not installed")
 	}
 	s.options.Dir = t.TempDir()
-	for _, name := range []string{"whisper-cli.exe", "whisper.dll", "ggml.dll", "ggml-base.dll", "ggml-test.bin"} {
+	for _, name := range append([]string{"ggml-test.bin"}, needed...) {
 		if err := os.WriteFile(filepath.Join(s.options.Dir, name), nil, 0o600); err != nil {
 			t.Fatal(err)
 		}

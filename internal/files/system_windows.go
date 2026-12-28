@@ -1,9 +1,13 @@
 package files
 
 import (
+	"io/fs"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
+	"unicode/utf16"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -12,6 +16,14 @@ import (
 var procWNetGetConnection = windows.NewLazySystemDLL("mpr.dll").NewProc("WNetGetConnectionW")
 
 type windowsSystem struct{}
+
+func newSystem() system { return windowsSystem{} }
+
+// Attributes of a file that keep it from the phones, and from being changed.
+const (
+	attrHidden = windows.FILE_ATTRIBUTE_HIDDEN
+	attrSystem = windows.FILE_ATTRIBUTE_SYSTEM
+)
 
 var driveTypes = map[uint32]string{
 	windows.DRIVE_REMOVABLE: "removable",
@@ -209,4 +221,117 @@ func held(path string) error {
 		return err
 	}
 	return windows.CloseHandle(handle)
+}
+
+// under tells whether a path is a folder, or in it.
+func under(path, folder string) bool {
+	folder = strings.TrimSuffix(folder, `\`)
+	return len(path) >= len(folder) && strings.EqualFold(path[:len(folder)], folder) && (len(path) == len(folder) || path[len(folder)] == '\\')
+}
+
+// samePath compares two paths as Windows does.
+func samePath(a, b string) bool { return strings.EqualFold(a, b) }
+
+// validName is stricter than Windows, which would drop a last dot, and refuses the two
+// files that tell it how to show a folder and a disk.
+func validName(name string) bool {
+	return name != "" && name == strings.TrimSpace(name) && !strings.HasSuffix(name, ".") && filepath.IsLocal(name) &&
+		len(utf16.Encode([]rune(name))) <= 255 && !strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || strings.ContainsRune(`\/:*?"<>|`, r) }) &&
+		!strings.EqualFold(name, "desktop.ini") && !strings.EqualFold(name, "autorun.inf")
+}
+
+// statusOfChangeCode is "" for what a folder that is only read may give too.
+func statusOfChangeCode(code syscall.Errno) Status {
+	switch code {
+	case windows.ERROR_ALREADY_EXISTS, windows.ERROR_FILE_EXISTS:
+		return Exists
+	case windows.ERROR_SHARING_VIOLATION, windows.ERROR_LOCK_VIOLATION, windows.ERROR_USER_MAPPED_FILE:
+		return InUse
+	case windows.ERROR_DISK_FULL, windows.ERROR_HANDLE_DISK_FULL, windows.ERROR_FILE_TOO_LARGE:
+		return Full
+	}
+	return ""
+}
+
+// volumeOf refuses devices, streams, ways up, and whatever is not a whole path written
+// the usual way.
+func volumeOf(path string) (string, error) {
+	if path != filepath.Clean(path) || !filepath.IsAbs(path) || strings.ContainsAny(path, "\x00/?*\"<>|") {
+		return "", errPath
+	}
+	volume := filepath.VolumeName(path)
+	rest := strings.TrimPrefix(path[len(volume):], `\`)
+	if strings.HasPrefix(volume, `\\.`) || strings.Contains(rest, ":") || rest != "" && !filepath.IsLocal(rest) {
+		return "", errPath
+	}
+	return strings.ToUpper(volume), nil
+}
+
+// validate accepts the drives and what is under them, and usual folders that Windows
+// was told to keep on a share. Any other share is refused, as Windows signs in to
+// whatever server a path names.
+func (s *service) validate(path string) (volume string, err error) {
+	if volume, err = volumeOf(path); err != nil {
+		return "", err
+	}
+	if len(volume) == 2 && volume[1] == ':' {
+		return volume, nil
+	}
+	for _, place := range s.system.places() {
+		if strings.EqualFold(path, place.Path) || len(path) > len(place.Path) && path[len(place.Path)] == '\\' && strings.EqualFold(path[:len(place.Path)], place.Path) {
+			return volume, nil
+		}
+	}
+	return "", errPath
+}
+
+func (s *service) plugged(volume string) bool {
+	return !strings.HasSuffix(volume, ":") || slices.ContainsFunc(s.system.drives(), func(d Drive) bool {
+		return strings.EqualFold(d.Path, volume+`\`)
+	})
+}
+
+// isRoot tells whether a path that was validated is a drive itself.
+func isRoot(root, _ string) bool { return len(root) == 3 }
+
+// confined lets a link lead anywhere that is not private: every disk has its letter.
+func (*service) confined(string) bool { return true }
+
+func entryOf(_ string, info fs.FileInfo) Entry {
+	entry := Entry{Name: info.Name(), Size: info.Size()}
+	if at := info.ModTime(); at.Year() > 1980 { // some disks do not know
+		entry.Modified = at.UnixMilli()
+	}
+	folder := info.IsDir()
+	if data, ok := info.Sys().(*syscall.Win32FileAttributeData); ok {
+		entry.Hidden = data.FileAttributes&(syscall.FILE_ATTRIBUTE_HIDDEN|syscall.FILE_ATTRIBUTE_SYSTEM) != 0
+		// Also a junction or a link to a folder.
+		folder = folder || data.FileAttributes&syscall.FILE_ATTRIBUTE_DIRECTORY != 0
+	}
+	if folder {
+		entry.Kind, entry.Size = Folder, 0
+	} else {
+		entry.Kind = kindOf(entry.Name)
+	}
+	return entry
+}
+
+// pin gives the path to work in a folder by, and where it really is. Windows keeps a
+// folder by its path.
+func pin(folder string) (at, real string, done func(), err error) {
+	return folder, folder, func() {}, nil
+}
+
+func openFile(path string) (*os.File, error) { return os.Open(path) }
+
+// openedPath is where an open file really is.
+func openedPath(file *os.File) (string, error) { return pathOf(windows.Handle(file.Fd())) }
+
+// freeSpace is what the user may still write in a folder.
+func freeSpace(folder string) (free uint64, err error) {
+	root, err := windows.UTF16PtrFromString(folder)
+	if err != nil {
+		return 0, err
+	}
+	return free, windows.GetDiskFreeSpaceEx(root, &free, nil, nil)
 }

@@ -28,6 +28,9 @@ it. Windows may show a warning, because the file has no paid certificate: "More
 info", then "Run anyway". Then "Configurer TiviLauncher", in the Start menu,
 changes the settings.
 
+On Ubuntu 24.04, TiviLauncher is a `.deb` with a session of its own, not yet tried on a real
+TV box: see [Linux](docs/linux.md).
+
 Checklists: [batch 0](docs/batch-0.md), [batch 1](docs/batch-1.md),
 [batch 2](docs/batch-2.md), [batch 3](docs/batch-3.md),
 [batch 4](docs/batch-4.md), [batch 5](docs/batch-5.md), [batch 6](docs/batch-6.md).

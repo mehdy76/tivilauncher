@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+
+# Not for an update. The login screen could not open a session that is gone.
+if [ "$1" = remove ]; then
+	/usr/lib/tivilauncher/tivilauncher-shell package-removed ||
+		echo "tivilauncher: the automatic login or the firewall was not put back" >&2
+fi

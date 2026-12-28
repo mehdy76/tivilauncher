@@ -1,7 +1,6 @@
 package apps
 
 import (
-	"math"
 	"sync"
 	"unsafe"
 
@@ -30,13 +29,6 @@ type thumbnailProperties struct {
 	opacity             byte
 	visible             [4]byte // BOOL
 	clientAreaOnly      [4]byte // BOOL
-}
-
-// Preview is the live picture of a window, in a rectangle given as fractions of
-// the window that shows it.
-type Preview struct {
-	Source              uintptr
-	X, Y, Width, Height float64
 }
 
 // Previews are live pictures that Windows draws over a window of this program.
@@ -111,19 +103,4 @@ func (p *Previews) show(preview Preview) bool {
 	}
 	r, _, _ := procUpdateThumbnail.Call(thumb, uintptr(unsafe.Pointer(&properties)))
 	return int32(r) >= 0
-}
-
-// fit centres a picture of the given size in its rectangle of a window, and
-// keeps its shape.
-func fit(p Preview, hostWidth, hostHeight, width, height int32) windows.Rect {
-	x, y := p.X*float64(hostWidth), p.Y*float64(hostHeight)
-	w, h := p.Width*float64(hostWidth), p.Height*float64(hostHeight)
-	if width > 0 && height > 0 {
-		scale := min(w/float64(width), h/float64(height))
-		x += (w - scale*float64(width)) / 2
-		y += (h - scale*float64(height)) / 2
-		w, h = scale*float64(width), scale*float64(height)
-	}
-	round := func(v float64) int32 { return int32(math.Round(v)) }
-	return windows.Rect{Left: round(x), Top: round(y), Right: round(x + w), Bottom: round(y + h)}
 }

@@ -22,6 +22,7 @@ var errNoRelease = errors.New("no release")
 
 // client reads the releases of a public GitHub repository, without an account.
 type client struct {
+	Format
 	base string // of the releases
 	key  ed25519.PublicKey
 	dir  string // where releases are downloaded
@@ -30,9 +31,10 @@ type client struct {
 
 func newClient(dir string) *client {
 	return &client{
-		base: "https://github.com/" + Repository + "/releases",
-		key:  publicKey(),
-		dir:  dir,
+		Format: native,
+		base:   "https://github.com/" + Repository + "/releases",
+		key:    publicKey(),
+		dir:    dir,
 		http: &http.Client{CheckRedirect: func(r *http.Request, via []*http.Request) error {
 			if r.URL.Scheme != "https" || len(via) >= 5 {
 				return errors.New("redirect refused")
@@ -46,23 +48,23 @@ func newClient(dir string) *client {
 func (c *client) latest(ctx context.Context) (Manifest, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
-	data, err := c.get(ctx, "/latest/download/"+ManifestName, maxManifest)
+	data, err := c.get(ctx, "/latest/download/"+c.Manifest, maxManifest)
 	if err != nil {
 		return Manifest{}, nil, err
 	}
-	m, err := parseManifest(data, c.key)
+	m, err := c.parse(data, c.key)
 	return m, data, err
 }
 
 // fetch leaves the release in the directory, unless it is there already.
 func (c *client) fetch(ctx context.Context, m Manifest, description []byte) error {
-	path := filepath.Join(c.dir, ArchiveName)
+	path := filepath.Join(c.dir, c.Archive)
 	archive, err := readFile(path, maxArchive)
 	if err != nil || !m.matches(archive) {
 		ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
 		defer cancel()
 		// Not "latest", which may have changed since.
-		if archive, err = c.get(ctx, "/download/v"+m.Version+"/"+ArchiveName, maxArchive); err != nil {
+		if archive, err = c.get(ctx, "/download/v"+m.Version+"/"+c.published(m.Version), maxArchive); err != nil {
 			return err
 		}
 		if !m.matches(archive) {
@@ -72,13 +74,13 @@ func (c *client) fetch(ctx context.Context, m Manifest, description []byte) erro
 			return err
 		}
 	}
-	return atomicfile.Write(filepath.Join(c.dir, ManifestName), description)
+	return atomicfile.Write(filepath.Join(c.dir, c.Manifest), description)
 }
 
 // clean removes a release that is not needed any more.
 func (c *client) clean() {
-	_ = os.Remove(filepath.Join(c.dir, ManifestName))
-	_ = os.Remove(filepath.Join(c.dir, ArchiveName))
+	_ = os.Remove(filepath.Join(c.dir, c.Manifest))
+	_ = os.Remove(filepath.Join(c.dir, c.Archive))
 }
 
 func (c *client) get(ctx context.Context, path string, limit int64) ([]byte, error) {

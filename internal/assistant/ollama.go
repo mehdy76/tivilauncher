@@ -14,7 +14,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -97,12 +96,13 @@ func ollamaPath() (string, error) {
 	if path, err := exec.LookPath("ollama"); err == nil {
 		return path, nil
 	}
-	// Its installer adds it to the PATH, which running programs do not see.
-	path := filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Ollama", "ollama.exe")
-	if _, err := os.Stat(path); err != nil {
-		return "", err
+	var err error
+	for _, path := range ollamaPlaces() {
+		if _, err = os.Stat(path); err == nil {
+			return path, nil
+		}
 	}
-	return path, nil
+	return "", err
 }
 
 func ollamaInstalled() bool {

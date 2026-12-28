@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"log/slog"
 	"time"
 
 	"tivilauncher/internal/bridgestate"
@@ -15,31 +13,13 @@ import (
 	"tivilauncher/internal/remote"
 )
 
-const (
-	reportQueue = 64
-)
-
-type timedReport struct {
-	remote.Report
-	at time.Duration
+// platform is the part of a bridge that only exists on Windows.
+type platform struct {
+	watch  hookWatch
+	hooked bool // the source causes wrong keys, which the hook intercepts
 }
 
-type bridge struct {
-	cfg      remote.Config
-	flush    time.Duration
-	engine   *remote.Engine
-	watch    hookWatch
-	log      *slog.Logger
-	out      io.Writer  // live output of --diagnose
-	diagnose *diagnosis // nil in normal operation
-	presses  int        // stop after this many when diagnosing, 0 = never
-	last     remote.Button
-	hooked   bool                // the source causes wrong keys, which the hook intercepts
-	stuck    map[remote.Key]bool // keys whose release Windows refused
-}
-
-// releaseRetry is how often to retry a refused key release.
-const releaseRetry = 250 * time.Millisecond
+func now() time.Duration { return qpc.Now() }
 
 // run bridges the remote until ctx ends or something breaks.
 func (b *bridge) run(ctx context.Context) error {
@@ -131,7 +111,7 @@ func (b *bridge) runFrom(ctx context.Context, from source) (err error) {
 				proven = true
 				b.stopTracing()
 			}
-			if b.diagnose != nil && b.presses > 0 && b.diagnose.total() >= b.presses && r.Button == remote.ButtonNone {
+			if b.finished(r.Button) {
 				b.settle(hook)
 				return nil
 			}
@@ -193,45 +173,20 @@ func (b *bridge) handleReport(r timedReport) {
 		return
 	}
 	if r.Button != remote.ButtonNone && r.Button != b.last {
-		b.diagnose.press(r.Button, latency, injected)
-		fmt.Fprintf(b.out, "%3d  %-12s %9s  handle 0x%04X\n", b.diagnose.total(), r.Button, ms(latency), r.Handle)
+		b.show(r.Button, latency, injected, fmt.Sprintf("handle 0x%04X", r.Handle))
 	}
 	b.last = r.Button
 }
 
-// inject reports whether at least one key went down.
-func (b *bridge) inject(actions []remote.Action) bool {
-	pressed := false
-	for _, a := range actions {
-		send := keyboard.Send
-		if a.Button == remote.ButtonNone {
-			send = keyboard.Replay
-		}
-		if err := send(a.Key, a.Down); err != nil {
-			if !a.Down {
-				if b.stuck == nil {
-					b.stuck = make(map[remote.Key]bool)
-				}
-				b.stuck[a.Key] = true
-			}
-			b.log.Error("injection failed", "error", err)
-			continue
-		}
-		delete(b.stuck, a.Key)
-		pressed = pressed || a.Down
+// send injects a key. One that the hook had swallowed is given back.
+func (b *bridge) send(a remote.Action) error {
+	if a.Button == remote.ButtonNone {
+		return keyboard.Replay(a.Key, a.Down)
 	}
-	return pressed
+	return keyboard.Send(a.Key, a.Down)
 }
 
-// retryReleases handles a button released while Windows refuses injection, for
-// instance during a UAC prompt. Otherwise its key would stay down.
-func (b *bridge) retryReleases() {
-	for key := range b.stuck {
-		if keyboard.Send(key, false) == nil {
-			delete(b.stuck, key)
-		}
-	}
-}
+func (b *bridge) release(key remote.Key) error { return keyboard.Send(key, false) }
 
 // settle lets the ghost of the last press arrive and be judged.
 func (b *bridge) settle(hook *keyboard.Hook) {

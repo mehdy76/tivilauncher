@@ -1,9 +1,11 @@
+import { onLinux } from "../../system";
 import type { SimulatedModule } from "../dev";
 import type { FileEntry, Kind, Listing, Outcome, Start, Status, Volume } from "./types";
 
 // ?screen=files, &files=failed for a page without its drives, &unplug=8 to pull the USB
 // drive out after as many seconds (it comes back 10 s later), &drives=9 for more drives,
-// &favourites for some favourite folders, &cut for a folder that is too large.
+// &favourites for some favourite folders, &cut for a folder that is too large,
+// &system=linux for the paths of Linux.
 const query = new URLSearchParams(location.search);
 const started = Date.now();
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -89,6 +91,49 @@ async function list(path: string, hidden: boolean): Promise<Listing> {
   return { status: "ready", entries: shown, hidden: entries.length - shown.length, cut: path.endsWith("Downloads") && query.has("cut") };
 }
 
+// Linux shows the same disks where it mounts them. What is below works on the paths of
+// Windows, and these two translate at the door. The home folder stands for the C: drive.
+const mounts: [string, string][] = [
+  [home, "/home/camille"], ["D:\\", "/media/camille/DVD"], ["E:\\", "/media/camille/CLÉ DE CAMILLE"],
+  ["Y:\\", "/mnt/Archives"], ["Z:\\", "/mnt/Médiathèque du salon"], ...[..."FGHIJKLMN"].map((letter): [string, string] => [`${letter}:\\`, `/mnt/Disque ${letter}`]),
+];
+const under = (path: string): string => (path.endsWith("\\") ? path : `${path}\\`);
+
+function shown(path: string): string {
+  if (path === "C:\\") return "/home/camille";
+  for (const [kept, mount] of mounts) {
+    if (path === kept) return mount;
+    if (path.startsWith(under(kept))) return `${mount}/${path.slice(under(kept).length).replaceAll("\\", "/")}`;
+  }
+  return path;
+}
+
+function kept(path: string): string {
+  for (const [folder, mount] of mounts) {
+    if (path === mount) return folder;
+    if (path.startsWith(`${mount}/`)) return under(folder) + path.slice(mount.length + 1).replaceAll("/", "\\");
+  }
+  return path;
+}
+
+/** The first screen, as this system writes its paths. */
+function startShown(): Start {
+  const { favourites, drives, places } = start();
+  if (!onLinux()) return { favourites, drives, places };
+  return {
+    favourites: favourites.map(shown),
+    drives: drives.map(({ path, type }) => ({ type, path: shown(path) })),
+    places: places.map(({ id, path }) => ({ id, path: shown(path) })),
+  };
+}
+
+/** A disk that is mounted has the name of its folder, the home folder none. */
+function volumeOf(path: string): Volume {
+  const windows = path === "/home/camille" ? "C:\\" : kept(path);
+  const volume = volumes[windows] ?? { status: "ready", label: `Disque ${windows[0]}`, total: 931 * giga, free: 300 * giga };
+  return onLinux() ? { ...volume, label: path.startsWith("/home/") ? "" : path.split("/").at(-1)! } : volume;
+}
+
 const state = { phones: false, changes: 0 };
 
 /** Renames, or deletes without a name. "Windows" is protected, and "Metropolis" is open in a program. */
@@ -118,15 +163,16 @@ export const simulated: SimulatedModule = {
   tile: { id: "files", name: "Fichiers", icon: "files", image: "", url: "", hue: 135, status: "idle", view: "files", source: "", reason: "" },
   state,
   call: async (method, argument) => {
-    const { path, hidden } = argument as { path: string; hidden: boolean };
+    const { path: asked, hidden } = argument as { path: string; hidden: boolean };
+    const path = asked && kept(asked);
     if (method === "start") {
       if (query.get("files") === "failed") throw new Error("simulated");
-      return start();
+      return startShown();
     }
     if (method === "favourite") {
       const { on } = argument as { on: boolean };
       favourites = [...favourites.filter((other) => other !== path), ...(on ? [path] : [])];
-      return start();
+      return startShown();
     }
     if (method === "phones") return void (state.phones = (argument as { on: boolean }).on);
     if (method === "rename" || method === "delete") {
@@ -136,6 +182,6 @@ export const simulated: SimulatedModule = {
     if (method === "check") return path.startsWith("E:") && !plugged() ? "unplugged" : "ready";
     if (method === "list") return list(path, hidden);
     await wait(path.startsWith("Z:") ? 3000 : 300);
-    return volumes[path] ?? { status: "ready", label: `Disque ${path[0]}`, total: 931 * giga, free: 300 * giga };
+    return volumeOf(asked);
   },
 };

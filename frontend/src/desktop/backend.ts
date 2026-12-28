@@ -97,7 +97,13 @@ export interface ConfigState {
   builtInYouTube: boolean;
   /** Empty when it is not used. The page never gets the password. */
   qbittorrent: { url: string; user: string };
+  /** What can be downloaded from here, empty on Windows: its installer does it. */
+  parts: { name: Part; mb: number }[];
+  /** The one that shows the web and Twitch on Linux is missing. */
+  noBrowser: boolean;
 }
+
+export type Part = "listen" | "speak";
 
 export interface Models {
   /** Advised, the best first. gb is what there is to download. */
@@ -137,6 +143,8 @@ export interface ConfigBackend {
   connectQBittorrent(url: string, user: string, password: string, keep: boolean): Promise<"" | keyof DesktopMessages["config"]["qbittorrentErrors"]>;
   /** Whether it is forgotten. */
   forgetQBittorrent(): Promise<boolean>;
+  /** Whether the part is there now. */
+  installPart(name: Part): Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -168,6 +176,7 @@ const config: ConfigBackend = {
   forgetYouTube: () => Call.ByName("main.Config.ForgetYouTube"),
   connectQBittorrent: (url, user, password, keep) => Call.ByName("main.Config.ConnectQBittorrent", url, user, password, keep),
   forgetQBittorrent: () => Call.ByName("main.Config.ForgetQBittorrent"),
+  installPart: (name) => Call.ByName("main.Config.InstallPart", name),
   close: () => Call.ByName("main.Config.Close"),
 };
 

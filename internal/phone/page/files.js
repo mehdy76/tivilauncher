@@ -12,8 +12,26 @@ const page = 150; // rows drawn at once: a folder may have thousands
 
 export const fresh = () => ({ start: null, volumes: {}, levels: [], listing: null, sort: "name", rows: page, failed: false, sending: null });
 
-const joined = (folder, name) => (folder.endsWith("\\") ? folder + name : `${folder}\\${name}`);
-const nameOf = (path) => path.split("\\").filter(Boolean).at(-1) ?? path;
+// A path that starts with "/" is one of Linux: "/" separates, capitals matter, and
+// "\" may be in a name.
+const linux = (path) => path.startsWith("/");
+const separator = (path) => (linux(path) ? "/" : "\\");
+export const joined = (folder, name) => folder + (folder.endsWith(separator(folder)) ? "" : separator(folder)) + name;
+export const nameOf = (path) => path.split(separator(path)).filter(Boolean).at(-1) ?? path;
+// Where Linux mounts the disks that come and go.
+const inMedia = (path) => /^\/(media|run\/media|mnt)(\/|$)/.test(path);
+
+/** A drive of Windows has a letter. That of Linux without a name is the home of the user. */
+export function driveName({ path, type }, label) {
+  if (!linux(path)) return `${label || text.drive[type]} (${path.slice(0, 2)})`;
+  return label || (type === "fixed" && !inMedia(path) ? text.homeFolder : text.drive[type]);
+}
+
+/** A favourite whose drive is not there. */
+export function isAway(path, drives) {
+  if (linux(path)) return inMedia(path) && !drives.some((drive) => path === drive.path || path.startsWith(joined(drive.path, "")));
+  return path[1] === ":" && !drives.some((drive) => drive.path.slice(0, 2).toLowerCase() === path.slice(0, 2).toLowerCase());
+}
 const bytes = (value) => (value < 1000 ? `${value} ${text.byte}` : size(value, 1024));
 
 /** "film" and ".mkv", as on the TV. */
@@ -29,7 +47,7 @@ export function arranged(entries, by) {
   return [...entries].sort((a, b) => (b.kind === "folder") - (a.kind === "folder") || orders[by](a, b));
 }
 
-/** A name that Windows takes, for a file that a phone named. */
+/** A name that any disk takes, for a file that a phone named. */
 export const cleaned = (name) => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/^[\s.]+|[\s.]+$/g, "") || "fichier";
 
 // --- What a finger does
@@ -205,14 +223,13 @@ const group = (title, lines) => lines.length > 0 && el("section", { "data-at": t
 function starting({ start, volumes }, act) {
   const drives = start.drives.map(({ path, type }) => {
     const volume = volumes[path];
-    const name = `${volume?.label || text.drive[type]} (${path.slice(0, 2)})`;
+    const name = driveName({ path, type }, volume?.label);
     const ready = volume?.status === "ready";
     const details = !volume ? words.tv.loading : ready ? text.free(bytes(volume.free), bytes(volume.total)) : text.state[volume.status];
     return line(path, `drive-${type}`, name, details, () => act.folder(path, name), false, volume && !ready);
   });
-  const letters = start.drives.map(({ path }) => path.slice(0, 2).toLowerCase());
   const favourites = start.favourites.map((path) => {
-    const away = path[1] === ":" && !letters.includes(path.slice(0, 2).toLowerCase());
+    const away = isAway(path, start.drives);
     return line(path, "folder", nameOf(path), away ? text.away : path, () => act.folder(path, nameOf(path)), false, away);
   });
   const places = start.places.map(({ id, path }) => line(path, `place-${id}`, text.place[id], "", () => act.folder(path, text.place[id])));

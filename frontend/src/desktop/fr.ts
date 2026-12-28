@@ -1,3 +1,5 @@
+import type { Overrides } from "../system";
+
 /** Texts of the windows used with a mouse. The reference, like ../i18n/fr.ts. */
 const fr = {
   setup: {
@@ -186,6 +188,15 @@ const fr = {
       claude: "Les questions sont alors envoyées à Anthropic, et facturées sur votre compte.",
       groq: "Les questions, ce qui a été regardé récemment et les titres trouvés sont alors envoyés à Groq, aux États-Unis. Le nombre de demandes par jour est limité. Au-delà, ou sans Internet, le modèle d’Ollama répond à sa place s’il est sur ce PC.",
     },
+    noBrowser: "Le navigateur et Twitch ont besoin de Google Chrome, à télécharger sur google.com/chrome (paquet .deb).",
+    parts: {
+      listen: "La reconnaissance vocale, pour parler à TiviLauncher",
+      speak: "Des voix françaises et canadiennes, pour lire les réponses de l’assistant",
+    },
+    partInstall: (mb: number) => `Télécharger (${mb} Mo)`,
+    partInstalling: "Téléchargement en cours, qui peut durer plusieurs minutes. Gardez cette fenêtre ouverte.",
+    partInstalled: "Installé. TiviLauncher s’en sert dès son retour sur l’accueil, ou à la prochaine session.",
+    partFailed: "Le téléchargement a échoué, et rien n’a changé. Vérifiez Internet et la place sur le disque, puis réessayez.",
     keyNames: { claude: "Clé API Claude", groq: "Clé API Groq, à créer sur console.groq.com" },
     keyHelp: "Chiffrée pour ce compte Windows. Elle n’est plus jamais affichée.",
     keyKept: "Une clé est enregistrée.",
@@ -206,6 +217,8 @@ const fr = {
       "not-installed": "TiviLauncher n’est pas installé. Lancez d’abord l’installeur.",
       "no-rescue": "Refusé : ce compte est le seul administrateur. Gardez un autre compte administrateur avec un bureau, pour pouvoir dépanner le PC.",
       "other-shell": "Un autre programme remplace déjà le bureau de ce compte.",
+      refused: "Rien n’a changé : il faut l’accord d’un administrateur.",
+      "login-screen": "Cet écran de connexion n’est pas pris en charge : il faut LightDM ou GDM.",
       failed: "Windows a refusé ce changement.",
     },
     startup: "Programmes lancés avec TiviLauncher",
@@ -224,8 +237,32 @@ const fr = {
       failed: "La désinstallation n’a pas abouti. Redémarrez Windows, puis recommencez.",
     },
     close: "Fermer",
+    /** Only on Linux, where the system removes programs. */
+    removal: "",
   },
 };
 
 export type DesktopMessages = typeof fr;
+
+/** What the settings say otherwise on Linux. */
+export const linux: Overrides<DesktopMessages["config"]> = {
+  refused: { photos: "Donnez le chemin complet d’un dossier, par exemple /home/moi/Images ou /mnt/partage." },
+  folderPath: "Ou le chemin d’un dossier",
+  qbittorrentReady: (address: string) => `Relié à ${address}. Le mot de passe est chiffré pour ce compte, et n’est plus jamais affiché.`,
+  youtubeKeptSafe: "Chiffré pour ce compte. Il n’est plus jamais affiché.",
+  ollamaErrors: { not_installed: "Ollama n’est pas installé. Il se télécharge sur ollama.com." },
+  keyHelp: "Chiffrée pour ce compte. Elle n’est plus jamais affichée.",
+  boots: "Ouvrir TiviLauncher au démarrage du PC, sans mot de passe",
+  bootsHelp: "Sans cette option, choisissez « TiviLauncher » sur l’écran de connexion.",
+  bootsConfirm: "Toute personne qui allume ce PC entrera dans ce compte. « Bureau », dans le menu Power de la télécommande, ramène à l’écran de connexion.",
+  bootsYes: "Ouvrir au démarrage",
+  bootsErrors: {
+    "not-installed": "TiviLauncher n’est pas installé. Installez d’abord son paquet.",
+    "other-shell": "Un compte s’ouvre déjà tout seul au démarrage de ce PC. Désactivez d’abord cette connexion automatique.",
+    failed: "Ce changement n’a pas pu être fait.",
+  },
+  startupHelp: "La session TiviLauncher ne lance pas les programmes de démarrage de ce compte. Ajoutez ici ceux que vous voulez garder.",
+  removal: "Pour désinstaller : sudo apt remove tivilauncher",
+};
+
 export default fr;

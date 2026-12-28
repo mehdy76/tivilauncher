@@ -10,7 +10,7 @@ import (
 
 func TestPhotoFolders(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "launcher.json")
-	folders := []string{`D:\Photos`, `\\nas\partage\Vacances`}
+	folders := photoFolders
 	change := func(f []string) error {
 		return EditLauncher(path, func(l *Launcher) error { l.Photos.Folders = f; return nil })
 	}

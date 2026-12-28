@@ -9,6 +9,7 @@
   import type { HomeView } from "./types";
   import Cap from "./input/Cap.svelte";
   import Phrase from "./input/Phrase.svelte";
+  import { onLinux } from "./system";
 
   let { view, home }: { view: DiscoverView; home: HomeView } = $props();
 
@@ -54,7 +55,7 @@
       {/if}
       <div class="words" aria-current={view.row === 0} data-row="0" data-i={hero.focused}>
         {#if leading.kicker}<p class="kicker">{leading.kicker}</p>{/if}
-        <h1>{leading.tile.name}</h1>
+        <h1 class={{ linux: onLinux() }}>{leading.tile.name}</h1>
         {#if leading.tile.title}<p class="title">{leading.tile.title}</p>{/if}
         {#if leading.tile.details}<p class="details">{leading.tile.details}</p>{/if}
         {#if leading.tile.progress > 0}<div class="watched"><i style:--done={leading.tile.progress}></i></div>{/if}
@@ -250,6 +251,12 @@
     overflow-wrap: anywhere;
     text-transform: var(--display-case);
     text-wrap: balance;
+  }
+
+  /* WebKit draws the accents of the line that is cut in this room: less of it. */
+  h1.linux {
+    margin-bottom: 0.05em;
+    padding-bottom: 0.05em;
   }
 
   .title,

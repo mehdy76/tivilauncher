@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="UTF-8" />
+<title>TiviLauncher Browser</title>
+<style>
+  html { background: #000; overflow: hidden }
+  input { position: fixed; top: -100px; border: 0 }
+</style>
+<input autofocus autocomplete="off" spellcheck="false" />
+<script>
+  // The window under the site has the keyboard, and gives its keys to the program. The
+  // field is for the characters that take several keys, such as ê.
+  const names = {
+    ArrowLeft: "ArrowLeft", ArrowUp: "ArrowUp", ArrowRight: "ArrowRight", ArrowDown: "ArrowDown", Enter: "Enter", Backspace: "Backspace",
+    Escape: "Escape", BrowserBack: "Escape", GoBack: "Escape", ContextMenu: "Menu", F10: "Menu",
+  };
+  const field = document.querySelector("input");
+  let sent = Promise.resolve();
+  const send = (path, what = {}) => (sent = sent.then(() => fetch(`${path}?${new URLSearchParams(what)}`, { method: "POST" })).catch(() => {}));
+  const key = (event) => {
+    const name = names[event.key];
+    if (event.key === "Tab" || name || event.ctrlKey || event.altKey || event.metaKey) event.preventDefault();
+    if (name) send("/key", { name, repeat: event.repeat, up: event.type === "keyup" });
+  };
+  addEventListener("keydown", key, true);
+  addEventListener("keyup", key, true);
+  addEventListener("contextmenu", (event) => event.preventDefault());
+  field.addEventListener("input", (event) => {
+    if (event.isComposing) return;
+    const text = field.value;
+    field.value = "";
+    if (text) send("/key", { text });
+  });
+  field.addEventListener("compositionend", () => setTimeout(() => field.dispatchEvent(new Event("input"))));
+  field.addEventListener("blur", () => setTimeout(() => field.focus()));
+  addEventListener("focus", () => field.focus());
+  addEventListener("blur", () => send("/focus"));
+</script>

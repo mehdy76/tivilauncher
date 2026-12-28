@@ -1,3 +1,5 @@
+import type { Overrides } from "../system";
+
 /** The Wi-Fi, Ethernet and Bluetooth of the PC. */
 const fr = {
   wifi: "Wi-Fi",
@@ -105,4 +107,25 @@ const fr = {
 };
 
 export type ConnectionsTexts = typeof fr;
+
+export const linux: Overrides<ConnectionsTexts> = {
+  panels: {
+    wifi: { text: "Le système n’y trouve aucune carte Wi-Fi. Une clé Wi-Fi USB peut l’ajouter." },
+    ethernet: { text: "Le système n’y trouve aucune carte Ethernet. Un adaptateur USB peut l’ajouter." },
+    bluetooth: { text: "Le système n’en trouve pas. Une clé Bluetooth USB peut l’ajouter." },
+    failed: { title: "Le système ne répond pas" },
+  },
+  help: {
+    saved: "Le PC garde son mot de passe. OK pour l’oublier.",
+    other: "Ce réseau demande un compte ou une ancienne protection : configurez-le une première fois sur le PC, dans les réglages réseau d’un bureau.",
+    hidden: "Le système ne donne pas la liste des réseaux à portée.",
+    forget: "Son mot de passe est effacé du PC.",
+    ethernet: "Activer ou couper cette carte demande le mot de passe administrateur : cela se fait sur le PC.",
+  },
+  answers: {
+    refused: "Refusé par le système ou par l’appareil.",
+    unsupported: "Ce PC ne sait pas le faire d’ici.",
+  },
+  password: { hint: "Il s’affiche pendant la saisie, et seul le PC le garde." },
+};
 export default fr;

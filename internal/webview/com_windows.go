@@ -1,6 +1,3 @@
-// Package webview shows a page of the web in a window, with WebView2. Wails does it
-// too, but its window lets the page speak to Go: this one gives pages nothing to call.
-// Except for Open, everything runs on the thread of the window, events included.
 package webview
 
 import (

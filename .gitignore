@@ -1,5 +1,6 @@
 # Built by build.ps1
 /bin/
+/dist/
 /release/
 /frontend/dist/
 /frontend/node_modules/

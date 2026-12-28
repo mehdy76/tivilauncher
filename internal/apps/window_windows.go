@@ -2,7 +2,6 @@ package apps
 
 import (
 	"fmt"
-	"math"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -45,9 +44,10 @@ const (
 	wsExLayered = 0x00080000
 
 	lwaAlpha = 2
-
-	placeTolerance = 2 // pixels
 )
+
+// rectangle is what Windows gives, in pixels.
+type rectangle = windows.Rect
 
 var (
 	procSetWindowPos      = user32.NewProc("SetWindowPos")
@@ -111,32 +111,6 @@ func Cover(handle uintptr) error {
 	return setPos(handle, hwndTop, screen, swpNoActivate|swpNoZOrder)
 }
 
-// inPlace returns where a window goes on a screen: a corner is a third of its
-// width, 5 % away from its edges.
-func inPlace(screen windows.Rect, p Place) (windows.Rect, error) {
-	w, h := screen.Right-screen.Left, screen.Bottom-screen.Top
-	width := w / 3
-	height := width * 9 / 16
-	left, right := screen.Left+w/20, screen.Right-w/20-width
-	top, bottom := screen.Top+h/20, screen.Bottom-h/20-height
-	at := func(x, y int32) (windows.Rect, error) {
-		return windows.Rect{Left: x, Top: y, Right: x + width, Bottom: y + height}, nil
-	}
-	switch p {
-	case Full:
-		return screen, nil
-	case TopLeft:
-		return at(left, top)
-	case TopRight:
-		return at(right, top)
-	case BottomLeft:
-		return at(left, bottom)
-	case BottomRight:
-		return at(right, bottom)
-	}
-	return windows.Rect{}, fmt.Errorf("unknown place %q", p)
-}
-
 func (windowsSystem) place(w window, p Place) error {
 	handle := uintptr(w)
 	screen, err := screenOf(handle)
@@ -197,15 +171,6 @@ func (windowsSystem) strays(w window, p Place) bool {
 func rect(handle uintptr) (r windows.Rect) {
 	_, _, _ = procGetWindowRect.Call(handle, uintptr(unsafe.Pointer(&r)))
 	return r
-}
-
-func near(a, b windows.Rect) bool {
-	for _, d := range []int32{a.Left - b.Left, a.Top - b.Top, a.Right - b.Right, a.Bottom - b.Bottom} {
-		if max(d, -d) > placeTolerance {
-			return false
-		}
-	}
-	return true
 }
 
 // Topmost reports whether a window stays above the others, as in a corner.
@@ -317,13 +282,6 @@ func Lay(handle, in, under uintptr, x, y, width, height float64) error {
 		flags |= swpNoZOrder
 	}
 	return setPos(handle, under, part(r, x, y, width, height), flags)
-}
-
-// part rounds edges rather than sizes: neighbours touch.
-func part(r windows.Rect, x, y, width, height float64) windows.Rect {
-	w, h := float64(r.Right-r.Left), float64(r.Bottom-r.Top)
-	at := func(from int32, v float64) int32 { return from + int32(math.Round(v)) }
-	return windows.Rect{Left: at(r.Left, x*w), Top: at(r.Top, y*h), Right: at(r.Left, (x+width)*w), Bottom: at(r.Top, (y+height)*h)}
 }
 
 // Small reports whether a window is the small picture in a corner of its screen.

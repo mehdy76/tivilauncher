@@ -1,4 +1,26 @@
+import type { Overrides } from "../system";
 import type { ConnectionsTexts } from "./connections.fr";
+
+export const linux: Overrides<ConnectionsTexts> = {
+  panels: {
+    wifi: { text: "The system finds no Wi-Fi card. A USB Wi-Fi adapter can add it." },
+    ethernet: { text: "The system finds no Ethernet card. A USB adapter can add it." },
+    bluetooth: { text: "The system finds none. A USB Bluetooth adapter can add it." },
+    failed: { title: "The system does not answer" },
+  },
+  help: {
+    saved: "The PC keeps its password. OK to forget it.",
+    other: "This network needs an account or uses an old protection: set it up once on the PC, in the network settings of a desktop.",
+    hidden: "The system does not give the list of the networks in reach.",
+    forget: "Its password is erased from the PC.",
+    ethernet: "Turning this card on or off needs the administrator password: do it on the PC.",
+  },
+  answers: {
+    refused: "Refused by the system or by the device.",
+    unsupported: "This PC cannot do it from here.",
+  },
+  password: { hint: "It shows while you type, and only the PC keeps it." },
+};
 
 const en: ConnectionsTexts = {
   wifi: "Wi-Fi",

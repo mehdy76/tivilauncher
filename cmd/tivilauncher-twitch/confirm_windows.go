@@ -14,10 +14,6 @@ import (
 // certain audiences. Its page belongs to another site, so ours cannot reach the
 // button: Windows finds it, as it does for a screen reader.
 
-// confirmNames are the names of that button, in the languages of the launcher. The
-// other buttons of the same page, to verify an age or to go back, are not ours to press.
-var confirmNames = []string{"Commencer à regarder", "Start Watching", "Regarder quand même", "Watch Anyway"}
-
 // Places in the tables of the interfaces of UIAutomationClient.h.
 const (
 	elementFromHandle       = 6

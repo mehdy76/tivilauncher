@@ -6,9 +6,12 @@ import { buildEntry } from "../../screens/build";
 import { driveIcons, kindIcons, phoneIcon, placeIcons } from "./icons";
 import type { FilesTexts } from "./fr";
 import { filesTextsFor } from "./texts";
-import { sortNames, type DriveType, type FileEntry, type Listing, type Outcome, type Sort, type SortName, type Start, type Volume } from "./types";
+import { driveOf, isAway, isHome, isRoot, joined, letterOf, samePath, split } from "./paths";
+import { sortNames, type Drive, type FileEntry, type Listing, type Outcome, type Sort, type SortName, type Start, type Volume } from "./types";
 
 export const hue = 135;
+
+export { driveOf, isRoot, joined, samePath, split };
 
 /** The launcher keeps the French names of its tiles: only the one that was never changed is translated. */
 export const cardOf = (card: Card, t: Messages): Card => (card.name === "Fichiers" ? { ...card, name: filesTextsFor(t).title } : card);
@@ -33,7 +36,7 @@ export function sorted(entries: FileEntry[], { by, reversed }: Sort, t: Messages
   return entries.toSorted((a, b) => Number(b.kind === "folder") - Number(a.kind === "folder") || orders[by](a, b));
 }
 
-/** As Windows writes it, with three digits at most. */
+/** As the file explorer of Windows writes it, with three digits at most. */
 export function sizeText(bytes: number, t: Messages): string {
   const { units } = filesTextsFor(t);
   let [value, unit] = [bytes, 0];
@@ -71,21 +74,6 @@ export function parts({ name, kind }: Pick<FileEntry, "name" | "kind">): { stem:
   return { stem: name.slice(0, dot), ending: name.slice(dot) };
 }
 
-export const joined = (folder: string, name: string): string => (folder.endsWith("\\") ? folder + name : `${folder}\\${name}`);
-
-/** Windows makes no difference between capitals and small letters. */
-export const samePath = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
-export const isRoot = (path: string): boolean => path.endsWith("\\");
-
-/** The folder of a path, and what is above it. */
-export function split(path: string): { name: string; above: string[] } {
-  const names = path.replace(/^\\\\/, "").split("\\").filter(Boolean);
-  return { name: names.at(-1) ?? path, above: names.slice(0, -1) };
-}
-
-/** C: of a path, or "" for one on a share. */
-export const letterOf = (path: string): string => (path[1] === ":" ? path.slice(0, 2) : "");
-
 /** How far an arrow goes when it is held, for a folder of thousands to be crossed in a few seconds. */
 export function stride(held: number, count: number): number {
   if (held < 1200 || count < 60) return 1;
@@ -117,22 +105,23 @@ export interface StartView extends ScreenView {
 /** Of the card that lets the phones in, or not. */
 export const phonesId = "phones";
 
-export const driveName = (type: DriveType, volume: Volume | undefined, text: FilesTexts): string => volume?.label || text.drive[type];
+export const driveName = (drive: Drive, volume: Volume | undefined, text: FilesTexts): string => volume?.label || (isHome(drive) ? text.homeFolder : text.drive[drive.type]);
 
 export function buildStart(start: Start | "failed" | undefined, volumes: Record<string, Volume>, focused: number, phones: boolean, t: Messages): StartView {
   const text = filesTextsFor(t);
   const view = { title: text.title, hue, note: "", groups: [], focused, hints: [{ button: t.ok, label: t.open }] };
   if (start === "failed") return { ...view, panel: { title: text.startFailed, text: "", action: { button: t.ok, label: t.retry } } };
   if (!start) return view;
-  const drives = start.drives.map(({ path, type }): StartCard => {
+  const drives = start.drives.map((drive): StartCard => {
+    const { path, type } = drive;
     const volume = volumes[path];
     const ready = volume?.status === "ready";
     return {
       id: `drive ${path}`,
       path,
       icon: driveIcons[type],
-      name: driveName(type, volume, text),
-      letter: ` (${letterOf(path)})`,
+      name: driveName(drive, volume, text),
+      letter: letterOf(path) && ` (${letterOf(path)})`,
       note: !volume ? text.asking : ready ? text.free(sizeText(volume.free, t), sizeText(volume.total, t)) : text.state[volume.status],
       problem: Boolean(volume) && !ready,
       ...(ready && volume.total > 0 ? { used: 1 - volume.free / volume.total } : {}),
@@ -141,8 +130,7 @@ export function buildStart(start: Start | "failed" | undefined, volumes: Record<
   const places = start.places.map(({ id, path }): StartCard => ({ id: `place ${path}`, path, icon: placeIcons[id], name: text.place[id], letter: "", note: "", problem: false }));
   const favourites = start.favourites.map((path): StartCard => {
     const { name, above } = split(path);
-    const letter = letterOf(path);
-    const away = Boolean(letter) && !start.drives.some((drive) => samePath(letterOf(drive.path), letter));
+    const away = isAway(path, start.drives);
     return { id: `favourite ${path}`, path, icon: kindIcons.folder, name, letter: "", note: away ? text.away : crumbs(above, 30), problem: away };
   });
   const access: StartCard = { id: phonesId, path: "", icon: phoneIcon, name: text.phonesCard, letter: "", note: phones ? text.allowed.yes : text.allowed.no, problem: false };
@@ -285,9 +273,9 @@ export interface OptionsView {
 export const detailIds: OptionId[] = ["close", "rename", "delete"];
 /** "favourite" is the focused folder, "here" the one that shows. A drive always shows on the first screen. */
 export type OptionId = "close" | "favourite" | "here" | "rename" | "delete" | SortName | "hidden";
-export const optionsFor = (path: string, entry: FileEntry | undefined): OptionId[] => [
+export const optionsFor = (path: string, entry: FileEntry | undefined, drives: Drive[] = []): OptionId[] => [
   ...(entry?.kind === "folder" ? ["favourite" as const] : []),
-  ...(isRoot(path) ? [] : ["here" as const]),
+  ...(isRoot(path, drives) ? [] : ["here" as const]),
   ...(entry ? ["rename" as const, "delete" as const] : []),
   ...sortNames,
   "hidden",
@@ -334,7 +322,7 @@ export function buildOptions({ ids, focused, folder, entry, sort, hidden, favour
 export interface Deletion {
   path: string;
   entry: FileEntry;
-  /** Windows has no recycle bin for it. */
+  /** There is no recycle bin for it. */
   forever: boolean;
   /** 0 cancels, and comes first: a press too many deletes nothing. */
   focused: number;

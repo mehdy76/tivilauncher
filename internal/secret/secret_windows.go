@@ -1,5 +1,5 @@
-// Package secret keeps a small secret in a file that only the Windows account
-// that wrote it can decrypt.
+// Package secret keeps a small secret in a file that only the account that wrote
+// it can decrypt, on the same PC.
 package secret
 
 import (
@@ -13,9 +13,6 @@ import (
 
 	"tivilauncher/internal/atomicfile"
 )
-
-// File is the path of an encrypted file.
-type File string
 
 // Load returns nil when there is no secret.
 func (f File) Load() ([]byte, error) {
@@ -40,14 +37,6 @@ func (f File) Save(data []byte) error {
 		return fmt.Errorf("encrypt: %w", err)
 	}
 	return atomicfile.Write(string(f), take(out))
-}
-
-// Delete forgets the secret. It succeeds when there is none.
-func (f File) Delete() error {
-	if err := os.Remove(string(f)); !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return nil
 }
 
 func blob(data []byte) *windows.DataBlob {

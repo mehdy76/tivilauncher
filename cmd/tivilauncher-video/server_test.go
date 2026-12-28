@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -105,8 +106,9 @@ func TestRequests(t *testing.T) {
 }
 
 func TestParse(t *testing.T) {
-	r, err := parse([]string{`--path=C:\Films\a.mkv`, "--restart", "--language=en", "--scale=120"})
-	if err != nil || r.Path != `C:\Films\a.mkv` || !r.Restart || r.language != "en" || r.scale != 120 {
+	film := filepath.Join(t.TempDir(), "a.mkv")
+	r, err := parse([]string{"--path=" + film, "--restart", "--language=en", "--scale=120"})
+	if err != nil || r.Path != film || !r.Restart || r.language != "en" || r.scale != 120 {
 		t.Errorf("%+v, %v", r, err)
 	}
 	for _, args := range [][]string{{}, {"--path=a.mkv"}, {"--do=dance"}, {"--do=play", "film"}, {"--do=play", "--data=here"}, {"--what"}} {

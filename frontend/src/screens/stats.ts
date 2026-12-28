@@ -1,6 +1,7 @@
 import { pick } from "../registry";
-import en from "./stats.en";
-import fr, { type StatsText } from "./stats.fr";
+import { systemTexts, type Overrides } from "../system";
+import en, { linux as enLinux } from "./stats.en";
+import fr, { linux as frLinux, type StatsText } from "./stats.fr";
 
 /** Mirrors stats.Sample in internal/stats. null is a value that cannot be read. */
 export interface Sample {
@@ -70,7 +71,8 @@ export interface Program {
 export type EndResult = "" | "refused" | "gone" | "failed";
 
 export const statsTexts: Record<string, StatsText> = { fr, en };
-export const statsTextFor = (language: string): StatsText => pick("language", statsTexts, language, "fr");
+const linux: Record<string, Overrides<StatsText>> = { fr: frLinux, en: enLinux };
+export const statsTextFor = (language: string): StatsText => systemTexts(pick("language", statsTexts, language, "fr"), linux[language] ?? frLinux);
 
 export const tabs = ["overview", "cpu", "memory", "network", "disk", "processes"] as const;
 export type Tab = (typeof tabs)[number];

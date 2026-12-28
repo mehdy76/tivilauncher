@@ -12,7 +12,12 @@ type profiles interface {
 	get(name string) (description string, flags uint32, err error)
 	set(description string, flags uint32) error
 	remove(name string) error
-	// connect returns once Windows has succeeded or given up.
+	connector
+}
+
+// connector joins a network that the system knows.
+type connector interface {
+	// connect returns once the system has succeeded or given up.
 	connect(ctx context.Context, name string) error
 }
 
@@ -40,7 +45,7 @@ func joinNew(ctx context.Context, p profiles, name, description, before string) 
 }
 
 // joinKnown connects to a network that Windows has a description of.
-func joinKnown(ctx context.Context, p profiles, name, before string) error {
+func joinKnown(ctx context.Context, p connector, name, before string) error {
 	if failed := p.connect(ctx, name); failed != nil {
 		return comeBack(ctx, p, failed, name, before)
 	}
@@ -49,7 +54,7 @@ func joinKnown(ctx context.Context, p profiles, name, before string) error {
 
 // comeBack connects again to the network that was in use: the phone that serves as the
 // remote may be on it.
-func comeBack(ctx context.Context, p profiles, failed error, name, before string) error {
+func comeBack(ctx context.Context, p connector, failed error, name, before string) error {
 	if before != "" && before != name {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), switchTimeout)
 		defer cancel()
@@ -57,31 +62,3 @@ func comeBack(ctx context.Context, p profiles, failed error, name, before string
 	}
 	return failed
 }
-
-// WLAN_REASON_CODE, from wlanapi.h.
-const (
-	reasonNotVisible     = 0x28002
-	reasonNotAvailable   = 0x2800b
-	reasonSecurityFailed = 0x38006
-	reasonSecurityLate   = 0x38007
-	reasonNoVisibleAP    = 0x38014
-	reasonAuthLate       = 0x48003
-	reasonKeyStartLate   = 0x48004
-	reasonKeyLate        = 0x48005
-	reasonKeyFormat      = 0x48012
-	reasonKeyMismatch    = 0x48014
-)
-
-// problemOf words the reason why Windows did not connect.
-func problemOf(reason uint32) Problem {
-	switch reason {
-	case reasonKeyMismatch, reasonKeyFormat, reasonKeyLate, reasonKeyStartLate, reasonAuthLate, reasonSecurityFailed, reasonSecurityLate:
-		return WrongKey
-	case reasonNotVisible, reasonNotAvailable, reasonNoVisibleAP:
-		return OutOfReach
-	}
-	return Failed
-}
-
-// telling reports whether a reason says more than that it failed.
-func telling(reason uint32) bool { return problemOf(reason) != Failed }

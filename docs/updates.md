@@ -80,3 +80,12 @@ the key it was built with.
 | 6 | Cut the power while "Installation" shows | After the restart, the home screen and the remote work |
 | 7 | Windows Settings > Installed apps > TiviLauncher > Uninstall | The window asks, then the programs, the Start menu entries and both tasks are gone |
 | 8 | Install again | The settings are still there |
+
+## On Linux
+
+A release also holds the package, `tivilauncher_<version>_amd64.deb`, and its own signed
+description. `tivilauncher-update` runs as the user, and gives both through a pipe to itself
+as root, by polkit, without a password for the active session. Root checks the signature and
+that the version is newer, installs with `apt-get`, and waits for the home screen of the new
+version. Otherwise it puts the previous package back; `tivilauncher-recover.service` does so
+after a power cut.

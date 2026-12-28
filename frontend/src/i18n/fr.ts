@@ -1,5 +1,6 @@
 import desktop from "../desktop/fr";
-import menu from "../screens/settings.fr";
+import menu, { linux as menuLinux } from "../screens/settings.fr";
+import type { Overrides } from "../system";
 
 /** The reference catalogue: its shape is the one every language must have. */
 const fr = {
@@ -339,4 +340,26 @@ const fr = {
 };
 
 export type Messages = typeof fr;
+
+export const linux: Overrides<Messages> = {
+  errors: { "launch-failed": (app: string) => `Le système n’a pas pu lancer ${app}.` },
+  settings: { menu: menuLinux, motionNames: { system: "Comme le système", systemOff: "Comme le système, qui les désactive" } },
+  voice: {
+    codes: {
+      not_installed: "La reconnaissance vocale n’est pas installée sur le PC.",
+      microphone_blocked: "Le système bloque le micro. Vérifiez sur le PC qu’il est branché et activé.",
+    },
+  },
+  // mpv is a package of the system: nothing is downloaded.
+  videoEngine: {
+    about: "TiviLauncher lit vos vidéos avec mpv, un logiciel libre et gratuit. Installez le paquet « mpv » sur le PC, puis relancez la vidéo.",
+    download: "Réessayer",
+    downloading: "Recherche du lecteur vidéo",
+    problems: {
+      disk: "Le disque du système est plein. Libérez de la place, puis réessayez.",
+      failed: "Installez le paquet « mpv » sur le PC, avec le mot de passe administrateur, puis relancez la vidéo.",
+    },
+  },
+  power: { failed: "Le système a refusé. Réessayez, ou utilisez le bouton du PC." },
+};
 export default fr;

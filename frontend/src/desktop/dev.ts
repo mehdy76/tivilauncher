@@ -1,6 +1,7 @@
 // Simulated programs for "npm run dev":
 // /setup.html?tracing&filter&filterold&nofilter&installed&old&user&desktop&vacuumtube&jellyfin&voice&speech&ollama&assistant&offline, ?result=restart|refused|bridge|filter…
 // /config.html?noollama&broken&twitch&uninstall&claude&groq&key&google&qbittorrent, ?boots=no-rescue|not-installed…, ?connect=refused|unreachable…
+import { onLinux } from "../system";
 import type { ConfigBackend, ConfigState, Refused, SetupBackend, SetupResult } from "./backend";
 
 const query = new URLSearchParams(location.search);
@@ -60,7 +61,7 @@ const state: ConfigState = {
       { ...app, id: "site-arte-tv", name: "Arte", icon: "", hue: 91, url: "https://www.arte.tv/fr/" },
     ],
     startup: [],
-    photos: ["D:\\Photos de famille", "\\\\nas\\partage\\Vacances"],
+    photos: onLinux() ? ["/srv/Photos de famille"] : ["D:\\Photos de famille", "\\\\nas\\partage\\Vacances"],
     assistant: { engine: query.has("claude") ? "claude" : query.has("groq") ? "groq" : "ollama", address: "", model: "", claudeModel: "" },
   },
   broken: query.has("broken"),
@@ -73,6 +74,8 @@ const state: ConfigState = {
   youtube: query.has("google"),
   builtInYouTube: query.has("builtin"),
   qbittorrent: query.has("qbittorrent") ? { url: "http://192.168.1.20:8080", user: "admin" } : { url: "", user: "" },
+  parts: onLinux() ? [{ name: "listen", mb: 275 }, { name: "speak", mb: 97 }] : [],
+  noBrowser: onLinux() && query.has("nobrowser"),
 };
 
 export const config: ConfigBackend = {
@@ -84,7 +87,7 @@ export const config: ConfigBackend = {
     else if (/[^a-z0-9]/i.test(settings.clientId)) refused = "clientId";
     else if (settings.assistant.model.trim().includes(" ")) refused = "model";
     else if (settings.apps.some(({ name }) => !name.trim()) || settings.apps.every(({ hidden }) => hidden)) refused = "apps";
-    if (settings.photos.some((folder) => !/^([a-z]:\\|\\\\)/i.test(folder.replace(/^"|"$/g, "")))) refused = "photos";
+    if (settings.photos.some((folder) => !(onLinux() ? /^\// : /^([a-z]:\\|\\\\)/i).test(folder.replace(/^"|"$/g, "")))) refused = "photos";
     return { refused, missing: state.missing };
   },
   models: async () => {
@@ -109,8 +112,8 @@ export const config: ConfigBackend = {
     await wait(1000);
     return address.includes("example");
   },
-  pickProgram: async () => "C:\\Program Files\\Kodi\\kodi.exe",
-  pickFolder: async () => "C:\\Exemple\\Images",
+  pickProgram: async () => onLinux() ? "/usr/bin/kodi" : "C:\\Program Files\\Kodi\\kodi.exe",
+  pickFolder: async () => onLinux() ? "/home/tv/Images" : "C:\\Exemple\\Images",
   reset: async () => ({ ...structuredClone(state), broken: false }),
   setBoots: async () => (query.get("boots") ?? "") as "",
   uninstall: async () => {
@@ -141,6 +144,10 @@ export const config: ConfigBackend = {
   forgetQBittorrent: async () => {
     state.qbittorrent = { url: "", user: "" };
     return true;
+  },
+  installPart: async () => {
+    await wait(2000);
+    return !query.has("offline");
   },
   close: async () => {},
 };

@@ -1,12 +1,19 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"unsafe"
 
+	"github.com/wailsapp/wails/v3/pkg/events"
 	"golang.org/x/sys/windows"
+
+	"tivilauncher/internal/apps"
 )
+
+// pageLoaded is told once the page of a window has loaded.
+var pageLoaded = events.Windows.WebViewNavigationCompleted
 
 const (
 	wsPopup        = 0x80000000
@@ -61,4 +68,24 @@ func newPicture(owner uintptr) (uintptr, error) {
 		return 0, fmt.Errorf("CreateWindowEx: %w", err)
 	}
 	return window, nil
+}
+
+// tellPicture names the window to draw for the host, which is but black.
+func tellPicture(host, picture uintptr) { apps.SetPicture(host, 0, picture) }
+
+func layPicture(picture, host, under uintptr) error {
+	return apps.Lay(picture, host, under, 0, 0, 1, 1)
+}
+
+// fadePicture shows what is behind through the picture, and not the black host.
+func fadePicture(picture, host uintptr, transparency int, windowed bool) error {
+	var err error
+	if !windowed {
+		hidden := 0
+		if transparency > 0 {
+			hidden = 100
+		}
+		err = apps.Fade(host, hidden)
+	}
+	return errors.Join(err, apps.Fade(picture, transparency))
 }

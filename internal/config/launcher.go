@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"tivilauncher/internal/folders"
 	"tivilauncher/internal/module"
 	"tivilauncher/internal/modules"
 )
@@ -224,7 +225,7 @@ var sources = []string{SourceJellyfin, SourceYouTube}
 // addNewSources completes a list saved before YouTube had any content.
 func addNewSources(list []App) {
 	for i, app := range list {
-		if app.ID == SourceYouTube && app.Source == "" && strings.HasSuffix(strings.ToLower(app.Exe), `\vacuumtube.exe`) {
+		if app.ID == SourceYouTube && app.Source == "" && isVacuumTube(app.Exe) {
 			list[i].Source = SourceYouTube
 		}
 	}
@@ -232,7 +233,7 @@ func addNewSources(list []App) {
 
 // Program is a program to start in the background.
 type Program struct {
-	Exe  string   `json:"exe"` // may contain %VARIABLES%
+	Exe  string   `json:"exe"` // may contain variables, see Expand
 	Args []string `json:"args"`
 }
 
@@ -286,7 +287,7 @@ const maxSaverDelay = 30
 type App struct {
 	ID   string   `json:"id"`
 	Name string   `json:"name"`
-	Exe  string   `json:"exe"` // may contain %VARIABLES%
+	Exe  string   `json:"exe"` // may contain variables, see Expand
 	Args []string `json:"args"`
 	View string   `json:"view"`
 	// URL is a site pinned to the home screen, that the browser of the TV opens.
@@ -303,12 +304,6 @@ type App struct {
 	Hue        int    `json:"hue"`  // 0-359; themes derive the actual colours from it
 }
 
-// Steam reports whether the application is Steam, which internal/apps handles apart.
-func (a App) Steam() bool {
-	exe := strings.ToLower(a.Exe)
-	return exe == "steam.exe" || strings.HasSuffix(exe, `\steam.exe`)
-}
-
 type launcherFile struct {
 	Version int `json:"version"`
 	Launcher
@@ -316,27 +311,14 @@ type launcherFile struct {
 
 // DefaultLauncher returns the settings used when a field, or the file, is missing.
 func DefaultLauncher() Launcher {
+	youtube, jellyfin, steam := youtubeApp(), jellyfinApp(), steamApp()
 	l := Launcher{
 		UI: UI{Language: "fr", Theme: "velvet", Layout: "columns", Keyboard: "azerty"},
 		Apps: []App{
-			{
-				ID: "youtube", Name: "YouTube", Icon: "youtube", Hue: 25,
-				Exe: `%LOCALAPPDATA%\Programs\VacuumTube\VacuumTube.exe`,
-				// The second one keeps the video drawn while something covers it.
-				Args: []string{"--fullscreen", "--disable-features=CalculateNativeWinOcclusion"}, Source: SourceYouTube,
-			},
-			{
-				ID: "jellyfin", Name: "Jellyfin", Icon: "jellyfin", Hue: 295,
-				Exe:  `%ProgramFiles%\Jellyfin\Jellyfin Media Player\JellyfinMediaPlayer.exe`,
-				Args: []string{"--tv", "--fullscreen"}, Source: SourceJellyfin,
-			},
+			youtube,
+			jellyfin,
 			{ID: "twitch", Name: "Twitch", Icon: "twitch", Hue: 325, View: ViewTwitch},
-			{
-				ID: "steam", Name: "Steam", Icon: "steam", Hue: 215,
-				Exe: `%ProgramFiles(x86)%\Steam\steam.exe`,
-				// The first one when Steam starts, the second one when it runs already.
-				Args: []string{"-bigpicture", "steam://open/bigpicture"},
-			},
+			steam,
 		},
 		Twitch:    Twitch{Language: "fr"},
 		Assistant: Assistant{Engine: EngineOllama},
@@ -358,7 +340,7 @@ func DefaultLauncher() Launcher {
 
 // LauncherPath returns where the file is expected.
 func LauncherPath() (string, error) {
-	roaming, err := os.UserConfigDir() // %APPDATA%
+	roaming, err := folders.Config() // %APPDATA% on Windows
 	return filepath.Join(roaming, "TiviLauncher", "launcher.json"), err
 }
 

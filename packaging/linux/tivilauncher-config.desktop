@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=TiviLauncher settings
+Name[fr]=Configurer TiviLauncher
+Comment=Change the settings of the home screen of the TV
+Comment[fr]=Changer les réglages de l’accueil de la TV
+Exec=/usr/lib/tivilauncher/tivilauncher-config
+Icon=tivilauncher
+Terminal=false
+Categories=Settings;

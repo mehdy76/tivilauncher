@@ -5,9 +5,11 @@
   import { keyboardNames } from "../screens/keyboard";
   import { applyTheme, themeNames } from "../themes";
   import { moved, newApp } from "./apps";
-  import type { ConfigBackend, ConfigState, Models, Refused, Remote } from "./backend";
+  import type { ConfigBackend, ConfigState, Models, Part, Refused, Remote } from "./backend";
   import { absent, chosen, defaults, ollamaChoices } from "./models";
   import { setLanguage } from "./mount";
+  import { onLinux } from "../system";
+  import { configTexts } from "./texts";
 
   interface Props {
     backend: ConfigBackend;
@@ -38,10 +40,10 @@
   let google = $state({ id: "", secret: "" });
   let googleError = $state<Awaited<ReturnType<ConfigBackend["saveYouTube"]>>>("");
   // svelte-ignore state_referenced_locally
-  let removal = $state<"" | "confirm" | "busy" | Awaited<ReturnType<ConfigBackend["uninstall"]>>>(uninstalling ? "confirm" : "");
+  let removal = $state<"" | "confirm" | "busy" | Awaited<ReturnType<ConfigBackend["uninstall"]>>>(uninstalling && !onLinux() ? "confirm" : "");
 
   const messages = $derived(messagesFor(settings.ui.language));
-  const t = $derived(messages.desktop.config);
+  const t = $derived(configTexts(messages.desktop.config, settings.ui.language));
   const names = $derived(messages.settings.names);
   /** Groups are named and sorted like those of the TV. */
   const groups = $derived(messages.settings.menu.names);
@@ -83,6 +85,17 @@
     clearInterval(timer);
     await findModels();
     [downloading, downloadFailed] = [false, !works];
+  }
+
+  /** The part being downloaded, one at a time, and how the last one went. */
+  let installing = $state<Part>();
+  let parts = $state<Partial<Record<Part, "installed" | "failed">>>({});
+
+  async function installPart(name: Part): Promise<void> {
+    installing = name;
+    delete parts[name];
+    parts[name] = (await backend.installPart(name).catch(() => false)) ? "installed" : "failed";
+    installing = undefined;
   }
 
   let changedMeanwhile = false;
@@ -401,6 +414,7 @@
 
     <section>
       <h2>Twitch</h2>
+      {#if pc.noBrowser}<p class="alert">{t.noBrowser}</p>{/if}
       <p class="soft">{pc.builtInTwitch ? t.twitchReady : t.twitchNeeded}</p>
       {#if pc.builtInTwitch}
         <label class="row">
@@ -547,6 +561,23 @@
           <p class="soft" role="status">{pc.keys[id] ? t.keyKept : t.keyMissing} {t.keyHelp}</p>
         </form>
       {/each}
+      {#each pc.parts as { name, mb } (name)}
+        <div class="stack">
+          <div class="row">
+            <span class="grow">{t.parts[name]}</span>
+            {#if parts[name] !== "installed"}
+              <button onclick={() => installPart(name)} disabled={installing !== undefined}>{t.partInstall(mb)}</button>
+            {/if}
+          </div>
+          {#if installing === name}
+            <p role="status">{t.partInstalling}</p>
+          {:else if parts[name] === "installed"}
+            <p class="soft" role="status">{t.partInstalled}</p>
+          {:else if parts[name] === "failed"}
+            <p class="alert" role="alert">{t.partFailed}</p>
+          {/if}
+        </div>
+      {/each}
     </section>
 
     <section>
@@ -606,7 +637,7 @@
     {@render alert("file")}
     <footer class="row">
       <span class="grow soft">{messages.desktop.setup.version(pc.version)}</span>
-      {#if pc.installed}<button onclick={() => (removal = "confirm")}>{t.uninstall}</button>{/if}
+      {#if pc.installed && onLinux()}<span class="soft">{t.removal}</span>{:else if pc.installed}<button onclick={() => (removal = "confirm")}>{t.uninstall}</button>{/if}
     </footer>
   </main>
 {/if}

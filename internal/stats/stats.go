@@ -1,5 +1,5 @@
 // Package stats tells what the PC is doing, for the panel that shows it. It reads
-// Windows directly, without starting a program and without administrator rights,
+// the system directly, without starting a program and without administrator rights,
 // and only while somebody looks.
 //
 // A value that cannot be read is absent, never 0. There is no temperature: without
@@ -16,7 +16,7 @@ type Sample struct {
 	Memory   *Memory   `json:"memory"`
 	GPU      *GPU      `json:"gpu"`
 	Networks []Network `json:"networks"` // the one that leads to the Internet first
-	Disks    []Disk    `json:"disks"`    // the one of Windows first
+	Disks    []Disk    `json:"disks"`    // the one of the system first
 	Own      *Usage    `json:"own"`      // TiviLauncher, its web views included
 	Programs []Program `json:"programs"`
 }
@@ -68,7 +68,7 @@ type Network struct {
 type Disk struct {
 	ID     string   `json:"id"`
 	Model  string   `json:"model"`
-	Drives []string `json:"drives"` // letters such as "C:"
+	Drives []string `json:"drives"` // letters such as "C:", or mount points such as "/"
 	Size   *uint64  `json:"size"`   // of the disk itself
 	Read   *float64 `json:"read"`
 	Write  *float64 `json:"write"`

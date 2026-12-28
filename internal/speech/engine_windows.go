@@ -1,59 +1,19 @@
 package speech
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
-// maxThreads leaves processors to the model of the assistant.
-const maxThreads = 4
-
-// The structures of c-api.h, sherpa-onnx 2.0.4, for a 64-bit processor. Only the
-// model in use is filled in.
-type (
-	cModel struct { // SherpaOnnxOfflineTtsModelConfig
-		vits        [7]uintptr // four paths, three floats, one path
-		threads     int32
-		debug       int32
-		provider    *byte
-		matcha      [7]uintptr
-		kokoro      [8]uintptr
-		kitten      [6]uintptr
-		zipvoice    [8]uintptr
-		pocket      cPocket
-		supertonic  [7]uintptr
-		ruleFsts    *byte // from here, SherpaOnnxOfflineTtsConfig
-		sentences   int32
-		ruleFars    *byte
-		silenceRate float32
-	}
-	cPocket struct {
-		flow, main, encoder, decoder, conditioner, vocabulary, scores *byte
-
-		cache int32
-	}
-	cGeneration struct {
-		silenceRate   float32
-		speed         float32
-		speaker       int32
-		reference     *float32
-		referenceLen  int32
-		referenceRate int32
-		referenceText *byte
-		steps         int32
-		extra         *byte
-		// Phonemes and tokens, which this model does not take. Longer than what
-		// the library reads, for lack of a size to give it.
-		rest [16]uintptr
-	}
+const (
+	library        = "sherpa-onnx-c-api.dll"
+	runtimeLibrary = "onnxruntime.dll"
 )
 
 // engine is the library with its model. It serves one goroutine.
@@ -87,22 +47,9 @@ func load() (*engine, error) {
 			return nil, err
 		}
 	}
-	var bad error
-	text := func(s string) *byte {
-		p, err := windows.BytePtrFromString(s)
-		bad = errors.Join(bad, err)
-		return p
-	}
-	config := &cModel{
-		threads: int32(min(maxThreads, runtime.NumCPU())), provider: text("cpu"), sentences: 1, silenceRate: 1,
-		pocket: cPocket{
-			flow: text("lm_flow.int8.onnx"), main: text("lm_main.int8.onnx"), encoder: text("encoder.onnx"),
-			decoder: text("decoder.onnx"), conditioner: text("text_conditioner.onnx"),
-			vocabulary: text("vocab.json"), scores: text("token_scores.json"), cache: 2,
-		},
-	}
-	if bad != nil {
-		return nil, bad
+	config, err := modelConfig(windows.BytePtrFromString)
+	if err != nil {
+		return nil, err
 	}
 	handle, _, _ := procs[0].Call(uintptr(unsafe.Pointer(config)))
 	if handle == 0 {
@@ -129,20 +76,9 @@ func (e *engine) say(sentence string, voice sound, heard func([]float32)) error 
 	if err != nil {
 		return err
 	}
-	if len(voice.samples) == 0 {
-		return errors.New("an empty voice")
-	}
-	options, err := json.Marshal(map[string]any{"temperature": temperature, "seed": seed, "max_reference_audio_len": maxReference})
+	config, err := generation(voice, windows.BytePtrFromString)
 	if err != nil {
 		return err
-	}
-	extra, err := windows.BytePtrFromString(string(options))
-	if err != nil {
-		return err
-	}
-	config := &cGeneration{
-		silenceRate: 1, speed: 1, steps: steps, extra: extra,
-		reference: &voice.samples[0], referenceLen: int32(len(voice.samples)), referenceRate: int32(voice.rate),
 	}
 	e.heard = heard
 	defer func() { e.heard = nil }()

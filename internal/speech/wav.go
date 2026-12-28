@@ -69,7 +69,7 @@ func readWAV(data []byte) (sound, error) {
 	return sound{}, errWAV
 }
 
-// pcm is the sound as Windows plays it: 16 bits, little endian.
+// pcm is the sound as it is played: 16 bits, little endian.
 func (s sound) pcm() []byte {
 	out := make([]byte, 0, 2*len(s.samples))
 	for _, v := range s.samples {

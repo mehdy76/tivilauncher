@@ -1,7 +1,7 @@
 package media
 
 import (
-	"path/filepath"
+	"path"
 	"slices"
 	"strings"
 	"unicode"
@@ -23,8 +23,9 @@ const (
 // identifies the application by the name of its program, or by a name that it
 // chose, such as rocks.shy.VacuumTube.
 func matches(appID, exe string) bool {
-	name := filepath.Base(exe)
-	name = strings.ToLower(strings.TrimSuffix(name, filepath.Ext(name)))
+	// Either separator, for the tests to read Windows paths anywhere.
+	name := exe[strings.LastIndexAny(exe, `\/`)+1:]
+	name = strings.ToLower(strings.TrimSuffix(name, path.Ext(name)))
 	appID = strings.ToLower(appID)
 	// Edge plays for our own programs, and does not tell for which.
 	return hasWord(appID, name) || (slices.Contains(ours, name) && hasWord(appID, webView)) ||

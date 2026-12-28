@@ -62,69 +62,6 @@ const (
 	slotRequestFilter  = 123
 )
 
-// Events are what a page does. Those left nil are ignored. What a page could ask of the
-// PC, permissions, downloads, passwords of servers and other programs, is always
-// refused, and so is a server whose certificate is wrong.
-type Events struct {
-	// Starting tells whether an address may show, in the page itself or in a frame.
-	Starting func(address string, frame bool) bool
-	// Completed tells why nothing shows, or StatusOK.
-	Completed func(status Status)
-	// Changed is any of the address, the title and the history.
-	Changed   func()
-	NewWindow func(address string)
-	// Request tells whether to block a request.
-	Request func(address string) bool
-	// Dialog is a question of the page, which waits for the answer.
-	Dialog     func(kind DialogKind, message, value string, answer func(ok bool, value string))
-	FullScreen func(on bool)
-	Download   func()
-	// Crashed is a page that shows no more. gone means that the browser itself ended.
-	Crashed func(gone bool)
-	Menu    func()
-	Focused func() // the page took the keyboard
-	Close   func()
-}
-
-// Options say where a page shows.
-type Options struct {
-	Window    uintptr
-	DataDir   string
-	Arguments string // of Chromium
-	Language  string
-	Muted     bool
-	// Extensions lets Extend work. A browser that runs already must agree, else Open
-	// fails with ERROR_INVALID_STATE.
-	Extensions bool
-	// Script runs in every page before its own ones, which can see it and undo it.
-	Script string
-	Events Events
-}
-
-// Status is why a page does not show.
-type Status int32
-
-const (
-	StatusOK        Status = -1
-	StatusCertFirst Status = 1 // to StatusCertLast, a certificate that proves nothing
-	StatusCertLast  Status = 5
-	StatusAborted   Status = 9
-	StatusTimeout   Status = 7
-	StatusOffline   Status = 11 // DISCONNECTED
-	StatusNotFound  Status = 13 // no such name
-	StatusCanceled  Status = 14 // by the page, the user or this program
-)
-
-// DialogKind is what a page asks with a dialog.
-type DialogKind int32
-
-const (
-	DialogAlert DialogKind = iota
-	DialogConfirm
-	DialogPrompt
-	DialogLeave // before the page closes
-)
-
 const (
 	permissionDeny    = 2
 	certificateCancel = 1
@@ -132,7 +69,6 @@ const (
 	// everySource includes the frames of other sites, and the workers.
 	everySource = 0xFFFFFFFF
 	pngFormat   = 0
-	maxIcon     = 1 << 18
 )
 
 // View is a page in a window.
@@ -166,6 +102,11 @@ func Open(o Options, ready func(*View, error)) error {
 			ready(nil, err)
 		}
 	})
+}
+
+// Busy tells that the browser of the last time still has the data folder: it leaves soon.
+func Busy(err error) bool {
+	return errors.Is(err, windows.ERROR_BUSY) || errors.Is(err, windows.ERROR_INVALID_STATE)
 }
 
 func newView(env, created *object, o Options) (*View, error) {
@@ -394,7 +335,7 @@ func (v *View) Address() string  { return v.web.text(slotSource) }
 func (v *View) Title() string    { return v.web.text(slotTitle) }
 
 // Lay puts the page in a part of its window, in pixels. zoom is 1 for 100 %.
-func (v *View) Lay(area windows.Rect, zoom float64) error {
+func (v *View) Lay(area Rect, zoom float64) error {
 	return v.controller.call(slotBoundsAndZoom, uintptr(unsafe.Pointer(&area)), uintptr(math.Float64bits(zoom)))
 }
 

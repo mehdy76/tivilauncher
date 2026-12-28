@@ -1,0 +1,18 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: TiviLauncher
+Source: https://github.com/mehdy76/tivilauncher
+Comment: The licences of the parts made by others, which are built in the programs, are
+ in /usr/share/doc/tivilauncher/licences.
+
+Files: *
+Copyright: the authors of TiviLauncher
+License: TiviLauncher
+ The source is published on https://github.com/mehdy76/tivilauncher, without a licence
+ that would give more rights than the law does.
+
+Files: usr/lib/tivilauncher/extensions/cookies/*
+Copyright: Duck Duck Go, Inc.
+License: MPL-2.0
+ On Debian systems, the text of the Mozilla Public License 2.0 is in
+ /usr/share/common-licenses/MPL-2.0. The source is on
+ https://github.com/duckduckgo/autoconsent.

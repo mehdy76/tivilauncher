@@ -382,7 +382,7 @@ func TestSteam(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		sys := &fakeSystem{exits: true, obeys: true, asks: 5, appearsIn: 20 * time.Second}
 		m, closed := setup(sys)
-		m.apps[0].Exe = `C:\Steam\steam.exe`
+		m.apps[0].Exe = steamExe
 		_ = m.Open("a")
 		time.Sleep(19 * time.Second)
 		expect(t, m, StatusStarting, "")
@@ -417,7 +417,7 @@ func TestSteamThatNeverShowsIsNotKilled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		sys := &fakeSystem{}
 		m, _ := setup(sys)
-		m.apps[0].Exe = "steam.exe"
+		m.apps[0].Exe = steamExe
 		_ = m.Open("a")
 		time.Sleep(4 * time.Minute)
 		expect(t, m, StatusError, ReasonTimeout)

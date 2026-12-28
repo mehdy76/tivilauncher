@@ -3,6 +3,7 @@ import type { Direction } from "../layouts";
 import { moveInGrid } from "../layouts/grid";
 import type { Press } from "../screens/entry.svelte";
 import type { Snapshot } from "../types";
+import { outlet } from "./outlet";
 import { Player, type Status } from "./player";
 import { buildRadio, columns, playingStation, radioLine } from "./radio";
 import { radioTextsFor } from "./radio.texts";
@@ -14,7 +15,7 @@ export class RadioPage {
   private focus = $state("");
   private readonly player: Player;
 
-  constructor(private readonly context: { backend: Backend; snapshot: () => Snapshot }, create?: () => HTMLAudioElement) {
+  constructor(private readonly context: { backend: Backend; snapshot: () => Snapshot }, create = outlet) {
     this.player = new Player((status) => (this.status = status), () => void context.backend.stopRadio(), create);
   }
 

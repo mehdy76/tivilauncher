@@ -1,4 +1,13 @@
+import type { Overrides } from "../system";
 import type { SettingsWords } from "./settings.fr";
+
+export const linux: Overrides<SettingsWords> = {
+  values: {
+    system: "Follows the animation setting of the system.",
+    full: "Animated, even when the system turns animations off.",
+  },
+  reasons: { voiceMissing: "No voice is installed on the PC." },
+};
 
 const en: SettingsWords = {
   names: {

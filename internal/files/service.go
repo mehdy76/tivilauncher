@@ -6,9 +6,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
-	"slices"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -84,7 +81,7 @@ type Listing struct {
 	cause error
 }
 
-// system is what Windows tells.
+// system is what the computer tells.
 type system interface {
 	drives() []Drive
 	places() []Place
@@ -112,44 +109,6 @@ func (s *service) start() Start {
 }
 
 var errPath = errors.New("not a path that can be listed")
-
-// volumeOf refuses devices, streams, ways up, and whatever is not a whole path written
-// the usual way.
-func volumeOf(path string) (string, error) {
-	if path != filepath.Clean(path) || !filepath.IsAbs(path) || strings.ContainsAny(path, "\x00/?*\"<>|") {
-		return "", errPath
-	}
-	volume := filepath.VolumeName(path)
-	rest := strings.TrimPrefix(path[len(volume):], `\`)
-	if strings.HasPrefix(volume, `\\.`) || strings.Contains(rest, ":") || rest != "" && !filepath.IsLocal(rest) {
-		return "", errPath
-	}
-	return strings.ToUpper(volume), nil
-}
-
-// validate accepts the drives and what is under them, and usual folders that Windows
-// was told to keep on a share. Any other share is refused, as Windows signs in to
-// whatever server a path names.
-func (s *service) validate(path string) (volume string, err error) {
-	if volume, err = volumeOf(path); err != nil {
-		return "", err
-	}
-	if len(volume) == 2 && volume[1] == ':' {
-		return volume, nil
-	}
-	for _, place := range s.system.places() {
-		if strings.EqualFold(path, place.Path) || len(path) > len(place.Path) && path[len(place.Path)] == '\\' && strings.EqualFold(path[:len(place.Path)], place.Path) {
-			return volume, nil
-		}
-	}
-	return "", errPath
-}
-
-func (s *service) plugged(volume string) bool {
-	return !strings.HasSuffix(volume, ":") || slices.ContainsFunc(s.system.drives(), func(d Drive) bool {
-		return strings.EqualFold(d.Path, volume+`\`)
-	})
-}
 
 // within waits for work for some time only: a disk that sleeps or a server that is off
 // may keep Windows for minutes. What nobody waits for any more ends by itself.
@@ -184,7 +143,7 @@ func within[T any](ctx context.Context, s *service, volume string, limit time.Du
 
 func (s *service) drive(ctx context.Context, root string) Volume {
 	volume, err := s.validate(root)
-	if err != nil || len(root) != 3 {
+	if err != nil || !isRoot(root, volume) {
 		return Volume{Status: Failed}
 	}
 	if !s.plugged(volume) {
@@ -257,7 +216,7 @@ func read(ctx context.Context, path string, hidden bool, most int) (Listing, err
 			if err != nil {
 				continue // removed meanwhile
 			}
-			entry := entryOf(info)
+			entry := entryOf(path, info)
 			if entry.Hidden && !hidden {
 				listing.Hidden++
 				continue
@@ -278,25 +237,6 @@ func read(ctx context.Context, path string, hidden bool, most int) (Listing, err
 			return listing, err
 		}
 	}
-}
-
-func entryOf(info fs.FileInfo) Entry {
-	entry := Entry{Name: info.Name(), Size: info.Size()}
-	if at := info.ModTime(); at.Year() > 1980 { // some disks do not know
-		entry.Modified = at.UnixMilli()
-	}
-	folder := info.IsDir()
-	if data, ok := info.Sys().(*syscall.Win32FileAttributeData); ok {
-		entry.Hidden = data.FileAttributes&(syscall.FILE_ATTRIBUTE_HIDDEN|syscall.FILE_ATTRIBUTE_SYSTEM) != 0
-		// Also a junction or a link to a folder.
-		folder = folder || data.FileAttributes&syscall.FILE_ATTRIBUTE_DIRECTORY != 0
-	}
-	if folder {
-		entry.Kind, entry.Size = Folder, 0
-	} else {
-		entry.Kind = kindOf(entry.Name)
-	}
-	return entry
 }
 
 // withoutPath keeps the names of the folders out of the log.

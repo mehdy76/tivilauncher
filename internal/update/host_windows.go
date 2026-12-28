@@ -2,9 +2,7 @@ package update
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"syscall"
@@ -16,9 +14,16 @@ import (
 
 const (
 	installTimeout = 2 * time.Minute
-	resultInterval = 300 * time.Millisecond
 	createNoWindow = 0x08000000 // or a console would flash on the TV
 )
+
+// native is what this system downloads.
+var native = Windows
+
+func resultFile(dir string) string { return filepath.Join(dir, resultName) }
+
+// share is for Linux: here a file gets the access of its folder.
+func share(string) error { return nil }
 
 // Install starts the elevated task and waits for the programs to be in place.
 // dir is where they are.
@@ -35,31 +40,7 @@ func Install(ctx context.Context, dir, version string) error {
 	if err := command.Run(); err != nil {
 		return fmt.Errorf("start the %s task: %w (is this version installed?)", TaskName, err)
 	}
-	for {
-		select {
-		case <-ctx.Done():
-			return fmt.Errorf("installation: %w", ctx.Err())
-		case <-time.After(resultInterval):
-		}
-		if modified(dir).Equal(started) {
-			continue
-		}
-		result := ReadResult(dir)
-		if result.Error != "" {
-			return errors.New(result.Error)
-		}
-		if result.Version == version {
-			return nil
-		}
-	}
-}
-
-func modified(dir string) time.Time {
-	info, err := os.Stat(filepath.Join(dir, resultName))
-	if err != nil {
-		return time.Time{}
-	}
-	return info.ModTime()
+	return awaitResult(ctx, dir, started, version, nil)
 }
 
 var (

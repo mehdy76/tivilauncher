@@ -2,9 +2,11 @@ import { expect, test } from "vitest";
 // @ts-expect-error: the page of the phone has no types, nor any build
 import { clock, left, percent, release, size } from "../../internal/phone/page/format.js";
 // @ts-expect-error: the same
-import { arranged, cleaned, parts } from "../../internal/phone/page/files.js";
+import { arranged, cleaned, driveName, isAway, joined, nameOf, parts } from "../../internal/phone/page/files.js";
 // @ts-expect-error: the same
 import { looked, trace } from "../../internal/phone/page/pc.js";
+// @ts-expect-error: the same
+import { words } from "../../internal/phone/page/words.js";
 
 test("the names of downloads", () => {
   expect(release("The.Bear.S03E01.1080p.WEB-GRP").title).toBe("The Bear");
@@ -56,4 +58,20 @@ test("the graphs of the PC on the phone", () => {
   // What is gone is forgotten, and a pause starts again.
   expect(Object.keys(looked(second, { networks: [], disks: sample.disks }, 6000).lines)).toEqual(["d0"]);
   expect(looked(second, sample, 60_000).lines.na).toEqual([[1], [2]]);
+});
+
+test("the paths of the two systems", () => {
+  expect([joined("C:\\", "a"), joined("C:\\a", "b"), joined("/media/camille/CLE", "c\\d")]).toEqual(["C:\\a", "C:\\a\\b", "/media/camille/CLE/c\\d"]);
+  expect([nameOf("E:\\Films\\Noir"), nameOf("/home/camille/AC\\DC")]).toEqual(["Noir", "AC\\DC"]);
+  expect(driveName({ path: "E:\\", type: "removable" }, "CLÉ")).toBe("CLÉ (E:)");
+  expect(driveName({ path: "/home/camille", type: "fixed" }, "")).toMatch(/^(Dossier personnel|Home folder)$/);
+  expect(driveName({ path: "/media/camille/CLE", type: "removable" }, "CLE")).toBe("CLE");
+  const drives = [{ path: "C:\\" }, { path: "/media/camille/CLE" }];
+  expect(["c:\\V", "X:\\Films", "\\\\nas\\films", "/media/camille/CLE/a", "/media/camille/cle/a", "/home/camille"].map((path) => isAway(path, drives))).toEqual([false, true, false, false, true, false]);
+});
+
+test("no text of the phone names Windows, which it cannot know the PC to run", () => {
+  const texts = (value: unknown): string =>
+    typeof value === "function" ? String(value) : value && typeof value === "object" ? Object.values(value).map(texts).join("\n") : String(value);
+  expect(texts(words)).not.toMatch(/Windows/);
 });

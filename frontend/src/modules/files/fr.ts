@@ -1,3 +1,5 @@
+import type { Overrides } from "../../system";
+
 const fr = {
   title: "Fichiers",
   drives: "Lecteurs",
@@ -45,6 +47,8 @@ const fr = {
   drive: { fixed: "Disque local", removable: "Clé USB", network: "Disque réseau", optical: "Lecteur de disques", memory: "Disque mémoire" },
   free: (free: string, total: string) => `${free} libres sur ${total}`,
   asking: "Lecture…",
+  /** The drive of Linux that has no letter nor name. */
+  homeFolder: "Dossier personnel",
   /** Of a drive, in a few words. */
   state: { ready: "", denied: "Accès refusé", gone: "Vide", unplugged: "Vide", unreachable: "Hors ligne", slow: "Ne répond pas", failed: "Illisible" },
   kind: {
@@ -90,5 +94,19 @@ const fr = {
 };
 
 export type FilesTexts = typeof fr;
+
+export const linux: Overrides<FilesTexts> = {
+  ask: { file: "Ce fichier ira dans la corbeille.", folder: "Ce dossier et tout son contenu iront dans la corbeille." },
+  refused: {
+    protected: "Le système ou vos programmes en ont besoin : il ne peut pas être modifié",
+    name: "Ce nom n’est pas accepté sur ce disque",
+    denied: "Le système refuse cette modification",
+    failed: "Le système n’a pas pu le faire",
+  },
+  problems: {
+    denied: { title: "Accès refusé" },
+    failed: { text: "Le système n’a pas pu le lire. Le disque est peut-être abîmé." },
+  },
+};
 
 export default fr;

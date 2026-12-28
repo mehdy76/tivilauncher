@@ -2,7 +2,7 @@ import type { AppEntry } from "./backend";
 
 /** The name that a program most likely wants, from its path. */
 export function nameOf(path: string): string {
-  const file = path.slice(path.lastIndexOf("\\") + 1).replace(/\.exe$/i, "");
+  const file = path.slice(Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/")) + 1).replace(/\.exe$/i, "");
   return file.charAt(0).toUpperCase() + file.slice(1);
 }
 

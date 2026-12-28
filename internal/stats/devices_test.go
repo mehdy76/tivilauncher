@@ -1,7 +1,6 @@
 package stats
 
 import (
-	"encoding/binary"
 	"slices"
 	"testing"
 )
@@ -68,19 +67,5 @@ func TestSortDisks(t *testing.T) {
 	}
 	if want := []string{"C:", "D:", "-", "V:"}; !slices.Equal(order, want) {
 		t.Errorf("order = %q", order)
-	}
-}
-
-func TestDescribeDisk(t *testing.T) {
-	d := make([]byte, 64)
-	binary.LittleEndian.PutUint32(d[16:], 40) // product, without vendor
-	binary.LittleEndian.PutUint32(d[28:], busFileBackedVirtual)
-	copy(d[40:], "Virtual Disk  \x00")
-	if model, virtual := describeDisk(d); model != "Virtual Disk" || !virtual {
-		t.Errorf("got %q %v", model, virtual)
-	}
-	binary.LittleEndian.PutUint32(d[12:], 1000) // outside: ignored
-	if model, _ := describeDisk(d); model != "Virtual Disk" {
-		t.Errorf("got %q", model)
 	}
 }

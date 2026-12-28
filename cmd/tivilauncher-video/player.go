@@ -673,9 +673,13 @@ func (p *player) languages(s video.Settings) error {
 	if subtitles == "" || subtitles == video.NoSubtitles {
 		subtitles, matching = "", "forced"
 	}
-	return errors.Join(
-		p.engine.Set("alang", s.AudioLanguage), p.engine.Set("slang", subtitles), p.engine.Set("subs-with-matching-audio", matching),
-	)
+	const show = "subs-with-matching-audio"
+	err := errors.Join(p.engine.Set("alang", s.AudioLanguage), p.engine.Set("slang", subtitles))
+	shown := p.engine.Set(show, matching)
+	if shown != nil && matching == "forced" {
+		shown = p.engine.Set(show, "no") // mpv before 0.38, as in Ubuntu 24.04
+	}
+	return errors.Join(err, shown)
 }
 
 // cover moves the subtitles above the menus, which cover a part of the height. With

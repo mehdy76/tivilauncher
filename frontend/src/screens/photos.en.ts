@@ -1,4 +1,9 @@
+import type { Overrides } from "../system";
 import type { PhotoTexts } from "./photos.fr";
+
+export const linux: Overrides<PhotoTexts> = {
+  noFolderText: "On the PC, open “Configurer TiviLauncher”, then add your folders under “Photos”.",
+};
 
 const en: PhotoTexts = {
   title: "Photos",

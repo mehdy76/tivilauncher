@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Openbox for the TV session: it only places, stacks and focuses what TiviLauncher
+     (internal/x11, internal/apps) asks for.
+       openbox -config-file /usr/share/tivilauncher/openbox/rc.xml -->
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <resistance>
+    <strength>0</strength>
+    <screen_edge_strength>0</screen_edge_strength>
+  </resistance>
+  <focus>
+    <!-- A game that Steam starts must get the controller and the keyboard. -->
+    <focusNew>yes</focusNew>
+    <focusLast>yes</focusLast>
+    <followMouse>no</followMouse>
+    <underMouse>no</underMouse>
+    <raiseOnFocus>no</raiseOnFocus>
+  </focus>
+  <placement>
+    <policy>Smart</policy>
+    <center>yes</center>
+    <monitor>Primary</monitor>
+  </placement>
+  <theme>
+    <titleLayout>LC</titleLayout>
+    <keepBorder>no</keepBorder>
+    <animateIconify>no</animateIconify>
+  </theme>
+  <desktops>
+    <number>1</number>
+    <firstdesk>1</firstdesk>
+    <popupTime>0</popupTime>
+  </desktops>
+  <resize>
+    <drawContents>yes</drawContents>
+    <popupShow>Never</popupShow>
+  </resize>
+  <margins>
+    <top>0</top>
+    <bottom>0</bottom>
+    <left>0</left>
+    <right>0</right>
+  </margins>
+  <!-- Only one key of its own, for a real keyboard, which opens and closes the settings: the others go to the launcher or to
+       the application. There is no desktop here to open the settings from. -->
+  <keyboard>
+    <keybind key="C-A-s">
+      <action name="If">
+        <query target="focus"><class>Tivilauncher-config</class></query>
+        <then><action name="Close"/></then>
+        <else><action name="Execute"><command>/usr/lib/tivilauncher/tivilauncher-config</command></action></else>
+      </action>
+    </keybind>
+  </keyboard>
+  <mouse>
+    <dragThreshold>8</dragThreshold>
+    <doubleClickTime>500</doubleClickTime>
+    <screenEdgeWarpTime>0</screenEdgeWarpTime>
+    <!-- A click gives the keyboard, but does not change what is above. -->
+    <context name="Client">
+      <mousebind button="Left" action="Press"><action name="Focus"/></mousebind>
+    </context>
+    <!-- Of the settings: nothing else has a title bar. -->
+    <context name="Close">
+      <mousebind button="Left" action="Click"><action name="Close"/></mousebind>
+    </context>
+    <context name="Titlebar">
+      <mousebind button="Left" action="Drag"><action name="Move"/></mousebind>
+    </context>
+  </mouse>
+  <menu>
+    <hideDelay>0</hideDelay>
+  </menu>
+  <applications>
+    <application class="*">
+      <decor>no</decor>
+    </application>
+    <!-- Over the launcher, with a title bar to close it with. -->
+    <application class="*ivilauncher-config*">
+      <decor>yes</decor>
+      <focus>yes</focus>
+      <layer>above</layer>
+    </application>
+    <!-- The pages of Chrome, that our programs place in their windows (internal/webview). -->
+    <application class="tivilauncher-page-*">
+      <focus>no</focus>
+    </application>
+  </applications>
+</openbox_config>

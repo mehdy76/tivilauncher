@@ -88,3 +88,88 @@ jobs:
         if: ${{ !cancelled() }}
         shell: bash
         run: bash .github/report.sh golangci-lint golangci-lint run
+
+  linux:
+    runs-on: ubuntu-24.04 # the oldest one that the package is for
+    env:
+      # Or each program built with -race waits a second when it ends, which some measure.
+      GORACE: atexit_sleep_ms=0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # As in packaging/linux/Dockerfile.
+      - name: Install what the programs and their tests need
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc libc6-dev pkg-config dpkg-dev lintian libgtk-3-dev libwebkit2gtk-4.1-dev \
+            xvfb openbox picom x11-utils xdotool dbus dbus-x11 mpv ffmpeg pulseaudio pulseaudio-utils
+
+      # First: Go embeds the built interface.
+      - name: Install and build the interface
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Check the interface
+        working-directory: frontend
+        run: npm run check
+      - name: Test the interface
+        working-directory: frontend
+        run: npm test
+
+      # gtk3 as in build.sh.
+      - run: go vet -tags gtk3 ./...
+      - name: go test -race
+        run: xvfb-run -a dbus-run-session -- bash .github/report.sh "go test" go test -race -tags gtk3 ./...
+      # Those that move windows and press keys: one at a time, on a screen with the window
+      # manager and the compositor of the session.
+      - name: go test -race, on a screen
+        if: ${{ !cancelled() }}
+        env:
+          TIVILAUNCHER_X11_TESTS: "1"
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- bash -c '
+            openbox --config-file "$PWD/packaging/linux/openbox/rc.xml" &
+            picom --config "$PWD/packaging/linux/picom.conf" --backend xrender &
+            bash .github/report.sh "go test on a screen" go test -race -p 1 -tags gtk3 ./internal/apps ./internal/hotkey ./internal/keyboard'
+      # The rest also runs after a failure, to show every problem at once.
+      - name: Build the package
+        if: ${{ !cancelled() }}
+        env:
+          VERSION: ${{ inputs.version }}
+          # Not available, hence empty, for a pull request from a fork.
+          TIVILAUNCHER_TWITCH_CLIENT_ID: ${{ secrets.TIVILAUNCHER_TWITCH_CLIENT_ID }}
+          TIVILAUNCHER_GOOGLE_CLIENT_ID: ${{ secrets.TIVILAUNCHER_GOOGLE_CLIENT_ID }}
+          TIVILAUNCHER_GOOGLE_CLIENT_SECRET: ${{ secrets.TIVILAUNCHER_GOOGLE_CLIENT_SECRET }}
+        run: bash build.sh --no-interface --version "$VERSION"
+      - name: Check the package
+        if: ${{ !cancelled() }}
+        run: |
+          lintian --fail-on error dist/*.deb
+          sudo apt-get install -y --no-install-recommends ./dist/*.deb
+          /usr/lib/tivilauncher/tivilauncher-shell check
+          sudo apt-get purge -y tivilauncher
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: dist/*.deb
+          if-no-files-found: error
+          retention-days: 14
+      - uses: golangci/golangci-lint-action@v10.0.0
+        if: ${{ !cancelled() }}
+        with:
+          version: v2.16
+          install-only: true
+      - name: golangci-lint
+        if: ${{ !cancelled() }}
+        run: bash .github/report.sh golangci-lint golangci-lint run --build-tags gtk3

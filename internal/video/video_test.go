@@ -13,8 +13,8 @@ import (
 
 func TestOrderGoesThroughTheCommandLine(t *testing.T) {
 	for _, order := range []Order{
-		{Path: `C:\Films\-- a "film".mkv`, Restart: true},
-		{Path: `\\nas\films\été.mkv`},
+		{Path: films + `-- a "film".mkv`, Restart: true},
+		{Path: share + `été.mkv`},
 		{Do: Toggle}, {Do: Seek, Value: 12.5}, {Do: Skip, Value: -10}, {Do: Subtitle}, {Do: Speed, Value: 1.25},
 	} {
 		var got Order
@@ -81,7 +81,7 @@ func TestTitle(t *testing.T) {
 		"2012.mkv":                                         "2012",
 		"X.264.mkv":                                        "X 264",
 	} {
-		if got := Title(`C:\Films\` + name); got != want {
+		if got := Title(films + name); got != want {
 			t.Errorf("%s: %q, not %q", name, got, want)
 		}
 	}

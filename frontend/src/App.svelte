@@ -38,6 +38,7 @@
   import UpdateNote from "./UpdateNote.svelte";
   import { note } from "./newVersion.svelte";
   import RadioLine from "./radio/RadioLine.svelte";
+  import { allowSound } from "./radio/outlet";
   import { RadioPage } from "./radio/radioPage.svelte";
   import { CardPage, SwitcherPage } from "./multitask.svelte";
   import { openAs } from "./multitask";
@@ -373,7 +374,10 @@
       if (atHome && snapshot.screen === "twitch") openStreamPage();
       else openOptions();
     });
-    backend.onChange(update);
+    backend.onChange((next) => {
+      allowSound();
+      update(next);
+    });
     backend.onVoice(() => {
       // Like any button, the first press only wakes the screen.
       if (!wake()) void listen();

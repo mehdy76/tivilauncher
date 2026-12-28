@@ -1,0 +1,13 @@
+[Unit]
+Description=Undo an update of TiviLauncher that a power cut interrupted
+# There as long as an update is neither confirmed nor undone.
+ConditionPathExists=/var/lib/tivilauncher/update/previous.deb
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/tivilauncher/tivilauncher-update recover
+TimeoutStartSec=10min
+
+[Install]
+WantedBy=multi-user.target

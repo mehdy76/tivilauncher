@@ -19,3 +19,7 @@ test("applications move by one place", () => {
   expect(moved(["a", "b", "c"], 0, 1)).toEqual(["b", "a", "c"]);
   expect(moved(["a", "b", "c"], 2, -1)).toEqual(["a", "c", "b"]);
 });
+
+test("a program of Linux is named after its file", () => {
+  expect(newApp("/usr/bin/kodi", [])).toMatchObject({ id: "kodi", name: "Kodi", exe: "/usr/bin/kodi" });
+});

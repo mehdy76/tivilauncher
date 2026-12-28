@@ -13,13 +13,6 @@ import (
 	"tivilauncher/internal/programs"
 )
 
-// Reasons why Install refuses.
-var (
-	ErrNotInstalled = errors.New("TiviLauncher is not installed")
-	ErrNoRescue     = errors.New("no other administrator would keep a desktop")
-	ErrOtherShell   = errors.New("another program already replaces the desktop")
-)
-
 // Install makes the launcher replace the desktop of the current account, from
 // its next logon on. Running it again changes nothing.
 func Install(out io.Writer) error {
@@ -173,13 +166,6 @@ func Status(out io.Writer, running bool) error {
 	}
 	fmt.Fprintf(out, "account        %s\nstarts on      %s\nnow on         %s\nrescue account %s\n", me.name, starts, now, rescue)
 	return nil
-}
-
-// Account is an account whose desktop is replaced.
-type Account struct {
-	SID  string
-	Name string
-	File string // says so
 }
 
 // Accounts lists them. Their own settings cannot be read from another account,

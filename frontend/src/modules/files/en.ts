@@ -1,4 +1,24 @@
+import type { Overrides } from "../../system";
 import type { FilesTexts } from "./fr";
+
+export const linux: Overrides<FilesTexts> = {
+  ask: {
+    file: "This file will go to the trash.",
+    folder: "This folder and all that is in it will go to the trash.",
+    forever: "This disk has no trash for it: it is deleted for good.",
+  },
+  refused: {
+    protected: "The system or your programs need it: it cannot be changed",
+    name: "This name is not accepted on this disk",
+    denied: "The system denies this change",
+    failed: "The system could not do it",
+    permanent: "There is no trash for it",
+  },
+  problems: {
+    denied: { title: "Access denied" },
+    failed: { text: "The system could not read it. The disk may be damaged." },
+  },
+};
 
 const en: FilesTexts = {
   title: "Files",
@@ -45,6 +65,7 @@ const en: FilesTexts = {
   drive: { fixed: "Local disk", removable: "USB drive", network: "Network drive", optical: "Disc drive", memory: "Memory disk" },
   free: (free, total) => `${free} free of ${total}`,
   asking: "Reading…",
+  homeFolder: "Home folder",
   state: { ready: "", denied: "Access denied", gone: "Empty", unplugged: "Empty", unreachable: "Offline", slow: "Not answering", failed: "Unreadable" },
   kind: {
     folder: "Folder", picture: "Picture", video: "Video", music: "Music", subtitle: "Subtitles", document: "Document", archive: "Archive",
