@@ -538,7 +538,7 @@ export type TileAction = "browse" | "corner" | "close" | "move" | "hide" | "unpi
 export type SiteAction = "keep" | "pin" | "unpin" | "rename" | "remove";
 
 /** Mirrors the actions of Launcher.Power in cmd/tivilauncher. */
-export type PowerAction = "sleep" | "screenoff" | "black" | "restart" | "shutdown" | "desktop";
+export type PowerAction = "sleep" | "screenoff" | "black" | "closeapps" | "restart" | "shutdown" | "desktop";
 
 export interface Card {
   id: string;

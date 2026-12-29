@@ -33,6 +33,15 @@ turn the screen off, so what the TV does without a signal is up to it: some stay
 stop playing the sound that comes through HDMI, which the black screen avoids. On a PC with
 modern standby, Windows would sleep: there, the screen is only black.
 
+## Close the apps
+
+Power menu > Power > "Fermer les applis", to turn the TV off while the PC stays on, with
+nothing that plays. It closes what is open or starting (Twitch, the videos, YouTube,
+Jellyfin, the browser...), stops the radio and returns to the home screen. Jellyfin and the
+videos of the PC keep where the user was. Steam stays open behind, silent: a game or a
+download may run. The PC does not sleep because of it, but the settings of Windows and a
+sleep timer that runs still apply.
+
 ## Evening mode
 
 Off by default. Settings > Appearance and language > Evening: between two hours (22:00
@@ -63,5 +72,8 @@ No test sleeps the PC: these are by hand.
 - [ ] "Éteins la télé dans 30 minutes" from a video: the delay is said, the menu shows it.
 - [ ] "Annule la minuterie": said, and the menu shows none.
 - [ ] Muted before the last minute: still muted afterwards.
+- [ ] A film in Jellyfin and a Twitch stream in the corner, then "Fermer les applis": the home
+      screen alone, without a sound; the film resumes where it was.
+- [ ] The same during a game of Steam: the game is still there, behind, silent.
 - [ ] Evening mode from the next hour: the theme changes by itself; a theme chosen in the
       settings during the evening stays.

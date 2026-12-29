@@ -1170,7 +1170,7 @@
 <VoicePanel view={voice ?? sleepNotice ?? card.view} />
 <TileMenu menu={tileOptions} open={tileMenu} />
 <TileMenu menu={browserPage.menu(t)} open={browserPage.menuOpen && atHome && snapshot.screen === "browser"} />
-<PowerMenu {menu} asks={Boolean(confirming) || timing} columns={timing ? timerColumns : confirming ? 2 : powering ? powerColumns : menuColumns} open={snapshot.menu.open && !snapshot.menu.black} />
+<PowerMenu {menu} asks={Boolean(confirming) || timing} columns={timing ? timerColumns : confirming ? 2 : powering ? powerColumns : menuColumns} wide={powering && !confirming && !timing} open={snapshot.menu.open && !snapshot.menu.black} />
 {#if snapshot.menu.black}<div class="black" data-key="Escape"></div>{/if}
 <!-- Over everything: nothing else can be done meanwhile. -->
 <div class="front"><Screen view={buildUpdating(snapshot, t)} open={updating} clock={view.clock} /></div>

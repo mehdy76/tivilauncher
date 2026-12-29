@@ -262,6 +262,8 @@ type Launcher struct {
 	// What sleeps and pauses the PC: main gives the real ones, so that no test
 	// can reach them.
 	suspend func() error
+	// finish closes an application and waits.
+	finish func(id string)
 	// screenOff turns the screen off, once the button that asked for it is released.
 	screenOff func() error
 	pauseAll  func()
@@ -1039,6 +1041,8 @@ func (l *Launcher) Power(action string) error {
 				l.log.Warn("the screen is only black", "error", err)
 			}
 		}()
+	case "closeapps":
+		l.closeApps()
 	case "restart":
 		_ = l.sleeper.Set(0)
 		err = power.Restart()

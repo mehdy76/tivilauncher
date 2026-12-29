@@ -613,6 +613,12 @@ export const simulated: Backend = {
   toggleMenu: async () => setMenu(!state.menu.open),
   closeMenu: async () => setMenu(false),
   power: async (action) => {
+    if (action === "closeapps") {
+      setMenu(false);
+      state.screen = "";
+      for (const { id } of [...state.stage.open]) if (id !== "steam") await stage.closeApp(id);
+      return stage.goHome();
+    }
     const black = action === "black" || action === "screenoff";
     setMenu(true, !black, black);
   },

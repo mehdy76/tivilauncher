@@ -89,7 +89,7 @@ describe("view", () => {
     const menu = buildMenu(false, 0, t);
     expect(menu.items.map((item) => item.action)).toEqual(["power", "settings", "phone", "desktop"]);
     const power = buildPowerMenu(false, 3, t);
-    expect(power.items.map((item) => item.action)).toEqual(["sleep", "timer", "screenoff", "black", "restart", "shutdown"]);
+    expect(power.items.map((item) => item.action)).toEqual(["sleep", "timer", "screenoff", "black", "closeapps", "restart", "shutdown"]);
     expect(power.items.every((item) => item.label)).toBe(true);
     expect(power.text).toBe(t.power.about.black);
     expect(buildPowerMenu(true, 0, t).message).toBe(t.power.failed);

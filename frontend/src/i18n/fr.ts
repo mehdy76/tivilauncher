@@ -301,11 +301,13 @@ const fr = {
     sleep: "Veille",
     screenoff: "Éteindre l’écran",
     black: "Écran noir",
+    closeapps: "Fermer les applis",
     about: {
       sleep: "Met le PC en veille. Vos applications restent ouvertes.",
       timer: "Met le PC en veille plus tard.",
       screenoff: "Le son continue, sauf sur certaines TV : choisissez alors l’écran noir. Un bouton rallume.",
       black: "La TV reste allumée, sans image : le son continue. Un bouton ramène l’image.",
+      closeapps: "Ferme les applis, sauf Steam, et arrête la radio. Le PC reste allumé, la TV peut être éteinte.",
       restart: "Ferme les applications et redémarre le PC.",
       shutdown: "Ferme les applications et éteint le PC.",
     },

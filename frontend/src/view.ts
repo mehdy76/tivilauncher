@@ -84,8 +84,8 @@ export function buildTileMenu(name: string, count: number, focused: number, t: M
 /** In the menu's order: the first one has the focus when it opens. */
 export const menuActions = ["power", "settings", "phone", "desktop"] as const satisfies MenuAction[];
 /** Under "power". */
-export const powerActions = ["sleep", "timer", "screenoff", "black", "restart", "shutdown"] as const satisfies MenuAction[];
-export const powerColumns = 3;
+export const powerActions = ["sleep", "timer", "screenoff", "black", "closeapps", "restart", "shutdown"] as const satisfies MenuAction[];
+export const powerColumns = 4;
 export const menuColumns = 4;
 export const timerColumns = 3;
 /** What the sleep timer offers, in minutes; 0 stops it. */

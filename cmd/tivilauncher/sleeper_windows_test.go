@@ -2,7 +2,9 @@ package main
 
 import (
 	"errors"
+	"slices"
 	"testing"
+	"time"
 
 	"tivilauncher/internal/stage"
 )
@@ -78,5 +80,58 @@ func TestSleepWarningOverAnApplication(t *testing.T) {
 	l.HideSleepWarning()
 	if l.layer() != stage.App || l.Snapshot().Sleep.Warning || l.Snapshot().Sleep.Minutes != 1 {
 		t.Errorf("closed: %q %+v", l.layer(), l.Snapshot().Sleep)
+	}
+}
+
+func TestCloseAppsFromTheMenu(t *testing.T) {
+	l := testLauncher(t)
+	closed := make(chan string, 8)
+	l.finish = func(id string) {
+		l.appClosed(id, true)
+		closed <- id
+	}
+	take := func(n int) []string {
+		var ids []string
+		for range n {
+			select {
+			case id := <-closed:
+				ids = append(ids, id)
+			case <-time.After(5 * time.Second):
+				t.Fatalf("only %v closed", ids)
+			}
+		}
+		slices.Sort(ids)
+		return ids
+	}
+	open := func(corner, main string) {
+		l.arrange(func(s *stage.Stage) { s.Add("c"); s.Full(corner); s.ToCorner(corner); s.Full(main) })
+		l.togglePower()
+		if err := l.Power("closeapps"); err != nil {
+			t.Fatal(err)
+		}
+		if s := l.Snapshot(); s.Menu.Open || s.Screen != screenHome || s.Stage.Layer != stage.Page {
+			t.Errorf("not on the home screen: %+v", s.Stage)
+		}
+	}
+
+	open("a", "b")
+	if ids := take(3); !slices.Equal(ids, []string{"a", "b", "c"}) {
+		t.Errorf("closed %v", ids)
+	}
+	if left := l.Snapshot().Stage.Open; len(left) != 0 {
+		t.Errorf("left open: %+v", left)
+	}
+
+	// Steam stays, silent, wherever it was.
+	for _, places := range [][2]string{{"a", "steam"}, {"steam", "a"}} {
+		open(places[0], places[1])
+		if ids := take(2); !slices.Equal(ids, []string{"a", "c"}) {
+			t.Errorf("%v: closed %v", places, ids)
+		}
+		left := l.Snapshot().Stage.Open
+		if len(left) != 1 || left[0].ID != "steam" || left[0].Mode != stage.Paused || left[0].Heard {
+			t.Errorf("%v: left open: %+v", places, left)
+		}
+		l.appClosed("steam", true)
 	}
 }

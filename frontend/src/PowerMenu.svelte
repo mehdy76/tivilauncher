@@ -3,12 +3,13 @@
   import type { MenuAction, MenuView } from "./types";
 
   /** With asks, the menu is a question and its answers. Any menu with a text has its title above. */
-  let { menu, asks, open, columns = 4 }: { menu: MenuView; asks: boolean; open: boolean; columns?: number } = $props();
+  let { menu, asks, open, columns = 4, wide = false }: { menu: MenuView; asks: boolean; open: boolean; columns?: number; /** For long labels. */ wide?: boolean } = $props();
 
   // Stroked on a 24 x 24 grid.
   const icons: Record<Exclude<MenuAction, "cancel" | "after">, string> = {
     power: "M12 3v8.5 M7 6a8 8 0 1 0 10 0",
     screenoff: "M3 4.5h18v12H3Z M8.5 20.5h7 M12 16.5v4 M9.5 8l5 5 M14.5 8l-5 5",
+    closeapps: "M3 4.5h18v15H3Z M9.5 9.500l5 5 M14.500 9.500l-5 5",
     black: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z M12 3.5v17 M15 5v14 M18 7.5v9",
     timer: "M12 9v4l3 2 M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z M9.5 2.5h5",
     sleep: "M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5Z",
@@ -22,7 +23,7 @@
 </script>
 
 <div class={["scrim", { open }]} data-key="Escape"></div>
-<div class={["panel", { open }]} role="menu" aria-label={menu.title} aria-hidden={!open} data-hover>
+<div class={["panel", { open, wide }]} role="menu" aria-label={menu.title} aria-hidden={!open} data-hover>
   {#if menu.text}
     <h2>{menu.title}</h2>
     <p class={["text", { steady: !asks }]}>{menu.text}</p>
@@ -81,6 +82,10 @@
       transform var(--move),
       opacity var(--move),
       visibility 0s 220ms;
+  }
+
+  .panel.wide {
+    width: calc(1360 * var(--u));
   }
 
   .panel.open {

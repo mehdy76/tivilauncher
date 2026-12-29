@@ -433,17 +433,61 @@ func (l *Launcher) CloseApp(id string) error {
 		return errNotOpen
 	}
 	go func() {
-		// Jellyfin tells its server how far the user got when it stops. Our player of
-		// videos keeps it as it closes, and would get the order too late.
-		if id != videoID {
-			l.pauseApp(id)
-		}
-		l.end(id)
+		l.finish(id)
 		if id == playerID {
 			l.left()
 		}
 	}()
 	return nil
+}
+
+// finishApp pauses an application, then closes it and waits.
+func (l *Launcher) finishApp(id string) {
+	// Jellyfin tells its server how far the user got when it stops. Our player of
+	// videos keeps it as it closes, and would get the order too late.
+	if id != videoID {
+		l.pauseApp(id)
+	}
+	l.end(id)
+}
+
+// closeApps leaves the home screen alone and silent, for the TV to be turned off while
+// the PC goes on. Steam stays open, silent: a game or a download may run.
+func (l *Launcher) closeApps() {
+	l.hush()
+	l.StopRadio()
+	l.CancelVideoEngine()
+	l.CancelPending()
+	l.Cancel()
+	var closing []string
+	add := func(id string) {
+		if !l.tile(id).Steam() && !slices.Contains(closing, id) {
+			closing = append(closing, id)
+		}
+	}
+	states := l.apps.States()
+	l.mu.Lock()
+	for _, open := range l.multi.stage.List() {
+		add(open.ID)
+	}
+	for _, state := range states {
+		if state.Status == apps.StatusStarting || state.Status == apps.StatusRunning {
+			add(state.ID)
+		}
+	}
+	l.mu.Unlock()
+	l.setMenu(Menu{})
+	l.setScreen(screenHome)
+	l.arrange(func(s *stage.Stage) {
+		if corner := s.Corner(); corner != "" && l.tile(corner).Steam() {
+			s.Full(corner) // it would go on showing, and be heard
+		}
+		s.Leave()
+	})
+	l.showHome()
+	for _, id := range closing {
+		go l.finish(id)
+	}
 }
 
 // end closes an application and waits. Windows would remember that it was silent, for

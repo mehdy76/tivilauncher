@@ -23,11 +23,12 @@ type noVolume struct{}
 func (noVolume) Level() (float32, error) { return 0, errors.New("no volume") }
 func (noVolume) SetLevel(float32) error  { return errors.New("no volume") }
 
-// newSleeper prepares a launcher that can neither sleep the PC nor touch its
-// sound: main_windows.go gives it what does.
+// newSleeper prepares a launcher that can neither sleep the PC, touch its
+// sound nor close an application: main_windows.go gives it what does.
 func (l *Launcher) newSleeper() {
 	l.suspend, l.pauseAll = func() error { return errors.New("this launcher cannot sleep") }, func() {}
 	l.screenOff = func() error { return errors.New("this launcher cannot turn the screen off") }
+	l.finish = func(string) {}
 	l.sleeper = l.newTimer(noVolume{})
 }
 

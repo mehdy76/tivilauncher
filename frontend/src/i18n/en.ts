@@ -300,11 +300,13 @@ const en: Messages = {
     sleep: "Sleep",
     screenoff: "Turn off the screen",
     black: "Black screen",
+    closeapps: "Close the apps",
     about: {
       sleep: "Puts the PC to sleep. Your applications stay open.",
       timer: "Puts the PC to sleep later.",
       screenoff: "The sound goes on, except on some TVs: use the black screen there. Any button turns it on.",
       black: "The TV stays on without a picture: the sound goes on. Any button brings the picture back.",
+      closeapps: "Closes the apps, except Steam, and stops the radio. The PC stays on, the TV can be turned off.",
       restart: "Closes the applications and restarts the PC.",
       shutdown: "Closes the applications and turns the PC off.",
     },
