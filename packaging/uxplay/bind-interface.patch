@@ -1,6 +1,28 @@
 --- a/lib/mdnsd/mdnsd.c
 +++ b/lib/mdnsd/mdnsd.c
-@@ -506,7 +506,12 @@
+@@ -31,6 +31,7 @@
+ #define MDNS_MAX_PACKET 1500
+ #define MDNS_COMBINED_PACKET_MAX 1200
+ #define MDNS_TTL_HOST 120
++#define MDNS_MAX_IPV4 8
+ 
+ #define DNS_TYPE_A 1
+ #define DNS_TYPE_AAAA 28
+@@ -59,6 +60,13 @@
+     mdnsd_service_t airplay;
+     mdnsd_service_t raop;
+ 
++    /* One socket for each network, announcing the address there. ipv4_addr and
++     * sock_fd4 are those of the one in use: see mdns_use_ipv4(). */
++    struct {
++        uint32_t addr;
++        int fd;
++    } ipv4[MDNS_MAX_IPV4];
++    int ipv4_count;
+     uint32_t ipv4_addr;
+     unsigned char ipv6_addr[16];
+     unsigned int ipv6_scope_id;
+@@ -506,7 +514,12 @@
      memset(&addr, 0, sizeof(addr));
      addr.sin_family = AF_INET;
      addr.sin_port = htons(MDNS_PORT);
@@ -13,3 +35,239 @@
  
      if (bind(fd, (struct sockaddr *) &addr, sizeof(addr)) == -1) {
          int error = SOCKET_GET_ERROR();
+@@ -803,9 +816,56 @@
+     }
+ }
+ 
++/* What goes over IPv4 next leaves by this network, and gives the address there. */
++static void mdns_use_ipv4(mdnsd_t *mdnsd, int i)
++{
++    mdnsd->ipv4_addr = i < mdnsd->ipv4_count ? mdnsd->ipv4[i].addr : 0;
++    mdnsd->sock_fd4 = i < mdnsd->ipv4_count ? mdnsd->ipv4[i].fd : -1;
++}
++
++/* The addresses to announce: those of UXPLAY_MDNS_IPV4, with commas between, or the
++ * usual one. */
++static int mdns_get_ipv4(uint32_t *addrs)
++{
++    const char *wanted = getenv("UXPLAY_MDNS_IPV4");
++    int count = 0;
++
++    while (wanted && *wanted && count < MDNS_MAX_IPV4) {
++        size_t length = strcspn(wanted, ",");
++        char text[INET_ADDRSTRLEN];
++        struct in_addr addr;
++
++        if (length && length < sizeof(text)) {
++            memcpy(text, wanted, length);
++            text[length] = '\0';
++            if (inet_pton(AF_INET, text, &addr) == 1) {
++                addrs[count++] = addr.s_addr;
++            }
++        }
++        wanted += length;
++        wanted += *wanted == ',';
++    }
++    if (!count) {
++        addrs[count++] = mdns_get_default_ipv4();
++    }
++    return count;
++}
++
++static void mdns_close_ipv4(mdnsd_t *mdnsd)
++{
++    for (int i = 0; i < mdnsd->ipv4_count; i++) {
++        CLOSESOCKET(mdnsd->ipv4[i].fd);
++    }
++    mdnsd->ipv4_count = 0;
++    mdns_use_ipv4(mdnsd, 0);
++}
++
+ static void mdns_announce_locked(mdnsd_t *mdnsd, uint32_t ttl)
+ {
+-    mdns_send_response_locked(mdnsd, 1, 1, 1, ttl, MDNS_FAMILY_IPV4, NULL);
++    for (int i = 0; i < mdnsd->ipv4_count; i++) {
++        mdns_use_ipv4(mdnsd, i);
++        mdns_send_response_locked(mdnsd, 1, 1, 1, ttl, MDNS_FAMILY_IPV4, NULL);
++    }
+     mdns_send_response_locked(mdnsd, 1, 1, 1, ttl, MDNS_FAMILY_IPV6, NULL);
+ }
+ 
+@@ -858,7 +918,7 @@
+ 
+ static void mdns_handle_query(mdnsd_t *mdnsd, const unsigned char *bytes,
+                               size_t length, mdns_family_t family,
+-                              const void *from, int from_port)
++                              const void *from, int from_port, int network)
+ {
+     uint16_t flags;
+     uint16_t qdcount;
+@@ -880,6 +940,9 @@
+     qdcount = mdns_read_u16(bytes + 4);
+ 
+     MUTEX_LOCK(mdnsd->mutex);
++    if (family == MDNS_FAMILY_IPV4) {
++        mdns_use_ipv4(mdnsd, network);
++    }
+     for (uint16_t i = 0; i < qdcount; i++) {
+         char name[MDNSD_MAX_NAME];
+         uint16_t type;
+@@ -920,26 +983,32 @@
+     for (;;) {
+         fd_set rfds;
+         struct timeval tv;
+-        int fd4;
++        int fds4[MDNS_MAX_IPV4];
++        int count4;
+         int fd6;
+         int max_fd = -1;
+         int running;
+         int ret;
+ 
+         MUTEX_LOCK(mdnsd->mutex);
+-        fd4 = mdnsd->sock_fd4;
++        count4 = mdnsd->ipv4_count;
++        for (int i = 0; i < count4; i++) {
++            fds4[i] = mdnsd->ipv4[i].fd;
++        }
+         fd6 = mdnsd->sock_fd6;
+         running = mdnsd->running;
+         MUTEX_UNLOCK(mdnsd->mutex);
+ 
+-        if (!running || (fd4 == -1 && fd6 == -1)) {
++        if (!running || (!count4 && fd6 == -1)) {
+             break;
+         }
+ 
+         FD_ZERO(&rfds);
+-        if (fd4 != -1) {
+-            FD_SET(fd4, &rfds);
+-            max_fd = fd4;
++        for (int i = 0; i < count4; i++) {
++            FD_SET(fds4[i], &rfds);
++            if (fds4[i] > max_fd) {
++                max_fd = fds4[i];
++            }
+         }
+         if (fd6 != -1) {
+             FD_SET(fd6, &rfds);
+@@ -951,15 +1020,20 @@
+         tv.tv_usec = 250000;
+ 
+         ret = select(max_fd + 1, &rfds, NULL, NULL, &tv);
+-        if (ret > 0 && fd4 != -1 && FD_ISSET(fd4, &rfds)) {
++        for (int i = 0; ret > 0 && i < count4; i++) {
+             unsigned char buffer[MDNS_MAX_PACKET];
+             struct sockaddr_in from;
+             socklen_t from_len = sizeof(from);
+-            int received = (int) recvfrom(fd4, (char *) buffer, sizeof(buffer), 0,
++            int received;
++
++            if (!FD_ISSET(fds4[i], &rfds)) {
++                continue;
++            }
++            received = (int) recvfrom(fds4[i], (char *) buffer, sizeof(buffer), 0,
+                                           (struct sockaddr *) &from, &from_len);
+             if (received > 0) {
+                 mdns_handle_query(mdnsd, buffer, (size_t) received,
+-                                  MDNS_FAMILY_IPV4, &from, from.sin_port);
++                                  MDNS_FAMILY_IPV4, &from, from.sin_port, i);
+             }
+         }
+         if (ret > 0 && fd6 != -1 && FD_ISSET(fd6, &rfds)) {
+@@ -970,7 +1044,7 @@
+                                           (struct sockaddr *) &from, &from_len);
+             if (received > 0) {
+                 mdns_handle_query(mdnsd, buffer, (size_t) received,
+-                                  MDNS_FAMILY_IPV6, &from, from.sin6_port);
++                                  MDNS_FAMILY_IPV6, &from, from.sin6_port, 0);
+             }
+         }
+     }
+@@ -1035,14 +1109,19 @@
+     int error4 = 0;
+     int error6 = 0;
+ 
+-    mdnsd->ipv4_addr = mdns_get_default_ipv4();
+-    mdns_get_default_ipv6(mdnsd->ipv6_addr, &mdnsd->ipv6_scope_id);
++    uint32_t addrs[MDNS_MAX_IPV4];
++    int count = mdns_get_ipv4(addrs);
+ 
+-    mdnsd->sock_fd4 = mdns_open_socket4(mdnsd->ipv4_addr);
+-    if (mdnsd->sock_fd4 < 0) {
+-        error4 = mdnsd->sock_fd4;
+-        mdnsd->sock_fd4 = -1;
++    for (int i = 0; i < count; i++) {
++        int fd = mdns_open_socket4(addrs[i]);
++        if (fd < 0) {
++            error4 = fd;
++            continue;
++        }
++        mdnsd->ipv4[mdnsd->ipv4_count].addr = addrs[i];
++        mdnsd->ipv4[mdnsd->ipv4_count++].fd = fd;
+     }
++    mdns_get_default_ipv6(mdnsd->ipv6_addr, &mdnsd->ipv6_scope_id);
+ 
+     mdnsd->sock_fd6 = mdns_open_socket6(mdnsd->ipv6_scope_id);
+     if (mdnsd->sock_fd6 < 0) {
+@@ -1050,7 +1129,7 @@
+         mdnsd->sock_fd6 = -1;
+     }
+ 
+-    if (mdnsd->sock_fd4 == -1 && mdnsd->sock_fd6 == -1) {
++    if (!mdnsd->ipv4_count && mdnsd->sock_fd6 == -1) {
+         MUTEX_UNLOCK(mdnsd->mutex);
+         return error4 ? error4 : error6;
+     }
+@@ -1058,10 +1137,7 @@
+     mdnsd->running = 1;
+     THREAD_CREATE(mdnsd->thread, mdns_thread, mdnsd);
+     if (!mdnsd->thread) {
+-        if (mdnsd->sock_fd4 != -1) {
+-            CLOSESOCKET(mdnsd->sock_fd4);
+-            mdnsd->sock_fd4 = -1;
+-        }
++        mdns_close_ipv4(mdnsd);
+         if (mdnsd->sock_fd6 != -1) {
+             CLOSESOCKET(mdnsd->sock_fd6);
+             mdnsd->sock_fd6 = -1;
+@@ -1077,7 +1153,6 @@
+ 
+ void mdnsd_stop(mdnsd_t *mdnsd)
+ {
+-    int fd4 = -1;
+     int fd6 = -1;
+     thread_handle_t thread = 0;
+ 
+@@ -1088,18 +1163,14 @@
+     MUTEX_LOCK(mdnsd->mutex);
+     if (mdnsd->running) {
+         mdnsd->running = 0;
+-        fd4 = mdnsd->sock_fd4;
++        mdns_close_ipv4(mdnsd);
+         fd6 = mdnsd->sock_fd6;
+         thread = mdnsd->thread;
+-        mdnsd->sock_fd4 = -1;
+         mdnsd->sock_fd6 = -1;
+         mdnsd->thread = 0;
+     }
+     MUTEX_UNLOCK(mdnsd->mutex);
+ 
+-    if (fd4 != -1) {
+-        CLOSESOCKET(fd4);
+-    }
+     if (fd6 != -1) {
+         CLOSESOCKET(fd6);
+     }
+@@ -1147,7 +1218,10 @@
+     }
+ 
+     MUTEX_LOCK(mdnsd->mutex);
+-    mdns_send_service_locked(mdnsd, service, 0, 0, MDNS_FAMILY_IPV4, NULL);
++    for (int i = 0; i < mdnsd->ipv4_count; i++) {
++        mdns_use_ipv4(mdnsd, i);
++        mdns_send_service_locked(mdnsd, service, 0, 0, MDNS_FAMILY_IPV4, NULL);
++    }
+     mdns_send_service_locked(mdnsd, service, 0, 0, MDNS_FAMILY_IPV6, NULL);
+     MUTEX_UNLOCK(mdnsd->mutex);
+ }
