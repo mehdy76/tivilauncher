@@ -86,6 +86,36 @@ func TestOKClicksWhereTheScriptSays(t *testing.T) {
 	}
 }
 
+func TestRestReachesEveryFrame(t *testing.T) {
+	d, p := newTestDriver(t)
+	entered := []string{}
+	d.tools.sessions["far"] = "other"
+	d.tools.send = func(session, method, args string, done func(string, error)) {
+		switch {
+		case method == "Page.getFrameTree" && session == "":
+			done(`{"frameTree":{"frame":{"id":"main"},"childFrames":[{"frame":{"id":"near"}},{"frame":{"id":"far"}}]}}`, nil)
+		case method == "Page.getFrameTree":
+			done(`{"frameTree":{"frame":{"id":"far"},"childFrames":[{"frame":{"id":"inner"}}]}}`, nil)
+		case method == "Page.createIsolatedWorld":
+			var in struct {
+				ID string `json:"frameId"`
+			}
+			_ = json.Unmarshal([]byte(args), &in)
+			entered = append(entered, in.ID+"@"+session)
+			done(`{"executionContextId":7}`, nil)
+		default:
+			p.send(session, method, args, done)
+		}
+	}
+	d.rest(true)
+	if want := []string{"main@", "near@", "far@other", "inner@other"}; !slices.Equal(entered, want) {
+		t.Errorf("frames = %q", entered)
+	}
+	if want := slices.Repeat([]string{"tv.rest(true)"}, 4); !slices.Equal(p.calls, want) {
+		t.Errorf("calls = %q", p.calls)
+	}
+}
+
 func TestBackGoesBackThenCloses(t *testing.T) {
 	d, p := newTestDriver(t)
 	p.history = 1

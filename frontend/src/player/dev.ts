@@ -94,6 +94,7 @@ export const simulated: Link = {
   tell: (id, command) => {
     if (command.do === "pause") become(id, "paused");
     else if (command.do === "play") become(id, "playing");
+    else if (command.do === "retry") become(id, "playing");
     else if (command.do === "seek") shown.get(id)!.position = command.to;
     console.info("stream", id, JSON.stringify(command));
   },

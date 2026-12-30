@@ -144,7 +144,7 @@ export function buildPages(pages: TwitchPages, hue: number, note: string, t: Mes
   if (!pages.adding) return view;
   const { title, ok, back } = pages.leaving ? text.leaving : pages.replacing ? text.replacing : text.adding;
   const hints = [
-    ...(pages.stream ? [{ button: t.ok, label: ok }] : []),
+    ...(pages.stream ? [{ button: t.ok, label: pages.onPlaying ? t.multitask.swap : ok }] : []),
     { button: t.back, label: pages.page ? text.goBack : back },
   ];
   return { ...view, adding: { title, hints } };

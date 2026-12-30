@@ -52,6 +52,10 @@ four. The line under the tabs says which of the two OK does.
 
 ## How it works
 
+- Behind another application, the player pauses its streams itself (`rest`, `wake`), and tries
+  again if one does not start. One paused by the user stays paused.
+- A stream shown alone from the list of the launcher does not change the layout that the user
+  chose. Choosing a stream that ended or was blocked starts it again.
 - Each stream has its own window: Twitch pauses a player that anything of its own
   page covers. A transparent window above them draws the menus and the chat. A black
   window below has the keyboard.

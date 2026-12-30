@@ -113,6 +113,7 @@ func (s *screen) open() {
 	s.mu.Lock()
 	s.over = over
 	s.mu.Unlock()
+	go s.followRest()
 }
 
 // attach puts the page in the window.
@@ -309,6 +310,25 @@ func (s *screen) remember() {
 			})
 		})
 	})
+}
+
+const (
+	restPoll = 200 * time.Millisecond
+	// restAgain is how often to pause again what starts meanwhile.
+	restAgain = 2 * time.Second
+)
+
+// followRest does what the launcher tells the window, see apps.SetResting.
+func (s *screen) followRest() {
+	resting, asked := false, time.Time{}
+	for range time.Tick(restPoll) {
+		now := apps.Resting(s.handle())
+		if now == resting && (!now || time.Since(asked) < restAgain) {
+			continue
+		}
+		resting, asked = now, time.Now()
+		s.driver.post(func() { s.driver.rest(now) })
+	}
 }
 
 // takeKeyboard gives the keys back to the window: the page only gets those we send.

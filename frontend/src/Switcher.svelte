@@ -40,7 +40,10 @@
 
 <div class={["scrim", { open: listed }]} data-key="Escape"></div>
 <section bind:this={sheet} class={["sheet", { open: listed }]} aria-label={view.title} aria-hidden={!listed}>
-  <h2>{view.title}</h2>
+  <header>
+    <h2>{view.title}</h2>
+    {#if view.help}<p>{view.help}</p>{/if}
+  </header>
   {#if view.empty}
     <p class="nothing">{view.empty}</p>
     <div class="actions"><ActionHint action={view.ok} /></div>
@@ -151,7 +154,26 @@
     padding: 0;
   }
 
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: calc(48 * var(--u));
+  }
+
+  /* What OK does, for whatever has the focus. */
+  header p {
+    flex: 1;
+    overflow: hidden;
+    color: var(--ink);
+    font-size: calc(32 * var(--u));
+    line-height: 1.2;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   h2 {
+    flex: none;
     font-size: calc(44 * var(--u));
     font-weight: 700;
     line-height: 1.1;

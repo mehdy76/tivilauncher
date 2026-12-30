@@ -141,6 +141,7 @@
     adding: () => snapshot.twitch.adding,
     replacing: () => snapshot.twitch.replacing,
     leaving: () => snapshot.twitch.leaving,
+    shown: () => snapshot.stage.open.find(({ id }) => id === "twitch-player")?.streams?.map(({ login }) => login) ?? [],
     keyboard: () => snapshot.ui.keyboard,
     dictate,
     home: () => void (snapshot.twitch.leaving ? backend.closeApp("twitch-player") : snapshot.twitch.adding ? backend.returnToApp() : backend.closeScreen()),

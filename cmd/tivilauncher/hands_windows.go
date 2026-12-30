@@ -84,8 +84,14 @@ func (h *windowHands) sounds(id string) bool {
 func (h *windowHands) pause(id string) int { return h.l.pauseApp(id) }
 
 func (h *windowHands) resume(id string) {
-	if id == videoID {
+	switch {
+	case id == videoID:
 		h.warn("resume "+id, h.l.Video(string(video.Play), 0))
+		return
+	case showsPages(id):
+		if w := h.l.apps.Window(id); w != 0 {
+			apps.SetResting(w, false)
+		}
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)
@@ -127,10 +133,22 @@ func (h *windowHands) under(id string) {
 	}
 }
 
+// showsPages is for our programs that play in pages. Windows cannot tell one from the
+// other: they are told to rest instead, and what the user paused in them stays so.
+func showsPages(id string) bool { return id == playerID || id == browserID }
+
 // pauseApp returns how many of its videos were playing.
 func (l *Launcher) pauseApp(id string) int {
 	if id == videoID {
 		return l.pauseVideo()
+	}
+	if showsPages(id) {
+		w := l.apps.Window(id)
+		if w == 0 {
+			return 0
+		}
+		apps.SetResting(w, true)
+		return 1
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)
 	defer cancel()

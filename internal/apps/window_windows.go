@@ -77,6 +77,8 @@ var (
 	fadedProperty = windows.StringToUTF16Ptr("TiviLauncher.Faded")
 	// transparencyProperty is what SetTransparency tells a window, in percent.
 	transparencyProperty = windows.StringToUTF16Ptr("TiviLauncher.Transparency")
+	// restingProperty is what SetResting tells a window.
+	restingProperty = windows.StringToUTF16Ptr("TiviLauncher.Resting")
 )
 
 // screenOf returns the rectangle of the monitor that shows most of a window.
@@ -281,6 +283,23 @@ func Transparency(handle uintptr) int {
 	return int(percent)
 }
 
+// SetResting tells a window to pause all that it plays, or to go on. It is for our programs
+// that show pages: Windows takes them all for the same one, and forgets what is paused for
+// long. They read it with Resting.
+func SetResting(handle uintptr, resting bool) {
+	if resting {
+		_, _, _ = procSetProp.Call(handle, uintptr(unsafe.Pointer(restingProperty)), 1)
+	} else {
+		_, _, _ = procRemoveProp.Call(handle, uintptr(unsafe.Pointer(restingProperty)))
+	}
+}
+
+// Resting returns what SetResting last told a window.
+func Resting(handle uintptr) bool {
+	resting, _, _ := procGetProp.Call(handle, uintptr(unsafe.Pointer(restingProperty)))
+	return resting != 0
+}
+
 // Overlay prepares a window of this program to be shown transparent above the
 // applications. Without the caption that Wails leaves, and as a tool window, it
 // does not make the applications below stop drawing.
@@ -422,6 +441,12 @@ func Small(handle uintptr) bool {
 	var r windows.Rect
 	ok, _, _ := procGetWindowRect.Call(handle, uintptr(unsafe.Pointer(&r)))
 	return err == nil && ok != 0 && (r.Right-r.Left)*2 < screen.Right-screen.Left
+}
+
+// Fills reports whether a window covers its screen exactly.
+func Fills(handle uintptr) bool {
+	screen, err := screenOf(handle)
+	return err == nil && near(rect(handle), screen)
 }
 
 // SetPicture names the window that shows the i-th thing that a window plays, for

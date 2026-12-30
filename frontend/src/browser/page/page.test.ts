@@ -226,3 +226,23 @@ test.skipIf(!edge)("the text of an article is read without the rest", { timeout:
   expect(article.title).toBe("Un titre");
   expect(article.blocks[0].text).toContain("Premier lien");
 });
+
+test.skipIf(!edge)("what plays rests, and only that goes on", { timeout: 60_000 }, async () => {
+  await run(`(async () => {
+    const context = new AudioContext();
+    for (const id of ["one", "two"]) {
+      const media = document.createElement("audio");
+      media.id = id;
+      media.srcObject = context.createMediaStreamDestination().stream;
+      document.body.append(media);
+    }
+    await document.getElementById("one").play();
+  })()`);
+  const paused = () => run(`["one", "two"].map((id) => document.getElementById(id).paused)`);
+  expect(await paused()).toEqual([false, true]);
+  await run("tv.rest(true)");
+  await run("tv.rest(true)"); // again, for what starts meanwhile
+  expect(await paused()).toEqual([true, true]);
+  await run("tv.rest(false)");
+  expect(await paused()).toEqual([false, true]);
+});

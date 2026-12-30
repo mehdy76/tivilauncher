@@ -37,7 +37,8 @@ type order struct {
 	Value  string `json:"value"`
 	Beside bool   `json:"beside"` // next to what plays, rather than instead
 	// Do is for a channel that plays: "full" fills the screen with it, "close" closes
-	// it, and "manage" shows the panel of the streams.
+	// it, and "manage" shows the panel of the streams. Without a channel, "rest" pauses
+	// all of them until "wake".
 	Do string `json:"do,omitempty"`
 }
 

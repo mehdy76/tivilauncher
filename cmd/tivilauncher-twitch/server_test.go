@@ -349,3 +349,24 @@ func TestTellsWhatPlays(t *testing.T) {
 		t.Errorf("playing = %s, %v", data, err)
 	}
 }
+
+func TestRest(t *testing.T) {
+	s := testServer(t)
+	for _, test := range []struct {
+		yes  bool
+		want string
+	}{{true, `"do":"rest"`}, {false, `"do":"wake"`}} {
+		if !s.rest(test.yes) {
+			t.Fatal("not told")
+		}
+		if w := post(s, "/order", ""); !strings.Contains(w.Body.String(), test.want) {
+			t.Errorf("rest %v: %s", test.yes, w.Body)
+		}
+	}
+	for range cap(s.orders) {
+		s.rest(true)
+	}
+	if s.rest(true) {
+		t.Error("said that the page knows, although it is gone")
+	}
+}

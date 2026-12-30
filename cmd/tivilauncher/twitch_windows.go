@@ -173,8 +173,15 @@ func (l *Launcher) toList(leaving bool) {
 	l.mu.Lock()
 	ready := l.multi.stage.Main() == playerID && l.multi.stage.Layer() != stage.Page
 	corner := l.multi.stage.Corner()
+	lost := l.multi.stage.Layer() == stage.Page
 	l.mu.Unlock()
-	if !ready || l.updating() {
+	if l.updating() {
+		return
+	}
+	if !ready {
+		if lost {
+			l.comeForward() // the player still has the remote, although the page shows
+		}
 		return
 	}
 	l.cornerUnder(playerID, screenTwitch, func() {

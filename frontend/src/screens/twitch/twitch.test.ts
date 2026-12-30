@@ -44,6 +44,7 @@ const keys: Record<string, [string, Direction?]> = {
 let playing = false;
 /** Whether what is chosen goes beside. */
 let adding = false;
+let shown: string[] = [];
 /** Whether it replaces what plays instead. */
 let replacing = false;
 let leaving = false;
@@ -54,7 +55,7 @@ function start(more: Partial<TwitchApi> = {}, following = range(1, 8)) {
   const home = vi.fn();
   const signIn = vi.fn();
   const above = vi.fn();
-  const pages = new TwitchPages({ api, playing: () => playing, adding: () => adding, replacing: () => replacing, leaving: () => leaving, home, above, signIn, keyboard: () => "azerty", dictate: (write) => write("salut") });
+  const pages = new TwitchPages({ api, playing: () => playing, adding: () => adding, replacing: () => replacing, leaving: () => leaving, shown: () => shown, home, above, signIn, keyboard: () => "azerty", dictate: (write) => write("salut") });
   pages.follow(following);
   pages.reset();
   const press = async (letters: string, repeat = false) => {
@@ -163,6 +164,17 @@ describe("navigation", () => {
     adding = playing = replacing = leaving = false;
     expect(vi.mocked(api.play).mock.calls).toEqual([["channel", "c1"]]);
     expect(home).toHaveBeenCalledOnce();
+  });
+
+  test("on a channel that plays, OK says that it makes it large, and Back that it goes back", async () => {
+    adding = playing = replacing = leaving = true;
+    shown = ["c1"];
+    const { press, view } = start();
+    expect(view().adding!.hints[0]!.label).toBe("Mettre en grand");
+    await press("r");
+    expect(view().adding!.hints[0]!.label).toBe("Regarder à la place");
+    adding = playing = replacing = leaving = false;
+    shown = [];
   });
 
   test("a small picture above the page leaves the side of the focus", async () => {

@@ -84,7 +84,9 @@ type multitask struct {
 	count   uint64 // of the pending and undo ones
 	adding  *adding
 	streams []string // that the player shows, the main one first
-	raise   bool     // the page must come to the front, even if it should be there already
+	// silenced was paused in the corner for the radio: it plays again once chosen.
+	silenced string
+	raise    bool // the page must come to the front, even if it should be there already
 
 	painted stage.Layer
 	paint   chan struct{} // painted changed
@@ -697,6 +699,7 @@ type shown struct {
 	muted   bool
 	playing bool
 	resume  bool // it was playing when it was paused
+	tries   int  // to make it fill the screen again
 	faded   faded
 }
 
@@ -704,6 +707,13 @@ type faded struct {
 	corner       bool
 	transparency int
 }
+
+// mostTries is how many times in a row a window that does not fill the screen is put back.
+const mostTries = 3
+
+// fillsScreen is for our own programs, whose windows Wails may move once more after they
+// show. Others know better: a game may choose its size.
+func fillsScreen(id string) bool { return id == playerID || id == browserID || id == videoID }
 
 // director makes Windows follow the stage. A single goroutine owns it.
 type director struct {
@@ -770,6 +780,12 @@ func (d *director) follow(again bool) {
 	corner, transparency := freeCorner(m.place, m.room), l.cfg.UI.Transparency
 	raise, menu := m.raise, l.menu.Open || floats(l.screen)
 	m.raise = false
+	silenced := m.silenced
+	if layer == stage.App && main == silenced {
+		m.silenced = ""
+	} else {
+		silenced = ""
+	}
 	l.mu.Unlock()
 
 	for id := range d.apps {
@@ -784,6 +800,9 @@ func (d *director) follow(again bool) {
 			// Windows remembers that an application was mute, even after a crash.
 			s = &shown{place: apps.Full, muted: true, playing: true}
 			d.apps[o.ID] = s
+			if o.Plays && showsPages(o.ID) {
+				d.hands.resume(o.ID) // a launcher that crashed may have left it at rest
+			}
 		}
 		if muted := !o.Heard || quiet; muted != s.muted || again {
 			s.muted = muted
@@ -795,6 +814,14 @@ func (d *director) follow(again bool) {
 		for id, s := range d.apps {
 			switch {
 			case s.place == apps.Full:
+				if layer != stage.App || id != main || !fillsScreen(id) {
+					continue
+				}
+				if !d.hands.strays(id, apps.Full) {
+					s.tries = 0
+				} else if s.tries++; s.tries <= mostTries {
+					s.place = ""
+				}
 			case d.hands.strays(id, s.place):
 				s.place = ""
 			case layer == stage.App:
@@ -812,6 +839,9 @@ func (d *director) follow(again bool) {
 	for _, o := range list {
 		s := d.apps[o.ID]
 		switch {
+		case o.ID == silenced:
+			s.playing, s.resume = true, false
+			d.hands.resume(o.ID)
 		case o.Plays && !s.playing:
 			s.playing = true
 			if s.resume {

@@ -72,6 +72,8 @@ export interface SwitcherView {
   /** The first card on the screen. */
   first: number;
   ok: Hint;
+  /** What OK does, in a sentence. */
+  help: string;
   down: string;
   actions: { action: OpenAction; label: string; focused: boolean }[];
   moving: Corner | undefined;
@@ -103,6 +105,9 @@ export const firstFocus = (stage: Stage, grouped: boolean): number => {
   return previous < 0 ? cards.length : previous;
 };
 
+/** For a sentence that must hold on one line: a video of the PC may have a very long name. */
+const short = (name = ""): string => (name.length > 26 ? `${name.slice(0, 25).trimEnd()}…` : name);
+
 export function buildSwitcher(stage: Stage, focus: SwitcherFocus, t: Messages, grouped = false): SwitcherView {
   const text = t.multitask;
   const all = cardsOf(stage, grouped);
@@ -130,7 +135,28 @@ export function buildSwitcher(stage: Stage, focus: SwitcherFocus, t: Messages, g
   const none = all.length === 0;
   if (!none) cards.push({ id: "", name: t.home, badge: "", pictures: [], icon: "", image: "", hue: 0, progress: 0, state: text.other, sign: "", focused: !app });
   const choosing = focus.stream !== undefined && app && !chosen.stream;
-  const ok = none ? text.backHome : !app ? text.home : choosing || !chosen.first ? text.full : app.mode === "main" ? text.return : app.mode === "corner" && hasMain(stage) ? text.swap : text.full;
+  const over = short(stage.open.find(({ mode }) => mode === "main")?.name);
+  const actions = actionsOf(chosen, stage);
+  const action = focus.action === undefined ? undefined : actions[focus.action];
+  const name = short(chosen?.stream?.name ?? app?.name);
+  /** The other stream or application that OK moves away. */
+  const front = app?.mode === "main" && !chosen?.first ? short(app.streams?.[0]?.name) : over;
+  const labelOf = (action: OpenAction): string => (action === "close" && chosen?.stream ? text.closeStream : text.actions[action]);
+  const helpOf = (): string => {
+    const { help } = text;
+    if (none) return "";
+    if (!app) return help.home;
+    if (choosing) return help.stream(short(app.streams?.[focus.stream!]?.name));
+    if (action === "corner") return help.corner(name);
+    if (action === "full") return help.alone(name, over);
+    if (action === "close") return help.close(name);
+    if (action) return help[action](name);
+    if (!chosen.first) return app.mode === "main" ? help.behind(name, front) : help.stream(name);
+    if (app.mode === "main") return help.return(name);
+    if (app.mode === "corner" && over) return help.swap(name, over);
+    return over ? help.instead(name, over) : help.full(name);
+  };
+  const ok = action && !choosing ? labelOf(action) : none ? text.backHome : !app ? text.home : choosing || !chosen.first ? text.full : app.mode === "main" ? text.return : app.mode === "corner" && hasMain(stage) ? text.swap : text.full;
   return {
     title: text.title,
     empty: none ? text.nothing : "",
@@ -138,8 +164,9 @@ export function buildSwitcher(stage: Stage, focus: SwitcherFocus, t: Messages, g
     streams: choosing ? (app.streams ?? []).map(({ login, name }, i) => ({ login, name, state: stateOf(app, i === 0), focused: i === focus.stream })) : [],
     first: Math.max(0, card + 1 - cardsShown),
     ok: { button: t.ok, label: ok },
+    help: helpOf(),
     down: t.down,
-    actions: actionsOf(chosen, stage).map((action, i) => ({ action, label: action === "close" && chosen?.stream ? text.closeStream : text.actions[action], focused: i === focus.action })),
+    actions: actions.map((action, i) => ({ action, label: labelOf(action), focused: i === focus.action && !choosing })),
     moving: focus.moving,
     hints: [{ button: text.arrows, label: text.choose }, { button: t.ok, label: text.place }, { button: t.back, label: t.cancel }],
   };

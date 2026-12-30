@@ -749,6 +749,15 @@ func (d *driver) point(on bool) {
 	d.tell("tv.pointer(" + strconv.FormatBool(on) + ")")
 }
 
+// rest pauses what plays in the page and its frames, or lets it go on.
+func (d *driver) rest(yes bool) {
+	frames, err := d.tools.all()
+	d.warn("find the frames", err)
+	for _, f := range frames {
+		d.warn("rest", d.tools.ask(f, "tv.rest("+strconv.FormatBool(yes)+")", nil))
+	}
+}
+
 // What happens in the page.
 
 func (d *driver) starting(address string) {

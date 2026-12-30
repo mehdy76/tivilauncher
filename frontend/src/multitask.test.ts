@@ -48,6 +48,21 @@ describe("open applications", () => {
     expect(buildSwitcher(alone, { ...focus, card: 0 }, fr).ok.label).toBe(fr.multitask.full);
   });
 
+  test.each(Object.entries(languages))("%s says what OK does, on a card and on each action", (_, t) => {
+    const { help, actions } = t.multitask;
+    const at = (card: number, action?: number) => buildSwitcher(stage(), { ...focus, card, action }, t);
+    expect([0, 1, 2, 3].map((card) => at(card).help)).toEqual([help.return("A"), help.swap("B", "A"), help.instead("C", "A"), help.home]);
+    const view = at(1, 0);
+    expect(view.ok.label).toBe(actions.full); // and not what OK does on the card
+    expect(view.help).toBe(help.alone("B", "A"));
+    expect(actionsOf(cardsOf(stage(), false)[1], stage()).map((_, i) => at(1, i).help)).toEqual([help.alone("B", "A"), help.move(), help.reduce("B"), help.close("B")]);
+  });
+
+  test("a very long name does not hide what OK does", () => {
+    const long = { ...app("v", "main", true), name: "Un très long titre de film qui ne tient pas sur la ligne" };
+    expect(buildSwitcher(stage({ open: [long, app("b", "corner")] }), focus, fr).help).toBe("B passe en grand, Un très long titre de fil… prend sa place dans le coin.");
+  });
+
   test.each(Object.entries(languages))("%s says that nothing is open", (_, t) => {
     const view = buildSwitcher(stage({ open: [] }), { ...focus, card: 0 }, t);
     expect(view).toMatchObject({ empty: t.multitask.nothing, cards: [], actions: [], ok: { button: t.ok, label: t.multitask.backHome } });
@@ -78,6 +93,8 @@ describe("open applications", () => {
       ]);
       expect(firstFocus(all, false)).toBe(1);
       expect(view.ok.label).toBe(text.full);
+      expect(view.help).toBe(text.help.behind("Y", "X"));
+      expect(buildSwitcher(all, { ...focus, card: 1, action: 2 }, fr)).toMatchObject({ ok: { label: text.closeStream }, help: text.help.close("Y") });
       expect(view.actions.map(({ label }) => label)).toEqual([text.actions.manage, text.actions.corner, text.closeStream]);
     });
 

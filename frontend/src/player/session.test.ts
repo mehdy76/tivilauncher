@@ -593,6 +593,44 @@ describe("several streams", () => {
   });
 });
 
+describe("when the launcher shows something else", () => {
+  const order = (what: "rest" | "wake" | "full", value = "") => ({ kind: "channel" as const, value, beside: false, do: what });
+
+  test("every stream rests, then goes on, and nothing else changes", () => {
+    const { session, watch, press, of, tell, names } = start();
+    watch("a", "b");
+    press("d");
+    session.obey(order("rest"));
+    expect(session.resting).toBe(true);
+    for (const name of ["a", "b"]) expect(tell).toHaveBeenCalledWith(of(name).id, { do: "rest", resting: true });
+    session.obey(order("wake"));
+    for (const name of ["a", "b"]) expect(tell).toHaveBeenCalledWith(of(name).id, { do: "rest", resting: false });
+    expect([names(), session.panel, session.resting]).toEqual([["a", "b"], "bar", false]);
+  });
+
+  test("the layout chosen in the player is neither lost nor saved as another one", () => {
+    const { session, watch, save, play, report } = start({ layout: "grid" });
+    watch("a", "b");
+    session.obey(order("full", "b"));
+    expect([session.layout, session.behind.length]).toEqual(["full", 1]);
+    session.press("ArrowDown", false);
+    session.focus.bar = session.bar.indexOf("ads");
+    session.press("Enter", false);
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ layout: "grid" }));
+    play("c", true);
+    report("c", "playing");
+    expect([session.layout, session.behind.length]).toEqual(["grid", 0]);
+  });
+
+  test.each<Status>(["ended", "blocked"])("choosing again a stream that is %s starts it again", (status) => {
+    const { play, watch, report, of, tell } = start();
+    watch("a");
+    report("a", status);
+    play("a");
+    expect(tell).toHaveBeenLastCalledWith(of("a").id, { do: "retry" });
+  });
+});
+
 describe("the code for a phone", () => {
   test("stays until OK or Back, on a channel only", () => {
     const { session, watch, press, play, report } = start();

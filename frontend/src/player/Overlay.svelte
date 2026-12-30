@@ -81,6 +81,7 @@
       if (news.status === "opening") {
         sayLoudness(id);
         sayQuality(id);
+        if (session.resting) link.tell(id, { do: "rest", resting: true });
       }
       session.report(id, news);
     });
@@ -219,7 +220,7 @@
   const multiKey = $derived.by(() => {
     const { row, layout } = session.multi;
     if (row === "close") return words.multiKeys.close;
-    if (row === "layouts") return layouts[layout] === "corner" && session.settings.layout === "corner" ? words.multiKeys.corner : words.multiKeys.lay;
+    if (row === "layouts") return layouts[layout] === "corner" && session.layout === "corner" ? words.multiKeys.corner : words.multiKeys.lay;
     if (!session.picked) return words.multiKeys.add;
     return session.picked.id === session.main ? words.multiKeys.stay : words.multiKeys.front;
   });
@@ -338,7 +339,7 @@
   />
 {/if}
 
-{#if session.streams.length > 1 && session.settings.layout === "grid" && (session.panel || session.welcome)}
+{#if session.streams.length > 1 && session.layout === "grid" && (session.panel || session.welcome)}
   {const heard = $derived(session.places.get(session.main)!)}
   <div class="heard" style:left="{heard.x * 100}%" style:top="{heard.y * 100}%" style:width="{heard.width * 100}%" style:height="{heard.height * 100}%"></div>
 {/if}
@@ -411,7 +412,7 @@
       {#if session.streams.length > 1}
         {#each layouts as name, i (name)}
           {const focused = $derived(row === "layouts" && i === layout)}
-          <span class={{ focused, used: name === session.settings.layout }} aria-current={focused} data-row="layouts" data-i={i}>
+          <span class={{ focused, used: name === session.layout }} aria-current={focused} data-row="layouts" data-i={i}>
             <i>{#each looks[name] as [x, y, width, height], n (n)}<b style="left: {x}%; top: {y}%; width: {width}%; height: {height}%"></b>{/each}</i>{words.layouts[name]}
           </span>
         {/each}

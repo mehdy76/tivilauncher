@@ -470,3 +470,51 @@ func TestPowerMenuOverApp(t *testing.T) {
 		t.Errorf("a whole screen: %+v, %v", l.Snapshot().Stage, err)
 	}
 }
+
+// Our programs may be moved by Wails after they show: they fill the screen again.
+func TestStrayedPlayer(t *testing.T) {
+	l := testLauncher(t)
+	h := &fakeHands{playing: map[string]bool{}}
+	d := &director{l: l, hands: h, apps: make(map[string]*shown)}
+	l.arrange(func(s *stage.Stage) { s.Full(playerID) })
+	d.follow(false)
+	placed := func() bool { return strings.Contains(h.take(), playerID+" full") }
+	placed()
+	if d.follow(true); placed() {
+		t.Error("moved without a reason")
+	}
+	for i := range mostTries + 2 {
+		h.strayed = playerID
+		if d.follow(true); placed() != (i < mostTries) {
+			t.Errorf("time %d: placed %v", i, i >= mostTries)
+		}
+	}
+	d.follow(true)
+	h.strayed = playerID
+	if d.follow(true); !placed() {
+		t.Error("given up for good")
+	}
+}
+
+// The radio pauses the small picture, which plays again once chosen.
+func TestRadioOverCorner(t *testing.T) {
+	l := testLauncher(t)
+	h := &fakeHands{playing: map[string]bool{}}
+	d := &director{l: l, hands: h, apps: make(map[string]*shown)}
+	l.arrange(func(s *stage.Stage) { s.Full(playerID); s.Leave(); s.ToCorner(playerID) })
+	d.follow(false)
+	if err := l.PlayRadio("fip"); err != nil {
+		t.Fatal(err)
+	}
+	h.take()
+	if d.follow(false); strings.Contains(h.take(), "resume") {
+		t.Error("plays with the radio")
+	}
+	_ = l.SwitchTo(playerID)
+	if d.follow(false); strings.Count(h.take(), "resume "+playerID) != 1 {
+		t.Error("stays paused")
+	}
+	if d.follow(true); strings.Contains(h.take(), "resume") {
+		t.Error("resumed again")
+	}
+}

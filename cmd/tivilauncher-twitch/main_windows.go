@@ -116,6 +116,7 @@ func run() error {
 		return s.address(query)
 	})
 	s.close, s.focus, s.click, s.confirm, s.arrange = app.Quit, view.focus, view.click, view.confirm, view.arrange
+	view.rest = s.rest
 	s.add, s.leave, s.told = twitch.AskToAdd, twitch.AskToLeave, twitch.TellStreams
 	if r.windowed { // a launcher that runs has nothing to do with this one
 		s.add = func() error { return errors.New("in development") }
@@ -155,6 +156,20 @@ func (s *server) receive(args []string) {
 	case s.orders <- r.order:
 	default: // the page is gone
 		s.log.Warn("too many orders")
+	}
+}
+
+// rest tells the page to pause all the streams, or to go on.
+func (s *server) rest(yes bool) bool {
+	o := order{Do: "wake"}
+	if yes {
+		o.Do = "rest"
+	}
+	select {
+	case s.orders <- o:
+		return true
+	default:
+		return false
 	}
 }
 

@@ -200,6 +200,8 @@ export interface TwitchOptions {
   replacing?: () => boolean;
   /** While adding: Back closes what plays, rather than going back to it. */
   leaving?: () => boolean;
+  /** The channels that the player shows. */
+  shown?: () => string[];
   /** Name of the arrangement of the letters. */
   keyboard: () => string;
   /** Listens to the user, when there is a microphone. */
@@ -269,6 +271,12 @@ export class TwitchPages {
     if (this.onTabs) return undefined;
     if (this.tab === "live") return knownStream(this.live.current);
     return this.tab === "following" ? knownStream(this.following.current, true) : undefined;
+  }
+
+  /** The player shows that channel already: OK brings it to the front. */
+  get onPlaying(): boolean {
+    const { stream } = this;
+    return stream !== undefined && (this.options.shown?.() ?? []).includes(stream.login);
   }
 
   /** OK held. */

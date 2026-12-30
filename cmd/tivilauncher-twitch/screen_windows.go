@@ -13,8 +13,9 @@ import (
 	"tivilauncher/internal/apps"
 )
 
-// transparencyPoll is how often to look at what the launcher chose for the small pictures.
-const transparencyPoll = 500 * time.Millisecond
+// launcherPoll is how often to look at what the launcher tells: how transparent the small
+// pictures are, and whether to rest.
+const launcherPoll = 200 * time.Millisecond
 
 // screen is what shows. Twitch stops a player as soon as anything of its page covers
 // it, so each stream has a window of its own, and so has the page above them, which
@@ -25,6 +26,9 @@ type screen struct {
 	log      *slog.Logger
 	address  func(role string, more url.Values) string
 	windowed bool // a normal window, for development
+	// rest pauses all the streams, or lets them go on. It is false when the page could
+	// not be told.
+	rest func(yes bool) bool
 
 	host *application.WebviewWindow
 
@@ -100,12 +104,15 @@ func (s *screen) open(query url.Values) {
 	s.overlay = overlay
 	s.mu.Unlock()
 	s.lay()
-	go s.followTransparency()
+	go s.followLauncher()
 }
 
-func (s *screen) followTransparency() {
-	last := apps.Transparency(s.handle())
-	for range time.Tick(transparencyPoll) {
+func (s *screen) followLauncher() {
+	last, resting := apps.Transparency(s.handle()), false
+	for range time.Tick(launcherPoll) {
+		if now := apps.Resting(s.handle()); now != resting && s.rest(now) {
+			resting = now
+		}
 		if now := apps.Transparency(s.handle()); now != last {
 			last = now
 			s.lay()
@@ -151,6 +158,10 @@ func (s *screen) place() {
 		return
 	}
 	small := !s.windowed && apps.Small(host)
+	// Wails centres the window without the taskbar, sometimes after we covered the screen.
+	if !s.windowed && !small && !apps.Topmost(host) && !apps.Fills(host) {
+		s.warn("fill the screen again", apps.Cover(host))
+	}
 	above := uintptr(s.overlay.NativeWindow())
 	if small {
 		apps.Hide(above) // the one of Wails would leave the page asleep afterwards

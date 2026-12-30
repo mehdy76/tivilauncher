@@ -32,6 +32,9 @@ func (l *Launcher) PlayRadio(id string) error {
 	l.arrange((*stage.Stage).Leave)
 	l.mu.Lock()
 	corner := l.multi.stage.Corner()
+	if corner != "" {
+		l.multi.silenced = corner
+	}
 	l.mu.Unlock()
 	if corner != "" {
 		go l.pauseApp(corner) // it plays beside the page

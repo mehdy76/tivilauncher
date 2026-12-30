@@ -56,6 +56,11 @@
   let resting = false;
   /** It paused by itself. */
   let stopped = false;
+  /** The launcher shows something else: nothing may play, and what did goes on afterwards. */
+  let held = false;
+  /** It was let go on, and does not play yet. */
+  let waking = false;
+  let late: ReturnType<typeof setTimeout> | undefined;
 
   onMount(() => {
     onWord((word) => {
@@ -71,10 +76,10 @@
       become("playing");
       return;
     }
-    const late = setTimeout(() => {
-      if (status === "opening" || status === "loading") become("blocked");
-    }, startTimeout);
+    giveTime();
     const waiting = setInterval(() => {
+      if (held) return;
+      goOn();
       checkWaiting();
       void checkWarning();
       sayAsking();
@@ -88,6 +93,30 @@
       clearInterval(checking);
     };
   });
+
+  /** It has so long to start. */
+  function giveTime(): void {
+    clearTimeout(late);
+    late = setTimeout(() => {
+      if (!held && (status === "opening" || status === "loading")) become("blocked");
+    }, startTimeout);
+  }
+
+  function hold(on: boolean): void {
+    if (held === on) return;
+    held = on;
+    waking = false;
+    if (on) return void player?.pause();
+    giveTime();
+    if (resting) return; // by the user, before
+    stopped = waking = status === "playing" || status === "ad";
+    player?.play();
+  }
+
+  /** Twitch does not always obey the first time, after a long pause. */
+  function goOn(): void {
+    if (waking && status !== "paused") player?.play();
+  }
 
   function become(next: Status): void {
     if (status === next) return;
@@ -126,6 +155,7 @@
       player.addEventListener("ready", applySound);
       player.addEventListener("playing", playing);
       player.addEventListener("pause", () => {
+        if (held) return;
         if (!resting) stopped = true;
         else if (status === "playing" || status === "ad") become("paused");
       });
@@ -138,7 +168,8 @@
   }
 
   function playing(): void {
-    resting = stopped = false;
+    if (held) return void player?.pause(); // it started late
+    resting = stopped = waking = false;
     confirms = 0;
     become(inAd() ? "ad" : "playing");
     applySound();
@@ -228,9 +259,11 @@
         qualityLater = undefined;
         applyQuality();
       }, qualityWait);
-    } else if (command.do === "retry") reload();
+    } else if (command.do === "rest") hold(command.resting);
+    else if (command.do === "retry") reload();
     else if (command.do === "pause") {
       resting = true;
+      waking = false;
       player?.pause();
     } else if (command.do === "play") player?.play();
     else if (command.do === "seek") player?.seek(command.to);

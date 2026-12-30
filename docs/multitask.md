@@ -15,6 +15,9 @@ Holding Home always opens the list. Over the home screen, without a main applica
 Home or "Open something else" close it and what is heard stays as it was; with nothing open, it
 says so. Closing the last application from the list returns to the home screen.
 
+A sentence at the top right of the list says what OK does with what is chosen, and the hint at
+the bottom follows it, on a card as on a button under it.
+
 In the list, OK goes to the application (hold Home, then OK: the previous one), Down
 offers the corner, putting away and closing. "Réduire" takes the application off the screen: it
 stays open behind, paused, and only comes back when it is chosen again. Each stream that the Twitch player shows has its own card:
@@ -45,6 +48,12 @@ others, and its card shows how far it is. See [video](video.md).
   the value (a window property, `SetTransparency`) and the player fades those that are over the
   main one. In the corner its windows are piled up: only the first stream is drawn, and the
   others go on playing, fully transparent.
+- The player of Twitch and the browser are not paused through the media sessions of Windows,
+  which match both to the same `msedgewebview2.exe`. The launcher marks their window
+  (`apps.SetResting`), and each pauses its own videos, then starts again only those it paused.
+- The main window of the player and of the browser is put back if it does not fill the
+  screen: Wails may centre it after it was placed. The director tries 3 times in a row.
+- An application that the radio silenced plays again once it is chosen (`silenced`).
 - `Stage.Keep` and `Stage.Quiet` are what goes on behind. While the browser covers something
   that is heard, the director looks at the level of its sound (`sound.Heard`) every 400 ms.
 - The home window itself is laid over the application, transparent. Go waits for the page
@@ -98,3 +107,7 @@ Learnt on the real applications:
 | 22 | The same, then Back, Home, or OK on "Ouvrir l'accueil" | The home screen, and the small picture still heard |
 | 23 | YouTube playing: hold Home, Down, "Réduire" | The home screen; YouTube is paused, and in the list |
 | 24 | The same from a corner, over a stream, then close the stream | The stream goes on; then the home screen, not YouTube |
+| 25 | Two streams and YouTube: from one to the other ten times, then after 10 minutes on YouTube | The streams fill the screen each time, and play again |
+| 26 | A video in the browser, "Réduire", then back | It is paused, then plays again; a video that the user had paused stays so |
+| 27 | YouTube in the corner, start a radio, then choose YouTube | It plays again |
+| 28 | Hold Home, go over the cards and the buttons | The sentence at the top says what OK does |

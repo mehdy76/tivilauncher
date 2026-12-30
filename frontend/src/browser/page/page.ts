@@ -520,7 +520,26 @@ function written(element: Element, value: string): string {
   return year ? `${year}-${month!.padStart(2, "0")}-${day!.padStart(2, "0")}` : value;
 }
 
+/** What was paused for the page to rest. */
+const rested = new Set<HTMLMediaElement>();
+
 const tv = {
+  /** Something else shows: nothing plays meanwhile, and what did goes on afterwards. */
+  rest(on: boolean): void {
+    if (on) {
+      for (const root of roots(document)) {
+        for (const media of root.querySelectorAll<HTMLMediaElement>("video, audio")) {
+          if (media.paused) continue;
+          media.pause();
+          rested.add(media);
+        }
+      }
+      return;
+    }
+    for (const media of rested) if (media.isConnected) void media.play().catch(() => {});
+    rested.clear();
+  },
+
   press(direction: Direction, repeat = false): Answer {
     const watched = watch(direction, repeat);
     if (watched) return watched;

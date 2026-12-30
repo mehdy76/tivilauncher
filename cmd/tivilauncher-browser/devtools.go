@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 )
@@ -85,6 +87,38 @@ func (d *devtools) main() (*frame, error) {
 		return nil, err
 	}
 	return &frame{id: tree.FrameTree.Frame.ID}, nil
+}
+
+// all finds the page and every frame in it, at any depth. Those of a same site run in the
+// process of the page, and the others have a session.
+func (d *devtools) all() (frames []*frame, err error) {
+	type tree struct {
+		Frame struct {
+			ID string `json:"id"`
+		} `json:"frame"`
+		Children []tree `json:"childFrames"`
+	}
+	var add func(session string, t tree)
+	add = func(session string, t tree) {
+		frames = append(frames, &frame{id: t.Frame.ID, session: session})
+		for _, child := range t.Children {
+			if d.sessions[child.Frame.ID] == "" {
+				add(session, child)
+			}
+		}
+	}
+	var errs []error
+	for _, session := range append([]string{""}, slices.Collect(maps.Values(d.sessions))...) {
+		var got struct {
+			FrameTree tree `json:"frameTree"`
+		}
+		if err := d.call(session, "Page.getFrameTree", params{}, &got); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		add(session, got.FrameTree)
+	}
+	return frames, errors.Join(errs...)
 }
 
 // enter puts our script in a frame, once.
