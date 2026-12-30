@@ -46,6 +46,7 @@ var (
 	procRoUninitialize            = combase.NewProc("RoUninitialize")
 	procCoIncrementMTAUsage       = combase.NewProc("CoIncrementMTAUsage")
 	procRoGetActivationFactory    = combase.NewProc("RoGetActivationFactory")
+	procRoActivateInstance        = combase.NewProc("RoActivateInstance")
 	procWindowsCreateString       = combase.NewProc("WindowsCreateString")
 	procWindowsDeleteString       = combase.NewProc("WindowsDeleteString")
 	procWindowsGetStringRawBuffer = combase.NewProc("WindowsGetStringRawBuffer")
@@ -63,7 +64,7 @@ func Check(name string, r uintptr) error {
 // Load turns a missing entry point into an error, where Call would panic.
 func Load() error {
 	for _, proc := range []*windows.LazyProc{
-		procRoInitialize, procRoUninitialize, procRoGetActivationFactory,
+		procRoInitialize, procRoUninitialize, procRoGetActivationFactory, procRoActivateInstance,
 		procWindowsCreateString, procWindowsDeleteString, procWindowsGetStringRawBuffer,
 	} {
 		if err := proc.Find(); err != nil {
@@ -75,7 +76,7 @@ func Load() error {
 
 // Object is a COM interface pointer. The memory belongs to COM, not to Go.
 type Object struct {
-	vtable *[20]uintptr // longer than any slot used here
+	vtable *[64]uintptr // longer than any slot used here
 }
 
 // Call calls a method. A pointer to Go memory must be converted in the call itself.
@@ -207,4 +208,31 @@ func Factory(class string, iid *windows.GUID) (*Object, error) {
 		return nil, err
 	}
 	return factory, nil
+}
+
+// Activate makes an object of a class that needs nothing to start with, and returns one
+// of its interfaces.
+func Activate(class string, iid *windows.GUID) (*Object, error) {
+	name, err := NewString(class)
+	if err != nil {
+		return nil, err
+	}
+	defer DeleteString(name)
+	var object *Object
+	r, _, _ := procRoActivateInstance.Call(uintptr(name), uintptr(unsafe.Pointer(&object)))
+	if err := Check("RoActivateInstance", r); err != nil {
+		return nil, err
+	}
+	defer object.Release()
+	return object.QueryInterface(iid)
+}
+
+// SetString writes a string property.
+func (o *Object) SetString(name string, slot int, value string) error {
+	h, err := NewString(value)
+	if err != nil {
+		return err
+	}
+	defer DeleteString(h)
+	return o.Call(name, slot, uintptr(h))
 }

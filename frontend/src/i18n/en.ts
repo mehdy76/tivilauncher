@@ -152,6 +152,9 @@ const en: Messages = {
     bluetooth: "Bluetooth",
     saver: "Screensaver",
     saverDelay: "Start it after",
+    airplay: "AirPlay",
+    miracast: "Miracast",
+    forgetCast: "Forget the devices",
     saverTry: "Screensaver preview",
     evening: "Evening mode",
     eveningFrom: "Starts at",
@@ -244,7 +247,7 @@ const en: Messages = {
     swap: "Swap",
     full: "Full screen",
     home: "Open the home screen",
-    actions: { choose: "Choose a stream", manage: "Manage the streams", corner: "Put in a corner", full: "Full screen", move: "Move", close: "Close" },
+    actions: { choose: "Choose a stream", manage: "Manage the streams", corner: "Put in a corner", full: "Full screen", move: "Move", reduce: "Minimize", close: "Close" },
     arrows: "Arrows",
     choose: "Choose the corner",
     place: "Place",
@@ -286,6 +289,7 @@ const en: Messages = {
   tile: {
     browse: "See all",
     corner: "Put in a corner",
+    reduce: "Minimize",
     close: "Close",
     move: "Move",
     hide: "Hide",
@@ -325,6 +329,10 @@ const en: Messages = {
     desktop: "Desktop",
     update: "New version",
     failed: "Windows refused. Try again, or use the button on the PC.",
+  },
+  cast: {
+    code: (code: string) => `Code: ${code}`,
+    codeText: "Type it on the device to show its screen on the TV.",
   },
   sleep: {
     warning: "The TV turns off in 1 min · OK to stay",

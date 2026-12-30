@@ -323,13 +323,15 @@ export type Setting = {
   /** Those of a group are together, with its heading if it has one. */
   group?: GroupId;
 } & (
-  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "transparency" | "keyboard" | "chat" | "streams" | "streamCards" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme" | "autoUpdate"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "transparency" | "keyboard" | "chat" | "streams" | "streamCards" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme" | "autoUpdate" | "airplay" | "miracast"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   /** A switch for each of them; off has the names of those that are turned off, between commas. */
   | { id: "discoverOff"; switches: RowId[]; off: string }
   | { id: "weatherOff"; switches: ShownName[]; off: string }
   | { id: "update"; next: "" | "check" | "install" }
   | { id: "saverTry"; trial: true }
+  /** Of the devices that show their screen. */
+  | { id: "forgetCast"; forgets: true }
   | { id: PageLink; opens: MenuId }
   /** Its models are on this PC, and may be downloaded. */
   | { id: "localModel"; model: string }
@@ -353,7 +355,7 @@ const engines = ["duckduckgo", "qwant", "startpage", "brave"];
  * answered. To add one: a line here, its name in settings of i18n, and what it does in
  * help of screens/settings.*.ts.
  */
-export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, youtube, update, browser, photos, configError }: Snapshot, choices: Choices, pc?: PcState): Setting[] {
+export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, youtube, update, browser, photos, cast, configError }: Snapshot, choices: Choices, pc?: PcState): Setting[] {
   const account = (status: string) =>
     status === "unconfigured" ? status : ["ready", "offline", "loading"].includes(status) ? "in" : "out";
   const models = settings.models ?? [];
@@ -372,7 +374,7 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     { menu: "root", group: "links", id: "bluetooth", screen: "bluetooth" },
     { menu: "root", group: "links", id: "ethernet", screen: "ethernet" },
     { menu: "root", group: "links", id: "phone", screen: "phone" },
-    ...link("tv", "general", "display", "home", "saver", "assistant"),
+    ...link("tv", "general", "display", "home", "saver", "cast", "assistant"),
     ...link("apps", "youtube", "twitch", "jellyfin"),
     ...ofModules("root"),
     ...link("apps", "weather"),
@@ -414,6 +416,10 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     { menu: "saver", id: "saverDelay", values: saverDelays.map(String), value: String(delayOf(ui)) },
     // Never over an application, which has a picture of its own.
     ...some(saverOf(ui, photos) !== "off" && !stage?.layer, { menu: "saver", id: "saverTry", trial: true }),
+
+    { menu: "cast", group: "cast", id: "airplay", values: yesNo, value: String(cast.airplay.on) },
+    { menu: "cast", group: "cast", id: "miracast", values: yesNo, value: String(cast.miracast.on) },
+    { menu: "cast", group: "leave", id: "forgetCast", forgets: true },
 
     { menu: "assistant", group: "assistant", id: "engine", values: ["ollama", "groq", "claude"], value: settings.engine },
     settings.engine === "ollama"

@@ -152,6 +152,9 @@ const fr = {
     bluetooth: "Bluetooth",
     saver: "Écran de veille",
     saverDelay: "Mise en veille après",
+    airplay: "AirPlay",
+    miracast: "Miracast",
+    forgetCast: "Oublier les appareils",
     saverTry: "Aperçu de la veille",
     evening: "Mode soirée",
     eveningFrom: "Commence à",
@@ -244,7 +247,7 @@ const fr = {
     swap: "Échanger",
     full: "Plein écran",
     home: "Ouvrir l’accueil",
-    actions: { choose: "Choisir un direct", manage: "Gérer les directs", corner: "Mettre dans un coin", full: "Plein écran", move: "Déplacer", close: "Fermer" },
+    actions: { choose: "Choisir un direct", manage: "Gérer les directs", corner: "Mettre dans un coin", full: "Plein écran", move: "Déplacer", reduce: "Réduire", close: "Fermer" },
     arrows: "Flèches",
     choose: "Choisir le coin",
     place: "Placer",
@@ -287,6 +290,7 @@ const fr = {
   tile: {
     browse: "Tout voir",
     corner: "Mettre dans un coin",
+    reduce: "Réduire",
     close: "Fermer",
     move: "Déplacer",
     hide: "Masquer",
@@ -326,6 +330,10 @@ const fr = {
     desktop: "Bureau",
     update: "Nouvelle version",
     failed: "Windows a refusé. Réessayez, ou utilisez le bouton du PC.",
+  },
+  cast: {
+    code: (code: string) => `Code : ${code}`,
+    codeText: "Saisissez-le sur l’appareil pour montrer son écran sur la TV.",
   },
   sleep: {
     warning: "La TV s’éteint dans 1 min · OK pour rester",

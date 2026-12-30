@@ -125,7 +125,7 @@ describe("the screensaver of photos", () => {
     ({
       ui: { language: "fr", saver: "photos" }, photos, sleep: { minutes: 0, warning: false }, menu: { open: false, failed: false }, screen: "", stage: { layer: "", open: [], pending: null }, voice: { status: "" },
       assistant: { busy: false, model: "" }, update: { status: "current" }, apps: [], twitch: { status: "ready", player: { status: "idle" } },
-      jellyfin: { status: "ready" }, youtube: { status: "ready" }, settings: { models: [] }, browser: {},
+      jellyfin: { status: "ready" }, youtube: { status: "ready" }, settings: { models: [] }, browser: {}, cast: { name: "TiviLauncher (SALON)", airplay: { on: false, status: "" }, miracast: { on: false, status: "" } },
     }) as unknown as Snapshot;
   const offered = (photos: Snapshot["photos"]) => {
     const setting = settingsOf(snapshot(photos), { language: {}, theme: [], layout: [], keyboard: [] }).find(({ id }) => id === "saver");

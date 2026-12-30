@@ -38,6 +38,7 @@ func TestStage(t *testing.T) {
 	back := func(s *Stage) { s.Return() }
 	keep := func(s *Stage) { s.Keep() }
 	alone := func(s *Stage) { s.Alone() }
+	away := func(id string) func(*Stage) { return func(s *Stage) { s.PutAway(id) } }
 	for name, steps := range map[string][]step{
 		"a second application pauses the first": {
 			{full("a"), "app: a main heard"},
@@ -66,6 +67,30 @@ func TestStage(t *testing.T) {
 			{closed("a"), "app: b main heard, c paused"},
 			{closed("b"), "app: c main heard"},
 			{closed("c"), "page: "},
+		},
+		"put away": {
+			{full("a"), "app: a main heard"},
+			{full("b"), "app: b main heard, a paused"},
+			{away("b"), "page: b paused, a paused"},
+			{back, "page: b paused, a paused"},
+			{full("a"), "app: a main heard, b paused"},
+			{closed("a"), "page: b paused"}, // it does not come back by itself
+			{full("b"), "app: b main heard"},
+			{full("c"), "app: c main heard, b paused"},
+			{closed("c"), "app: b main heard"}, // chosen since
+			{full("c"), "app: c main heard, b paused"},
+			{corner("b"), "app: c main heard, b corner"},
+			{over(Switcher), "switcher: c main heard, b corner"},
+			{away("b"), "switcher: c main heard, b paused"},
+			{corner("b"), "switcher: c main heard, b corner"},
+			{away("c"), "page: b corner heard, c paused"},
+			{away("b"), "page: c paused, b paused"},
+			{away("none"), "page: c paused, b paused"},
+		},
+		"put away while heard behind": {
+			{full("a"), "app: a main heard"},
+			{keep, "page: a behind heard"},
+			{away("a"), "page: a paused"},
 		},
 		"a corner alone is heard over the page": {
 			{full("a"), "app: a main heard"},

@@ -195,6 +195,9 @@ func (l *Launcher) tile(id string) config.App {
 	if id == videoID {
 		return l.videoTile()
 	}
+	if isCast(id) {
+		return castTile(id)
+	}
 	i := slices.IndexFunc(l.cfg.Apps, func(app config.App) bool {
 		return app.ID == id || id == playerID && app.View == config.ViewTwitch
 	})
@@ -242,6 +245,7 @@ func (l *Launcher) appClosed(id string, _ bool) {
 		l.videos.playing = nil
 	}
 	l.mu.Unlock()
+	l.castClosed(id)
 	l.arrange(func(s *stage.Stage) {
 		if l.tile(id).Steam() && s.Main() == id && s.Layer() == stage.App {
 			s.Over(stage.Home) // rather than another application, left open before the game
@@ -372,6 +376,27 @@ func (l *Launcher) PutInCorner(id string) error {
 			l.publish()
 		}
 	})
+	return nil
+}
+
+// Reduce puts an open application away: it waits behind, paused, until it is chosen in
+// the list. The home screen takes the place of the main one.
+func (l *Launcher) Reduce(id string) error {
+	if !l.isOpen(id) {
+		return errNotOpen
+	}
+	from := l.layer()
+	l.arrange(func(s *stage.Stage) {
+		s.PutAway(id)
+		if s.Layer() == stage.Switcher {
+			s.Return()
+		}
+		// Its window fills the screen again, behind: it would cover the page.
+		l.multi.raise = l.multi.raise || s.Layer() != stage.App
+	})
+	if from != stage.Page && l.layer() == stage.Page {
+		l.setScreen(screenHome)
+	}
 	return nil
 }
 

@@ -68,11 +68,15 @@ func run() (exitCode int, err error) {
 	windowed := flag.Bool("windowed", false, "show a normal window, for development")
 	wait := flag.Bool("wait", false, "wait for the previous launcher to end")
 	firewallOnly := flag.Bool("open-firewall", false, "let phones through the firewall, as an administrator, and stop")
+	castFirewall := flag.String("open-cast-firewall", "", "let phones reach this receiver of AirPlay through the firewall, as an administrator, and stop")
 	speak := flag.String("speak", "", "say the lines of the standard input with this voice, and stop")
 	voices := flag.String("voices", "", "with --speak, the folder of the voices")
 	flag.Parse()
 	if *firewallOnly {
 		return 0, allowThisProgram()
+	}
+	if *castFirewall != "" {
+		return 0, allowReceiver(*castFirewall)
 	}
 	if *speak != "" {
 		return 0, speech.Read(*voices, *speak, os.Stdin)
@@ -188,6 +192,9 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	}
 
 	launcher.openFirewall = func() error { return openFirewall(uintptr(home.NativeWindow())) }
+	launcher.cast.allow = func(receiver string) error {
+		return openCastFirewall(uintptr(home.NativeWindow()), receiver)
+	}
 	launcher.setBoots = preferences.SetBoots
 	launcher.uninstall = func() string { return preferences.Uninstall(uintptr(home.NativeWindow())) }
 	launcher.askVoice = func() { app.Event.Emit("voice") }
@@ -232,6 +239,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 			log.Warn("the video player cannot go to the corner", "error", err)
 		}
 	}()
+	go launcher.runCast(ctx)
 	go launcher.followBrowser(ctx)
 	go launcher.twitch.FollowPlaying(ctx, filepath.Dir(launcher.livesFile), func() bool { return launcher.isOpen(playerID) })
 	go launcher.update.Run(ctx)

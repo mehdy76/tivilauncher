@@ -12,7 +12,7 @@ import (
 
 // Windows checks each value as it is set. The rule is not added.
 func TestPhoneRule(t *testing.T) {
-	err := withRule(`C:\Program Files\TiviLauncher\tivilauncher.exe`, func(rule *ole.IDispatch) error {
+	err := withRule(phoneRule(`C:\Program Files\TiviLauncher\tivilauncher.exe`), func(rule *ole.IDispatch) error {
 		for name, want := range map[string]string{
 			"ApplicationName": `C:\Program Files\TiviLauncher\tivilauncher.exe`,
 			"LocalPorts":      "8443",
@@ -34,6 +34,16 @@ func TestPhoneRule(t *testing.T) {
 		return nil
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCastRule(t *testing.T) {
+	r := castRule(`C:\a\uxplay.exe`)
+	if r.name() != castRuleName || r.program() != `C:\a\uxplay.exe` {
+		t.Errorf("%s for %s", r.name(), r.program())
+	}
+	if err := withRule(r, func(*ole.IDispatch) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 }

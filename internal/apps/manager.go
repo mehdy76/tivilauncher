@@ -130,10 +130,11 @@ type Manager struct {
 
 // run is one life of an application, from Open until its window is gone.
 type run struct {
-	cancel context.CancelFunc // gives up on starting it
-	once   sync.Once
-	stop   chan struct{} // closed to ask for its end
-	done   chan struct{} // closed when it can be opened again
+	adopted bool               // it opened by itself: see Adopt
+	cancel  context.CancelFunc // gives up on starting it
+	once    sync.Once
+	stop    chan struct{} // closed to ask for its end
+	done    chan struct{} // closed when it can be opened again
 }
 
 // NewManager returns a manager for apps. changed is called after every state
@@ -216,6 +217,31 @@ func (m *Manager) Open(id string, extraArgs ...string) error {
 	m.mu.Unlock()
 
 	m.changed()
+	go m.run(ctx, app, r)
+	return nil
+}
+
+// Adopt follows an application that opened a window by itself, without starting it or
+// giving it the front.
+func (m *Manager) Adopt(id string) error {
+	app, ok := m.lookup(id)
+	if !ok {
+		return ErrUnknown
+	}
+	if m.sys.find(app) == 0 {
+		return ErrNoWindow
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	r := &run{adopted: true, cancel: cancel, stop: make(chan struct{}), done: make(chan struct{})}
+	m.mu.Lock()
+	if m.runs[id] != nil {
+		m.mu.Unlock()
+		cancel()
+		return nil
+	}
+	m.runs[id] = r
+	m.states[id] = State{ID: id, Status: StatusStarting}
+	m.mu.Unlock()
 	go m.run(ctx, app, r)
 	return nil
 }
@@ -382,7 +408,14 @@ func (m *Manager) lookup(id string) (config.App, bool) {
 
 func (m *Manager) run(ctx context.Context, app config.App, r *run) {
 	defer r.cancel()
-	w, proc, reason := m.launch(ctx, app)
+	var w window
+	var proc process
+	var reason Reason
+	if r.adopted {
+		w = m.sys.find(app)
+	} else {
+		w, proc, reason = m.launch(ctx, app)
+	}
 
 	m.mu.Lock()
 	// The window may have shown up just as the user was leaving.
@@ -398,7 +431,7 @@ func (m *Manager) run(ctx context.Context, app config.App, r *run) {
 		m.states[app.ID] = State{ID: app.ID, Status: StatusIdle}
 	default:
 		m.states[app.ID] = State{ID: app.ID, Status: StatusRunning}
-		if !left {
+		if !left && !r.adopted {
 			m.active = app.ID
 		}
 	}
@@ -407,7 +440,7 @@ func (m *Manager) run(ctx context.Context, app config.App, r *run) {
 		close(r.done)
 	}
 	m.mu.Unlock()
-	if w != 0 && !left {
+	if w != 0 && !left && !r.adopted {
 		m.focus(app, w)
 	}
 	m.changed()

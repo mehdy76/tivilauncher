@@ -1,0 +1,370 @@
+package main
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"time"
+
+	"tivilauncher/internal/apps"
+	"tivilauncher/internal/cast"
+	"tivilauncher/internal/config"
+	"tivilauncher/internal/extras"
+	"tivilauncher/internal/power"
+	"tivilauncher/internal/programs"
+	"tivilauncher/internal/stage"
+)
+
+// The receivers are applications that the home screen does not list. Each opens its
+// window by itself, while a device shows its screen.
+const (
+	airplayID  = "airplay"
+	miracastID = "miracast"
+)
+
+func isCast(id string) bool { return id == airplayID || id == miracastID }
+
+const castHue = 190
+
+const airplayProgram = "uxplay.exe"
+
+// More states of AirPlay, before it can start. The problems are those of the videos.
+const (
+	castDownloading cast.Status = "downloading"
+	castMissing     cast.Status = "missing" // the download failed
+)
+
+const (
+	// castWindowTime is how long the window may take once the picture comes.
+	castWindowTime = 10 * time.Second
+	castPoll       = 50 * time.Millisecond
+	castWatch      = time.Second
+)
+
+// CastView is mirrored in frontend/src/types.ts.
+type CastView struct {
+	Name     string       `json:"name"` // of this TV, on the devices
+	AirPlay  CastReceiver `json:"airplay"`
+	Miracast CastReceiver `json:"miracast"`
+}
+
+// CastReceiver is one way to show a screen on the TV.
+type CastReceiver struct {
+	On bool `json:"on"`
+	cast.State
+	Percent int `json:"percent,omitempty"` // of the download
+}
+
+// casting is the part of the Launcher that receives screens. Its fields change under
+// Launcher.mu.
+type casting struct {
+	name              string
+	airplay, miracast *cast.Receiver
+	exe, own          string // the programs of AirPlay and of Miracast
+	register, cache   string
+
+	getting cast.State // the download of AirPlay, empty without one
+	percent int
+	stop    context.CancelFunc
+	attempt uint64 // of the download, to ignore one given up
+	hidden  string // the code that the user has closed
+	raised  bool   // the page is over an application, for the code
+
+	// The tests replace these. main gives the one that lets phones in.
+	installed func() bool
+	install   func(ctx context.Context, progress func(done, total int64)) error
+	allow     func(receiver string) error
+}
+
+func airplayDir(data string) string { return filepath.Join(data, "uxplay") }
+func airplayExe(data string) string { return filepath.Join(airplayDir(data), extras.CastProgram) }
+
+func (l *Launcher) newCast(at paths) {
+	name := "TiviLauncher"
+	if host, err := os.Hostname(); err == nil && len(host) <= 15 { // Miracast takes 32 letters
+		name += " (" + host + ")"
+	}
+	dir := airplayDir(at.data)
+	l.cast = casting{
+		name: name, stop: func() {},
+		exe: airplayExe(at.data), own: filepath.Join(at.programs, programs.Miracast),
+		register: filepath.Join(at.data, "airplay-devices.txt"), cache: filepath.Join(at.data, "airplay-plugins.bin"),
+		airplay:   cast.New(l.log.With("source", airplayID), func(s cast.State) { l.castChanged(airplayID, s) }),
+		miracast:  cast.New(l.log.With("source", miracastID), func(s cast.State) { l.castChanged(miracastID, s) }),
+		installed: func() bool { return extras.CastInstalled(dir) },
+		install: func(ctx context.Context, progress func(done, total int64)) error {
+			return extras.InstallCast(ctx, dir, progress)
+		},
+		allow: func(string) error { return nil },
+	}
+}
+
+// runCast keeps the receivers that are on running.
+func (l *Launcher) runCast(ctx context.Context) {
+	l.followAirPlay(false)
+	l.followMiracast(false)
+	go l.cast.miracast.Run(ctx)
+	l.cast.airplay.Run(ctx)
+}
+
+func (l *Launcher) receiver(id string) *cast.Receiver {
+	if id == airplayID {
+		return l.cast.airplay
+	}
+	return l.cast.miracast
+}
+
+func (l *Launcher) castWanted() config.Cast {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.cfg.Cast
+}
+
+// followAirPlay starts or stops AirPlay after the option, and downloads it the first
+// time. chosen is when the user has just turned it on: Windows may then ask for an
+// administrator, to let phones in.
+func (l *Launcher) followAirPlay(chosen bool) {
+	if !l.castWanted().AirPlay {
+		l.mu.Lock()
+		l.cast.attempt++
+		l.cast.stop()
+		l.cast.getting = cast.State{}
+		l.mu.Unlock()
+		l.cast.airplay.Set(nil)
+		return
+	}
+	if !l.cast.installed() {
+		l.getAirPlay(chosen)
+		return
+	}
+	start := func() {
+		if l.castWanted().AirPlay { // the user may have changed their mind
+			p := cast.AirPlay(l.cast.exe, l.cast.name, l.cast.register, l.cast.cache, os.Environ())
+			l.cast.airplay.Set(&p)
+		}
+	}
+	if !chosen {
+		start()
+		return
+	}
+	go func() {
+		// First: the other way round, Windows would ask too.
+		if err := l.cast.allow(l.cast.exe); err != nil {
+			l.log.Warn("the firewall may stop AirPlay", "error", err)
+		}
+		start()
+	}()
+}
+
+func (l *Launcher) followMiracast(forget bool) {
+	if !l.castWanted().Miracast {
+		l.cast.miracast.Set(nil)
+		return
+	}
+	p := cast.Miracast(l.cast.own, l.cast.name, forget)
+	l.cast.miracast.Set(&p)
+}
+
+// getAirPlay downloads UxPlay, then starts it.
+func (l *Launcher) getAirPlay(chosen bool) {
+	ctx, cancel := context.WithCancel(context.Background())
+	l.mu.Lock()
+	c := &l.cast
+	c.stop()
+	c.attempt++
+	attempt := c.attempt
+	c.stop, c.getting, c.percent = cancel, cast.State{Status: castDownloading}, 0
+	l.mu.Unlock()
+	l.publish()
+	// change does nothing once the download is given up.
+	change := func(f func() bool) (current bool) {
+		l.mu.Lock()
+		current = c.attempt == attempt
+		changed := current && f()
+		l.mu.Unlock()
+		if changed {
+			l.publish()
+		}
+		return current
+	}
+	go func() {
+		defer cancel()
+		err := c.install(ctx, func(done, total int64) {
+			percent := int(done * 100 / max(total, 1))
+			change(func() bool {
+				was := c.percent
+				c.percent = percent
+				return was != percent
+			})
+		})
+		current := change(func() bool {
+			if c.getting = (cast.State{}); err != nil {
+				c.getting = cast.State{Status: castMissing, Reason: problemOf(err)}
+			}
+			return true
+		})
+		switch {
+		case !current:
+		case err != nil:
+			l.log.Error("UxPlay was not installed", "error", err)
+		default:
+			l.followAirPlay(chosen)
+		}
+	}()
+}
+
+// ForgetCast makes every device ask for a code again.
+func (l *Launcher) ForgetCast() error {
+	if err := os.Remove(l.cast.register); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if l.castWanted().AirPlay && l.cast.installed() {
+		l.followAirPlay(false)
+	}
+	l.followMiracast(true)
+	return nil
+}
+
+// castChanged follows what a receiver says.
+func (l *Launcher) castChanged(id string, s cast.State) {
+	l.mu.Lock()
+	l.cast.hidden = ""
+	raised := l.cast.raised && s.Status != cast.Asking
+	if raised {
+		l.cast.raised = false
+	}
+	l.mu.Unlock()
+	if raised && l.layer() == stage.Card {
+		l.ReturnToApp()
+	}
+	switch s.Status {
+	case cast.Asking:
+		switch l.layer() {
+		case stage.App:
+			l.mu.Lock()
+			l.cast.raised = true
+			l.mu.Unlock()
+			l.arrange(func(s *stage.Stage) { s.Over(stage.Card) })
+		case stage.Page:
+			l.showHome() // the screen may be dimmed
+		}
+	case cast.Showing:
+		go l.castShows(id)
+	}
+	l.publish()
+}
+
+// HideCastCode closes the notice with the code. The device can still use it.
+func (l *Launcher) HideCastCode() {
+	l.mu.Lock()
+	l.cast.hidden = l.castCode()
+	l.cast.raised = false
+	l.mu.Unlock()
+	if l.layer() == stage.Card {
+		l.ReturnToApp()
+	}
+	l.publish()
+}
+
+func (l *Launcher) castCode() string {
+	return l.cast.airplay.State().Code + l.cast.miracast.State().Code
+}
+
+// castShows gives the screen to a device that starts to show something. Over an
+// application, it goes to the corner instead: nobody at the TV may have asked for it.
+func (l *Launcher) castShows(id string) {
+	receiver := l.receiver(id)
+	shows := func() bool { return receiver.State().Status == cast.Showing }
+	for deadline := time.Now().Add(castWindowTime); l.apps.Window(id) == 0; time.Sleep(castPoll) {
+		if !shows() {
+			return
+		}
+		if time.Now().After(deadline) {
+			l.log.Warn("the picture has no window", "app", id)
+			receiver.Closed()
+			return
+		}
+	}
+	window := l.apps.Window(id)
+	l.bareCast(id, window)
+	if err := l.apps.Adopt(id); err != nil {
+		l.log.Warn("the picture has gone", "app", id, "error", err)
+		receiver.Closed()
+		return
+	}
+	for deadline := time.Now().Add(castWindowTime); !l.isOpen(id); time.Sleep(castPoll) {
+		if !shows() || time.Now().After(deadline) {
+			return
+		}
+	}
+	l.placeCast(id)
+	for ; shows(); time.Sleep(castWatch) {
+		// The device may turn, for which UxPlay may open another window.
+		if now := l.apps.Window(id); now != 0 && now != window {
+			window = now
+			l.bareCast(id, window)
+		}
+		l.mu.Lock()
+		seen := l.multi.stage.Shows(id) || l.multi.stage.Corner() == id
+		l.mu.Unlock()
+		if seen {
+			power.StayOn()
+		}
+	}
+}
+
+func (l *Launcher) placeCast(id string) {
+	if l.updating() {
+		return
+	}
+	if l.layer() != stage.Page {
+		if err := l.PutInCorner(id); err != nil {
+			l.log.Warn("the picture cannot go to the corner", "app", id, "error", err)
+		}
+		return
+	}
+	l.hush()
+	l.StopRadio()
+	l.arrange(func(s *stage.Stage) { s.Full(id) })
+}
+
+// bareCast takes the title bar away from the window of UxPlay. Ours has none.
+func (l *Launcher) bareCast(id string, window uintptr) {
+	if id != airplayID || window == 0 {
+		return
+	}
+	if err := apps.Bare(window); err != nil {
+		l.log.Warn("the picture keeps its borders", "app", id, "error", err)
+	}
+}
+
+// castClosed tells a receiver that its window has gone.
+func (l *Launcher) castClosed(id string) {
+	if isCast(id) {
+		l.receiver(id).Closed()
+	}
+}
+
+func castTile(id string) config.App {
+	name := "AirPlay"
+	if id == miracastID {
+		name = "Miracast"
+	}
+	return config.App{ID: id, Name: name, Icon: "cast", Hue: castHue}
+}
+
+// castView needs l.mu.
+func (l *Launcher) castView() CastView {
+	view := CastView{
+		Name:     l.cast.name,
+		AirPlay:  CastReceiver{On: l.cfg.Cast.AirPlay, State: l.cast.airplay.State()},
+		Miracast: CastReceiver{On: l.cfg.Cast.Miracast, State: l.cast.miracast.State()},
+	}
+	if l.cast.getting.Status != "" {
+		view.AirPlay.State, view.AirPlay.Percent = l.cast.getting, l.cast.percent
+	}
+	if l.cast.hidden != "" && l.cast.hidden == l.castCode() {
+		view.AirPlay.Code, view.Miracast.Code = "", ""
+	}
+	return view
+}

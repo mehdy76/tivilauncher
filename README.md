@@ -5,7 +5,7 @@
 </p>
 
 Turns a Windows 11 PC into a TV box driven by a Xiaomi `2717:32B2` Bluetooth
-remote. Current stage: **batch 6**. Eight installed programs. Keys are the only contract
+remote. Current stage: **batch 6**. Nine installed programs. Keys are the only contract
 between the first two (Home is F24, Power is F23, the microphone is F21):
 
 - `tivilauncher-bridge`, elevated, turns the remote's buttons into keystrokes;
@@ -15,6 +15,8 @@ between the first two (Home is F24, Power is F23, the microphone is F21):
   or one video or clip;
 - `tivilauncher-browser`, started by the home screen, shows web sites with the remote;
 - `tivilauncher-video`, started by the home screen, plays the videos of the PC;
+- `tivilauncher-miracast`, started by the home screen, receives the screen of a phone or
+  of a PC, see [cast](docs/cast.md);
 - `tivilauncher-shell`, not elevated, runs the home screen instead of the desktop;
 - `tivilauncher-update`, elevated, installs signed updates, see
   [updates](docs/updates.md);

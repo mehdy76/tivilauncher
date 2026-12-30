@@ -15,9 +15,10 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
-	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"tivilauncher/internal/job"
 )
 
 const (
@@ -45,7 +46,7 @@ type Event struct {
 // Process is an mpv that runs. It ends with this program, however that one ends.
 type Process struct {
 	cmd    *exec.Cmd
-	job    windows.Handle
+	job    job.Job
 	pipe   *os.File
 	events chan Event
 	done   chan struct{}
@@ -70,19 +71,19 @@ func Start(exe string, window uintptr, told func(Event), extra ...string) (*Proc
 	}
 	p.cmd.Dir = filepath.Dir(exe)
 	var err error
-	if p.job, err = newJob(); err != nil {
+	if p.job, err = job.New(); err != nil {
 		return nil, err
 	}
 	if err := p.cmd.Start(); err != nil {
-		_ = windows.CloseHandle(p.job)
+		p.job.Close()
 		return nil, fmt.Errorf("start mpv: %w", err)
 	}
 	go func() {
 		_ = p.cmd.Wait()
 		close(p.done)
-		_ = windows.CloseHandle(p.job)
+		p.job.Close()
 	}()
-	if err = p.join(); err == nil {
+	if err = p.job.Add(p.cmd.Process); err == nil {
 		p.pipe, err = p.connect(name)
 	}
 	if err != nil {
@@ -96,29 +97,6 @@ func Start(exe string, window uintptr, told func(Event), extra ...string) (*Proc
 		}
 	}()
 	return p, nil
-}
-
-func newJob() (windows.Handle, error) {
-	job, err := windows.CreateJobObject(nil, nil)
-	if err != nil {
-		return 0, fmt.Errorf("CreateJobObject: %w", err)
-	}
-	var limits windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-	limits.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
-		uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits))); err != nil {
-		_ = windows.CloseHandle(job)
-		return 0, fmt.Errorf("SetInformationJobObject: %w", err)
-	}
-	return job, nil
-}
-
-func (p *Process) join() error {
-	var failed error
-	err := p.cmd.Process.WithHandle(func(handle uintptr) {
-		failed = windows.AssignProcessToJobObject(p.job, windows.Handle(handle))
-	})
-	return errors.Join(err, failed)
 }
 
 // connect waits for the pipe, which mpv opens a moment after it starts.

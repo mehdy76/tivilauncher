@@ -34,6 +34,7 @@ type Launcher struct {
 	Browser Browser `json:"browser,omitzero"`
 	Photos  Photos  `json:"photos,omitzero"`
 	Radio   Radio   `json:"radio,omitzero"`
+	Cast    Cast    `json:"cast,omitzero"`
 	// AutoUpdate installs new versions without asking, when nobody uses the TV.
 	AutoUpdate bool `json:"autoUpdate,omitempty"`
 	// Modules are the sections of internal/modules, by ID. In the file, they are next
@@ -70,6 +71,12 @@ type Feed struct {
 	Off  bool   `json:"off,omitempty"`
 	// Local: on the home network, which the other feeds may not reach.
 	Local bool `json:"local,omitempty"`
+}
+
+// Cast lets phones and computers show their screen on the TV.
+type Cast struct {
+	AirPlay  bool `json:"airplay,omitempty"` // from Apple
+	Miracast bool `json:"miracast,omitempty"`
 }
 
 // Radio holds the settings of the Internet radio.

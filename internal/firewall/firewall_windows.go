@@ -1,4 +1,5 @@
-// Package firewall lets phones reach the launcher through the firewall of Windows.
+// Package firewall lets phones reach the launcher, and what receives their screen,
+// through the firewall of Windows.
 package firewall
 
 import (
@@ -13,12 +14,16 @@ import (
 	"tivilauncher/internal/programs"
 )
 
-// RuleName is what Windows shows, and by which the rule is removed.
-const RuleName = "TiviLauncher phone remote"
+// The names that Windows shows, and by which the rules are removed.
+const (
+	RuleName     = "TiviLauncher phone remote"
+	castRuleName = "TiviLauncher AirPlay"
+)
 
 // Values of the firewall API of Windows.
 const (
 	protocolTCP    = 6
+	protocolAny    = 256
 	inbound        = 1
 	block, allow   = 0, 1
 	privateNetwork = 2
@@ -29,15 +34,21 @@ const (
 //
 // Refusing the question of Windows once leaves rules that block the program and
 // win over this one: they are turned off.
-func Allow(launcher string) error {
+func Allow(launcher string) error { return add(phoneRule(launcher)) }
+
+// AllowCast does the same for the program that receives the screen of an iPhone, which
+// chooses its ports itself.
+func AllowCast(receiver string) error { return add(castRule(receiver)) }
+
+func add(r rule) error {
 	return withRules(func(rules *ole.IDispatch) error {
-		if err := call(rules, "Remove", RuleName); err != nil { // no error if missing; two may share a name
+		if err := call(rules, "Remove", r.name()); err != nil { // no error if missing; two may share a name
 			return err
 		}
-		if err := withRule(launcher, func(rule *ole.IDispatch) error { return call(rules, "Add", rule) }); err != nil {
+		if err := withRule(r, func(rule *ole.IDispatch) error { return call(rules, "Add", rule) }); err != nil {
 			return err
 		}
-		return each(rules, launcher, func(rule *ole.IDispatch, action int) error {
+		return each(rules, r.program(), func(rule *ole.IDispatch, action int) error {
 			if action != block {
 				return nil
 			}
@@ -47,12 +58,12 @@ func Allow(launcher string) error {
 	})
 }
 
-// Allowed reports whether a rule lets the launcher in, this one or the one that
+// Allowed reports whether a rule lets a program in, this one or the one that
 // Windows adds when the user accepts its question. Anybody may ask.
-func Allowed(launcher string) (bool, error) {
+func Allowed(program string) (bool, error) {
 	allowed, blocked := false, false
 	err := withRules(func(rules *ole.IDispatch) error {
-		return each(rules, launcher, func(_ *ole.IDispatch, action int) error {
+		return each(rules, program, func(_ *ole.IDispatch, action int) error {
 			allowed = allowed || action == allow
 			blocked = blocked || action == block
 			return nil
@@ -61,9 +72,11 @@ func Allowed(launcher string) (bool, error) {
 	return allowed && !blocked, err
 }
 
-// Remove undoes Allow. It succeeds when there is nothing to remove.
+// Remove undoes Allow and AllowCast. It succeeds when there is nothing to remove.
 func Remove() error {
-	return withRules(func(rules *ole.IDispatch) error { return call(rules, "Remove", RuleName) })
+	return withRules(func(rules *ole.IDispatch) error {
+		return errors.Join(call(rules, "Remove", RuleName), call(rules, "Remove", castRuleName))
+	})
 }
 
 // each goes through the rules in force for what a program receives on private
@@ -117,23 +130,49 @@ func withRules(action func(rules *ole.IDispatch) error) error {
 	})
 }
 
-func withRule(launcher string, action func(rule *ole.IDispatch) error) error {
+// rule holds the properties of one, in the order in which Windows takes them.
+type rule []property
+
+type property struct {
+	name  string
+	value any
+}
+
+func (r rule) name() string    { return r[0].value.(string) }
+func (r rule) program() string { return r[2].value.(string) }
+
+func phoneRule(launcher string) rule {
+	return rule{
+		{"Name", RuleName},
+		{"Description", "Lets a phone on the home network be the remote of TiviLauncher."},
+		{"ApplicationName", launcher},
+		{"Protocol", protocolTCP}, // before the port, which depends on it
+		{"LocalPorts", strconv.Itoa(programs.PhonePort)},
+		{"RemoteAddresses", "LocalSubnet"},
+		{"Direction", inbound},
+		{"Profiles", privateNetwork},
+		{"Action", allow},
+		{"Enabled", true},
+	}
+}
+
+func castRule(receiver string) rule {
+	return rule{
+		{"Name", castRuleName},
+		{"Description", "Lets an iPhone, an iPad or a Mac on the home network show its screen with TiviLauncher."},
+		{"ApplicationName", receiver},
+		{"Protocol", protocolAny},
+		{"RemoteAddresses", "LocalSubnet"},
+		{"Direction", inbound},
+		{"Profiles", privateNetwork},
+		{"Action", allow},
+		{"Enabled", true},
+	}
+}
+
+func withRule(r rule, action func(rule *ole.IDispatch) error) error {
 	return automation.With("HNetCfg.FWRule", func(rule *ole.IDispatch) error {
-		for _, property := range []struct {
-			name  string
-			value any
-		}{
-			{"Name", RuleName},
-			{"Description", "Lets a phone on the home network be the remote of TiviLauncher."},
-			{"ApplicationName", launcher},
-			{"Protocol", protocolTCP}, // before the port, which depends on it
-			{"LocalPorts", strconv.Itoa(programs.PhonePort)},
-			{"RemoteAddresses", "LocalSubnet"},
-			{"Direction", inbound},
-			{"Profiles", privateNetwork},
-			{"Action", allow},
-			{"Enabled", true},
-		} {
+		for _, property := range r {
 			if _, err := oleutil.PutProperty(rule, property.name, property.value); err != nil {
 				return errors.Join(errors.New(property.name), err)
 			}

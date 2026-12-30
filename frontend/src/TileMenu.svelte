@@ -9,6 +9,7 @@
   const icons: Record<TileAction | SiteAction, string> = {
     browse: "M4 5h7v6H4Z M13 5h7v6h-7Z M4 13h7v6H4Z M13 13h7v6h-7Z",
     corner: "M3 5h18v14H3Z M13 12.5h4.5v3H13Z",
+    reduce: "M5 18h14 M12 4.500v9 M8 10l4 4 4-4",
     close: "M6 6l12 12 M18 6L6 18",
     move: "M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4",
     hide: "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z M4 20 20 4",

@@ -35,6 +35,7 @@ const (
 	wsPopup        = 0x80000000
 	wsVisible      = 0x10000000
 	wsClipSiblings = 0x04000000
+	wsOverlapped   = 0x00CF0000 // WS_OVERLAPPEDWINDOW: the title bar, the borders and their buttons
 
 	wsExTopmost     = 0x00000008
 	wsExTransparent = 0x00000020
@@ -364,6 +365,17 @@ func hidden(handle uintptr) bool {
 		}
 	}
 	return false
+}
+
+// Bare takes away the title bar and the borders of a window, for it to fill the screen.
+func Bare(handle uintptr) error {
+	style, _, _ := procGetWindowLong.Call(handle, gwlStyle)
+	_, _, _ = procSetWindowLong.Call(handle, gwlStyle, style&^wsOverlapped|wsPopup)
+	screen, err := screenOf(handle)
+	if err != nil {
+		return err
+	}
+	return setPos(handle, hwndTop, screen, swpNoActivate|swpNoZOrder|swpFrameChanged)
 }
 
 // Minimised reports whether a window is reduced to its button, and has no picture.

@@ -117,6 +117,7 @@ export class SwitcherPage {
       else if (stream && chosen === "close") void backend.stream(stream.login, "close");
       else if (stream && (chosen === "manage" || chosen === "corner")) this.leave(() => backend.stream(stream.login, chosen));
       else if (chosen === "corner") this.leave(() => backend.putInCorner(app.id));
+      else if (chosen === "reduce") this.leave(() => backend.reduce(app.id));
       else if (chosen === "full") this.leave(() => backend.fillScreen(app.id));
       else if (chosen === "close") void backend.closeApp(app.id);
       else if (chosen === "move") this.focus.moving = this.movedFrom = stage.place;

@@ -1,0 +1,60 @@
+# Cast to the TV
+
+"Cast to the TV", in the settings, lets a device show its screen on the TV. Both ways are
+off until the user turns them on.
+
+| Option | Devices | What receives |
+| --- | --- | --- |
+| AirPlay | iPhone, iPad, Mac: Screen Mirroring | UxPlay, downloaded the first time (72 MB) |
+| Miracast | Android phones that have it, like Samsung's (Smart View); Windows PCs (Windows + K) | `tivilauncher-miracast`, with the receiver of Windows |
+
+A device sees `TiviLauncher (NAME-OF-THE-PC)`. The first time, it must type a code that the
+TV shows, over any application. It is then remembered; "Forget the devices" undoes that.
+
+Not tried yet: Miracast with a real device. Its window, its picture and its start were
+tried on Windows 11, the rest only by the tests.
+
+## What shows
+
+On the home screen, the picture takes the whole screen. Over an application, it goes to
+the corner instead, as nobody at the TV may have asked for it. It is then an application
+like the others: Home, the list of what is open, the corner and "Close" work the same.
+The PC does not sleep while it can be seen.
+
+- AirPlay with only sound plays, without anything on the screen.
+- Films of most paid services stay black: they refuse to be copied.
+- iPhones do not have Miracast, nor do the Pixels, which use Google Cast.
+
+## How it works
+
+`internal/cast` keeps a receiver running and reads the lines that it writes. When one
+ends, it is started again, less and less often if it fails. Receivers die with the
+launcher (`internal/job`). `cmd/tivilauncher/cast_windows.go` follows their window once
+it opens (`apps.Manager.Adopt`), takes its borders away and gives it a place.
+
+### AirPlay
+
+[UxPlay](https://github.com/FDH2/UxPlay) is under the GPL: a program of its own, never
+shipped with TiviLauncher. Its package goes in `%LOCALAPPDATA%\TiviLauncher\uxplay`,
+after its size and its hash were checked. Turning the option on asks for an
+administrator once, for a rule of the firewall: this program only, from the home network
+only. If refused, Windows may stop the devices.
+
+To change the package: edit `packaging/uxplay/build.sh`, push a tag like `uxplay-1.74-2`,
+which builds it and publishes it with its source, then put its version, its size and its
+hash in `internal/extras/cast.go`. `bind-interface.patch` makes it announce itself on the
+network card that it uses, rather than on a virtual one.
+
+### Miracast
+
+It goes from device to device over Wi-Fi Direct. So the Wi-Fi of the PC must be on, even
+with a cable, and its card must support it: `netsh wlan show drivers` says so under
+"Wireless Display Supported". Nothing to open in the firewall.
+
+`tivilauncher-miracast --try=file:///C:/film.mp4` shows a video in its window, to look at
+the picture without a device.
+
+## Simulator
+
+`?screen=settings&airplay=asking` shows a code. The states are those of `CastReceiver` in
+`frontend/src/types.ts`, with a reason after a colon: `miracast=failed:wifi`.

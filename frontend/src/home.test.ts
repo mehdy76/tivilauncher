@@ -14,7 +14,7 @@ import { rowShift } from "./layouts/shelf/geometry";
 import { pick } from "./registry";
 import type { LiveStream } from "./screens/twitch/api";
 import type { Item, Snapshot, TwitchSnapshot, Video } from "./types";
-import { buildConfirmation, buildMenu, buildPowerMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, moveInRows } from "./view";
+import { buildCastNotice, buildConfirmation, buildMenu, buildPowerMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, moveInRows } from "./view";
 
 const snapshot = (status = "idle", reason = ""): Snapshot => ({
   ui: { language: "fr", theme: "velvet", layout: "columns", keyboard: "azerty" },
@@ -28,6 +28,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   stage: { layer: "", open: [], place: "bottom-right", pending: null, undo: null },
   video: null,
   videoEngine: { status: "", percent: 0 },
+  cast: { name: "TiviLauncher (SALON)", airplay: { on: false, status: "" }, miracast: { on: false, status: "" } },
   photos: { status: "unconfigured", sample: null },
   radio: { stations: [], playing: "", last: "" },
   news: { status: "empty", articles: null, feeds: null, updated: "" },
@@ -112,6 +113,17 @@ describe("view", () => {
     expect(delays.items.every((item) => item.label)).toBe(true);
     expect(buildTimerMenu(12, 0, t).text).toContain("12");
     expect(buildSleepNotice(t).actions.map((action) => action.button)).toEqual([t.ok, t.back]);
+  });
+
+  test.each(Object.entries(languages))("%s shows the code of a device over everything", (_, t) => {
+    const shown = snapshot();
+    expect(buildCastNotice(shown.cast, t)).toBeUndefined();
+    shown.cast.airplay = { on: true, status: "asking", code: "0427" };
+    expect(buildCastNotice(shown.cast, t)?.title).toContain("0427");
+    expect(phaseAt(shown, 3_600_000)).toBe("");
+    shown.cast.airplay = { on: true, status: "waiting" };
+    shown.cast.miracast = { on: true, status: "asking", code: "48291305" };
+    expect(buildCastNotice(shown.cast, t)?.title).toContain("4829 1305");
   });
 
   test("says the last minute over everything", () => {

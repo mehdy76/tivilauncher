@@ -47,6 +47,7 @@ type Stage struct {
 	// kept is heard although something else fills the screen: the page, or Quiet.
 	kept   string
 	recent []string // every open one, the last used first
+	away   []string // those that were put away: none comes back by itself
 }
 
 // Layer returns what receives the remote.
@@ -70,7 +71,7 @@ func (s *Stage) Has(id string) bool { return slices.Contains(s.recent, id) }
 // Next returns the application to go to once the one that shows closes, or "".
 func (s *Stage) Next() string {
 	for _, id := range s.recent {
-		if id != s.main && id != s.corner {
+		if id != s.main && id != s.corner && !slices.Contains(s.away, id) {
 			return id
 		}
 	}
@@ -155,6 +156,7 @@ func (s *Stage) ToCorner(id string) {
 	if id == s.corner {
 		return
 	}
+	s.away = slices.DeleteFunc(s.away, func(other string) bool { return other == id })
 	if !s.Has(id) {
 		s.recent = append(s.recent, id)
 	}
@@ -176,12 +178,33 @@ func (s *Stage) ToCorner(id string) {
 	s.corner = id
 }
 
+// PutAway leaves an application open behind, silent, until it is chosen again. The page
+// takes the place of the main one.
+func (s *Stage) PutAway(id string) {
+	if !s.Has(id) {
+		return
+	}
+	if id == s.kept {
+		s.kept = ""
+	}
+	switch id {
+	case s.corner:
+		s.corner = ""
+	case s.main:
+		s.main, s.layer = "", Page
+	}
+	if !slices.Contains(s.away, id) {
+		s.away = append(s.away, id)
+	}
+}
+
 // Closed forgets an application. What shows then follows the same rules.
 func (s *Stage) Closed(id string) {
 	if !s.Has(id) {
 		return
 	}
-	s.recent = slices.DeleteFunc(s.recent, func(other string) bool { return other == id })
+	is := func(other string) bool { return other == id }
+	s.recent, s.away = slices.DeleteFunc(s.recent, is), slices.DeleteFunc(s.away, is)
 	if id == s.kept {
 		s.kept = ""
 	}
@@ -221,7 +244,8 @@ func (s *Stage) settle(next string) {
 }
 
 func (s *Stage) use(id string) {
-	s.recent = slices.DeleteFunc(s.recent, func(other string) bool { return other == id })
+	is := func(other string) bool { return other == id }
+	s.recent, s.away = slices.DeleteFunc(s.recent, is), slices.DeleteFunc(s.away, is)
 	s.recent = slices.Insert(s.recent, 0, id)
 }
 
@@ -278,6 +302,6 @@ func (s *Stage) Add(id string) {
 // Clone returns a copy, to come back to it.
 func (s *Stage) Clone() Stage {
 	c := *s
-	c.recent = slices.Clone(s.recent)
+	c.recent, c.away = slices.Clone(s.recent), slices.Clone(s.away)
 	return c
 }

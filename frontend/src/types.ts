@@ -34,6 +34,8 @@ export interface Snapshot extends ModuleStates {
   video: { title: string; /** In seconds. */ position: number; duration: number; paused: boolean; app: string } | null;
   /** Mirrors EngineState: mpv, which reads the videos, is not there yet. */
   videoEngine: { status: "" | "ask" | "downloading" | "failed"; percent: number; problem?: "offline" | "disk" | "failed" };
+  /** Mirrors CastView: the screens of phones and computers, on the TV. */
+  cast: CastSnapshot;
   news: NewsSnapshot;
   radio: RadioSnapshot;
   browser: BrowserSnapshot;
@@ -89,6 +91,23 @@ export interface Snapshot extends ModuleStates {
     /** What is new in it, by language. Null when unknown. */
     notes: Record<string, string[]> | null;
   };
+}
+
+export interface CastSnapshot {
+  /** Of this TV, on the devices. */
+  name: string;
+  airplay: CastReceiver;
+  miracast: CastReceiver;
+}
+
+export interface CastReceiver {
+  on: boolean;
+  /** Before it runs, AirPlay is downloaded. */
+  status: "" | "downloading" | "missing" | "starting" | "waiting" | "asking" | "showing" | "failed";
+  /** To type on the device. */
+  code?: string;
+  reason?: "offline" | "disk" | "failed" | "wifi" | "unsupported" | "busy" | "policy";
+  percent?: number;
 }
 
 /** What is on the screen: this page, applications, or both. */
@@ -532,7 +551,7 @@ export interface MenuView<Action = MenuAction> {
 export type MenuAction = PowerAction | "power" | "settings" | "phone" | "update" | "timer" | "after" | "cancel";
 
 /** What holding OK on an application offers. */
-export type TileAction = "browse" | "corner" | "close" | "move" | "hide" | "unpin";
+export type TileAction = "browse" | "corner" | "reduce" | "close" | "move" | "hide" | "unpin";
 
 /** What holding OK on a site offers. */
 export type SiteAction = "keep" | "pin" | "unpin" | "rename" | "remove";

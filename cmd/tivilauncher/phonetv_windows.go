@@ -175,6 +175,8 @@ func (l *Launcher) phoneDo(ctx context.Context, name string, argument json.RawMe
 		return l.phoneWatch(ctx, a.ID, a.Path)
 	case "corner":
 		return nil, l.PutInCorner(a.ID)
+	case "reduce":
+		return nil, l.Reduce(a.ID)
 	case "close":
 		return nil, l.CloseApp(a.ID)
 	case "play", "open", "fill":

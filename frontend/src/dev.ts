@@ -10,7 +10,7 @@ import { simulatedConnections } from "./screens/connections.dev";
 import { robot, simulatedPc } from "./screens/settingsPc.dev";
 import { simulatedEnd, simulatedStats } from "./screens/stats.dev";
 import { picture, simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
-import type { AppSnapshot, Intent, Item, ModuleId, Modules, Site, Snapshot, TwitchSnapshot, Video } from "./types";
+import type { AppSnapshot, CastReceiver, Intent, Item, ModuleId, Modules, Site, Snapshot, TwitchSnapshot, Video } from "./types";
 
 // Development only. The query string selects a state to look at, for example
 // ?theme=graphite&layout=shelf&language=en&youtube=error:timeout&alerts&apps=4&menu=failed
@@ -199,6 +199,11 @@ if (query.has("saver")) trial.on = true;
 const [engineStatus, engineProblem] = (query.get("engine") ?? "").split(":");
 let engineTimer: ReturnType<typeof setInterval> | undefined;
 
+function receiver(id: string, code: string): CastReceiver {
+  const [status, reason] = (query.get(id) ?? "").split(":") as [CastReceiver["status"], CastReceiver["reason"]?];
+  return { on: status !== "", status, percent: 42, ...(reason ? { reason } : {}), ...(status === "asking" ? { code } : {}) };
+}
+
 const state: Snapshot = {
   ...(Object.fromEntries(modules.map(({ tile, state }) => [tile.id, state])) as { [Id in ModuleId]: Modules[Id]["state"] }),
   device: deviceAsked(),
@@ -245,6 +250,8 @@ const state: Snapshot = {
   stage: simulatedStage(query),
   video: null,
   videoEngine: { status: engineStatus as Snapshot["videoEngine"]["status"], percent: 42, problem: (engineProblem || "failed") as "failed" },
+  // ?airplay=waiting, asking, downloading, missing:offline… and the same for miracast
+  cast: { name: "TiviLauncher (SALON)", airplay: receiver("airplay", "0427"), miracast: receiver("miracast", "48291305") },
   screen: (query.get("screen") ?? "") as Snapshot["screen"],
   jellyfin: {
     status: (/\d/.test(library) ? "ready" : library) as Snapshot["jellyfin"]["status"],
@@ -395,6 +402,11 @@ export const simulated: Backend = {
       notify(structuredClone(state));
     }, 100);
   },
+  forgetCast: async () => void (await wait(300)),
+  hideCastCode: async () => {
+    for (const one of [state.cast.airplay, state.cast.miracast]) delete one.code;
+    notify(structuredClone(state));
+  },
   cancelVideoEngine: async () => {
     clearInterval(engineTimer);
     state.videoEngine = { status: "", percent: 0 };
@@ -478,6 +490,7 @@ export const simulated: Backend = {
     if (name === "ads") browser.blocker = value === "true";
     else if (name === "search") browser.search = value;
     else if (name === "cookies") browser.cookies = value;
+    else if (name === "airplay" || name === "miracast") state.cast[name] = value === "true" ? { on: true, status: "waiting" } : { on: false, status: "" };
     else if (name === "autoUpdate") state.settings.autoUpdate = value === "true";
     else if (name === "chat") state.settings.chat = value === "true";
     else if (name === "voice") state.settings.voice = value;

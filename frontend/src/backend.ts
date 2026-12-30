@@ -21,6 +21,9 @@ export interface Backend {
   playFile(path: string, restart: boolean): Promise<void>;
   /** Downloads what reads the videos, then plays the one that waits for it. */
   installVideoEngine(): Promise<void>;
+  /** Devices already known will have to type a code again. */
+  forgetCast(): Promise<void>;
+  hideCastCode(): Promise<void>;
   /** Closes the panel about it, and gives up on its download. */
   cancelVideoEngine(): Promise<void>;
   /** The latest videos of a channel. */
@@ -116,6 +119,8 @@ export interface Backend {
   /** The one in a corner fills the screen, and leaves the corner empty. */
   fillScreen(id: string): Promise<void>;
   putInCorner(id: string): Promise<void>;
+  /** It waits behind, paused. */
+  reduce(id: string): Promise<void>;
   moveCorner(place: Corner): Promise<void>;
   closeApp(id: string): Promise<void>;
   /** Acts on a channel that the player of Twitch shows. */
@@ -187,6 +192,8 @@ const wails: Backend = {
   playItem: (id) => Call.ByName("main.Launcher.PlayItem", id),
   playFile: (path, restart) => Call.ByName("main.Launcher.PlayFile", path, restart),
   installVideoEngine: () => Call.ByName("main.Launcher.InstallVideoEngine"),
+  forgetCast: () => Call.ByName("main.Launcher.ForgetCast"),
+  hideCastCode: () => Call.ByName("main.Launcher.HideCastCode"),
   cancelVideoEngine: () => Call.ByName("main.Launcher.CancelVideoEngine"),
   youtubeChannel: (id) => Call.ByName("main.Launcher.YouTubeChannel", id),
   openSite: (url) => Call.ByName("main.Launcher.OpenSite", url),
@@ -254,6 +261,7 @@ const wails: Backend = {
   switchTo: (id) => Call.ByName("main.Launcher.SwitchTo", id),
   fillScreen: (id) => Call.ByName("main.Launcher.FillScreen", id),
   putInCorner: (id) => Call.ByName("main.Launcher.PutInCorner", id),
+  reduce: (id) => Call.ByName("main.Launcher.Reduce", id),
   moveCorner: (place) => Call.ByName("main.Launcher.MoveCorner", place),
   closeApp: (id) => Call.ByName("main.Launcher.CloseApp", id),
   stream: (login, action) => Call.ByName("main.Launcher.Stream", login, action),

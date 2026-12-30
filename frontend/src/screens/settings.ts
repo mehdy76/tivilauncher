@@ -119,7 +119,7 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, { pages, foc
       const note = (value: string) => notes[value] ?? "";
       const columns = columnsOf(chosen.id, items.length);
       if (columns) return { ...view, pictures: { of: chosen.id, columns, items }, help: note(items[focused]?.id ?? "") };
-      return { ...view, rows: items.map((item) => ({ ...item, value: "", note: note(item.id) })), help: words.help[chosen.id] };
+      return { ...view, rows: items.map((item) => ({ ...item, value: "", note: note(item.id) })), help: wordsOf(chosen, snapshot, t).help };
     }
     if (!chosen || !("switches" in chosen)) return view;
     const problem = reason(chosen.id);
@@ -163,7 +163,8 @@ function wordsOf(setting: Setting, snapshot: Snapshot, t: Messages): { label: st
   if ("words" in setting) return setting.words(snapshot, t);
   if ("pc" in setting) return { label: menu.pc.labels[setting.id], help: menu.pc.help[setting.id] };
   if ("opens" in setting) return { label: menu.names[setting.opens], help: "" };
-  return { label: setting.id === "feeds" ? menu.feeds : t.settings[setting.id], help: menu.help[setting.id] };
+  const help = setting.id === "airplay" || setting.id === "miracast" ? menu.castHelp[setting.id](snapshot.cast.name) : menu.help[setting.id];
+  return { label: setting.id === "feeds" ? menu.feeds : t.settings[setting.id], help };
 }
 
 /** The name of a value. */
@@ -195,6 +196,8 @@ function pageState(page: MenuId, snapshot: Snapshot, choices: Choices, t: Messag
       return names[ui.layout] ?? ui.layout;
     case "saver":
       return saverNames[saverOf(ui, photos)] ?? "";
+    case "cast":
+      return [snapshot.cast.airplay.on ? t.settings.airplay : "", snapshot.cast.miracast.on ? t.settings.miracast : ""].filter(Boolean).join(", ") || t.settings.off;
     case "assistant":
       return names[settings.engine] ?? settings.engine;
     case "youtube":
@@ -231,6 +234,7 @@ function rowOf(setting: Setting, snapshot: Snapshot, choices: Choices, t: Messag
     return { ...row, value: text.updateState[status](current, available), action, problem: status === "failed" || status === "offline" };
   }
   if ("trial" in setting) return { ...row, action: text.tryNow };
+  if ("forgets" in setting) return { ...row, action: text.menu.forgetCast.yes };
   if ("words" in setting) return { ...row, value: setting.words(snapshot, t).value, opens: true };
   if ("screen" in setting) return { ...row, value: stateOf(setting.id, snapshot, text), opens: true };
   if ("switches" in setting) return { ...row, value: text.menu[setting.id === "weatherOff" ? "shownOf" : "rows"](setting.switches.filter((id) => isOn(setting.off, id)).length, setting.switches.length), opens: true };
@@ -244,6 +248,11 @@ function rowOf(setting: Setting, snapshot: Snapshot, choices: Choices, t: Messag
       action: setting.account === "in" ? text.signOut : text.signIn,
       problem: status === "offline" || status === "refused",
     };
+  }
+  if (setting.id === "airplay" || setting.id === "miracast") {
+    const { on, status, percent } = snapshot.cast[setting.id];
+    const value = !on || !status ? wordOf(setting, setting.value, choices, t) : status === "downloading" ? text.menu.castDownload(percent ?? 0) : text.menu.castStates[status];
+    return { ...row, value, on, problem: on && (status === "failed" || status === "missing") };
   }
   if (isSwitch(setting)) return { ...row, value: wordOf(setting, setting.value, choices, t), on: setting.value === "true" };
   let value = wordOf(setting, setting.value, choices, t);
@@ -273,6 +282,11 @@ function stateOf(id: Exclude<Extract<Setting, { screen: string }>, { words: unkn
 /** What prevents an option from working, and what to do. */
 function reasonOf(setting: Setting, { settings, ui, update, ...snapshot }: Snapshot, { settings: { menu } }: Messages, pc?: PcState): string {
   const { reasons } = menu;
+  if (setting.id === "airplay" || setting.id === "miracast") {
+    const { on, status, reason } = snapshot.cast[setting.id];
+    if (!on || (status !== "failed" && status !== "missing")) return "";
+    return menu.castReasons[reason && reason !== "failed" ? reason : status];
+  }
   if (setting.id === "update") return update.status === "failed" ? reasons.updateFailed : update.status === "offline" ? reasons.updateOffline : "";
   if ("account" in setting) {
     const { status } = snapshot[setting.id];

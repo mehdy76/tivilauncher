@@ -21,6 +21,7 @@ export function blocked(snapshot: Snapshot): boolean {
   if (voice.status !== "" || assistant.busy || snapshot.reading) return true;
   if (update.status === "installing" || snapshot.videoEngine?.status === "downloading") return true;
   if (twitch.player.status === "starting" || apps.some(({ status }) => status === "starting")) return true;
+  if (snapshot.cast?.airplay.code || snapshot.cast?.miracast.code) return true;
   // A code to read from the sofa, and to type on a phone.
   if (screen === "phone") return snapshot.phone.status === "ready";
   return (screen === "twitch" || screen === "jellyfin" || screen === "youtube") && snapshot[screen].status === "code";

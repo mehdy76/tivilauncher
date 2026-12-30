@@ -16,7 +16,8 @@ Home or "Open something else" close it and what is heard stays as it was; with n
 says so. Closing the last application from the list returns to the home screen.
 
 In the list, OK goes to the application (hold Home, then OK: the previous one), Down
-offers the corner and closing. Each stream that the Twitch player shows has its own card:
+offers the corner, putting away and closing. "Réduire" takes the application off the screen: it
+stays open behind, paused, and only comes back when it is chosen again. Each stream that the Twitch player shows has its own card:
 OK fills the screen with it while the others go on behind, without sound, and Down also
 opens the panel of the streams or closes only that one. Settings > Accounts and services >
 Twitch groups them in one card, with a list to choose from. What was said aloud and would replace or close
@@ -95,3 +96,5 @@ Learnt on the real applications:
 | 20 | Nothing open: hold Home on the home screen, then in the settings | "Aucune application ouverte" over the home screen, never the desktop; OK or Back closes it |
 | 21 | YouTube only in the corner: hold Home | Its card over the home screen, the small picture away from the list, the sound unchanged |
 | 22 | The same, then Back, Home, or OK on "Ouvrir l'accueil" | The home screen, and the small picture still heard |
+| 23 | YouTube playing: hold Home, Down, "Réduire" | The home screen; YouTube is paused, and in the list |
+| 24 | The same from a corner, over a stream, then close the stream | The stream goes on; then the home screen, not YouTube |

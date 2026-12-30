@@ -57,7 +57,7 @@ function hear(stage: Stage): void {
 
 type Methods = Pick<
   Backend,
-  | "goHome" | "returnToApp" | "switchTo" | "fillScreen" | "putInCorner" | "moveCorner" | "closeApp" | "stream" | "preview"
+  | "goHome" | "returnToApp" | "switchTo" | "fillScreen" | "putInCorner" | "reduce" | "moveCorner" | "closeApp" | "stream" | "preview"
   | "makeRoom" | "soon" | "cancelPending" | "undo" | "layerReady" | "onHold"
 >;
 
@@ -143,6 +143,10 @@ export function simulateStage(state: Snapshot, publish: () => void, open: (id: s
       }, 6000);
       if (stage.layer === "switcher") settle();
       else show();
+    },
+    reduce: async (id) => {
+      find(id)!.mode = "paused";
+      settle();
     },
     moveCorner: async (place) => {
       if (corners.includes(place)) stage.place = place;

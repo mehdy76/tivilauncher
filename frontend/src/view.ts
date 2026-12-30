@@ -69,6 +69,7 @@ export function buildTileMenu(name: string, count: number, focused: number, t: M
   const actions: TileAction[] = count > 1 ? ["move", "hide"] : [];
   if (site && count > 1) actions.push("unpin");
   if (open) actions.unshift("close");
+  if (open && open.mode !== "paused") actions.unshift("reduce");
   if (open && open.mode !== "corner") actions.unshift("corner");
   if (browse) actions.unshift("browse");
   return {
@@ -112,6 +113,20 @@ export const buildSleepNotice = (t: Messages): VoiceView => ({
   quiet: true,
   actions: [{ button: t.ok, label: t.sleep.stay }, { button: t.back, label: t.sleep.close }],
 });
+
+/** The code that a phone or a computer must type to show its screen, over anything. */
+export function buildCastNotice({ airplay, miracast }: Snapshot["cast"], t: Messages): VoiceView | undefined {
+  const code = airplay.code || miracast.code;
+  if (!code) return undefined;
+  return {
+    title: t.cast.code(code.length > 4 ? code.replace(/(....)(?=.)/g, "$1 ") : code),
+    text: t.cast.codeText,
+    busy: false,
+    level: 0,
+    quiet: true,
+    actions: [{ button: t.back, label: t.sleep.close }],
+  };
+}
 
 /** These cut whatever the PC is doing: one press is not enough. */
 export const needsConfirmation = (action: MenuAction): action is "restart" | "shutdown" =>

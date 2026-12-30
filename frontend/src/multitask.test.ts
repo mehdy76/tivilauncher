@@ -38,11 +38,13 @@ describe("open applications", () => {
   test("offers what each one can do", () => {
     const all = stage();
     const cards = cardsOf(all, false);
-    expect(actionsOf(cards[0], all)).toEqual(["corner", "close"]);
-    expect(actionsOf(cards[1], all)).toEqual(["full", "move", "close"]);
+    expect(actionsOf(cards[0], all)).toEqual(["corner", "reduce", "close"]);
+    expect(actionsOf(cards[1], all)).toEqual(["full", "move", "reduce", "close"]);
+    const waiting = stage({ open: [app("b", "paused")] });
+    expect(actionsOf(cardsOf(waiting, false)[0], waiting)).toEqual(["corner", "close"]);
     expect(actionsOf(undefined, all)).toEqual([]);
     const alone = stage({ open: [app("b", "corner", true)] });
-    expect(actionsOf(cardsOf(alone, false)[0], alone)).toEqual(["move", "close"]);
+    expect(actionsOf(cardsOf(alone, false)[0], alone)).toEqual(["move", "reduce", "close"]);
     expect(buildSwitcher(alone, { ...focus, card: 0 }, fr).ok.label).toBe(fr.multitask.full);
   });
 
@@ -89,7 +91,7 @@ describe("open applications", () => {
       expect(firstFocus(all, true)).toBe(1);
       const view = buildSwitcher(all, { ...focus, card: 0, action: 0, stream: 2 }, fr, true);
       expect(view.cards[0]).toMatchObject({ id: "t", name: "T", badge: "", state: text.streams(3), pictures: ["t:x", "t:y", "t:z"] });
-      expect(view.actions.map(({ action }) => action)).toEqual(["choose", "corner", "close"]);
+      expect(view.actions.map(({ action }) => action)).toEqual(["choose", "corner", "reduce", "close"]);
       expect(view.streams.map(({ focused }) => focused)).toEqual([false, false, true]);
       expect(view.ok.label).toBe(text.full);
       expect(buildSwitcher(all, { ...focus, card: 0 }, fr, true).streams).toEqual([]);
@@ -143,7 +145,7 @@ describe("home screen", () => {
   test("an open application has more options, even alone", () => {
     const actions = (count: number, open?: OpenApp) => buildTileMenu("B", count, 0, fr, open).items.map(({ action }) => action);
     expect(actions(2, app("b", "paused"))).toEqual(["corner", "close", "move", "hide"]);
-    expect(actions(1, app("b", "corner"))).toEqual(["close"]);
+    expect(actions(1, app("b", "corner"))).toEqual(["reduce", "close"]);
     expect(actions(1)).toEqual([]);
   });
 });

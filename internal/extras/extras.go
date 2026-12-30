@@ -28,6 +28,8 @@ type Extra struct {
 	size int64
 	hash string // SHA-256
 	args []string
+	// whole: every file of the zip is kept, where it is in it.
+	whole bool
 }
 
 // VacuumTube shows YouTube. It installs for the current account, without

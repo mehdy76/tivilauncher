@@ -73,7 +73,11 @@ func (e Extra) unpack(ctx context.Context, client *http.Client, dir, version str
 		return fmt.Errorf("download %s: %w", e.Name, err)
 	}
 	fresh := filepath.Join(work, "new")
-	if err := extract(archive, fresh); err != nil {
+	take := extract
+	if e.whole {
+		take = extractAll
+	}
+	if err := take(archive, fresh); err != nil {
 		return fmt.Errorf("install %s: %w", e.Name, err)
 	}
 	if err := os.WriteFile(filepath.Join(fresh, versionFile), []byte(version+"\n"), 0o600); err != nil {
@@ -109,6 +113,34 @@ func extract(archive, dir string) error {
 			return fmt.Errorf("the zip has no %s", name)
 		}
 		if err := copyOut(f, filepath.Join(dir, name)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// extractAll takes every file out of the zip. A name that leads elsewhere refuses it whole.
+func extractAll(archive, dir string) error {
+	reader, err := zip.OpenReader(archive)
+	if err != nil {
+		return err
+	}
+	defer reader.Close()
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return err
+	}
+	for _, f := range reader.File {
+		if f.FileInfo().IsDir() {
+			continue
+		}
+		if !filepath.IsLocal(f.Name) || strings.Contains(f.Name, `\`) || !f.Mode().IsRegular() || f.UncompressedSize64 > largest {
+			return errors.New("unexpected file in the zip")
+		}
+		path := filepath.Join(dir, filepath.FromSlash(f.Name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return err
+		}
+		if err := copyOut(f, path); err != nil {
 			return err
 		}
 	}

@@ -527,3 +527,28 @@ func TestPlaceAndWindow(t *testing.T) {
 		t.Errorf("unknown application: %v", err)
 	}
 }
+
+func TestAdopt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeSystem{}
+		closed := ""
+		m := newManager([]config.App{{ID: "a", Disposable: true}}, f, slog.New(slog.DiscardHandler), func() {}, func(id string, _ bool) { closed = id })
+		if err := m.Adopt("a"); !errors.Is(err, ErrNoWindow) || f.starts != 0 {
+			t.Fatalf("without a window: %v, started %d times", err, f.starts)
+		}
+		f.set(1)
+		if err := errors.Join(m.Adopt("a"), m.Adopt("a")); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if s := m.States()[0].Status; s != StatusRunning || f.starts != 0 || f.focused != 0 || m.Active() != "" {
+			t.Errorf("%s, started %d times, focused %d times, active %q", s, f.starts, f.focused, m.Active())
+		}
+		f.set(0)
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if closed != "a" {
+			t.Error("its end was not told")
+		}
+	})
+}

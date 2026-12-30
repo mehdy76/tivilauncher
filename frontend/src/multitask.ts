@@ -28,7 +28,7 @@ export function towards(place: Corner, direction: Direction): Corner {
   return `${row}-${direction}` as Corner;
 }
 
-export type OpenAction = "choose" | "manage" | "corner" | "full" | "move" | "close";
+export type OpenAction = "choose" | "manage" | "corner" | "full" | "move" | "reduce" | "close";
 
 /** A card of the list: an application, or one of the streams of the player. */
 export interface OpenCard {
@@ -84,11 +84,14 @@ export const cardsShown = 4;
 export const actionsOf = (card: OpenCard | undefined, stage: Stage): OpenAction[] => {
   if (!card) return [];
   const { app, stream, first } = card;
-  if (!first || (stream && app.mode !== "corner")) return ["manage", "corner", "close"];
+  /** Already behind, there is nothing left to put away. */
+  const reduce: OpenAction[] = app.mode === "paused" ? [] : ["reduce"];
+  if (!first) return ["manage", "corner", "close"];
+  if (stream && app.mode !== "corner") return ["manage", "corner", ...reduce, "close"];
   const choose: OpenAction[] = !stream && (app.streams?.length ?? 0) > 1 ? ["choose"] : [];
-  if (app.mode !== "corner") return [...choose, "corner", "close"];
+  if (app.mode !== "corner") return [...choose, "corner", ...reduce, "close"];
   // Alone, OK already fills the screen with it.
-  return [...choose, ...(hasMain(stage) ? (["full"] as const) : []), "move", "close"];
+  return [...choose, ...(hasMain(stage) ? (["full"] as const) : []), "move", ...reduce, "close"];
 };
 
 export const hasMain = ({ open }: Stage): boolean => open.some(({ mode }) => mode === "main");

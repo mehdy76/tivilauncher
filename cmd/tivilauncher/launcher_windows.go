@@ -105,6 +105,8 @@ type Snapshot struct {
 	Video *VideoView `json:"video"`
 	// VideoEngine is about the download of what reads the videos.
 	VideoEngine EngineState `json:"videoEngine"`
+	// Cast receives the screens of phones and computers.
+	Cast CastView `json:"cast"`
 }
 
 // Settings are those that the settings screen shows, besides UI.
@@ -257,6 +259,7 @@ type Launcher struct {
 	looked     map[string]time.Time // when a phone last looked at a module
 	multi      multitask
 	videos     videos
+	cast       casting
 	web        web
 	sleeper    *sleeptimer.Timer
 	// What sleeps and pauses the PC: main gives the real ones, so that no test
@@ -295,6 +298,8 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 		{ID: playerID, Name: "Twitch", Exe: filepath.Join(at.programs, programs.TwitchPlayer), Disposable: true},
 		{ID: browserID, Name: "Internet", Exe: filepath.Join(at.programs, programs.Browser), Disposable: true},
 		{ID: videoID, Name: "Vidéo", Exe: filepath.Join(at.programs, programs.VideoPlayer), Disposable: true},
+		{ID: airplayID, Name: "AirPlay", Exe: airplayExe(at.data), Disposable: true},
+		{ID: miracastID, Name: "Miracast", Exe: filepath.Join(at.programs, programs.Miracast), Disposable: true},
 	}
 	list, installed := l.programs(cfg.Apps)
 	l.installed = installed
@@ -327,6 +332,7 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 		log.With("source", "twitch"), l.twitchChanged)
 	l.newSleeper()
 	l.newVideos(at.data)
+	l.newCast(at)
 	l.newPhotos(at.data)
 	l.newModules(at.data)
 	l.newNews(at.data)
@@ -369,7 +375,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Voice, s.Reading, s.Sleep = l.heard, l.multi.voices > 0, l.sleeper.State()
 	list, images, shown := l.cfg.Apps, l.siteImages(), l.siteTile()
 	s.Browser, s.Stage = l.browserState(), l.stageView()
-	s.Video, s.VideoEngine = l.videoView(), l.videos.engine
+	s.Video, s.VideoEngine, s.Cast = l.videoView(), l.videos.engine, l.castView()
 	l.revision++
 	s.Revision = l.revision
 	l.mu.Unlock()
@@ -431,8 +437,8 @@ func (l *Launcher) Open(id string) error {
 			return l.Show(app.View)
 		}
 	}
-	if id == playerID || id == browserID || id == videoID {
-		return apps.ErrUnknown // it needs a channel, or an address
+	if id == playerID || id == browserID || id == videoID || isCast(id) {
+		return apps.ErrUnknown // it needs a channel, an address or a device
 	}
 	l.hush()
 	return l.bring(id)
@@ -628,6 +634,8 @@ func (l *Launcher) SetOption(name, value string) error {
 		"transparency": func(c *config.Launcher) { c.UI.Transparency = number },
 		"discoverOff":  func(c *config.Launcher) { c.UI.DiscoverOff = value },
 		"weatherOff":   func(c *config.Launcher) { c.UI.WeatherOff = value },
+		"airplay":      func(c *config.Launcher) { c.Cast.AirPlay = value == "true" },
+		"miracast":     func(c *config.Launcher) { c.Cast.Miracast = value == "true" },
 		"autoUpdate":   func(c *config.Launcher) { c.AutoUpdate = value == "true" },
 		"evening":      func(c *config.Launcher) { c.UI.Evening = value == "true" },
 		"eveningFrom":  func(c *config.Launcher) { c.UI.EveningFrom = value },
@@ -671,6 +679,10 @@ func (l *Launcher) SetOption(name, value string) error {
 		l.findModels()
 	case "voice":
 		l.tryVoice()
+	case "airplay":
+		l.followAirPlay(true)
+	case "miracast":
+		l.followMiracast(false)
 	case "transparency":
 		poke(l.multi.wake)
 	}
@@ -876,7 +888,7 @@ func (l *Launcher) quiet() bool {
 	if !apps.InFront() || update.SinceInput() < time.Minute || time.Since(time.Unix(0, l.padAt.Load())) < time.Minute {
 		return false
 	}
-	if l.radio.Playing() {
+	if l.radio.Playing() || l.isOpen(airplayID) || l.isOpen(miracastID) {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)

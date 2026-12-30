@@ -34,6 +34,7 @@ const snapshotOf = () =>
       ethernet: null,
       bluetooth: { status: "off", devices: null, found: null, searching: false, pairing: { id: "", name: "", ask: "", code: "" } },
     },
+    cast: { name: "TiviLauncher (SALON)", airplay: { on: false, status: "" }, miracast: { on: false, status: "" } },
     browser: { blocker: true, search: "duckduckgo", cookies: "hidden" },
     settings: {
       chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: ["a", "b"], voices: ["estelle", "fabien"], voice: "estelle", recognitions: ["auto", "fast", "accurate"], recognition: "auto", autoUpdate: false, unsaved: false, server: "",
@@ -111,6 +112,29 @@ describe("the options", () => {
       expect(lineOf(id, t).label, id).toBeTruthy();
       expect(lineOf(id, t).help, id).toBeTruthy();
     }
+  });
+
+  test.each(Object.entries(languages))("%s says where the receivers stand", (_, t) => {
+    const { castStates, castReasons } = t.settings.menu;
+    for (const id of ["airplay", "miracast"] as const) {
+      snapshot.cast[id] = { on: false, status: "" };
+      expect(lineOf(id, t)).toMatchObject({ value: t.settings.no, on: false, alert: false });
+      expect(lineOf(id, t).help).toContain("TiviLauncher (SALON)");
+      for (const status of ["starting", "waiting", "asking", "showing"] as const) {
+        snapshot.cast[id] = { on: true, status };
+        expect(lineOf(id, t)).toMatchObject({ value: castStates[status], on: true, alert: false });
+      }
+      for (const reason of ["wifi", "unsupported", "busy", "policy", "failed"] as const) {
+        snapshot.cast[id] = { on: true, status: "failed", reason };
+        expect(lineOf(id, t)).toMatchObject({ help: castReasons[reason], problem: true, alert: true });
+      }
+      snapshot.cast[id] = { on: true, status: "failed" };
+      expect(lineOf(id, t).help).toBe(castReasons.failed);
+    }
+    snapshot.cast.airplay = { on: true, status: "downloading", percent: 42 };
+    expect(lineOf("airplay", t).value).toContain("42");
+    snapshot.cast.airplay = { on: true, status: "missing", reason: "failed" };
+    expect(lineOf("airplay", t)).toMatchObject({ value: castStates.missing, help: castReasons.missing });
   });
 
   test("the model in use is always among the choices", () => {

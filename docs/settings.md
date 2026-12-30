@@ -13,6 +13,7 @@ General       About (update, automatic updates), stats, language, on-screen keyb
 Display       theme, display size, animations, highlight, transparency, evening
 Home screen   Applications, layout, content of Discover
 Screensaver   which one, delay, preview
+Cast to the TV AirPlay, Miracast, forget the devices, see [cast](cast.md)
 Assistant     engine, model, Groq and Claude keys, voice, speech recognition
 Applications  YouTube, Twitch, Jellyfin, qBittorrent, Seerr, weather, news, browser,
               Photos (folders), Files (access from phones)

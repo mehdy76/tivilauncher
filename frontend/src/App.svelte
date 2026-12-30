@@ -68,7 +68,7 @@
   import { applyHighlight, applyTheme, themeNames } from "./themes";
   import type { AppSnapshot, Intent, ModuleId, Shelf, Snapshot } from "./types";
   import VoicePanel from "./VoicePanel.svelte";
-  import { buildConfirmation, buildMenu, buildPowerMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, menuActions, menuColumns, moveInRows, needsConfirmation, powerActions, powerColumns, timerColumns, timerMinutes, withRight } from "./view";
+  import { buildCastNotice, buildConfirmation, buildMenu, buildPowerMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, menuActions, menuColumns, moveInRows, needsConfirmation, powerActions, powerColumns, timerColumns, timerMinutes, withRight } from "./view";
 
   const directions: Record<string, Direction> = {
     ArrowLeft: "left",
@@ -223,6 +223,7 @@
         : powering ? buildPowerMenu(snapshot.menu.failed, menuFocused, t, snapshot.sleep.minutes) : buildMenu(snapshot.menu.failed, menuFocused, t, snapshot.stage.layer === "" && isInstallable(snapshot)),
   );
   /** The menu says itself what is left. */
+  const castNotice = $derived(snapshot.menu.open ? undefined : buildCastNotice(snapshot.cast, t));
   const sleepNotice = $derived(snapshot.sleep.warning && !snapshot.menu.open ? buildSleepNotice(t) : undefined);
   /** Where an arrow leads from the focused application. */
   const moveApp = (direction: Direction): number => layout.move(focused, apps.length, direction, view);
@@ -651,6 +652,8 @@
     } else if (sleepNotice && !voice && (event.key === "Enter" || event.key === "Escape")) {
       if (event.repeat) return;
       void (event.key === "Enter" ? backend.setSleepTimer(0) : backend.hideSleepWarning());
+    } else if (castNotice && !voice && (event.key === "Enter" || event.key === "Escape")) {
+      if (!event.repeat) void backend.hideCastCode();
     } else if (voice && !spoken) {
       onvoicekey(event);
     } else if (snapshot.menu.open) {
@@ -764,6 +767,7 @@
       if (action === "hide") return void backend.setAppHidden(id, true);
       if (action === "unpin") return void backend.pinSite(url, false);
       if (action === "corner") return void (open && backend.putInCorner(open.id));
+      if (action === "reduce") return void (open && backend.reduce(open.id));
       if (action === "close") return void (open && backend.closeApp(open.id));
       if (action !== "move") return;
       movedFrom = focused;
@@ -1167,7 +1171,7 @@
 <Switcher view={switcher.view} open={switcher.open} preview={(pictures) => void backend.preview(pictures)} />
 <RadioLine text={panels && snapshot.screen !== "radio" && !voice ? radio.line() : ""} />
 <UpdateLine text={homeShows && layer === "" && !snapshot.menu.open && !noteOpen && snapshot.update.status === "ready" ? t.updating.ready(snapshot.update.available) : ""} />
-<VoicePanel view={voice ?? sleepNotice ?? card.view} />
+<VoicePanel view={voice ?? sleepNotice ?? castNotice ?? card.view} />
 <TileMenu menu={tileOptions} open={tileMenu} />
 <TileMenu menu={browserPage.menu(t)} open={browserPage.menuOpen && atHome && snapshot.screen === "browser"} />
 <PowerMenu {menu} asks={Boolean(confirming) || timing} columns={timing ? timerColumns : confirming ? 2 : powering ? powerColumns : menuColumns} wide={powering && !confirming && !timing} open={snapshot.menu.open && !snapshot.menu.black} />

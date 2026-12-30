@@ -101,6 +101,37 @@ func TestDirector(t *testing.T) {
 	}
 }
 
+// What is put away waits behind, and never covers the page.
+func TestReduce(t *testing.T) {
+	l := testLauncher(t)
+	h := &fakeHands{playing: map[string]bool{"a": true, "b": true}}
+	d := &director{l: l, hands: h, apps: make(map[string]*shown)}
+	l.arrange(func(s *stage.Stage) { s.Full("a"); s.Full("b"); s.ToCorner("a") })
+	d.follow(false)
+	h.take()
+	l.LayerReady(stage.Page)
+	for i, step := range []struct {
+		id, want string
+	}{
+		{"b", "a muted=false, b muted=true, raise, top a, pause b"},
+		{"a", "a muted=true, a full, raise, pause a"},
+	} {
+		if err := l.Reduce(step.id); err != nil {
+			t.Fatal(err)
+		}
+		d.follow(false)
+		if got := h.take(); got != step.want {
+			t.Errorf("step %d:\n got %s\nwant %s", i, got, step.want)
+		}
+	}
+	if l.layer() != stage.Page || len(l.Snapshot().Stage.Open) != 2 {
+		t.Error("they should still be open, behind the home screen")
+	}
+	if err := l.Reduce("none"); err == nil {
+		t.Error("put away what is not open")
+	}
+}
+
 // A game may go over the small picture, which has not moved.
 func TestCornerStaysAbove(t *testing.T) {
 	l := testLauncher(t)

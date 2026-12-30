@@ -243,6 +243,7 @@ export class SettingsPage {
     else if ("screen" in setting) void backend.show(setting.screen);
     else if (opening) return;
     else if ("trial" in setting) trial.on = true;
+    else if ("forgets" in setting) pc.ask(this.context.t().settings.menu.forgetCast, () => backend.forgetCast());
     else if ("next" in setting) {
       if (setting.next === "install") note.open = true;
       else if (setting.next) void backend.continueUpdate();

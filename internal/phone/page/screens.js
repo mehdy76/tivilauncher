@@ -374,6 +374,7 @@ export const sheets = {
       el("span", { class: "facts" }, el("b", {}, app.id === "twitch-player" && tv.channel ? `${app.name} · ${tv.channel}` : app.name), el("small", {}, text.states[app.mode])),
       app.mode !== "main" && round("fill", `${text.fill} : ${app.name}`, () => act.arrange("fill", app.id)),
       app.mode !== "corner" && round("corner", `${text.corner} : ${app.name}`, () => act.arrange("corner", app.id)),
+      app.mode !== "paused" && round("reduce", `${text.reduce} : ${app.name}`, () => act.arrange("reduce", app.id)),
       round("close", `${text.stop} : ${app.name}`, () => act.arrange("close", app.id)))))),
 
   title(sheet, state, act) {
