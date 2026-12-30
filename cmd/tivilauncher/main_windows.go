@@ -29,6 +29,7 @@ import (
 	"tivilauncher/internal/preferences"
 	"tivilauncher/internal/remote"
 	"tivilauncher/internal/shell"
+	"tivilauncher/internal/shortcuts"
 	"tivilauncher/internal/speech"
 	"tivilauncher/internal/twitch"
 	"tivilauncher/internal/video"
@@ -268,22 +269,15 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	// Never stopped: a key pressed while closing waits for a window that is gone,
 	// and stopping would wait for that key. Windows frees them on exit.
 	_, err = hotkey.Listen([]uint32{homeKey, powerKey, micKey, homeHeldKey}, hotkey.Once, func(key uint32) {
-		if launcher.updating() {
-			return
-		}
-		switch key {
-		case homeKey:
-			launcher.goHome()
-		case powerKey:
-			launcher.togglePower()
-		case micKey:
-			launcher.VoiceButton()
-		case homeHeldKey:
-			launcher.holdHome()
-		}
+		launcher.shortcut(map[uint32]shortcuts.Action{
+			homeKey: shortcuts.Home, powerKey: shortcuts.Power, micKey: shortcuts.Voice, homeHeldKey: shortcuts.List,
+		}[key])
 	})
 	if err != nil {
 		log.Error("the Home, Power and microphone buttons will not work", "error", err)
+	}
+	if err := launcher.watchShortcuts(ctx); err != nil {
+		log.Error("the shortcuts of the keyboard and of the mouse will not work", "error", err)
 	}
 	log.Info("launcher running", "language", launcher.cfg.UI.Language, "theme", launcher.cfg.UI.Theme, "layout", launcher.cfg.UI.Layout)
 	err = app.Run()

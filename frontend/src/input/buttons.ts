@@ -29,7 +29,7 @@ export type Face =
   | { kind: "cross"; arms: Arm[] }
   | { kind: "menu" | "home" }
   | { kind: "key"; text: string }
-  | { kind: "mouse"; side: "left" | "right" };
+  | { kind: "mouse"; side: "left" | "right" | "wheel" };
 
 const onPad: Record<string, Face> = {
   Enter: { kind: "round", text: "A" },
@@ -57,7 +57,7 @@ const keyFaces = (language: string): Record<string, Face> => {
   const french = language.startsWith("fr");
   const key = (text: string): Face => ({ kind: "key", text });
   return {
-    Enter: key(french ? "Entrée" : "Enter"), Escape: key(french ? "Échap" : "Esc"), Menu: key("F10"),
+    Enter: key(french ? "Entrée" : "Enter"), Escape: key(french ? "Échap" : "Esc"), Menu: key("M"), Home: key("H"), Voice: key("V"),
     ArrowUp: key("↑"), ArrowDown: key("↓"), ArrowLeft: key("←"), ArrowRight: key("→"), Sideways: key("← →"), Arrows: key("← ↑ ↓ →"),
   };
 };
@@ -67,6 +67,7 @@ const onMouse: Record<string, Face> = {
   Enter: { kind: "mouse", side: "left" },
   Escape: { kind: "mouse", side: "right" },
   Options: { kind: "mouse", side: "right" },
+  Home: { kind: "mouse", side: "wheel" },
 };
 
 /** The drawing for a device, none when the name on the remote is the right one. A click

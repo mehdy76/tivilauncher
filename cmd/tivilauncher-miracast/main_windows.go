@@ -33,6 +33,7 @@ func main() {
 func run() error {
 	name := flag.String("name", "TiviLauncher", "what the devices show")
 	forget := flag.Bool("forget", false, "ask every device for a code again")
+	open := flag.Bool("open", false, "let every device in without a code")
 	try := flag.String("try", "", "show this video, by its address, instead of receiving anything: for development")
 	flag.Parse()
 	if err := errors.Join(winrt.Load(), winrt.KeepRuntime()); err != nil {
@@ -46,7 +47,7 @@ func run() error {
 		return showFile(w, *try)
 	}
 	return winrt.InApartment(func() error {
-		s, reason, err := listen(*name, *forget, events{
+		s, reason, err := listen(*name, *forget, *open, events{
 			code:  func(code string) { say(cast.State{Status: cast.Asking, Code: code}) },
 			media: func(source *winrt.Object) error { return start(w, source) },
 			gone:  func() { stop(w) },

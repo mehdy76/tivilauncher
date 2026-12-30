@@ -323,7 +323,7 @@ export type Setting = {
   /** Those of a group are together, with its heading if it has one. */
   group?: GroupId;
 } & (
-  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "transparency" | "keyboard" | "chat" | "streams" | "streamCards" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme" | "autoUpdate" | "airplay" | "miracast"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "transparency" | "keyboard" | "chat" | "streams" | "streamCards" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme" | "autoUpdate" | "airplay" | "miracast" | "shortcuts" | "airplayCode" | "miracastCode"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   /** A switch for each of them; off has the names of those that are turned off, between commas. */
   | { id: "discoverOff"; switches: RowId[]; off: string }
@@ -390,6 +390,7 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     { menu: "general", group: "version", id: "stats", screen: "stats" },
     { menu: "general", group: "language", id: "language", values: Object.keys(choices.language), value: ui.language },
     { menu: "general", group: "language", id: "keyboard", values: choices.keyboard, value: ui.keyboard },
+    { menu: "general", group: "language", id: "shortcuts", values: yesNo, value: String(settings.shortcuts) },
     { menu: "general", group: "start", id: "start", pc: true },
     { menu: "general", group: "leave", id: "reset", pc: true },
     ...some(pc?.installed, { menu: "general", group: "leave", id: "uninstall", pc: true }),
@@ -418,7 +419,9 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     ...some(saverOf(ui, photos) !== "off" && !stage?.layer, { menu: "saver", id: "saverTry", trial: true }),
 
     { menu: "cast", group: "cast", id: "airplay", values: yesNo, value: String(cast.airplay.on) },
+    { menu: "cast", group: "cast", id: "airplayCode", values: yesNo, value: String(cast.airplay.asks) },
     { menu: "cast", group: "cast", id: "miracast", values: yesNo, value: String(cast.miracast.on) },
+    { menu: "cast", group: "cast", id: "miracastCode", values: yesNo, value: String(cast.miracast.asks) },
     { menu: "cast", group: "leave", id: "forgetCast", forgets: true },
 
     { menu: "assistant", group: "assistant", id: "engine", values: ["ollama", "groq", "claude"], value: settings.engine },

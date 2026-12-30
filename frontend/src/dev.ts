@@ -46,6 +46,8 @@ const all: AppSnapshot[] = [
   { id: "news", name: "Actualités", icon: "news", image: "", url: "", hue: 100, status: "idle", view: "news", source: "", reason: "" },
   { id: "browser", name: "Navigateur", icon: "browser", image: "", url: "", hue: 200, status: "idle", view: "browser", source: "", reason: "" },
   { id: "radio", name: "Radio", icon: "radio", image: "", url: "", hue: 50, status: "idle", view: "radio", source: "", reason: "" },
+  { id: "airplay", name: "AirPlay", icon: "airplay", image: "", url: "", hue: 250, status: "idle", view: "airplay", source: "", reason: "" },
+  { id: "miracast", name: "Miracast", icon: "cast", image: "", url: "", hue: 190, status: "idle", view: "miracast", source: "", reason: "" },
   { id: "other", name: "Médiathèque", icon: "", image: "", url: "", hue: 160, status: "idle", view: "", source: "", reason: "" },
   // Sites kept on the home screen: ?apps=20 for all of them.
   ...["Arte", "France Télévisions", "Allociné", "Le site d’une chaîne au nom très long", "Molotov", "Le Monde", "Wikipédia", "Marmiton", "Deezer", "Crunchyroll", "GitHub", "OpenStreetMap"]
@@ -201,7 +203,7 @@ let engineTimer: ReturnType<typeof setInterval> | undefined;
 
 function receiver(id: string, code: string): CastReceiver {
   const [status, reason] = (query.get(id) ?? "").split(":") as [CastReceiver["status"], CastReceiver["reason"]?];
-  return { on: status !== "", status, percent: 42, ...(reason ? { reason } : {}), ...(status === "asking" ? { code } : {}) };
+  return { on: status !== "", asks: !query.has("nocode"), status: status ?? "", percent: 42, ...(reason ? { reason } : {}), ...(status === "asking" ? { code } : {}) };
 }
 
 const state: Snapshot = {
@@ -276,6 +278,7 @@ const state: Snapshot = {
     recognitions: query.has("novoices") ? null : ["auto", "fast", "accurate"],
     recognition: "auto",
     autoUpdate: false,
+    shortcuts: true,
     unsaved: query.has("unsaved"),
     server: "https://tv.example.com",
     apps: all.map(({ id, name }) => ({ id, name, hidden: false, installed: id !== "youtube" })),
@@ -490,8 +493,10 @@ export const simulated: Backend = {
     if (name === "ads") browser.blocker = value === "true";
     else if (name === "search") browser.search = value;
     else if (name === "cookies") browser.cookies = value;
-    else if (name === "airplay" || name === "miracast") state.cast[name] = value === "true" ? { on: true, status: "waiting" } : { on: false, status: "" };
+    else if (name === "airplay" || name === "miracast") state.cast[name] = value === "true" ? { ...state.cast[name], on: true, status: "waiting" } : { on: false, asks: state.cast[name].asks, status: "" };
+    else if (name === "airplayCode" || name === "miracastCode") state.cast[name === "airplayCode" ? "airplay" : "miracast"].asks = value === "true";
     else if (name === "autoUpdate") state.settings.autoUpdate = value === "true";
+    else if (name === "shortcuts") state.settings.shortcuts = value === "true";
     else if (name === "chat") state.settings.chat = value === "true";
     else if (name === "voice") state.settings.voice = value;
     else if (name === "recognition") state.settings.recognition = value;
@@ -615,7 +620,7 @@ export const simulated: Backend = {
     notify(structuredClone(state));
   },
   open: async (id) => {
-    if (["twitch", "assistant", "news", "browser", "radio"].includes(id) || modules.some(({ tile }) => tile.id === id)) {
+    if (["twitch", "assistant", "news", "browser", "radio", "airplay", "miracast"].includes(id) || modules.some(({ tile }) => tile.id === id)) {
       state.screen = id as Snapshot["screen"];
       return notify(structuredClone(state));
     }

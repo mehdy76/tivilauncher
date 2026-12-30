@@ -1,3 +1,4 @@
+import { buildCast, buildCastCard } from "./screens/cast";
 import { describe, expect, test, vi } from "vitest";
 import { arrange, Hold, holdTime, moveTo } from "./arrange";
 import { languages, messagesFor } from "./i18n";
@@ -28,7 +29,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   stage: { layer: "", open: [], place: "bottom-right", pending: null, undo: null },
   video: null,
   videoEngine: { status: "", percent: 0 },
-  cast: { name: "TiviLauncher (SALON)", airplay: { on: false, status: "" }, miracast: { on: false, status: "" } },
+  cast: { name: "TiviLauncher (SALON)", airplay: { on: false, asks: true, status: "" }, miracast: { on: false, asks: true, status: "" } },
   photos: { status: "unconfigured", sample: null },
   radio: { stations: [], playing: "", last: "" },
   news: { status: "empty", articles: null, feeds: null, updated: "" },
@@ -45,7 +46,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   assistant: { turns: [], busy: false, code: "", engine: "ollama", model: "ministral-3:3b", choices: [], launched: "", standIn: "" },
   voice: { available: true, status: "", source: "", level: 0, code: "" },
   phone: { status: "ready", enabled: false, url: "https://192.168.1.2:8443/#123456", site: "https://192.168.1.2:8443", code: "123456", paired: false, addresses: null },
-  settings: { chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: null, voices: ["estelle"], voice: "estelle", recognitions: null, recognition: "auto", autoUpdate: false, unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
+  settings: { chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: null, voices: ["estelle"], voice: "estelle", recognitions: null, recognition: "auto", autoUpdate: false, shortcuts: true, unsaved: false, server: "", apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }] },
   update: { status: "current", current: "1.2.0", available: "", notes: null },
   twitch: { status: "signed-out", code: "", url: "", items: null, player: { channel: "", status: "idle", reason: "" }, adding: false, replacing: false, leaving: false },
 });
@@ -117,12 +118,21 @@ describe("view", () => {
 
   test.each(Object.entries(languages))("%s shows the code of a device over everything", (_, t) => {
     const shown = snapshot();
+    const page = () => buildCast(shown, "airplay", t);
+    expect(page()).toMatchObject({ note: "", panel: { action: { label: t.cast.start }, text: t.cast.off.airplay } });
+    shown.cast.airplay = { on: true, asks: false, status: "waiting" };
+    expect(page().panel?.text).toContain(shown.cast.name);
+    expect(page().panel?.text).toContain(t.cast.open);
+    shown.cast.airplay = { on: true, asks: true, status: "missing", reason: "offline" };
+    expect(page()).toMatchObject({ note: t.settings.menu.castReasons.offline, panel: { action: { label: t.cast.stop } } });
+    expect(buildCastCard({ message: "" } as never, "airplay", shown, t).message).toBe(t.settings.menu.castStates.failed);
+    shown.cast.airplay = { on: false, asks: true, status: "" };
     expect(buildCastNotice(shown.cast, t)).toBeUndefined();
-    shown.cast.airplay = { on: true, status: "asking", code: "0427" };
+    shown.cast.airplay = { on: true, asks: true, status: "asking", code: "0427" };
     expect(buildCastNotice(shown.cast, t)?.title).toContain("0427");
     expect(phaseAt(shown, 3_600_000)).toBe("");
-    shown.cast.airplay = { on: true, status: "waiting" };
-    shown.cast.miracast = { on: true, status: "asking", code: "48291305" };
+    shown.cast.airplay = { on: true, asks: true, status: "waiting" };
+    shown.cast.miracast = { on: true, asks: true, status: "asking", code: "48291305" };
     expect(buildCastNotice(shown.cast, t)?.title).toContain("4829 1305");
   });
 

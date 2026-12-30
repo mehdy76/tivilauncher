@@ -32,7 +32,7 @@
   <span class="cap mouse" role="img" aria-label={name}>
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path class="line" d="M12 2.5a6.5 6.5 0 0 1 6.5 6.5v6a6.5 6.5 0 0 1-13 0V9A6.5 6.5 0 0 1 12 2.5z M5.5 10.5h13 M12 2.5v8" />
-      <path d={face.side === "left" ? "M12 2.5v8H5.5V9A6.5 6.5 0 0 1 12 2.5z" : "M12 2.5v8h6.5V9A6.5 6.5 0 0 0 12 2.5z"} />
+      <path d={face.side === "wheel" ? "M10 4.500h4v5h-4z" : face.side === "left" ? "M12 2.5v8H5.5V9A6.5 6.5 0 0 1 12 2.5z" : "M12 2.5v8h6.5V9A6.5 6.5 0 0 0 12 2.5z"} />
     </svg>
   </span>
 {:else if "text" in face}

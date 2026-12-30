@@ -121,7 +121,7 @@ func TestReceiver(t *testing.T) {
 			}
 		}
 		check("off", "")
-		p := Miracast("", "TV", true)
+		p := Miracast("", "TV", true, false)
 		r.Set(&p)
 		synctest.Wait()
 		if len(f.args) != 2 {
@@ -175,4 +175,17 @@ func TestReceiver(t *testing.T) {
 		cancel()
 		<-done
 	})
+}
+
+func TestCodes(t *testing.T) {
+	asks := func(p Program, option string) bool { return slices.Contains(p.Args, option) }
+	if with := AirPlay("", "TV", "devices", "", nil); !asks(with, "-pin") || !asks(with, "devices") {
+		t.Errorf("%q", with.Args)
+	}
+	if without := AirPlay("", "TV", "", "", nil); asks(without, "-pin") || asks(without, "-reg") || !asks(without, "-vsync") {
+		t.Errorf("%q", without.Args)
+	}
+	if asks(Miracast("", "TV", false, false), "--open") || !asks(Miracast("", "TV", false, true), "--open") {
+		t.Error("Miracast")
+	}
 }

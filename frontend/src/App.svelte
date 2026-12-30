@@ -32,6 +32,8 @@
   import { NewsPage } from "./screens/newsPage.svelte";
   import News from "./screens/News.svelte";
   import { newsTextsFor } from "./screens/news.texts";
+  import { buildCast, isCast } from "./screens/cast";
+  import KeysLine from "./KeysLine.svelte";
   import Radio from "./radio/Radio.svelte";
   import UpdateLine from "./UpdateLine.svelte";
   import UpdateNote from "./UpdateNote.svelte";
@@ -66,7 +68,7 @@
   import TabSlide from "./TabSlide.svelte";
   import { applyScale } from "./scale.svelte";
   import { applyHighlight, applyTheme, themeNames } from "./themes";
-  import type { AppSnapshot, Intent, ModuleId, Shelf, Snapshot } from "./types";
+  import type { AppSnapshot, CastId, Intent, ModuleId, Shelf, Snapshot } from "./types";
   import VoicePanel from "./VoicePanel.svelte";
   import { buildCastNotice, buildConfirmation, buildMenu, buildPowerMenu, buildSleepNotice, buildTileMenu, buildTimerMenu, buildView, buildVoice, menuActions, menuColumns, moveInRows, needsConfirmation, powerActions, powerColumns, timerColumns, timerMinutes, withRight } from "./view";
 
@@ -78,7 +80,7 @@
   };
   /** Keys of a real keyboard that mean the same as those of the remote. */
   const aliases: Record<string, string> = { Backspace: "Escape", BrowserBack: "Escape", " ": "Enter" };
-  const menuKeys = ["F10", "ContextMenu"];
+  const menuKeys = ["F10", "ContextMenu", "m", "M"];
 
   const choices: Choices = {
     language: Object.fromEntries(Object.entries(languages).map(([id, { name }]) => [id, name])),
@@ -678,6 +680,8 @@
       stats.press(event, direction);
     } else if (snapshot.screen === "phone") {
       onphonekey(event, direction);
+    } else if (isCast(snapshot.screen)) {
+      oncastkey(event, snapshot.screen);
     } else if (entry) {
       entry.press(event, direction);
     } else if (isConnection(snapshot.screen)) {
@@ -988,6 +992,12 @@
     }
   }
 
+  function oncastkey({ key, repeat }: Press, id: CastId): void {
+    if (repeat) return;
+    if (key === "Escape") void backend.closeScreen();
+    else if (key === "Enter") void backend.setOption(id, String(!snapshot.cast[id].on));
+  }
+
   function entryFor(next: Snapshot): Entry | undefined {
     return next.screen === "server" ? serverEntry(next) : undefined;
   }
@@ -1151,6 +1161,8 @@
   <Keyboard view={{ ...server, path }} open={snapshot.screen === "server"} clock={view.clock} />
   {#each modules as { id, Screens } (id)}<Screens page={modulePages[id]} clock={view.clock} {path} />{/each}
   <News view={newsView} open={snapshot.screen === "news"} clock={view.clock} labels={newsTextsFor(snapshot.ui.language)} />
+  <Screen view={buildCast(snapshot, "airplay", t)} open={snapshot.screen === "airplay"} clock={view.clock} />
+  <Screen view={buildCast(snapshot, "miracast", t)} open={snapshot.screen === "miracast"} clock={view.clock} />
   <Radio view={radio.view()} open={snapshot.screen === "radio"} clock={view.clock} />
   <Feeds view={{ ...feedsView, path }} open={snapshot.screen === "feeds" && !entry} clock={view.clock} />
   <Keyboard view={{ ...feedsKeyboard, path }} open={snapshot.screen === "feeds" && Boolean(entry)} clock={view.clock} />
@@ -1171,6 +1183,7 @@
 <Switcher view={switcher.view} open={switcher.open} preview={(pictures) => void backend.preview(pictures)} />
 <RadioLine text={panels && snapshot.screen !== "radio" && !voice ? radio.line() : ""} />
 <UpdateLine text={homeShows && layer === "" && !snapshot.menu.open && !noteOpen && snapshot.update.status === "ready" ? t.updating.ready(snapshot.update.available) : ""} />
+<KeysLine open={device.kind === "keyboard" && snapshot.settings.shortcuts && homeShows && home.tab === "apps" && layer === "" && !snapshot.menu.open && !noteOpen && !tileMenu && !moving && !voice && !sleepNotice && !castNotice} words={t.keys} />
 <VoicePanel view={voice ?? sleepNotice ?? castNotice ?? card.view} />
 <TileMenu menu={tileOptions} open={tileMenu} />
 <TileMenu menu={browserPage.menu(t)} open={browserPage.menuOpen && atHome && snapshot.screen === "browser"} />

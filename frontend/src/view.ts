@@ -1,3 +1,4 @@
+import { buildCastCard, isCast } from "./screens/cast";
 import { playingStation } from "./radio/radio";
 import { radioTextsFor } from "./radio/radio.texts";
 import { browserTextsFor } from "./screens/browser.texts";
@@ -48,6 +49,8 @@ function buildTile(app: AppSnapshot, snapshot: Snapshot, t: Messages): Card {
             ? buildBrowserCard(app, snapshot, t)
             : app.view === "radio"
               ? buildRadioCard(app, snapshot, t)
+              : isCast(app.view)
+                ? buildCastCard(buildCard(app, t), app.view, snapshot, t)
               : (modules.find(({ id }) => id === app.view)?.card(buildCard(app, t), snapshot, t) ?? buildCard(app, t));
   const open = openAs(snapshot.stage, app.id);
   if (!open) return card;

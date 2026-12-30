@@ -78,6 +78,8 @@ export interface Snapshot extends ModuleStates {
     recognition: string;
     /** Install new versions without asking. */
     autoUpdate: boolean;
+    /** Of the keyboard and of the mouse, over any application. */
+    shortcuts: boolean;
     unsaved: boolean;
     /** Address of the Jellyfin server. */
     server: string;
@@ -100,8 +102,12 @@ export interface CastSnapshot {
   miracast: CastReceiver;
 }
 
+export type CastId = "airplay" | "miracast";
+
 export interface CastReceiver {
   on: boolean;
+  /** Each new device for a code. */
+  asks: boolean;
   /** Before it runs, AirPlay is downloaded. */
   status: "" | "downloading" | "missing" | "starting" | "waiting" | "asking" | "showing" | "failed";
   /** To type on the device. */
@@ -162,7 +168,7 @@ export interface LivePicture {
   height: number;
 }
 
-export type Screen = "twitch" | Shelf | "settings" | "server" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats" | "radio" | ConnectionScreen | ModuleScreen;
+export type Screen = "twitch" | Shelf | "settings" | "server" | "assistant" | "phone" | "news" | "feeds" | "browser" | "stats" | "radio" | CastId | ConnectionScreen | ModuleScreen;
 
 /** Services shown as rows of videos, that another application plays. */
 export type Shelf = "jellyfin" | "youtube";

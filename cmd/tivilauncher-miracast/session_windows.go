@@ -62,6 +62,7 @@ const (
 
 // Values of the enumerations.
 const (
+	noAuthorization    = 0
 	pinDisplayRequired = 3 // MiracastReceiverAuthorizationMethod
 
 	success      int32 = 0 // MiracastReceiverSessionStartStatus, ...ApplySettingsStatus
@@ -95,7 +96,7 @@ type session struct {
 
 // listen makes the PC visible. Without an error, close undoes it. reason is one of
 // internal/cast, or empty.
-func listen(name string, forget bool, e events) (s *session, reason string, err error) {
+func listen(name string, forget, open bool, e events) (s *session, reason string, err error) {
 	s = &session{}
 	defer func() {
 		if err != nil {
@@ -110,7 +111,7 @@ func listen(name string, forget bool, e events) (s *session, reason string, err 
 			return nil, "", err
 		}
 	}
-	if reason, err := s.settle(name); err != nil {
+	if reason, err := s.settle(name, open); err != nil {
 		return nil, reason, err
 	}
 	// Null: there is no view, that only applications of the Store have.
@@ -144,15 +145,19 @@ func listen(name string, forget bool, e events) (s *session, reason string, err 
 
 // settle chooses the name and the code. The settings in use are left alone when they are
 // the same: applying them disconnects.
-func (s *session) settle(name string) (reason string, err error) {
+func (s *session) settle(name string, open bool) (reason string, err error) {
 	settings, err := s.receiver.GetObject("GetDefaultSettings", slotReceiverSettings)
 	if err != nil {
 		return "", err
 	}
 	defer settings.Release()
+	method := uintptr(pinDisplayRequired)
+	if open {
+		method = noAuthorization
+	}
 	if err := errors.Join(
 		settings.SetString("put_FriendlyName", slotSettingsSetName, name),
-		settings.Call("put_AuthorizationMethod", slotSettingsSetAuthorization, pinDisplayRequired),
+		settings.Call("put_AuthorizationMethod", slotSettingsSetAuthorization, method),
 		settings.Call("put_RequireAuthorizationFromKnownTransmitters", slotSettingsSetAskKnown, 0),
 	); err != nil {
 		return "", err

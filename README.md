@@ -262,6 +262,25 @@ remote would focus on.
 The hints on the screen name the buttons of what was used last: the remote, a
 controller, a keyboard or the mouse. Plugging something in changes nothing.
 
+Four letters are enough to go around, whatever the keyboard is. On the pages of the
+launcher and over its own players, press them. In another application, where they may be
+part of a word, hold them for half a second. "Keyboard and mouse shortcuts", in Settings >
+General, turns them off.
+
+| Keyboard | Mouse | Does |
+| --- | --- | --- |
+| H | Click with the wheel | Home |
+| A | The same, held | The open applications ("applis") |
+| M | | The menu |
+| V | | The microphone ("voix", voice) |
+| Esc | Side button, the one that goes back | Back |
+
+While a line is being typed, they are letters. So are they with Shift, Ctrl, Alt or
+Windows, and in Windows itself or any program that the launcher did not open. Steam and its
+games keep every letter and button: there, the Home key does what H does. The browser keeps
+the side button. The pointer hides after 3 seconds without a move, over the applications
+too, and comes back as soon as it moves.
+
 | Xbox controller | Does |
 | --- | --- |
 | Left stick or cross, A, B | Arrows, OK, Back; A held is OK held |

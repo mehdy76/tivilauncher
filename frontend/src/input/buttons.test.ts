@@ -23,6 +23,7 @@ describe("names of the buttons", () => {
     expect(["OK", "Retour", "Bas"].map((name) => faceOf(name, "keyboard", "fr-FR"))).toMatchObject([{ text: "Entrée" }, { text: "Échap" }, { text: "↓" }]);
     expect(["OK", "Back"].map((name) => faceOf(name, "keyboard", "en-GB"))).toMatchObject([{ text: "Enter" }, { text: "Esc" }]);
     expect(["OK", "Retour", "Bas"].map((name) => faceOf(name, "mouse"))).toMatchObject([{ side: "left" }, { side: "right" }, { text: "↓" }]);
+    expect([faceOf("Accueil", "keyboard", "fr-FR"), faceOf("Home", "keyboard", "en-GB"), faceOf("Accueil", "mouse")]).toMatchObject([{ text: "H" }, { text: "H" }, { side: "wheel" }]);
     expect(marked("OK : écouter ou arrêter · Maintenir OK : favori", "mouse")).toBe("[OK] : écouter ou arrêter · [Hold OK] : favori");
     expect(marked("In a page, hold OK to open the menu.", "mouse")).toBe("In a page, hold [OK] to open the menu.");
   });

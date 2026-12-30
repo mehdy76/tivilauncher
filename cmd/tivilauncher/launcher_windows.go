@@ -123,8 +123,9 @@ type Settings struct {
 	Recognitions []string     `json:"recognitions"`
 	Recognition  string       `json:"recognition"`
 	AutoUpdate   bool         `json:"autoUpdate"`
-	Unsaved      bool         `json:"unsaved"` // the last change will be lost on exit
-	Server       string       `json:"server"`  // of Jellyfin
+	Shortcuts    bool         `json:"shortcuts"` // see internal/shortcuts
+	Unsaved      bool         `json:"unsaved"`   // the last change will be lost on exit
+	Server       string       `json:"server"`    // of Jellyfin
 	Apps         []AppSetting `json:"apps"`
 }
 
@@ -151,6 +152,8 @@ const (
 	screenRadio     = config.ViewRadio
 	screenBrowser   = config.ViewBrowser
 	screenPhotos    = config.ViewPhotos
+	screenAirPlay   = config.ViewAirPlay
+	screenMiracast  = config.ViewMiracast
 	screenStats     = "stats" // what the PC is doing
 	screenWiFi      = connections.ScreenWiFi
 	screenEthernet  = connections.ScreenEthernet
@@ -371,7 +374,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.Adding = l.isAdding()
 	s.Twitch.Replacing = s.Twitch.Adding && l.multi.adding.replacing
 	s.Twitch.Leaving = s.Twitch.Adding && l.multi.adding.leaving
-	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Cards: streamCards(l.cfg.Twitch.Grouped), Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), AutoUpdate: l.cfg.AutoUpdate, Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
+	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Cards: streamCards(l.cfg.Twitch.Grouped), Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), AutoUpdate: l.cfg.AutoUpdate, Shortcuts: !l.cfg.ShortcutsOff, Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
 	s.Voice, s.Reading, s.Sleep = l.heard, l.multi.voices > 0, l.sleeper.State()
 	list, images, shown := l.cfg.Apps, l.siteImages(), l.siteTile()
 	s.Browser, s.Stage = l.browserState(), l.stageView()
@@ -433,6 +436,9 @@ func (l *Launcher) Open(id string) error {
 		if app.View != "" {
 			if app.View == config.ViewTwitch && l.isOpen(playerID) {
 				return l.SwitchTo(playerID)
+			}
+			if isCast(app.View) && l.isOpen(app.View) {
+				return l.SwitchTo(app.View) // a device shows its screen
 			}
 			return l.Show(app.View)
 		}
@@ -541,7 +547,7 @@ func (l *Launcher) PlayVideo(id string) error {
 
 // Show opens a built-in screen, from the home screen or the Power menu.
 func (l *Launcher) Show(screen string) error {
-	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenServer, screenAssistant, screenPhone, screenNews, screenFeeds, screenBrowser, screenStats, screenPhotos, screenRadio, screenWiFi, screenEthernet, screenBluetooth}, screen) && !l.ofModule(screen) {
+	if !slices.Contains([]string{screenTwitch, screenJellyfin, screenYouTube, screenSettings, screenServer, screenAssistant, screenPhone, screenNews, screenFeeds, screenBrowser, screenStats, screenPhotos, screenRadio, screenWiFi, screenEthernet, screenBluetooth, screenAirPlay, screenMiracast}, screen) && !l.ofModule(screen) {
 		return fmt.Errorf("unknown screen %q", screen)
 	}
 	if screen == screenPhone {
@@ -635,7 +641,10 @@ func (l *Launcher) SetOption(name, value string) error {
 		"discoverOff":  func(c *config.Launcher) { c.UI.DiscoverOff = value },
 		"weatherOff":   func(c *config.Launcher) { c.UI.WeatherOff = value },
 		"airplay":      func(c *config.Launcher) { c.Cast.AirPlay = value == "true" },
+		"airplayCode":  func(c *config.Launcher) { c.Cast.AirPlayOpen = value == "false" },
+		"miracastCode": func(c *config.Launcher) { c.Cast.MiracastOpen = value == "false" },
 		"miracast":     func(c *config.Launcher) { c.Cast.Miracast = value == "true" },
+		"shortcuts":    func(c *config.Launcher) { c.ShortcutsOff = value == "false" },
 		"autoUpdate":   func(c *config.Launcher) { c.AutoUpdate = value == "true" },
 		"evening":      func(c *config.Launcher) { c.UI.Evening = value == "true" },
 		"eveningFrom":  func(c *config.Launcher) { c.UI.EveningFrom = value },
@@ -681,7 +690,11 @@ func (l *Launcher) SetOption(name, value string) error {
 		l.tryVoice()
 	case "airplay":
 		l.followAirPlay(true)
-	case "miracast":
+	case "airplayCode":
+		if l.castWanted().AirPlay && l.cast.installed() {
+			l.followAirPlay(false)
+		}
+	case "miracast", "miracastCode":
 		l.followMiracast(false)
 	case "transparency":
 		poke(l.multi.wake)

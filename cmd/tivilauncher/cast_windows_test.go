@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -40,7 +41,7 @@ func TestAirPlayIsDownloadedOnce(t *testing.T) {
 	set("true")
 	eventually(t, "the download", func() bool { v := view(); return v.On && v.Status == castDownloading && v.Percent == 50 })
 	set("false")
-	if v := view(); v != (CastReceiver{}) {
+	if v := view(); v != (CastReceiver{Asks: true}) {
 		t.Errorf("given up: %+v", v)
 	}
 	set("true")
@@ -113,11 +114,11 @@ func TestForgetCast(t *testing.T) {
 	}
 }
 
-func TestReceiversAreNotOpenedByHand(t *testing.T) {
+func TestTilesOfReceiversTellHow(t *testing.T) {
 	l := testLauncher(t)
 	for _, id := range []string{airplayID, miracastID} {
-		if l.Open(id) == nil {
-			t.Errorf("%s opened", id)
+		if err := l.Open(id); err != nil || l.Snapshot().Screen != id {
+			t.Errorf("%s shows %q, %v", id, l.Snapshot().Screen, err)
 		}
 		if !slices.ContainsFunc(l.external, func(app config.App) bool { return app.ID == id && app.Exe != "" }) {
 			t.Errorf("%s is not followed", id)
@@ -140,5 +141,32 @@ func TestAllowReceiverOnlyTakesOurs(t *testing.T) {
 	}
 	if allowReceiver(airplayProgram) == nil {
 		t.Error("a path that is not whole was taken")
+	}
+}
+
+func TestSwitchesAreSaved(t *testing.T) {
+	at := testPaths(t)
+	l := newLauncher(config.DefaultLauncher(), false, at, slog.New(slog.DiscardHandler))
+	l.emit = func(Snapshot) {}
+	l.cast.installed = func() bool { return true }
+	for _, step := range []struct {
+		name, value string
+		saved       func(config.Launcher) bool
+	}{
+		{"airplay", "true", func(c config.Launcher) bool { return c.Cast.AirPlay }},
+		{"miracast", "true", func(c config.Launcher) bool { return c.Cast.AirPlay && c.Cast.Miracast }},
+		{"airplay", "false", func(c config.Launcher) bool { return !c.Cast.AirPlay && c.Cast.Miracast }},
+		{"airplayCode", "false", func(c config.Launcher) bool { return c.Cast.AirPlayOpen && !l.Snapshot().Cast.AirPlay.Asks }},
+		{"airplayCode", "true", func(c config.Launcher) bool { return !c.Cast.AirPlayOpen && l.Snapshot().Cast.AirPlay.Asks }},
+		{"miracastCode", "false", func(c config.Launcher) bool { return c.Cast.MiracastOpen && !l.Snapshot().Cast.Miracast.Asks }},
+		{"shortcuts", "false", func(c config.Launcher) bool { return c.ShortcutsOff && !l.Snapshot().Settings.Shortcuts }},
+		{"shortcuts", "true", func(c config.Launcher) bool { return !c.ShortcutsOff && l.Snapshot().Settings.Shortcuts }},
+	} {
+		if err := l.SetOption(step.name, step.value); err != nil {
+			t.Fatal(err)
+		}
+		if saved, err := config.LoadLauncher(at.config); err != nil || !step.saved(saved) {
+			t.Errorf("%s = %s was not saved: %v", step.name, step.value, err)
+		}
 	}
 }

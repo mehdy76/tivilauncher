@@ -37,6 +37,8 @@ type Launcher struct {
 	Cast    Cast    `json:"cast,omitzero"`
 	// AutoUpdate installs new versions without asking, when nobody uses the TV.
 	AutoUpdate bool `json:"autoUpdate,omitempty"`
+	// ShortcutsOff leaves the keys and the buttons of internal/shortcuts to Windows.
+	ShortcutsOff bool `json:"shortcutsOff,omitempty"`
 	// Modules are the sections of internal/modules, by ID. In the file, they are next
 	// to the others.
 	Modules map[string]module.Settings `json:"-"`
@@ -77,6 +79,9 @@ type Feed struct {
 type Cast struct {
 	AirPlay  bool `json:"airplay,omitempty"` // from Apple
 	Miracast bool `json:"miracast,omitempty"`
+	// Open receivers let any device in without a code.
+	AirPlayOpen  bool `json:"airplayOpen,omitempty"`
+	MiracastOpen bool `json:"miracastOpen,omitempty"`
 }
 
 // Radio holds the settings of the Internet radio.
@@ -199,12 +204,14 @@ const (
 	ViewNews      = "news"
 	ViewPhotos    = "photos"
 	ViewRadio     = "radio"
+	ViewAirPlay   = "airplay"
+	ViewMiracast  = "miracast"
 )
 
-var views = append([]string{ViewTwitch, ViewAssistant, ViewBrowser, ViewNews, ViewPhotos, ViewRadio}, modules.IDs()...)
+var views = append([]string{ViewTwitch, ViewAssistant, ViewBrowser, ViewNews, ViewPhotos, ViewRadio, ViewAirPlay, ViewMiracast}, modules.IDs()...)
 
 // newViews came after people had saved their list of applications.
-var newViews = append([]string{ViewAssistant, ViewBrowser, ViewNews, ViewPhotos, ViewRadio}, modules.IDs()...)
+var newViews = append([]string{ViewAssistant, ViewBrowser, ViewNews, ViewPhotos, ViewRadio, ViewAirPlay, ViewMiracast}, modules.IDs()...)
 
 // addNewApps puts Steam and the built-in screens that a saved list does not know about
 // at its end. Those that nobody wants are hidden, not removed.
@@ -359,6 +366,8 @@ func DefaultLauncher() Launcher {
 		App{ID: "browser", Name: "Navigateur", Icon: "browser", Hue: 200, View: ViewBrowser},
 		App{ID: "photos", Name: "Photos", Icon: "photos", Hue: 60, View: ViewPhotos},
 		App{ID: "radio", Name: "Radio", Icon: "radio", Hue: 50, View: ViewRadio},
+		App{ID: "airplay", Name: "AirPlay", Icon: "airplay", Hue: 250, View: ViewAirPlay},
+		App{ID: "miracast", Name: "Miracast", Icon: "cast", Hue: 190, View: ViewMiracast},
 	)
 	return l
 }

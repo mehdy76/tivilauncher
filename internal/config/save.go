@@ -46,6 +46,12 @@ func EditLauncher(path string, change func(*Launcher) error) error {
 	if l.News.Sources != nil || len(l.News.Feeds) > 0 {
 		document["news"] = l.News
 	}
+	if l.Cast != (Cast{}) {
+		document["cast"] = l.Cast
+	}
+	if l.ShortcutsOff {
+		document["shortcutsOff"] = true
+	}
 	if l.AutoUpdate {
 		document["autoUpdate"] = true
 	}

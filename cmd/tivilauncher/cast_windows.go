@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"tivilauncher/internal/apps"
@@ -15,16 +16,14 @@ import (
 	"tivilauncher/internal/stage"
 )
 
-// The receivers are applications that the home screen does not list. Each opens its
-// window by itself, while a device shows its screen.
+// The receivers are applications whose tiles tell how to use them. Each opens its window
+// by itself, while a device shows its screen.
 const (
-	airplayID  = "airplay"
-	miracastID = "miracast"
+	airplayID  = config.ViewAirPlay
+	miracastID = config.ViewMiracast
 )
 
 func isCast(id string) bool { return id == airplayID || id == miracastID }
-
-const castHue = 190
 
 const airplayProgram = "uxplay.exe"
 
@@ -50,7 +49,8 @@ type CastView struct {
 
 // CastReceiver is one way to show a screen on the TV.
 type CastReceiver struct {
-	On bool `json:"on"`
+	On   bool `json:"on"`
+	Asks bool `json:"asks"` // each new device for a code
 	cast.State
 	Percent int `json:"percent,omitempty"` // of the download
 }
@@ -139,7 +139,11 @@ func (l *Launcher) followAirPlay(chosen bool) {
 	}
 	start := func() {
 		if l.castWanted().AirPlay { // the user may have changed their mind
-			p := cast.AirPlay(l.cast.exe, l.cast.name, l.cast.register, l.cast.cache, os.Environ())
+			register := l.cast.register
+			if l.castWanted().AirPlayOpen {
+				register = ""
+			}
+			p := cast.AirPlay(l.cast.exe, l.cast.name, register, l.cast.cache, os.Environ())
 			l.cast.airplay.Set(&p)
 		}
 	}
@@ -161,7 +165,7 @@ func (l *Launcher) followMiracast(forget bool) {
 		l.cast.miracast.Set(nil)
 		return
 	}
-	p := cast.Miracast(l.cast.own, l.cast.name, forget)
+	p := cast.Miracast(l.cast.own, l.cast.name, forget, l.castWanted().MiracastOpen)
 	l.cast.miracast.Set(&p)
 }
 
@@ -345,20 +349,18 @@ func (l *Launcher) castClosed(id string) {
 	}
 }
 
+// castTile is for a receiver whose tile was removed from the settings by hand.
 func castTile(id string) config.App {
-	name := "AirPlay"
-	if id == miracastID {
-		name = "Miracast"
-	}
-	return config.App{ID: id, Name: name, Icon: "cast", Hue: castHue}
+	list := config.DefaultLauncher().Apps
+	return list[slices.IndexFunc(list, func(app config.App) bool { return app.ID == id })]
 }
 
 // castView needs l.mu.
 func (l *Launcher) castView() CastView {
 	view := CastView{
 		Name:     l.cast.name,
-		AirPlay:  CastReceiver{On: l.cfg.Cast.AirPlay, State: l.cast.airplay.State()},
-		Miracast: CastReceiver{On: l.cfg.Cast.Miracast, State: l.cast.miracast.State()},
+		AirPlay:  CastReceiver{On: l.cfg.Cast.AirPlay, Asks: !l.cfg.Cast.AirPlayOpen, State: l.cast.airplay.State()},
+		Miracast: CastReceiver{On: l.cfg.Cast.Miracast, Asks: !l.cfg.Cast.MiracastOpen, State: l.cast.miracast.State()},
 	}
 	if l.cast.getting.Status != "" {
 		view.AirPlay.State, view.AirPlay.Percent = l.cast.getting, l.cast.percent

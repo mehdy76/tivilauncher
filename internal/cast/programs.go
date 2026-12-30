@@ -7,19 +7,21 @@ import (
 
 // AirPlay is UxPlay, which receives the screen of an iPhone, an iPad or a Mac. exe is its
 // program, name what the device shows, and register the file where it keeps the devices
-// that typed a code. env is the environment, and cache a file for what GStreamer knows.
+// that typed a code, or nothing to let them all in without one. env is the environment, and cache a file for what GStreamer knows.
 func AirPlay(exe, name, register, cache string, env []string) Program {
+	args := []string{"-n", name, "-nh"}
+	if register != "" {
+		// Each new device gets a code of its own, and is then remembered.
+		args = append(args, "-pin", "-reg", register)
+	}
 	return Program{
 		Exe: exe,
-		Args: []string{
-			"-n", name, "-nh",
-			// Each new device gets a code of its own, and is then remembered.
-			"-pin", "-reg", register,
+		Args: append(args,
 			// The sound waits 80 ms, and the picture as much: without a reserve, it stutters
 			// over the Wi-Fi.
 			"-vsync", "80", "-s", "1920x1080@60", "-fps", "60", "-nofreeze",
 			"-vd", "d3d11h264dec", "-vs", "d3d11videosink ts-offset=80000000", "-as", "wasapi2sink",
-		},
+		),
 		Env:   gstreamer(env, cache),
 		Parse: parseAirPlay,
 	}
@@ -56,9 +58,13 @@ func parseAirPlay(line string) (State, bool) {
 	return State{}, false
 }
 
-// Miracast is cmd/tivilauncher-miracast. forget makes every device ask for a code again.
-func Miracast(exe, name string, forget bool) Program {
+// Miracast is cmd/tivilauncher-miracast. forget makes every device ask for a code again, and
+// open lets them all in without one.
+func Miracast(exe, name string, forget, open bool) Program {
 	p := Program{Exe: exe, Args: []string{"--name=" + name}, Parse: ParseLine}
+	if open {
+		p.Args = append(p.Args, "--open")
+	}
 	if forget {
 		p.Once = []string{"--forget"}
 	}

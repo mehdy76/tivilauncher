@@ -21,6 +21,11 @@ the corner instead, as nobody at the TV may have asked for it. It is then an app
 like the others: Home, the list of what is open, the corner and "Close" work the same.
 The PC does not sleep while it can be seen.
 
+- Each has a tile, which tells how to use it and turns it on. While a device shows its
+  screen, the tile goes to the picture.
+- "Ask for a code", for each: a new device types it once, and is then remembered. Without
+  it, AirPlay lets in any device of the network, and Miracast any device within reach of
+  the Wi-Fi.
 - AirPlay with only sound plays, without anything on the screen.
 - Films of most paid services stay black: they refuse to be copied.
 - iPhones do not have Miracast, nor do the Pixels, which use Google Cast.

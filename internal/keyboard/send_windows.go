@@ -69,9 +69,25 @@ func send(key remote.Key, down bool, extra uintptr) error {
 		return err
 	}
 	in.ExtraInfo = extra
+	return inject(in)
+}
+
+// Again gives any key of a real keyboard back, as its hook described it.
+func Again(code, scan uint32, extended, down bool) error {
+	in := keyboardInput{Type: inputKeyboard, VK: uint16(code), Scan: uint16(scan), ExtraInfo: Replayed}
+	if extended {
+		in.Flags |= eventExtendedKey
+	}
+	if !down {
+		in.Flags |= eventKeyUp
+	}
+	return inject(in)
+}
+
+func inject(in keyboardInput) error {
 	sent, _, callErr := procSendInput.Call(1, uintptr(unsafe.Pointer(&in)), inputStructureSize)
 	if sent != 1 {
-		return fmt.Errorf("SendInput %v: %w", key, callErr)
+		return fmt.Errorf("SendInput %#x: %w", in.VK, callErr)
 	}
 	return nil
 }

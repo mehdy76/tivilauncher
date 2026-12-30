@@ -355,6 +355,17 @@ func Focus(handle uintptr) error {
 	return nil
 }
 
+// Foreground returns the window that has the keyboard, and the path of its program.
+func Foreground() (window uintptr, exe string) {
+	w := windows.GetForegroundWindow()
+	var pid uint32
+	if _, err := windows.GetWindowThreadProcessId(w, &pid); err != nil {
+		return 0, ""
+	}
+	exe, _ = imagePath(pid) // empty for a program of an administrator
+	return uintptr(w), exe
+}
+
 // InFront reports whether a window of this program has the foreground.
 func InFront() bool {
 	var pid uint32
