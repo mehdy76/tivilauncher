@@ -21,6 +21,17 @@
       <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12" /></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12" /></symbol>
       <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.5 9.500ZM15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a7.8 7.8 0 0 1 0 11" /></symbol>
+      <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500V5.500L7.500 9.500ZM16 9.500l5 5M21 9.500l-5 5" /></symbol>
+      <symbol id="i-control" viewBox="0 0 24 24"><path d="M3.500 7.500h8M16.500 7.500h4M3.500 16.500h4M12.500 16.500h8" /><circle cx="14" cy="7.500" r="2.500" /><circle cx="10" cy="16.500" r="2.500" /></symbol>
+      <symbol id="i-playpause" viewBox="0 0 24 24"><path d="M3.500 5.500v13L13 12ZM16.500 5.500v13M20.500 5.500v13" /></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.500" /></symbol>
+      <symbol id="i-hide" viewBox="0 0 24 24"><path d="M10 6a9 9 0 0 1 2-.200c5 0 8 4 9 6.200a13 13 0 0 1-2 3M6.500 8A13 13 0 0 0 3 12c1 2.200 4 6.200 9 6.200a9 9 0 0 0 4-.900M10 10a2.900 2.900 0 0 0 4 4M4 4l16 16" /></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10Z" /></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8Z" /></symbol>
+      <symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500" /><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17" /></symbol>
+      <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9.500a13 13 0 0 1 18 0M6 13a8.500 8.500 0 0 1 12 0M9 16.300a4.300 4.300 0 0 1 6 0M12 19.500h.01" /></symbol>
+      <symbol id="i-cable" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.500" /><path d="M8 16v-4h2.500V9.500h3V12H16v4Z" /></symbol>
+      <symbol id="i-bluetooth" viewBox="0 0 24 24"><path d="m7 8 10 8-5 4.500v-17L17 8 7 16" /></symbol>
       <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.500a6.5 6.5 0 0 0 13 0M12 18v3" /></symbol>
       <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M9 9.500V11a3 3 0 0 0 4.8 2.400M15 10.500V6a3 3 0 0 0-5.7-1.300M5.5 11.500a6.5 6.5 0 0 0 10.4 5.200M18.5 11.500a6.5 6.5 0 0 1-.6 2.700M12 18v3M4 3.500l16 17" /></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.500L19 7.5" /></symbol>
@@ -113,9 +124,9 @@
       <div id="remote">
         <div class="top" id="top">
           <button class="round" data-key="power" data-label="menu"><svg><use href="#i-power" /></svg></button>
-          <button class="folder" type="button" data-label="files"><svg><use href="#i-folder" /></svg></button>
+          <button id="folder" class="shortcut" type="button" data-label="files"><svg><use href="#i-folder" /></svg></button>
           <button id="sign" type="button" hidden><svg><use href="#i-tv" /></svg></button>
-          <button id="choose" type="button" data-label="choose"><svg><use href="#i-layout" /></svg></button>
+          <button id="control" class="shortcut" type="button" data-label="control"><svg><use href="#i-control" /></svg></button>
           <button class="round" id="keyboard" type="button" aria-expanded="false" aria-controls="writing" data-label="keyboard"><svg><use href="#i-keyboard" /></svg></button>
         </div>
         <div class="pad">
@@ -143,7 +154,7 @@
         </div>
         <div class="volume">
           <button data-key="volume-down" data-repeat data-label="quieter"><svg><use href="#i-minus" /></svg></button>
-          <svg aria-hidden="true"><use href="#i-speaker" /></svg>
+          <button data-key="mute" class="mute" data-label="mute"><svg><use href="#i-speaker" /></svg></button>
           <button data-key="volume-up" data-repeat data-label="louder"><svg><use href="#i-plus" /></svg></button>
         </div>
         <button id="install" type="button" data-label="install" hidden><svg><use href="#i-install" /></svg></button>
@@ -175,6 +186,7 @@
         <button class="round" data-repeat data-key="volume-down" data-label="quieter"><svg><use href="#i-minus" /></svg></button>
         <button class="round" data-repeat data-key="volume-up" data-label="louder"><svg><use href="#i-plus" /></svg></button>
       </div>
+      <div id="opened"></div>
       <nav id="bar"></nav>
     </div>
 

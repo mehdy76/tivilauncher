@@ -38,7 +38,7 @@ export interface Order {
   beside: boolean;
   /** For a channel that plays: fills the screen, closes, or shows the panel of the streams.
       Without one, "rest" pauses all the streams until "wake". */
-  do?: "full" | "close" | "manage" | "rest" | "wake";
+  do?: "full" | "together" | "close" | "manage" | "rest" | "wake";
 }
 
 export type Command = { do: "play" | "pause" | "retry" } | { do: "rest"; resting: boolean } | { do: "seek"; to: number } | { do: "sound"; muted: boolean; low: boolean } | { do: "quality"; quality: Quality };
@@ -118,9 +118,9 @@ export class Session {
   private coming = $state.raw<{ id: number; replaces: number }>();
   /** Streams interrupted by an advertisement, and whether the user left them for another one meanwhile. */
   private breaks = new Map<number, boolean>();
-  /** The launcher asked for one stream in full screen. What the user chose in the player comes
-      back with another choice, or another stream: it is never saved as theirs. */
-  private filled = $state(false);
+  /** The launcher asked for one stream in full screen, or for all of them. What the user chose
+      in the player comes back with another choice, or another stream: it is never saved as theirs. */
+  private forced = $state<Layout>();
   /** The launcher shows something else: nothing plays meanwhile. */
   resting = false;
   /** The one that is back, while the panel offers to return to it. */
@@ -144,7 +144,7 @@ export class Session {
 
   /** How the streams share the screen now. */
   get layout(): Layout {
-    return this.filled ? "full" : this.settings.layout;
+    return this.forced ?? this.settings.layout;
   }
 
   get places(): Map<number, Place> {
@@ -277,17 +277,19 @@ export class Session {
     const open = this.streams.find((stream) => stream.kind === kind && stream.value === value);
     if (open && what === "close") return this.remove(open.id);
     if (open && what === "manage") return this.manage(open.id);
-    if (open && what === "full") this.filled = true;
+    if (open && what === "full") this.forced = "full";
+    // The layout of the user, unless it hides the others.
+    if (open && what === "together") this.forced = this.settings.layout === "full" ? "grid" : undefined;
     if (open) {
       // One that is over would only show its last message.
       if (open.status === "ended" || open.status === "blocked") this.options.tell(open.id, { do: "retry" });
       return this.front(open.id);
     }
-    if (what === "close" || what === "manage") return;
+    if (what && what !== "full") return;
     const { current } = this;
     if (beside && kind === "channel" && current?.kind === "channel") {
       if (this.streams.length >= maxStreams) return this.say("full", "");
-      this.filled = false; // it was asked for next to the others, not behind
+      this.forced = undefined; // it was asked for next to the others, not behind
       this.start(kind, value);
     } else if (kind === "channel" && current?.kind === "channel") {
       this.zap(value);
@@ -408,7 +410,7 @@ export class Session {
     this.multi.stream = within(this.multi.stream, Math.max(1, this.streams.length));
     if (this.streams.length < 2) {
       this.multi.row = "streams";
-      this.filled = false;
+      this.forced = undefined;
     }
     if (this.main === id) this.main = this.streams[index % Math.max(1, this.streams.length)]?.id ?? 0;
     if (this.streams.length === 0) this.options.close();
@@ -635,7 +637,7 @@ export class Session {
   /** OK again on the small pictures moves them to the next corner. */
   private lay(layout: Layout): void {
     const again = this.layout === layout;
-    this.filled = false;
+    this.forced = undefined;
     if (layout === "corner" && again) this.change({ corner: after(corners, this.settings.corner) });
     else this.change({ layout });
   }

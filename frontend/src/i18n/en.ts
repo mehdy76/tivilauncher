@@ -252,7 +252,7 @@ const en: Messages = {
     swap: "Make it large",
     full: "Full screen",
     home: "Open the home screen",
-    actions: { choose: "Choose a stream", manage: "Manage the streams", corner: "Put in a corner", full: "Large, alone", move: "Move", reduce: "Minimize", close: "Close" },
+    actions: { choose: "Choose a stream", together: "All on screen", manage: "Manage", corner: "In a corner", full: "Large, alone", move: "Move", reduce: "Minimize", close: "Close" },
     help: {
       home: "To choose another app, without closing anything.",
       return: (name: string) => `${name} is already on the screen: the list closes.`,
@@ -263,6 +263,7 @@ const en: Messages = {
       behind: (name: string, other: string) => `${name} comes to the screen with its sound. ${other} goes on behind, without sound.`,
       stream: (name: string) => `${name} fills the screen, with its sound.`,
       choose: (name: string) => `Choose which stream of ${name} to watch.`,
+      together: (name: string) => `All the streams share the screen, with the sound of ${name}.`,
       manage: () => "Arrange the streams on the screen, add or close one.",
       corner: (name: string) => `${name} goes on in a small picture in a corner, while you watch something else.`,
       move: () => "Choose which corner of the screen the small picture goes to.",

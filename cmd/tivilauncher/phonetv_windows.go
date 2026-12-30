@@ -28,7 +28,7 @@ const lookTime = 10 * time.Second
 type PhoneView struct {
 	Apps []AppView `json:"apps"`
 	Open []OpenApp `json:"open"`
-	// Channel is the last one given to the player of Twitch.
+	// Channel is the main one of the player of Twitch, or else the last one given to it.
 	Channel string `json:"channel"`
 	// Beside: a channel can go next to what the player shows.
 	Beside   bool                         `json:"beside"`
@@ -39,7 +39,12 @@ type PhoneView struct {
 	// Video is the file of the PC that plays, or null.
 	Video *PhoneVideo `json:"video"`
 	// Theme is the one that the page of the TV shows now.
-	Theme string `json:"theme"`
+	Theme   string `json:"theme"`
+	Sleep   int    `json:"sleep"`   // minutes left of the sleep timer, 0 without one
+	Warning bool   `json:"warning"` // it is its last minute
+	Radio   string `json:"radio"`   // name of the station that plays, or ""
+	Place   string `json:"place"`   // corner of the small picture
+	Undo    bool   `json:"undo"`    // the last one put there can be taken back
 }
 
 // ShownTheme is told by the page: only it knows when the evening theme takes over.
@@ -96,10 +101,21 @@ func (l *Launcher) phoneShow(looked string) any {
 		Twitch:   phoneSource[[]twitch.Stream]{s.Twitch.Status, s.Twitch.Items},
 		Jellyfin: phoneSource[jellyfin.Items]{s.Jellyfin.Status, s.Jellyfin.Items},
 		YouTube:  phoneSource[youtube.Items]{s.YouTube.Status, s.YouTube.Items},
+		Sleep:    s.Sleep.Minutes, Warning: s.Sleep.Warning, Place: string(s.Stage.Place), Undo: s.Stage.Undo != nil,
+	}
+	for _, station := range s.Radio.Stations {
+		if station.ID == s.Radio.Playing {
+			view.Radio = station.Name
+		}
 	}
 	if s.Video != nil {
 		playing := phoneVideo(s.Video.Playing, time.Now())
 		view.Video = &playing
+	}
+	for _, app := range s.Stage.Open {
+		if len(app.Streams) > 0 {
+			view.Channel = app.Streams[0].Login // the user may have gone to another one
+		}
 	}
 	items := &view.Jellyfin.Items
 	items.Resume, items.Latest, items.Suggested = forPhone(items.Resume), forPhone(items.Latest), forPhone(items.Suggested)
@@ -151,6 +167,9 @@ func (l *Launcher) phoneDo(ctx context.Context, name string, argument json.RawMe
 	if l.updating() {
 		return nil, errBusy
 	}
+	if answer, ours, err := l.phoneControl(ctx, name, argument); ours {
+		return answer, err
+	}
 	switch name {
 	case "module":
 		for _, m := range l.modules {
@@ -179,16 +198,20 @@ func (l *Launcher) phoneDo(ctx context.Context, name string, argument json.RawMe
 		return nil, l.Reduce(a.ID)
 	case "close":
 		return nil, l.CloseApp(a.ID)
-	case "play", "open", "fill":
-		// What the TV was asking or listening to is over.
-		l.setMenu(Menu{})
-		l.CloseVoice(false)
-		l.CancelPending()
-		l.CancelVideoEngine()
+	case "stream":
+		if a.Method == "close" {
+			return nil, l.Stream(a.ID, a.Method)
+		}
+	}
+	switch name {
+	case "play", "open", "fill", "stream":
+		l.makeWay()
 	}
 	switch name {
 	case "fill":
 		return nil, l.SwitchTo(a.ID)
+	case "stream":
+		return nil, l.Stream(a.ID, a.Method)
 	case "open":
 		return nil, l.Open(a.ID)
 	case "play":
@@ -202,6 +225,14 @@ func (l *Launcher) phoneDo(ctx context.Context, name string, argument json.RawMe
 		}
 	}
 	return nil, errNotForPhones
+}
+
+// makeWay ends what the TV was asking or listening to.
+func (l *Launcher) makeWay() {
+	l.setMenu(Menu{})
+	l.CloseVoice(false)
+	l.CancelPending()
+	l.CancelVideoEngine()
 }
 
 // Why a phone waits for the TV, besides the refusals of the module.
@@ -244,7 +275,8 @@ func (l *Launcher) phoneWatch(ctx context.Context, id, path string) (any, error)
 	return nil, errNotForPhones
 }
 
-// phoneTwitch browses Twitch as the screens of the TV do. Nothing here writes.
+// phoneTwitch browses Twitch as the screens of the TV do. Writing in a chat is apart:
+// see phoneSay.
 func (l *Launcher) phoneTwitch(ctx context.Context, method, id, text, cursor string) (any, error) {
 	switch method {
 	case "streams": // of a category, or all of them

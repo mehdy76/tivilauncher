@@ -608,6 +608,17 @@ describe("when the launcher shows something else", () => {
     expect([names(), session.panel, session.resting]).toEqual([["a", "b"], "bar", false]);
   });
 
+  test.each([["corner", "corner"], ["grid", "grid"], ["full", "grid"]] as const)("all of them share the screen again, from %s", (layout, wanted) => {
+    const { session, watch, save } = start({ layout });
+    watch("a", "b", "c");
+    session.obey(order("full", "b"));
+    session.obey({ ...order("full", "c"), do: "together" });
+    expect([session.layout, session.behind.length, session.current!.value]).toEqual([wanted, 0, "c"]);
+    session.obey({ ...order("full", "gone"), do: "together" });
+    expect(session.streams).toHaveLength(3);
+    expect(save).not.toHaveBeenCalled();
+  });
+
   test("the layout chosen in the player is neither lost nor saved as another one", () => {
     const { session, watch, save, play, report } = start({ layout: "grid" });
     watch("a", "b");

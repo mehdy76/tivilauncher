@@ -30,12 +30,12 @@ const (
 	maxPicture  = 8 << 20
 	pictureTime = 15 * time.Second
 	// pictureHosts are those of Twitch, YouTube and TMDB, as the services give them.
-	pictureHosts = "https://static-cdn.jtvnw.net https://clips-media-assets.twitch.tv https://clips-media-assets2.twitch.tv https://*.ytimg.com https://image.tmdb.org"
+	pictureHosts = "https://static-cdn.jtvnw.net https://clips-media-assets.twitch.tv https://clips-media-assets2.twitch.tv https://*.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com https://image.tmdb.org"
 )
 
 // Keys is all that a phone can press.
 // "ok-long" and "home-long" are buttons held, told once.
-var Keys = []string{"up", "down", "left", "right", "ok", "ok-long", "back", "home", "home-long", "power", "volume-up", "volume-down", "erase"}
+var Keys = []string{"up", "down", "left", "right", "ok", "ok-long", "back", "home", "home-long", "power", "volume-up", "volume-down", "mute", "erase"}
 
 // handler serves the page at address, a host and a port.
 func (s *Service) handler(address string) http.Handler {

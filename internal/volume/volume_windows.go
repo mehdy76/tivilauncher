@@ -98,6 +98,20 @@ func Level() (level float32, err error) {
 	return level, err
 }
 
+// Read is the volume, from 0 to 1, and whether the sound is off, in one go.
+func Read() (level float32, muted bool, err error) {
+	err = withEndpoint(func(endpoint *object) error {
+		var off int32
+		err := errors.Join(
+			endpoint.call("GetMasterVolumeLevelScalar", slotGetLevel, uintptr(unsafe.Pointer(&level))),
+			endpoint.call("GetMute", slotGetMute, uintptr(unsafe.Pointer(&off))),
+		)
+		muted = off != 0
+		return err
+	})
+	return level, muted, err
+}
+
 // SetLevel is Set, from 0 to 1, without turning a muted sound back on.
 func SetLevel(level float32) error {
 	if !(level >= 0 && level <= 1) {

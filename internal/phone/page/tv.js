@@ -10,9 +10,10 @@
 import { el, fill, icon } from "./dom.js";
 import { choose, followTV } from "./look.js";
 import { words } from "./words.js";
-import { asking, downloading, everything, doors, watching, sheets } from "./screens.js";
+import { asking, downloading, everything, doors, openName, round, watching, sheets } from "./screens.js";
 import { browsing, channelSheet } from "./twitch.js";
 import { exploring, fileSheet, filing, fresh } from "./files.js";
+import { articleSheet, arranging, controlling, controls, looks, networkSheet, optionSheet, pairing, powerSheet, reading, setup, siteSheet, sourcesSheet, sureSheet, surfing, talking, tubeSheet, tuning, wireless } from "./control.js";
 import { padShows, startPad } from "./pad.js";
 import { looked, machine } from "./pc.js";
 import { followed, ordered, run, videoCard, videoSheet } from "./video.js";
@@ -42,7 +43,14 @@ export const state = {
   ask: { list: "trending", words: "", items: null, page: 0, pages: 1, busy: false, failed: false },
   twitch: { list: "live", category: null, words: "", items: null, cursor: "", busy: false, failed: false },
   files: fresh(),
-  from: "", // the screen that led to Twitch or to the files
+  back: {}, // what led to each screen
+  seen: {}, // the last answers of the PC to the pages of control.js
+  lost: "", // the one that failed
+  newsAt: 0,
+  topic: "", // that the news are limited to
+  settingsPage: "",
+  linking: false, // a connection is being changed
+  linkProblem: "",
   filter: "all",
   pc: null, // what was last seen of the PC, see pc.js
   pcFailed: false,
@@ -81,6 +89,21 @@ async function refresh() {
   state.video = followed(state.video, next.video, Date.now());
   state.door ??= next.apps[0]?.id ?? "";
   draw();
+  const look = state.sheet?.kind === "sources" ? "news" : looks[state.view];
+  // The news are long, and change slowly.
+  if (look && !(look === "news" && Date.now() - state.newsAt < 60_000)) {
+    try {
+      const answer = await json("look", { id: look });
+      if (mine !== asked) return;
+      state.lost = "";
+      if (look === "news") state.newsAt = answer.status === "loading" ? 0 : Date.now();
+      act.seen(look, answer);
+    } catch {
+      if (mine !== asked) return;
+      state.lost = look;
+    }
+    draw();
+  }
   if (state.view !== "pc") return;
   // The TV only looks at the PC while it is asked to.
   try {
@@ -93,7 +116,9 @@ async function refresh() {
   draw();
 }
 
-const pause = () => (state.sheet?.kind === "video" ? closely : state.video || state.view !== "remote" ? often : rarely);
+/** Something goes on that the user waits for. */
+const lively = () => (state.view === "assistant" && state.seen.assistant?.busy) || (state.view === "bluetooth" && Boolean(state.seen.bluetooth?.pairing?.id || state.linking));
+const pause = () => (state.sheet?.kind === "video" || lively() ? closely : state.video || state.sheet?.kind === "now" || state.view !== "remote" ? often : rarely);
 
 let turn = 0; // changes to ask again at once
 async function follow() {
@@ -141,7 +166,10 @@ export const act = {
   go(view) {
     if (state.view === view) return void $("screen").scrollTo({ top: 0, behavior: "smooth" });
     tops[state.view] = $("screen").scrollTop;
-    if (view === "twitch" || view === "files") state.from = state.view;
+    // On the way back, what led here stays the same.
+    if (!cameThrough(view)) state.back[view] = state.view;
+    if (view === "settings") state.settingsPage = "";
+    state.linkProblem = "";
     state.view = view;
     if (view === "ask" && !state.ask.items) act.list(state.ask.list);
     // Who is live changes too fast to be kept.
@@ -153,7 +181,10 @@ export const act = {
   },
   home: () => act.go(homes[state.mode]),
   /** Out of a screen that the drawer or a door opened. */
-  leave: () => state.view === "twitch" || state.view === "files" ? act.go(state.from) : act.go(state.mode === "drawer" ? "all" : homes[state.mode]),
+  leave: () => act.go(state.back[state.view] ?? homes[state.mode]),
+  /** The button to leave, or nothing where a bar leads elsewhere. */
+  backButton: () => !heads[state.mode]?.includes(state.view) && round("back", text.back, act.leave),
+  again: () => follow(),
   choose: () => act.show({ kind: "modes" }),
   /** A theme for this phone, or "" for that of the TV. The sheet stays, to show it. */
   look(name) {
@@ -166,7 +197,7 @@ export const act = {
     } catch {
       // It lasts until the page is closed.
     }
-    [state.mode, state.view] = [mode, homes[mode]];
+    [state.mode, state.view, state.back] = [mode, homes[mode], {}];
     act.hide();
     draw();
     follow();
@@ -201,6 +232,12 @@ export const act = {
     if (await carryOut("open", { id }, text.started)) act.hide();
   },
   arrange: (name, id) => carryOut(name, { id }),
+  /** For one of the channels that share the player of Twitch. */
+  async stream(id, method) {
+    if (!(await carryOut("stream", { id, method }))) return;
+    await wait(900); // for the player to have told what it shows
+    follow();
+  },
 
   /** Plays a file of the PC, and tells what became of it. */
   async onTV(path) {
@@ -367,14 +404,43 @@ Object.assign(act, filing({ state, draw, module, note, act }), {
     draw();
   },
 });
+Object.assign(act, controlling({ state, draw, json, carryOut, note, act, follow }));
 const channelOf = (item) => item.channelId ?? item.id;
 const keyOf = (item) => (item.state ? `request${item.id}` : `${item.kind}${item.id}`);
+
+// --- From one screen to another
+
+/** The screens that the bar of a layout leads to. */
+const heads = { tabs: ["remote", "watch", "ask", "downloads", "control"], doors: ["watch", "doors", "files", "control"], drawer: ["all"] };
+
+/** Whether a screen is among those that led to this one. */
+function cameThrough(view) {
+  const seen = new Set();
+  for (let at = state.view; at && !seen.has(at); at = state.back[at]) {
+    if (at === view) return true;
+    seen.add(at);
+  }
+  return false;
+}
+
+/** The place of the bar that this screen belongs to. */
+function headOf(ids) {
+  const seen = new Set();
+  let at = state.view;
+  while (at && !ids.includes(at) && !seen.has(at)) {
+    seen.add(at);
+    at = state.back[at];
+  }
+  return at;
+}
 
 // --- Drawing
 
 const tops = {}; // how far each screen was scrolled
-const drawings = { watch: watching, ask: asking, downloads: downloading, all: everything, doors, twitch: browsing, files: exploring, pc: machine };
-const sheetsOf = { ...sheets, channel: channelSheet, file: fileSheet, video: videoSheet };
+const drawings = { watch: watching, ask: asking, downloads: downloading, all: everything, doors, twitch: browsing, files: exploring, pc: machine,
+  control: controls, radio: tuning, news: reading, web: surfing, assistant: talking, bluetooth: pairing, wifi: wireless, settings: setup, apps: arranging };
+const sheetsOf = { ...sheets, channel: channelSheet, file: fileSheet, video: videoSheet,
+  power: powerSheet, sure: sureSheet, article: articleSheet, sources: sourcesSheet, site: siteSheet, network: networkSheet, option: optionSheet, tube: tubeSheet };
 let shown; // the sheet that is drawn
 
 function draw() {
@@ -385,7 +451,7 @@ function draw() {
   const small = view !== "remote";
   (small ? $("voice") : $("middle")).insertBefore($("enable"), small ? null : $("home"));
   (small ? $("voice") : $("middle")).insertBefore($("talk"), small ? null : $("home"));
-  if (small !== ($("sign").parentElement === document.body)) small ? document.body.append($("sign")) : $("top").insertBefore($("sign"), $("choose"));
+  if (small !== ($("sign").parentElement === document.body)) small ? document.body.append($("sign")) : $("top").insertBefore($("sign"), $("control"));
   fill($("bar"), bar());
   const drawing = drawings[view];
   fill($("screen"), drawing ? [drawing(state, act)] : []);
@@ -402,10 +468,14 @@ function drawVideo() {
   const { mode, view, video } = state;
   const card = videoCard(video, act);
   const strip = mode === "tabs" && view !== "remote";
-  page.toggleAttribute("data-video", Boolean(card));
+  // The page of the controls has it already, with more.
+  const line = card || view === "control" ? [] : playing();
+  page.toggleAttribute("data-video", Boolean(card) || (!strip && line.length > 0));
   if (!strip && card && card.parentElement !== $("paired")) $("paired").insertBefore(card, $("bar"));
   if (!card) document.querySelector("#video")?.remove();
-  fill($("now"), !strip ? [] : card ? [card] : playing());
+  fill($("now"), !strip ? [] : card ? [card] : line);
+  fill($("opened"), strip ? [] : line);
+  $("strip").hidden = view === "control" && !card;
   run(video);
 }
 
@@ -415,9 +485,8 @@ function bar() {
   const torrents = tv?.modules.qbittorrent?.torrents ?? [];
   const wrong = torrents.some(({ state }) => state === "error" || state === "missing");
   if (mode === "tabs") {
-    const tabs = [["remote", "remote", text.remote], ["watch", "watch", text.watch], ["ask", "ask", text.ask], ["downloads", "down", text.downloadsShort], ["pc", "pc", text.pc.title]];
-    // Twitch and the files belong to the tab that led to them.
-    const shown = view === "twitch" || view === "files" ? state.from : view;
+    const tabs = [["remote", "remote", text.remote], ["watch", "watch", text.watch], ["ask", "ask", text.ask], ["downloads", "down", text.downloadsShort], ["control", "control", text.control.short]];
+    const shown = headOf(heads.tabs);
     return tabs.map(([id, picture, name]) =>
       el("button", { type: "button", class: "tab", "aria-current": shown === id && "page", onclick: () => act.go(id) },
         el("span", { class: id === "downloads" && wrong ? "wrong" : undefined }, icon(picture)), name));
@@ -433,23 +502,29 @@ function bar() {
   if (mode === "drawer") return [el("button", { type: "button", class: "handle", "aria-label": text.shut, onclick: () => act.go("remote") }, el("span", { class: "grip" }))];
   if (mode === "doors" && view === "remote") return [el("button", { type: "button", class: "return", onclick: act.home }, icon("doors"), text.toDoors)];
   if (mode === "doors") {
+    const here = headOf(heads.doors);
+    const names = { files: text.files.ofPC, control: text.control.title };
     const head = (id, ...children) =>
-      el("button", { type: "button", class: id === "files" ? "head narrow" : "head", "aria-current": view === id && "page", "aria-label": id === "files" ? text.files.ofPC : undefined, onclick: () => act.go(id) }, ...children);
+      el("button", { type: "button", class: names[id] ? "head narrow" : "head", "aria-current": here === id && "page", "aria-label": names[id], onclick: () => act.go(id) }, ...children);
     // The door of the files may be hidden on the TV: they are here too.
-    return [head("watch", text.discover), head("doors", text.apps), head("files", icon("folder")), head("pc", text.pc.title)];
+    return [head("watch", text.discover), head("doors", text.apps), head("files", icon("folder")), head("control", icon("control"))];
   }
   return [];
 }
 
-/** The strip above the tabs: what is on the TV, and its sound. */
+/** What is on the TV: in the strip above the tabs, or in a line of its own by the thumb. */
 function playing() {
-  const first = state.tv?.open[0];
+  const [first, ...others] = state.tv?.open ?? [];
+  if (!first && state.tv?.radio) {
+    return [el("div", { class: "playing-line" }, el("button", { type: "button", class: "playing", onclick: () => act.go("radio") }, el("b", {}, state.tv.radio), el("small", {}, el("span", { class: "live" }), text.control.radio)), round("stop", text.control.stopRadio, () => act.radio("stop")))];
+  }
   if (!first) return [];
-  const stream = state.tv.twitch.items?.find(({ login }) => login === state.tv.channel);
-  const twitch = first.id === "twitch-player" && state.tv.channel;
-  return [el("button", { type: "button", class: "playing", onclick: () => act.show({ kind: "now" }) },
-    el("b", {}, twitch ? (stream?.name ?? state.tv.channel) : first.name),
-    el("small", {}, el("span", { class: "live" }), text.onTV))];
+  const names = first.streams?.length > 1 ? first.streams.map(({ name }) => name).join(", ") : text.states[first.mode];
+  return [el("div", { class: "playing-line" }, el("button", { type: "button", class: "playing", onclick: () => act.show({ kind: "now" }) },
+    el("b", {}, openName(first)),
+    el("small", {}, first.mode !== "paused" && el("span", { class: "live" }), [names, others.length > 0 && text.others(others.length)].filter(Boolean).join(" · "))),
+    // The rest stays paused or silent.
+    first.mode === "main" && round("playpause", text.control.toggle, () => act.playback("toggle")))];
 }
 
 function drawSheet() {
@@ -481,8 +556,8 @@ export function startTV(given, press) {
   state.mode = modes.includes(mode) ? mode : "simple";
   state.view = homes[state.mode];
   startPad(press);
-  document.querySelector("#top .folder").addEventListener("click", () => act.go("files"));
-  $("choose").addEventListener("click", act.choose);
+  $("folder").addEventListener("click", () => act.go("files"));
+  $("control").addEventListener("click", () => act.go("control"));
   $("whole").addEventListener("click", () => act.go("remote"));
   $("sheet").addEventListener("close", () => {
     // By the key of the phone that goes back. This may come late, when another sheet is open.

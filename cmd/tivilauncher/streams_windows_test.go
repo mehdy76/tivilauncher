@@ -12,7 +12,7 @@ import (
 func TestStreamsOfPlayer(t *testing.T) {
 	l := testLauncher(t)
 	dir := filepath.Dir(l.livesFile)
-	for name, content := range map[string]string{twitch.PlayingFile: `["zed","kodi","No!"]`, twitch.OthersFile: `[{"login":"kodi","name":"Kodi"}]`} {
+	for name, content := range map[string]string{twitch.PlayingFile: `["zed","kodi","No!"]`, twitch.OthersFile: `[{"login":"kodi","name":"Kodi","thumbnail":"k.jpg"}]`} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -23,8 +23,12 @@ func TestStreamsOfPlayer(t *testing.T) {
 	}
 	l.arrange(func(s *stage.Stage) { s.Full(playerID) })
 	streams := l.Snapshot().Stage.Open[0].Streams
-	if len(streams) != 2 || streams[0] != (OpenStream{"zed", "zed"}) || streams[1] != (OpenStream{"kodi", "Kodi"}) {
+	if len(streams) != 2 || streams[0] != (OpenStream{Login: "zed", Name: "zed"}) || streams[1] != (OpenStream{"kodi", "Kodi", "k.jpg"}) {
 		t.Errorf("%+v", streams)
+	}
+	l.channel = "kodi" // the last one asked for
+	if channel := l.phoneShow("").(PhoneView).Channel; channel != "zed" {
+		t.Errorf("a phone is told %q", channel)
 	}
 	if l.streamIndex("kodi") != 1 || l.streamIndex("") != 0 || l.streamIndex("gone") != 0 {
 		t.Error("the wrong picture")

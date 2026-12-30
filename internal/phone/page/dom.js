@@ -38,6 +38,8 @@ export function patch(old, next) {
     old.replaceWith(next);
     return;
   }
+  // It draws itself: next only says that it stays.
+  if (old.nodeType === Node.ELEMENT_NODE && next.hasAttribute("data-own")) return;
   if (old.nodeType === Node.TEXT_NODE) {
     if (old.data !== next.data) old.data = next.data;
     return;
@@ -65,7 +67,12 @@ export function fill(node, children) {
     known.delete(keyOf(child));
     const here = node.childNodes[i];
     if (old) {
-      if (old !== here) node.insertBefore(old, here ?? null);
+      if (old !== here) {
+        // What moves in the page loses the focus.
+        const active = old.contains(document.activeElement) && document.activeElement;
+        node.insertBefore(old, here ?? null);
+        if (active) active.focus({ preventScroll: true });
+      }
       patch(old, child);
     } else if (here && !keyOf(here) && !keyOf(child)) patch(here, child);
     else node.insertBefore(child, here ?? null);

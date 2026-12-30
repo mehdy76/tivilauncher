@@ -85,7 +85,7 @@ function disk(one, lines) {
 }
 
 export function machine(state, act) {
-  const parts = [heading(pc.title, act, state.mode !== "tabs" && round("back", text.back, act.leave))];
+  const parts = [heading(pc.title, act, act.backButton())];
   const seen = state.pc;
   if (state.pcFailed) parts.push(message(text.notDone));
   if (!seen) return el("div", { class: "page", "data-at": "pc" }, parts, !state.pcFailed && message(text.loading));

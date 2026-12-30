@@ -11,6 +11,8 @@ import (
 type OpenStream struct {
 	Login string `json:"login"`
 	Name  string `json:"name"`
+	// Thumbnail is a recent picture, when the launcher knows one.
+	Thumbnail string `json:"thumbnail,omitempty"`
 }
 
 // How the list of the open applications shows the streams that play.
@@ -56,14 +58,14 @@ func (l *Launcher) nameStreams(open []OpenApp) {
 		for i := range app.Streams {
 			s := &app.Streams[i]
 			if at := slices.IndexFunc(known, func(live twitch.Live) bool { return live.Login == s.Login }); at >= 0 {
-				s.Name = known[at].Name
+				s.Name, s.Thumbnail = known[at].Name, known[at].Thumbnail
 			}
 		}
 	}
 }
 
 // Stream acts on one of the channels that the player shows: "full" fills the screen
-// with it while the others go on behind, "manage" shows the panel of the streams on
+// with it while the others go on behind, "together" shares it between all, "manage" shows the panel of the streams on
 // it, "corner" makes it the small picture, and "close" closes only that one.
 func (l *Launcher) Stream(login, do string) error {
 	l.mu.Lock()
@@ -74,7 +76,7 @@ func (l *Launcher) Stream(login, do string) error {
 	}
 	channel := "--channel=" + login
 	switch do {
-	case "full", "manage":
+	case "full", "together", "manage":
 		return l.bring(playerID, channel, "--do="+do)
 	case "corner":
 		if index > 0 {

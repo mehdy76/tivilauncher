@@ -114,6 +114,7 @@ export class SwitcherPage {
     } else {
       const chosen = actions[action];
       if (chosen === "choose") this.focus.stream = 0;
+      else if (chosen === "together") this.leave(() => backend.stream((stream ?? app.streams![0]!).login, chosen));
       else if (stream && chosen === "close") void backend.stream(stream.login, "close");
       else if (stream && (chosen === "manage" || chosen === "corner")) this.leave(() => backend.stream(stream.login, chosen));
       else if (chosen === "corner") this.leave(() => backend.putInCorner(app.id));

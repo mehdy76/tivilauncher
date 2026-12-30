@@ -36,8 +36,8 @@ type order struct {
 	Kind   string `json:"kind"` // "channel", "video" or "clip"
 	Value  string `json:"value"`
 	Beside bool   `json:"beside"` // next to what plays, rather than instead
-	// Do is for a channel that plays: "full" fills the screen with it, "close" closes
-	// it, and "manage" shows the panel of the streams. Without a channel, "rest" pauses
+	// Do is for a channel that plays: "full" fills the screen with it, "together"
+	// shows the others too, "close" closes it, and "manage" shows the panel of the streams. Without a channel, "rest" pauses
 	// all of them until "wake".
 	Do string `json:"do,omitempty"`
 }
@@ -65,7 +65,7 @@ func parse(args []string) (request, error) {
 	video := flags.String("video", "", "identifier of a video to play")
 	clip := flags.String("clip", "", "identifier of a clip to play")
 	flags.BoolVar(&r.Beside, "beside", false, "play next to what a running player shows")
-	flags.StringVar(&r.Do, "do", "", "full, close or manage: what to do with a channel that plays")
+	flags.StringVar(&r.Do, "do", "", "full, together, close or manage: what to do with a channel that plays")
 	flags.StringVar(&r.language, "language", "fr", "language of the messages")
 	flags.StringVar(&r.theme, "theme", "velvet", "theme of the messages")
 	flags.StringVar(&r.highlight, "highlight", "", "how much what has the focus stands out")
@@ -90,8 +90,8 @@ func parse(args []string) (request, error) {
 	if given != 1 {
 		return r, errors.New("expected one of --channel, --video or --clip")
 	}
-	if r.Do != "" && (r.Kind != "channel" || !slices.Contains([]string{"full", "close", "manage"}, r.Do)) {
-		return r, errors.New("--do: expected full, close or manage, for a channel")
+	if r.Do != "" && (r.Kind != "channel" || !slices.Contains([]string{"full", "together", "close", "manage"}, r.Do)) {
+		return r, errors.New("--do: expected full, together, close or manage, for a channel")
 	}
 	return r, nil
 }

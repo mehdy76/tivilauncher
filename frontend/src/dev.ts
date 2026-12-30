@@ -590,6 +590,7 @@ export const simulated: Backend = {
     notify(structuredClone(state));
   },
   shownTheme: async () => {},
+  shownSettings: async () => {},
   forgetPhones: async () => {
     state.phone.enabled = false;
     await simulated.show("settings");

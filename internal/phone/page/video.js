@@ -208,14 +208,16 @@ function buildPanel() {
   const corner = place("corner", "corner", words.tv.corner);
   const close = place("close", "close", words.tv.stop);
 
+  const more = button("link", { onclick: () => calls.show({ kind: "now" }) }, icon("watch"), words.tv.allOpen);
+
   const node = el("div", { class: "page playback", "data-at": "video" },
     el("header", {}, el("div", { class: "facts" }, title, state), round("close", words.tv.close, () => calls.hide())),
     el("div", { class: "timeline" }, target, line, el("div", { class: "times", "aria-hidden": "true" }, elapsed, remaining)),
     el("div", { class: "transport" }, previous, skip(-10, text.back10), play, skip(10, text.forward10), next),
     button("link more", { "aria-label": text.forward30, onclick: () => calls.video("skip", 30) }, "+30 s"),
     audio.node, subtitle.node, speed.node,
-    el("div", { class: "places" }, fill, corner, close));
-  return { node, title, state, target, line, elapsed, remaining, previous, next, play, audio, subtitle, speed, fill, corner };
+    el("div", { class: "places" }, fill, corner, close), more);
+  return { node, title, state, target, line, elapsed, remaining, previous, next, play, audio, subtitle, speed, fill, corner, more };
 }
 
 /** Replaces the choices only when they change: an open list would close. */
@@ -257,6 +259,7 @@ function paintPanel(now) {
   const mode = openApps.find(({ id }) => id === current.app)?.mode;
   panel.fill.hidden = !mode || mode === "main";
   panel.corner.hidden = !mode || mode === "corner";
+  panel.more.hidden = openApps.length < 2;
 }
 
 export function videoSheet(_, state, act) {

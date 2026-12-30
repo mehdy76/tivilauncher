@@ -162,7 +162,7 @@ export function simulateStage(state: Snapshot, publish: () => void, open: (id: s
       const streams = app.streams ?? [];
       const rest = streams.filter((one) => one.login !== login);
       if (action === "close" && rest.length === 0) return methods.closeApp(app.id);
-      app.streams = action === "close" ? rest : [...streams.filter((one) => one.login === login), ...rest];
+      if (action !== "together") app.streams = action === "close" ? rest : [...streams.filter((one) => one.login === login), ...rest];
       if (action === "close") show();
       else if (action === "corner") await methods.putInCorner(app.id);
       else fill(app.id, "corner");

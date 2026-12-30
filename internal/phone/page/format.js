@@ -57,3 +57,12 @@ export function release(raw) {
     more: found ? text.episode(Number(found[1]), Number(found[2] ?? 0)) : "",
   };
 }
+
+const since = new Intl.RelativeTimeFormat(language, { numeric: "auto", style: "short" });
+/** How long ago, or nothing when nobody knows. */
+export function ago(moment, now = Date.now()) {
+  const minutes = Math.round((now - Date.parse(moment)) / 60_000);
+  if (!(minutes >= -60)) return "";
+  if (minutes < 60) return since.format(-Math.max(0, minutes), "minute");
+  return minutes < 1440 ? since.format(-Math.round(minutes / 60), "hour") : since.format(-Math.round(minutes / 1440), "day");
+}

@@ -3,6 +3,7 @@
 
 import { el, icon } from "./dom.js";
 import { clock, many } from "./format.js";
+import { writing } from "./control.js";
 import { button, channels, chips, heading, message, picture, round, row, searching, starting, streams, tile } from "./screens.js";
 import { words } from "./words.js";
 
@@ -74,7 +75,8 @@ export function channelSheet(sheet, { tv }, act) {
       round("close", text.close, act.hide)),
     image && el("span", { class: "frame" }, picture(image)),
   ];
-  if (live) parts.push(el("div", {}, el("p", {}, now?.title || known.title), el("p", { class: "summary" }, now?.game || known.game)), ...starting(sheet, known.login, tv, act));
+  if (live) parts.push(el("div", {}, el("p", {}, now?.title || known.title), el("p", { class: "summary" }, now?.game || known.game)), ...starting(sheet, known.login, tv, act),
+    channel && writing("chat", text.control.chat, "send", (value) => act.sayOnTwitch(channel.id, value), { maxlength: 500 }));
   if (sheet.failed) parts.push(button("message", { onclick: () => act.channel(known) }, text.failed));
   else if (!channel) parts.push(message(text.loading));
   else {

@@ -9,10 +9,19 @@
   let { view, open, preview }: { view: SwitcherView; open: boolean; preview: (pictures: LivePicture[]) => void } = $props();
 
   let sheet: HTMLElement;
+  let more = $state<HTMLElement>();
   const listed = $derived(open && !view.moving);
   const onScreen = (i: number) => i >= view.first && i < view.first + cardsShown;
   /** Changes whenever a card moves, and only then. */
   const places = $derived(listed ? [view.first, ...view.cards.map(({ id, pictures }) => id + pictures.join("+"))].join() : "");
+
+  // Several streams have more buttons than the screen is wide: the one with the focus shows whole.
+  const pressed = $derived(view.actions.findIndex(({ focused }) => focused));
+  $effect(() => {
+    if (!more) return;
+    const button = more.querySelectorAll("span")[pressed];
+    more.scrollLeft = button ? button.offsetLeft - more.offsetLeft - (more.clientWidth - button.offsetWidth) / 2 : 0;
+  });
 
   // Windows draws the live pictures above the page, and they do not follow it:
   // they go before anything moves, and come back once it is at rest.
@@ -72,7 +81,7 @@
     <div class="actions">
       <ActionHint action={view.ok} />
       {#if view.actions.length > 0}
-        <div class="more">
+        <div class="more" bind:this={more}>
           <kbd data-key="ArrowDown"><Cap name={view.down} /></kbd>
           {#each view.actions as { action, label, focused }, i (action)}
             <span class={{ focused }} aria-current={focused} data-row="1" data-i={i} data-hover>{label}</span>
@@ -379,7 +388,13 @@
     margin-top: calc(24 * var(--u));
   }
 
+  /* The room around keeps the focused one, which is larger, from being cut. */
   .more {
+    min-width: 0;
+    margin: calc(-10 * var(--u)) calc(-10 * var(--u)) calc(-10 * var(--u)) calc(12 * var(--u));
+    padding: calc(10 * var(--u));
+    overflow: hidden;
+    white-space: nowrap;
     color: var(--ink-soft);
     font-size: calc(36 * var(--u));
     font-weight: 600;
@@ -394,6 +409,10 @@
     font-size: calc(30 * var(--u));
     font-weight: 750;
     line-height: 1.2;
+  }
+
+  .more :is(kbd, span) {
+    flex: none;
   }
 
   .more span {

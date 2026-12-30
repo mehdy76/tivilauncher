@@ -142,6 +142,9 @@ func (l *Launcher) play(kind, id string, beside bool) error {
 	if kind == "channel" {
 		l.channel = id
 	}
+	if !l.isAdding() {
+		l.multi.adding = nil // the user went elsewhere since: what was in the corner stays behind
+	}
 	ui, chat := l.cfg.UI, l.cfg.Twitch.Chat
 	l.mu.Unlock()
 	l.hush()

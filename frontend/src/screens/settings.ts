@@ -116,9 +116,7 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, { pages, foc
     const chosen = settingsOf(snapshot, choices, pc?.state).find(({ id }) => id === page.option);
     if (chosen && "values" in chosen) {
       const items = chosen.values.map((value) => ({ id: value, label: wordOf(chosen, value, choices, t), used: value === chosen.value }));
-      const notes = chosen.id === "model" ? t.desktop.config.modelNotes : chosen.id === "saver" ? words.savers : words.values;
-      const ipOf = (value: string) => snapshot.cast.networks?.find(({ card }) => card === value)?.ip ?? "";
-      const note = (value: string) => (chosen.id === "airplayNetwork" ? ipOf(value) : (notes[value] ?? ""));
+      const note = (value: string) => valueNote(chosen, value, snapshot, t);
       const columns = columnsOf(chosen.id, items.length);
       if (columns) return { ...view, pictures: { of: chosen.id, columns, items }, help: note(items[focused]?.id ?? "") };
       return { ...view, rows: items.map((item) => ({ ...item, value: "", note: note(item.id) })), help: wordsOf(chosen, snapshot, t).help };
@@ -126,7 +124,7 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, { pages, foc
     if (!chosen || !("switches" in chosen)) return view;
     const problem = reason(chosen.id);
     const rows = chosen.switches.map((id): Row => {
-      const { title, missing } = chosen.id === "weatherOff" ? { title: weatherTextsFor(t).shown[id as ShownName], missing: "" } : rowWords(id as RowId, snapshot, t);
+      const { title, missing } = switchWords(chosen.id, id, snapshot, t);
       const on = isOn(off ?? chosen.off, id);
       return { id, label: title, value: on ? text.shown : text.hidden, on, ...(missing ? { note: missing } : {}) };
     });
@@ -159,8 +157,20 @@ const pathShort = (names: string[]): string => (names.length > 3 ? [names[0], "â
 /** Colours in a row. */
 const hueColumns = 6;
 
+/** What a value means, where its name is not enough. */
+export function valueNote({ id }: Values, value: string, { cast }: Snapshot, t: Messages): string {
+  if (id === "airplayNetwork") return cast.networks?.find(({ card }) => card === value)?.ip ?? "";
+  const notes = id === "model" ? t.desktop.config.modelNotes : id === "saver" ? t.settings.menu.savers : t.settings.menu.values;
+  return notes[value] ?? "";
+}
+
+/** The name of a switch in a list of them, and why it has nothing to show. */
+export function switchWords(list: "discoverOff" | "weatherOff", id: string, snapshot: Snapshot, t: Messages): { title: string; missing: string } {
+  return list === "weatherOff" ? { title: weatherTextsFor(t).shown[id as ShownName], missing: "" } : rowWords(id as RowId, snapshot, t);
+}
+
 /** What an option is called, and what it does. */
-function wordsOf(setting: Setting, snapshot: Snapshot, t: Messages): { label: string; help: string } {
+export function wordsOf(setting: Setting, snapshot: Snapshot, t: Messages): { label: string; help: string } {
   const { menu } = t.settings;
   if ("words" in setting) return setting.words(snapshot, t);
   if ("pc" in setting) return { label: menu.pc.labels[setting.id], help: menu.pc.help[setting.id] };
@@ -170,7 +180,7 @@ function wordsOf(setting: Setting, snapshot: Snapshot, t: Messages): { label: st
 }
 
 /** The name of a value. */
-function wordOf(setting: Values, value: string, choices: Choices, { settings: text }: Messages): string {
+export function wordOf(setting: Values, value: string, choices: Choices, { settings: text }: Messages): string {
   if (setting.id === "language") return choices.language[value] ?? value;
   if (setting.id === "streams") return text.streamLanguages[value] ?? value;
   if (setting.id === "streamCards") return text.streamCardNames[value] ?? value;
@@ -219,7 +229,7 @@ function pageState(page: MenuId, snapshot: Snapshot, choices: Choices, t: Messag
   }
 }
 
-function rowOf(setting: Setting, snapshot: Snapshot, choices: Choices, t: Messages, pc?: PcState): Row {
+export function rowOf(setting: Setting, snapshot: Snapshot, choices: Choices, t: Messages, pc?: PcState): Row {
   const text = t.settings;
   if ("pc" in setting) return pcRow(setting.id, pc, snapshot, t);
   const { states } = text.menu;

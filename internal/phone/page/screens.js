@@ -15,13 +15,14 @@ export const picture = (address, name = "wide") =>
 const bar = (share, name = "bar") => el("span", { class: name, "--share": `${Math.max(0, Math.min(1, share)) * 100}%` });
 
 const logos = ["youtube", "jellyfin", "twitch", "qbittorrent", "seerr", "weather", "radio", "news", "browser", "photos", "videos", "assistant", "files"];
-function logo(app) {
+export function logo(app) {
   if (app.image) return el("img", { class: "logo", src: app.image, alt: "" });
   return logos.includes(app.icon) ? icon(app.icon, "logo") : el("span", { class: "logo letter" }, app.name.slice(0, 1));
 }
 
+/** What is at the top of a screen. The button leads to all that can be controlled. */
 export function heading(title, act, ...before) {
-  return el("header", {}, ...before, el("h1", {}, title), round("layout", words.choose, act.choose));
+  return el("header", {}, ...before, el("h1", {}, title), round("control", text.control.title, () => act.go("control")));
 }
 
 export function searching(id, label, value, search) {
@@ -80,6 +81,8 @@ export const channels = (list, act) =>
   [...(list ?? [])].sort((a, b) => Boolean(b.live) - Boolean(a.live)).map((channel) =>
     button("person", { "data-at": channel.login, onclick: () => act.channel(channel) }, picture(channel.avatar, "avatar"), el("b", {}, channel.name),
       el("small", {}, channel.live && el("span", { class: "live" }), channel.live ? text.live : text.offline)));
+const tubes = (list, act) =>
+  (list ?? []).map((channel) => button("person", { "data-at": channel.id, onclick: () => act.tube(channel) }, picture(channel.image, "avatar"), el("b", {}, channel.name)));
 const titles = (list, act) => (list ?? []).map((title) => poster(title, act));
 
 const recent = ({ recent, earlier }) => [...(recent ?? []), ...(earlier ?? [])].slice(0, 20);
@@ -91,15 +94,18 @@ function hero(item, act) {
     button("cap", { "aria-label": text.resumeOnTV, onclick: () => act.play({ source: "jellyfin", id: item.id }) }, icon("play")));
 }
 
-function found({ found }, act) {
+function found({ found, tv }, act) {
   if (found.busy) return [message(text.loading)];
   if (found.failed) return [button("message", { onclick: () => act.search(found.words) }, text.failed)];
-  const { twitch, jellyfin, youtube, seerr } = found.answer;
+  const { wide, answer: { twitch, jellyfin, youtube, seerr } } = found;
   const rows = [
     row(text.found.jellyfin, items(jellyfin, act)), row(text.channels, channels(twitch, act)),
     row(text.found.youtube, videos(youtube, act)), row(text.found.seerr, titles(seerr, act)),
   ].filter(Boolean);
-  return rows.length ? rows : [message(text.noResult)];
+  if (!rows.length) rows.push(message(text.noResult));
+  // The subscriptions come first: YouTube allows few searches a day.
+  if (tv?.youtube.status === "ready" && wide !== "done") rows.push(button("link", { disabled: wide === "busy", onclick: () => act.everywhere() }, icon("search"), wide === "busy" ? text.loading : text.control.everywhere));
+  return rows;
 }
 
 const sourcesOf = ({ tv }) => [["jellyfin", "Jellyfin"], ["twitch", "Twitch"], ["youtube", "YouTube"]].filter(([id]) => tv[id].status === "ready" || hasItems(tv[id].items));
@@ -110,18 +116,18 @@ function rowsOf({ tv }, act, only) {
   const all = {
     jellyfin: () => [row(text.resume, items(jellyfin.items.resume, act)), row(text.suggested, items(jellyfin.items.suggested, act)), row(text.latest, items(jellyfin.items.latest, act))],
     twitch: () => [row(text.twitch, streams(twitch.items, act), () => act.go("twitch"))],
-    youtube: () => [row(text.videos, videos(recent(youtube.items), act)), row(text.ideas, videos(youtube.items.suggested, act))],
+    youtube: () => [row(text.videos, videos(recent(youtube.items), act)), row(text.ideas, videos(youtube.items.suggested, act)), row(text.control.tubes, tubes(youtube.items.channels, act))],
   };
   if (only) return all[only]().filter(Boolean);
   const [resume, suggested, latest] = all.jellyfin();
-  const [subscriptions, ideas] = all.youtube();
-  return [all.twitch()[0], resume, subscriptions, suggested, latest, ideas].filter(Boolean);
+  const [subscriptions, ideas, channelsOfTube] = all.youtube();
+  return [all.twitch()[0], resume, subscriptions, suggested, latest, ideas, channelsOfTube].filter(Boolean);
 }
 
 export function watching(state, act) {
   const { tv, mode, source } = state;
   const parts = [
-    heading(mode === "doors" ? text.discover : text.watch, act),
+    heading(mode === "doors" ? text.discover : text.watch, act, act.backButton()),
     searching("find", text.search, state.found, act.search),
   ];
   if (state.found) parts.push(el("h2", { class: "alone" }, text.results(state.found.words)), ...found(state, act));
@@ -165,9 +171,9 @@ function request(one, act) {
 }
 
 export function asking(state, act) {
-  const { ask, tv, mode } = state;
+  const { ask, tv } = state;
   const status = tv?.modules.seerr?.status;
-  const parts = [heading(text.ask, act, mode !== "tabs" && round("back", text.back, act.leave))];
+  const parts = [heading(text.ask, act, act.backButton())];
   const problem = text.seerr[status];
   if (problem) parts.push(message(problem));
   if (tv && status !== "unconfigured" && status !== "refused") {
@@ -216,7 +222,7 @@ const torrentList = (list, state, act) => el("ul", { class: "list" }, list.map((
 
 export function downloading(state, act) {
   const known = state.tv?.modules.qbittorrent;
-  const parts = [heading(text.downloads, act, state.mode !== "tabs" && round("back", text.back, act.leave))];
+  const parts = [heading(text.downloads, act, act.backButton())];
   if (!known) parts.push(message(text.loading));
   else {
     const all = known.torrents ?? [];
@@ -243,7 +249,7 @@ const latest = (state, act) => {
 
 export function everything(state, act) {
   const { tv } = state;
-  const parts = [el("div", { class: "beside" }, searching("everywhere", text.search, state.found, act.search), round("layout", words.choose, act.choose))];
+  const parts = [el("div", { class: "beside" }, searching("everywhere", text.search, state.found, act.search), round("control", text.control.title, () => act.go("control")))];
   if (state.found) parts.push(el("h2", { class: "alone" }, text.results(state.found.words)), ...found(state, act));
   else if (!tv) parts.push(message(text.loading));
   else {
@@ -260,7 +266,7 @@ export function everything(state, act) {
       ...rows.slice(2),
       row(text.seerrMovies, titles(seerr?.ideas?.movies, act)), row(text.seerrSeries, titles(seerr?.ideas?.series, act)),
       applications(state, act),
-      el("div", { class: "links" }, button("link", { onclick: () => act.go("pc") }, icon("pc"), text.pc.title)),
+      el("div", { class: "links" }, button("link", { onclick: () => act.go("control") }, icon("control"), text.control.title)),
     );
   }
   return el("div", { class: "page", "data-at": "all" }, parts.filter(Boolean));
@@ -327,7 +333,7 @@ const top = (title, act) => el("header", {}, el("h1", {}, title), closing(act));
 /** How a live channel starts: alone, or next to what plays. */
 export function starting(sheet, login, tv, act) {
   // Next to itself makes no sense.
-  const room = tv?.beside && tv.channel !== login;
+  const room = tv?.beside && !tv.open.some(({ streams }) => streams?.some((one) => one.login === login));
   const way = room ? sheet.way || "full" : "full";
   return [
     room && el("div", { class: "ways" }, ["full", "beside"].map((id) =>
@@ -345,6 +351,32 @@ function look(name, act) {
       el("b", {}, "Aa"), el("i"), el("span", {}, el("i"), el("i"))),
     name ? looks.names[name] : looks.asTV);
 }
+
+/** What is open, with the channel that the player of Twitch shows. */
+export function openName({ name, streams = [] }) {
+  if (streams.length > 1) return `${name} · ${text.streams(streams.length)}`;
+  return streams.length > 0 ? `${name} · ${streams[0].name}` : name;
+}
+
+/** The streams that share the player of Twitch, the main one first, below its line. */
+function several({ id, mode, heard, streams = [] }, act) {
+  if (streams.length < 2) return [];
+  const { streamStates: states } = text;
+  const state = (first) => (mode === "paused" ? states.paused : !first ? states.other : heard ? states.heard : states.first);
+  return [
+    ...streams.map(({ login, name, thumbnail }, i) => el("li", { class: "stream", "data-at": `${id}:${login}` },
+      picture(thumbnail),
+      el("span", { class: "facts" }, el("b", {}, name), el("small", {}, state(i === 0))),
+      round("fill", `${text.fill} : ${name}`, () => act.stream(login, "full")),
+      round("close", `${text.stop} : ${name}`, () => act.stream(login, "close")))),
+    el("li", { class: "stream", "data-at": `${id}:` }, button("link", { onclick: () => act.stream(streams[0].login, "together") }, icon("way-beside", "shape"), text.together)),
+  ];
+}
+
+/** Where the small picture is: a small TV, with its four corners. */
+const cornerChoice = ({ place }, act) => el("section", {}, el("h2", {}, text.control.corner),
+  el("div", { class: "corners" }, ["top-left", "top-right", "bottom-left", "bottom-right"].map((id) =>
+    button("", { "aria-pressed": String(id === place), "aria-label": text.control.corners[id], onclick: () => act.place(id) }, el("span")))));
 
 export const sheets = {
   /** How this phone looks. */
@@ -370,12 +402,15 @@ export const sheets = {
 
   now: (_, { tv }, act) => el("div", { class: "page" }, top(text.nowOnTV, act),
     tv.open.length === 0 && message(text.nothingOnTV),
-    el("ul", { class: "list" }, tv.open.map((app) => el("li", { "data-at": app.id },
-      el("span", { class: "facts" }, el("b", {}, app.id === "twitch-player" && tv.channel ? `${app.name} · ${tv.channel}` : app.name), el("small", {}, text.states[app.mode])),
+    el("ul", { class: "list" }, tv.open.flatMap((app) => [el("li", { "data-at": app.id },
+      el("span", { class: "facts" }, el("b", {}, openName(app)), el("small", {}, text.states[app.mode])),
       app.mode !== "main" && round("fill", `${text.fill} : ${app.name}`, () => act.arrange("fill", app.id)),
       app.mode !== "corner" && round("corner", `${text.corner} : ${app.name}`, () => act.arrange("corner", app.id)),
       app.mode !== "paused" && round("reduce", `${text.reduce} : ${app.name}`, () => act.arrange("reduce", app.id)),
-      round("close", `${text.stop} : ${app.name}`, () => act.arrange("close", app.id)))))),
+      round("close", `${text.stop} : ${app.name}`, () => act.arrange("close", app.id))),
+    ...several(app, act)])),
+    tv.open.some(({ mode }) => mode === "corner") && cornerChoice(tv, act),
+    tv.undo && button("link", { onclick: () => act.undo() }, icon("back"), text.control.undo)),
 
   title(sheet, state, act) {
     const { title, detail, quality, qualities } = sheet;

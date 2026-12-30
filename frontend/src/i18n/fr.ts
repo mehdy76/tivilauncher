@@ -252,7 +252,7 @@ const fr = {
     swap: "Mettre en grand",
     full: "Plein écran",
     home: "Ouvrir l’accueil",
-    actions: { choose: "Choisir un direct", manage: "Gérer les directs", corner: "Mettre dans un coin", full: "En grand, seul", move: "Déplacer", reduce: "Réduire", close: "Fermer" },
+    actions: { choose: "Choisir un direct", together: "Tous à l’écran", manage: "Gérer", corner: "Dans un coin", full: "En grand, seul", move: "Déplacer", reduce: "Réduire", close: "Fermer" },
     /** What OK is about to do, in a sentence. */
     help: {
       home: "Pour choisir une autre application, sans rien fermer.",
@@ -264,6 +264,7 @@ const fr = {
       behind: (name: string, other: string) => `${name} passe à l’écran avec le son. ${other} continue derrière, sans le son.`,
       stream: (name: string) => `${name} prend tout l’écran, avec le son.`,
       choose: (name: string) => `Choisir lequel des directs de ${name} regarder.`,
+      together: (name: string) => `Tous les directs se partagent l’écran, avec le son de ${name}.`,
       manage: () => "Disposer les directs sur l’écran, en ajouter ou en fermer.",
       corner: (name: string) => `${name} continue en petit dans un coin, pendant que vous regardez autre chose.`,
       move: () => "Choisir dans quel coin de l’écran va la petite image.",

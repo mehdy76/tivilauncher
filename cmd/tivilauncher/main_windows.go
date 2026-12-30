@@ -170,6 +170,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	launcher.suspend, launcher.pauseAll = power.Sleep, func() { launcher.pauseNow() }
 	launcher.screenOff = launcher.turnScreenOff
 	launcher.finish = launcher.finishApp
+	launcher.phonePower = launcher.powerFromPhone
 	launcher.sleeper = launcher.newTimer(systemVolume{})
 	launcher.emit = func(s Snapshot) { app.Event.Emit("snapshot", s) }
 	cover := func() {

@@ -1,13 +1,15 @@
 // @ts-expect-error: there are no types of Node here
 import { readFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { themeNames } from "./themes";
 // @ts-expect-error: the page of the phone has no types, nor any build
 import { shown, themes } from "../../internal/phone/page/look.js";
 // @ts-expect-error: the same
 import { all } from "../../internal/phone/page/words.js";
 // @ts-expect-error: the page of the phone has no types, nor any build
-import { clock, left, percent, release, size } from "../../internal/phone/page/format.js";
+import { ago, clock, left, percent, release, size } from "../../internal/phone/page/format.js";
+// @ts-expect-error: the same
+import { controlling } from "../../internal/phone/page/control.js";
 // @ts-expect-error: the same
 import { arranged, cleaned, parts } from "../../internal/phone/page/files.js";
 // @ts-expect-error: the same
@@ -33,6 +35,98 @@ test("numbers", () => {
   expect(size(999.96e6)).toMatch(/^1\s[GT]/);
   expect(left(null)).toBe("");
   expect(left(90 * 86_400)).toBe("");
+});
+
+test("how long ago", () => {
+  const now = Date.parse("2026-12-30T12:00:00Z");
+  expect(ago("2026-12-30T11:55:00Z", now)).toMatch(/5/);
+  expect(ago("2026-12-29T12:00:00Z", now)).toMatch(/hier|yesterday/);
+  // A clock a little ahead is now, and what has no date says nothing.
+  expect(ago("2026-12-30T12:05:00Z", now)).toBe(ago("2026-12-30T12:00:00Z", now));
+  expect([ago("", now), ago(undefined, now)]).toEqual(["", ""]);
+});
+
+test("both languages have the same words", () => {
+  const shape = (value: unknown): unknown =>
+    typeof value === "function" ? `function of ${value.length}`
+    : Array.isArray(value) ? value.length
+    : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, inside]) => [key, shape(inside)]))
+    : typeof value;
+  expect(shape(all.en)).toEqual(shape(all.fr));
+});
+
+test("every picture that the page draws is there", () => {
+  const read = (name: string) => readFileSync(new URL(`../../internal/phone/page/${name}`, import.meta.url), "utf8") as string;
+  const drawn = new Set([...read("index.html").matchAll(/<symbol id="i-([\w-]+)"/g)].map(([, id]) => id!));
+  for (const file of ["control.js", "tv.js", "screens.js", "twitch.js", "files.js", "video.js", "pc.js"]) {
+    const page = read(file);
+    for (const [, id] of [...page.matchAll(/\bicon\("([\w-]+)"\)/g), ...page.matchAll(/\bround\("([\w-]+)"/g)]) expect(drawn, `${id} in ${file}`).toContain(id);
+  }
+});
+
+/** The orders of control.js, with a PC that answers this. */
+function phone(answer: (name: string, argument: Record<string, unknown>) => unknown) {
+  const sent: [string, Record<string, unknown>][] = [];
+  const state = { seen: {} as Record<string, any>, tv: { apps: [] }, sheet: null as object | null, linkProblem: "" };
+  const json = async (name: string, argument: Record<string, unknown>) => (sent.push([name, argument]), answer(name, argument));
+  const act: Record<string, any> = { show: (one: object) => (state.sheet = one), hide: () => (state.sheet = null), change: (one: object, more: object) => Object.assign(one, more) };
+  const carryOut = async (name: string, argument: Record<string, unknown>) => {
+    try { await json(name, argument); return true; } catch { return false; }
+  };
+  Object.assign(act, controlling({ state, draw() {}, json, carryOut, note() {}, act, follow() {} }));
+  return { act, state, sent };
+}
+
+test("the volume goes out one at a time, and ends where the finger did", async () => {
+  const { act, state, sent } = phone(() => null);
+  void act.volume(10);
+  void act.volume(20);
+  void act.volume(35);
+  await vi.waitFor(() => expect(sent.map(([, { value }]) => value)).toEqual([10, 35]));
+  // What the PC measured before is not shown over it.
+  act.seen("commands", { volume: 10, muted: false });
+  expect(state.seen.commands.volume).toBe(35);
+});
+
+test("a setting holds until the TV says it, and goes back when refused", async () => {
+  const pages = () => [{ options: [{ id: "theme", value: "velvet" }] }];
+  const { act, state } = phone(() => null);
+  act.seen("settings", { pages: pages() });
+  const option = state.seen.settings.pages[0].options[0];
+  await act.option(option, "oled");
+  act.seen("settings", { pages: pages() });
+  expect(state.seen.settings.pages[0].options[0].value).toBe("oled");
+
+  const refused = phone(() => { throw new Error("no"); });
+  const other = { id: "theme", value: "velvet" };
+  await refused.act.option(other, "oled");
+  expect(other.value).toBe("velvet");
+});
+
+test("nothing that stops the PC goes out without a yes", async () => {
+  const { act, state, sent } = phone(() => null);
+  for (const id of ["sleep", "restart", "shutdown"]) {
+    await act.rest(id);
+    expect(sent).toEqual([]);
+    expect((state.sheet as { kind: string }).kind).toBe("sure");
+  }
+  (state.sheet as { done(): void }).done();
+  await vi.waitFor(() => expect(sent).toEqual([["power", { method: "shutdown" }]]));
+});
+
+test("what a refused question said is not lost", async () => {
+  expect(await phone(() => { throw new Error("busy"); }).act.ask("mets la radio")).toBe(false);
+  expect(await phone(() => ({ asked: true })).act.ask("quelle heure ?")).toBe(true);
+  expect(await phone(() => "slow_mode").act.sayOnTwitch("1", "bonjour")).toBe(false);
+});
+
+test("a refused password stays with its sheet", async () => {
+  const { act, state } = phone(() => "password");
+  const sheet: Record<string, unknown> = { kind: "network", id: "a" };
+  act.show(sheet);
+  await act.connect("join", { id: "a", text: "wrong" }, sheet);
+  expect(state.sheet).toBe(sheet);
+  expect(sheet).toMatchObject({ busy: false, problem: "password" });
 });
 
 test("the files of a folder", () => {

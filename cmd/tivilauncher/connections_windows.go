@@ -3,12 +3,7 @@ package main
 import "tivilauncher/internal/connections"
 
 func (l *Launcher) newConnections() {
-	shown := func() string {
-		l.mu.Lock()
-		defer l.mu.Unlock()
-		return l.screen
-	}
-	l.connections = connections.New(l.log.With("source", "connections"), shown, l.publish)
+	l.connections = connections.New(l.log.With("source", "connections"), l.connectionScreen, l.publish)
 }
 
 // What follows answers with "" or with one of the words of internal/connections. The state

@@ -118,6 +118,13 @@ func TestAddStream(t *testing.T) {
 	expect("Home", ":/"+playerID, false)
 	l.ReturnToApp()
 	expect("nothing to go back to", ":/"+playerID, false)
+	if err := l.Play("channel", "someone"); err != nil {
+		t.Fatal(err)
+	}
+	l.apps.Close(playerID)
+	if l.multi.adding != nil {
+		t.Error("what was in the corner before Home would come back")
+	}
 }
 
 func TestLeavePlayer(t *testing.T) {

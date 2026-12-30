@@ -94,8 +94,8 @@ describe("open applications", () => {
       expect(firstFocus(all, false)).toBe(1);
       expect(view.ok.label).toBe(text.full);
       expect(view.help).toBe(text.help.behind("Y", "X"));
-      expect(buildSwitcher(all, { ...focus, card: 1, action: 2 }, fr)).toMatchObject({ ok: { label: text.closeStream }, help: text.help.close("Y") });
-      expect(view.actions.map(({ label }) => label)).toEqual([text.actions.manage, text.actions.corner, text.closeStream]);
+      expect(buildSwitcher(all, { ...focus, card: 1, action: 3 }, fr)).toMatchObject({ ok: { label: text.closeStream }, help: text.help.close("Y") });
+      expect(view.actions.map(({ label }) => label)).toEqual([text.actions.together, text.actions.manage, text.actions.corner, text.closeStream]);
     });
 
     test("behind another application, they are paused with it", () => {
@@ -103,12 +103,21 @@ describe("open applications", () => {
       expect(cards.slice(1, 4).map(({ state }) => state)).toEqual([text.paused, text.paused, text.paused]);
     });
 
+    test("all of them come back on the screen from any card, but one alone has nothing to share", () => {
+      for (const mode of ["main", "corner", "paused"] as const) {
+        const all = stage({ open: [twitch(mode)] });
+        for (const grouped of [false, true]) for (const card of cardsOf(all, grouped)) expect(actionsOf(card, all)).toContain("together");
+      }
+      const alone = stage({ open: [{ ...twitch("main"), streams: [{ login: "x", name: "X" }] }] });
+      expect(actionsOf(cardsOf(alone, false)[0], alone)).not.toContain("together");
+    });
+
     test("one card has them all, with a list to choose from", () => {
       const all = stage({ open: [twitch("main"), app("b", "paused")] });
       expect(firstFocus(all, true)).toBe(1);
       const view = buildSwitcher(all, { ...focus, card: 0, action: 0, stream: 2 }, fr, true);
       expect(view.cards[0]).toMatchObject({ id: "t", name: "T", badge: "", state: text.streams(3), pictures: ["t:x", "t:y", "t:z"] });
-      expect(view.actions.map(({ action }) => action)).toEqual(["choose", "corner", "reduce", "close"]);
+      expect(view.actions.map(({ action }) => action)).toEqual(["choose", "together", "corner", "reduce", "close"]);
       expect(view.streams.map(({ focused }) => focused)).toEqual([false, false, true]);
       expect(view.ok.label).toBe(text.full);
       expect(buildSwitcher(all, { ...focus, card: 0 }, fr, true).streams).toEqual([]);

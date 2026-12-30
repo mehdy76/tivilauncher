@@ -96,7 +96,7 @@ func TestActionsOfPhones(t *testing.T) {
 		{"play", `{"source":"x","id":"1"}`},
 		{"play", `{"source":"twitch","kind":"channel","id":"--config=x"}`},
 		{"play", `{"source":"twitch","kind":"x","id":"1"}`},
-		{"twitch", `{"method":"say","id":"1","text":"x"}`},
+		{"twitch", `{"method":"say","id":"1","text":" "}`},
 		{"twitch", `{"method":"streams"}`}, // signed out
 		{"play", `{"source":"jellyfin","id":"unknown"}`},
 		{"play", `{"source":"youtube","id":"unknown"}`},
@@ -104,6 +104,8 @@ func TestActionsOfPhones(t *testing.T) {
 		{"fill", `{"id":"twitch-player"}`},
 		{"corner", `{"id":"twitch-player"}`},
 		{"close", `{"id":"twitch-player"}`},
+		{"stream", `{"id":"zed","method":"full"}`},
+		{"stream", `{"id":"zed","method":"close"}`},
 		// They would change the server, or tell where the user lives.
 		{"module", `{"id":"seerr","method":"connect","argument":{}}`},
 		{"module", `{"id":"seerr","method":"forget","argument":{}}`},

@@ -273,7 +273,14 @@ type Launcher struct {
 	// screenOff turns the screen off, once the button that asked for it is released.
 	screenOff func() error
 	pauseAll  func()
-	stats     stats.Session // releases itself when not asked any more
+	// phonePower carries out a choice of the Power menu made on a phone: given by
+	// main too.
+	phonePower func(action string) error
+	// settingsPages are those of the page, for phones, and wantCards asks for a look
+	// at the wired cards; both under mu.
+	settingsPages []PhonePage
+	wantCards     bool
+	stats         stats.Session // releases itself when not asked any more
 	// phoneLooks is the same for the phones.
 	phoneLooks stats.Session
 

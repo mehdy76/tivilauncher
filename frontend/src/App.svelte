@@ -55,6 +55,7 @@
   import SettingsMenu from "./screens/SettingsMenu.svelte";
   import { pathTo } from "./screens/settings";
   import { SettingsPage } from "./screens/settingsPage.svelte";
+  import { settingsForPhone } from "./screens/settingsPhone";
   import ShelfScreen from "./screens/Shelf.svelte";
   import Stats from "./screens/Stats.svelte";
   import { StatsPage } from "./screens/statsPage.svelte";
@@ -325,6 +326,10 @@
   // Phones take the theme that shows, that of the evening included.
   let themeShown = $state("");
   $effect(() => void (themeShown && backend.shownTheme(themeShown)));
+
+  // Phones show the list of the TV. As text, most snapshots change nothing and tell nothing.
+  const phoneSettings = $derived(snapshot.phone.enabled ? JSON.stringify(settingsForPhone(snapshot, choices, t)) : "");
+  $effect(() => void (phoneSettings && backend.shownSettings(JSON.parse(phoneSettings))));
 
   // Before the first paint, which would otherwise have no colours.
   $effect.pre(() => {

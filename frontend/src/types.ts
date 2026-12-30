@@ -157,8 +157,8 @@ export interface OpenStream {
   name: string;
 }
 
-/** What the launcher does with one of them: the whole screen, the panel of the player, a corner, or closing only that one. */
-export type StreamAction = "full" | "manage" | "corner" | "close";
+/** What the launcher does with one of them: the whole screen, the screen shared with the others, the panel of the player, a corner, or closing only that one. */
+export type StreamAction = "full" | "together" | "manage" | "corner" | "close";
 
 export type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 

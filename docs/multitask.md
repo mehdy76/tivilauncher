@@ -22,7 +22,9 @@ In the list, OK goes to the application (hold Home, then OK: the previous one), 
 offers the corner, putting away and closing. "Réduire" takes the application off the screen: it
 stays open behind, paused, and only comes back when it is chosen again. Each stream that the Twitch player shows has its own card:
 OK fills the screen with it while the others go on behind, without sound, and Down also
-opens the panel of the streams or closes only that one. Settings > Accounts and services >
+opens the panel of the streams or closes only that one. "Tous à l'écran" is the way back
+from one stream in full screen: they share the screen again, as the user laid them out, or as
+a mosaic when that layout hides them. Settings > Accounts and services >
 Twitch groups them in one card, with a list to choose from. What was said aloud and would replace or close
 something waits 3 seconds, for Back to refuse it.
 
@@ -97,7 +99,8 @@ Learnt on the real applications:
 | 12 | End `tivilauncher.exe` with a small picture showing, start again | Every application has its sound |
 | 13 | Two Twitch streams, hold Home, then OK | The other stream fills the screen, with its sound; the first one goes on behind |
 | 14 | The same, then Down, "Fermer ce direct" | Only that stream closes, and the list stays |
-| 15 | YouTube playing: hold Home, Down, "Mettre dans un coin", then open something else | The whole picture of YouTube in the corner, not a part of it |
+| 14b | Three Twitch streams, hold Home, OK on another one, then hold Home, Down, "Tous à l'écran" | The three streams share the screen again, without a new advertisement |
+| 15 | YouTube playing: hold Home, Down, "Dans un coin", then open something else | The whole picture of YouTube in the corner, not a part of it |
 | 16 | YouTube in the corner over a stream, Settings > "Transparence des petites images" | The corner changes at once, and is opaque again in full screen |
 | 17 | The same with two streams, the small one over the main one, then the player in the corner | The small stream is transparent, then only the main stream shows |
 | 18 | YouTube playing: Home, then Seerr, the assistant, the news | The sound goes on; Home, then Home again: it pauses |
