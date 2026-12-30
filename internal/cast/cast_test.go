@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"slices"
 	"strings"
 	"sync"
@@ -42,8 +43,8 @@ func TestLine(t *testing.T) {
 }
 
 func TestAirPlayEnvironment(t *testing.T) {
-	p := AirPlay(`C:\uxplay.exe`, "TV", "devices", `C:\cache.bin`, []string{"PATH=x", "Gst_Plugin_Path=y", "HOME=z", "TEMP=w"})
-	if want := []string{"PATH=x", "TEMP=w", `GST_REGISTRY=C:\cache.bin`}; !slices.Equal(p.Env, want) {
+	p := AirPlay(`C:\uxplay.exe`, "TV", "devices", `C:\cache.bin`, []string{"10.0.0.2", "192.168.1.2"}, []string{"PATH=x", "Gst_Plugin_Path=y", "HOME=z", "TEMP=w"})
+	if want := []string{"PATH=x", "TEMP=w", `GST_REGISTRY=C:\cache.bin`, "UXPLAY_MDNS_IPV4=10.0.0.2,192.168.1.2"}; !slices.Equal(p.Env, want) {
 		t.Errorf("%q", p.Env)
 	}
 }
@@ -179,13 +180,23 @@ func TestReceiver(t *testing.T) {
 
 func TestCodes(t *testing.T) {
 	asks := func(p Program, option string) bool { return slices.Contains(p.Args, option) }
-	if with := AirPlay("", "TV", "devices", "", nil); !asks(with, "-pin") || !asks(with, "devices") {
+	if with := AirPlay("", "TV", "devices", "", nil, nil); !asks(with, "-pin") || !asks(with, "devices") {
 		t.Errorf("%q", with.Args)
 	}
-	if without := AirPlay("", "TV", "", "", nil); asks(without, "-pin") || asks(without, "-reg") || !asks(without, "-vsync") {
+	if without := AirPlay("", "TV", "", "", nil, nil); asks(without, "-pin") || asks(without, "-reg") || !asks(without, "-vsync") {
 		t.Errorf("%q", without.Args)
 	}
 	if asks(Miracast("", "TV", false, false), "--open") || !asks(Miracast("", "TV", false, true), "--open") {
 		t.Error("Miracast")
+	}
+}
+
+func TestIdentity(t *testing.T) {
+	one := identity("TV")
+	if one != identity("TV") || one == identity("Other") {
+		t.Error("not that of the TV")
+	}
+	if card, err := net.ParseMAC(one); err != nil || card[0]&3 != 2 { // made up, and of one device
+		t.Errorf("%s: %v", one, err)
 	}
 }

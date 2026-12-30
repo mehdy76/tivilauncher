@@ -45,10 +45,15 @@ after its size and its hash were checked. Turning the option on asks for an
 administrator once, for a rule of the firewall: this program only, from the home network
 only. If refused, Windows may stop the devices.
 
+UxPlay only looks for the network when it starts. So it is started again when the address
+of the PC changes, comes late, or once the PC wakes up. When no device can see it, because
+of the firewall or of a network that Windows takes for public, its line and its tile say so.
+
 To change the package: edit `packaging/uxplay/build.sh`, push a tag like `uxplay-1.74-2`,
 which builds it and publishes it with its source, then put its version, its size and its
-hash in `internal/extras/cast.go`. `bind-interface.patch` makes it announce itself on the
-network card that it uses, rather than on a virtual one.
+hash in `internal/extras/cast.go`. `bind-interface.patch` makes it announce itself on
+several networks, given in `UXPLAY_MDNS_IPV4`, each with the address of the PC there. By
+default these are all those of the PC; "AirPlay: network", in the settings, keeps one.
 
 ### Miracast
 

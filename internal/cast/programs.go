@@ -1,6 +1,8 @@
 package cast
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"regexp"
 	"strings"
 )
@@ -8,8 +10,9 @@ import (
 // AirPlay is UxPlay, which receives the screen of an iPhone, an iPad or a Mac. exe is its
 // program, name what the device shows, and register the file where it keeps the devices
 // that typed a code, or nothing to let them all in without one. env is the environment, and cache a file for what GStreamer knows.
-func AirPlay(exe, name, register, cache string, env []string) Program {
-	args := []string{"-n", name, "-nh"}
+// addresses are those of this PC on the networks where devices should see it.
+func AirPlay(exe, name, register, cache string, addresses, env []string) Program {
+	args := []string{"-n", name, "-nh", "-m", identity(name)}
 	if register != "" {
 		// Each new device gets a code of its own, and is then remembered.
 		args = append(args, "-pin", "-reg", register)
@@ -22,9 +25,17 @@ func AirPlay(exe, name, register, cache string, env []string) Program {
 			"-vsync", "80", "-s", "1920x1080@60", "-fps", "60", "-nofreeze",
 			"-vd", "d3d11h264dec", "-vs", "d3d11videosink ts-offset=80000000", "-as", "wasapi2sink",
 		),
-		Env:   gstreamer(env, cache),
+		// Of our patch, see packaging/uxplay. Empty, it chooses a network by itself.
+		Env:   append(gstreamer(env, cache), "UXPLAY_MDNS_IPV4="+strings.Join(addresses, ",")),
 		Parse: parseAirPlay,
 	}
+}
+
+// identity is how devices recognise the TV, written like the address of a network card.
+// UxPlay would take that of the first card, which is not always the same one.
+func identity(name string) string {
+	sum := sha256.Sum256([]byte("TiviLauncher AirPlay " + name))
+	return fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x", sum[0]&^1|2, sum[1], sum[2], sum[3], sum[4], sum[5])
 }
 
 // gstreamer leaves out what would lead UxPlay to the plugins, or to the options, of

@@ -63,3 +63,11 @@ func TestAllowed(t *testing.T) {
 		t.Errorf("unknown program: %v, %v", allowed, err)
 	}
 }
+
+func TestObstacleTo(t *testing.T) {
+	got, err := ObstacleTo(filepath.Join(t.TempDir(), "a.exe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%q", got) // depends on the PC: none when its firewall is off
+}

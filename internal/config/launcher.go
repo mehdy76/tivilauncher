@@ -82,6 +82,8 @@ type Cast struct {
 	// Open receivers let any device in without a code.
 	AirPlayOpen  bool `json:"airplayOpen,omitempty"`
 	MiracastOpen bool `json:"miracastOpen,omitempty"`
+	// AirPlayCard is the only network card where AirPlay shows, empty for all of them.
+	AirPlayCard string `json:"airplayCard,omitempty"`
 }
 
 // Radio holds the settings of the Internet radio.

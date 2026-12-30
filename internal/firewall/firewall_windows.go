@@ -27,6 +27,7 @@ const (
 	inbound        = 1
 	block, allow   = 0, 1
 	privateNetwork = 2
+	publicNetwork  = 4
 )
 
 // Allow lets the phones of the local network reach the launcher, given by its
@@ -70,6 +71,46 @@ func Allowed(program string) (bool, error) {
 		})
 	})
 	return allowed && !blocked, err
+}
+
+// Obstacle is why no device can reach a program.
+type Obstacle string
+
+const (
+	Clear   Obstacle = ""
+	Blocked Obstacle = "blocked" // no rule lets them in
+	Public  Obstacle = "public"  // Windows was told that the network is not that of a home
+)
+
+// ObstacleTo looks for what stops the devices of the home network. Anybody may ask.
+func ObstacleTo(program string) (Obstacle, error) {
+	profile, enabled := 0, false
+	err := automation.With("HNetCfg.FwPolicy2", func(policy *ole.IDispatch) error {
+		value, err := oleutil.GetProperty(policy, "CurrentProfileTypes")
+		if err != nil {
+			return err
+		}
+		profile = publicNetwork
+		if current := int(value.Val); current&publicNetwork == 0 || current&privateNetwork != 0 {
+			profile = privateNetwork
+		}
+		on, err := oleutil.GetProperty(policy, "FirewallEnabled", profile)
+		if err == nil {
+			enabled, _ = on.Value().(bool)
+		}
+		return err
+	})
+	if err != nil || !enabled {
+		return Clear, err
+	}
+	if profile == publicNetwork {
+		return Public, nil
+	}
+	allowed, err := Allowed(program)
+	if err != nil || allowed {
+		return Clear, err
+	}
+	return Blocked, nil
 }
 
 // Remove undoes Allow and AllowCast. It succeeds when there is nothing to remove.

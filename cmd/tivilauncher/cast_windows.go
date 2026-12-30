@@ -5,12 +5,15 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"tivilauncher/internal/apps"
 	"tivilauncher/internal/cast"
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/extras"
+	"tivilauncher/internal/firewall"
+	"tivilauncher/internal/phone"
 	"tivilauncher/internal/power"
 	"tivilauncher/internal/programs"
 	"tivilauncher/internal/stage"
@@ -38,6 +41,12 @@ const (
 	castWindowTime = 10 * time.Second
 	castPoll       = 50 * time.Millisecond
 	castWatch      = time.Second
+
+	networkPoll = 3 * time.Second
+	// wakeTime is how long the network may take to be there again once the PC wakes up.
+	wakeTime = 10 * time.Second
+	// asleep is how long without a look means that the PC slept.
+	asleep = 30 * time.Second
 )
 
 // CastView is mirrored in frontend/src/types.ts.
@@ -45,6 +54,9 @@ type CastView struct {
 	Name     string       `json:"name"` // of this TV, on the devices
 	AirPlay  CastReceiver `json:"airplay"`
 	Miracast CastReceiver `json:"miracast"`
+	// Networks are where AirPlay can show, and Card the only one where it does, if any.
+	Networks []phone.Address `json:"networks"`
+	Card     string          `json:"card"`
 }
 
 // CastReceiver is one way to show a screen on the TV.
@@ -69,11 +81,16 @@ type casting struct {
 	attempt uint64 // of the download, to ignore one given up
 	hidden  string // the code that the user has closed
 	raised  bool   // the page is over an application, for the code
+	// obstacle is why no device can see AirPlay, though it runs.
+	obstacle firewall.Obstacle
+	networks []phone.Address // of this PC, the usual one first
+	started  []string        // the addresses where AirPlay shows since it started
 
 	// The tests replace these. main gives the one that lets phones in.
 	installed func() bool
 	install   func(ctx context.Context, progress func(done, total int64)) error
 	allow     func(receiver string) error
+	reach     func(receiver string) (firewall.Obstacle, error)
 }
 
 func airplayDir(data string) string { return filepath.Join(data, "uxplay") }
@@ -96,6 +113,7 @@ func (l *Launcher) newCast(at paths) {
 			return extras.InstallCast(ctx, dir, progress)
 		},
 		allow: func(string) error { return nil },
+		reach: firewall.ObstacleTo,
 	}
 }
 
@@ -104,7 +122,77 @@ func (l *Launcher) runCast(ctx context.Context) {
 	l.followAirPlay(false)
 	l.followMiracast(false)
 	go l.cast.miracast.Run(ctx)
+	go l.followNetwork(ctx)
 	l.cast.airplay.Run(ctx)
+}
+
+// network tells when AirPlay must start again: UxPlay only looks for the network when it
+// starts, and stays out of sight when that comes later, changes, or was lost by a sleep.
+type network struct {
+	address string
+	seen    time.Time
+	due     time.Time // zero when nothing changed
+}
+
+func (n *network) changed(address string, now time.Time) bool {
+	now = now.Round(0) // the other clock may stop while the PC sleeps
+	if !n.seen.IsZero() && now.Sub(n.seen) > asleep {
+		n.due = now.Add(wakeTime)
+	}
+	if address != n.address && !n.seen.IsZero() && n.due.IsZero() {
+		n.due = now.Add(networkPoll) // it may still be changing
+	}
+	n.address, n.seen = address, now
+	return !n.due.IsZero() && !now.Before(n.due) && address != ""
+}
+
+func (l *Launcher) followNetwork(ctx context.Context) {
+	var n network
+	ticker := time.NewTicker(networkPoll)
+	defer ticker.Stop()
+	for ; ctx.Err() == nil; waitTick(ctx, ticker) {
+		now := phone.Addresses()
+		l.mu.Lock()
+		fresh := !slices.Equal(now, l.cast.networks)
+		l.cast.networks = now
+		ips := airplayAddresses(now, l.cfg.Cast.AirPlayCard)
+		started := l.cast.started
+		l.mu.Unlock()
+		if fresh {
+			l.publish() // they are in the settings
+		}
+		if !n.changed(strings.Join(ips, ","), time.Now()) {
+			continue
+		}
+		// A network that comes and goes, of a VPN for one, does not stop what shows.
+		if l.cast.airplay.State().Status == cast.Showing && len(started) > 0 && slices.Contains(ips, started[0]) {
+			continue
+		}
+		n.due = time.Time{}
+		if l.castWanted().AirPlay && l.cast.installed() {
+			l.log.Info("the network changed: AirPlay starts again")
+			l.followAirPlay(false)
+		}
+	}
+}
+
+func waitTick(ctx context.Context, ticker *time.Ticker) {
+	select {
+	case <-ticker.C:
+	case <-ctx.Done():
+	}
+}
+
+// airplayAddresses are those where AirPlay shows: on the card that the user chose, or on
+// all of them when there is none, or when it is gone.
+func airplayAddresses(networks []phone.Address, card string) (ips []string) {
+	for _, network := range networks {
+		if network.Card == card {
+			return []string{network.IP}
+		}
+		ips = append(ips, network.IP)
+	}
+	return ips
 }
 
 func (l *Launcher) receiver(id string) *cast.Receiver {
@@ -143,8 +231,14 @@ func (l *Launcher) followAirPlay(chosen bool) {
 			if l.castWanted().AirPlayOpen {
 				register = ""
 			}
-			p := cast.AirPlay(l.cast.exe, l.cast.name, register, l.cast.cache, os.Environ())
+			l.mu.Lock()
+			l.cast.networks = phone.Addresses()
+			ips := airplayAddresses(l.cast.networks, l.cfg.Cast.AirPlayCard)
+			l.cast.started = ips
+			l.mu.Unlock()
+			p := cast.AirPlay(l.cast.exe, l.cast.name, register, l.cast.cache, ips, os.Environ())
 			l.cast.airplay.Set(&p)
+			go l.lookForObstacle()
 		}
 	}
 	if !chosen {
@@ -158,6 +252,23 @@ func (l *Launcher) followAirPlay(chosen bool) {
 		}
 		start()
 	}()
+}
+
+func (l *Launcher) lookForObstacle() {
+	obstacle, err := l.cast.reach(l.cast.exe)
+	if err != nil {
+		l.log.Warn("the firewall did not answer", "error", err)
+	}
+	if obstacle != firewall.Clear {
+		l.log.Warn("no device can see AirPlay", "reason", obstacle)
+	}
+	l.mu.Lock()
+	changed := l.cast.obstacle != obstacle
+	l.cast.obstacle = obstacle
+	l.mu.Unlock()
+	if changed {
+		l.publish()
+	}
 }
 
 func (l *Launcher) followMiracast(forget bool) {
@@ -358,12 +469,15 @@ func castTile(id string) config.App {
 // castView needs l.mu.
 func (l *Launcher) castView() CastView {
 	view := CastView{
-		Name:     l.cast.name,
+		Name: l.cast.name, Networks: l.cast.networks, Card: l.cfg.Cast.AirPlayCard,
 		AirPlay:  CastReceiver{On: l.cfg.Cast.AirPlay, Asks: !l.cfg.Cast.AirPlayOpen, State: l.cast.airplay.State()},
 		Miracast: CastReceiver{On: l.cfg.Cast.Miracast, Asks: !l.cfg.Cast.MiracastOpen, State: l.cast.miracast.State()},
 	}
 	if l.cast.getting.Status != "" {
 		view.AirPlay.State, view.AirPlay.Percent = l.cast.getting, l.cast.percent
+	}
+	if view.AirPlay.Status == cast.Waiting {
+		view.AirPlay.Reason = string(l.cast.obstacle)
 	}
 	if l.cast.hidden != "" && l.cast.hidden == l.castCode() {
 		view.AirPlay.Code, view.Miracast.Code = "", ""

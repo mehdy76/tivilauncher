@@ -323,7 +323,7 @@ export type Setting = {
   /** Those of a group are together, with its heading if it has one. */
   group?: GroupId;
 } & (
-  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "transparency" | "keyboard" | "chat" | "streams" | "streamCards" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme" | "autoUpdate" | "airplay" | "miracast" | "shortcuts" | "airplayCode" | "miracastCode"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "transparency" | "keyboard" | "chat" | "streams" | "streamCards" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme" | "autoUpdate" | "airplay" | "miracast" | "shortcuts" | "airplayCode" | "airplayNetwork" | "miracastCode"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   /** A switch for each of them; off has the names of those that are turned off, between commas. */
   | { id: "discoverOff"; switches: RowId[]; off: string }
@@ -420,6 +420,8 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
 
     { menu: "cast", group: "cast", id: "airplay", values: yesNo, value: String(cast.airplay.on) },
     { menu: "cast", group: "cast", id: "airplayCode", values: yesNo, value: String(cast.airplay.asks) },
+    // The one chosen may be gone, a Wi-Fi turned off for one.
+    { menu: "cast", group: "cast", id: "airplayNetwork", values: ["all", ...new Set([...(cast.networks ?? []).map(({ card }) => card), ...(cast.card ? [cast.card] : [])])], value: cast.card || "all" },
     { menu: "cast", group: "cast", id: "miracast", values: yesNo, value: String(cast.miracast.on) },
     { menu: "cast", group: "cast", id: "miracastCode", values: yesNo, value: String(cast.miracast.asks) },
     { menu: "cast", group: "leave", id: "forgetCast", forgets: true },

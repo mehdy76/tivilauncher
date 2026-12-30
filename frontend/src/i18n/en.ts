@@ -154,6 +154,8 @@ const en: Messages = {
     saver: "Screensaver",
     saverDelay: "Start it after",
     airplay: "AirPlay",
+    airplayNetwork: "AirPlay: network",
+    allNetworks: "All",
     airplayCode: "AirPlay: ask for a code",
     miracast: "Miracast",
     miracastCode: "Miracast: ask for a code",

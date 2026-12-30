@@ -29,7 +29,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   stage: { layer: "", open: [], place: "bottom-right", pending: null, undo: null },
   video: null,
   videoEngine: { status: "", percent: 0 },
-  cast: { name: "TiviLauncher (SALON)", airplay: { on: false, asks: true, status: "" }, miracast: { on: false, asks: true, status: "" } },
+  cast: { name: "TiviLauncher (SALON)", networks: null, card: "", airplay: { on: false, asks: true, status: "" }, miracast: { on: false, asks: true, status: "" } },
   photos: { status: "unconfigured", sample: null },
   radio: { stations: [], playing: "", last: "" },
   news: { status: "empty", articles: null, feeds: null, updated: "" },
@@ -124,8 +124,10 @@ describe("view", () => {
     expect(page().panel?.text).toContain(shown.cast.name);
     expect(page().panel?.text).toContain(t.cast.open);
     shown.cast.airplay = { on: true, asks: true, status: "missing", reason: "offline" };
-    expect(page()).toMatchObject({ note: t.settings.menu.castReasons.offline, panel: { action: { label: t.cast.stop } } });
+    expect(page()).toMatchObject({ panel: { text: t.settings.menu.castReasons.offline, action: { label: t.cast.stop } } });
     expect(buildCastCard({ message: "" } as never, "airplay", shown, t).message).toBe(t.settings.menu.castStates.failed);
+    shown.cast.airplay = { on: true, asks: true, status: "waiting", reason: "blocked" }; // it runs, but nobody sees it
+    expect(page()).toMatchObject({ panel: { text: t.settings.menu.castReasons.blocked, title: t.settings.menu.castStates.failed } });
     shown.cast.airplay = { on: false, asks: true, status: "" };
     expect(buildCastNotice(shown.cast, t)).toBeUndefined();
     shown.cast.airplay = { on: true, asks: true, status: "asking", code: "0427" };

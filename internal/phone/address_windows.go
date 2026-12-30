@@ -60,6 +60,23 @@ func use(found []Address, card, usual string) string {
 	return found[chosen].IP
 }
 
+// Addresses lists one address for each network card, that of the home network marked as
+// used and first.
+func Addresses() []Address {
+	found := addresses()
+	use(found, "", usualAddress())
+	slices.SortStableFunc(found, func(a, b Address) int {
+		switch {
+		case a.Used == b.Used:
+			return 0
+		case a.Used:
+			return -1
+		}
+		return 1
+	})
+	return found
+}
+
 // usualAddress is the address of this PC on the network of its default route,
 // empty without one.
 func usualAddress() string {

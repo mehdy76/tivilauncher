@@ -6,6 +6,7 @@ import { saverOf } from "../saver/options";
 import type { ListView, Question, Row, Screen, Snapshot } from "../types";
 import { isInstallable, settingsOf, type Choices, type MenuId, type Setting } from "./build";
 import { stateOf as connectionOf } from "./connections";
+import { isUnseen, reasonOf as castReason } from "./cast";
 import { connectionsTextsFor } from "./connections.texts";
 import { isOn, rowWords, type RowId } from "./discover";
 import { iconOf } from "./settingsIcons";
@@ -116,7 +117,8 @@ export function buildSettings(snapshot: Snapshot, choices: Choices, { pages, foc
     if (chosen && "values" in chosen) {
       const items = chosen.values.map((value) => ({ id: value, label: wordOf(chosen, value, choices, t), used: value === chosen.value }));
       const notes = chosen.id === "model" ? t.desktop.config.modelNotes : chosen.id === "saver" ? words.savers : words.values;
-      const note = (value: string) => notes[value] ?? "";
+      const ipOf = (value: string) => snapshot.cast.networks?.find(({ card }) => card === value)?.ip ?? "";
+      const note = (value: string) => (chosen.id === "airplayNetwork" ? ipOf(value) : (notes[value] ?? ""));
       const columns = columnsOf(chosen.id, items.length);
       if (columns) return { ...view, pictures: { of: chosen.id, columns, items }, help: note(items[focused]?.id ?? "") };
       return { ...view, rows: items.map((item) => ({ ...item, value: "", note: note(item.id) })), help: wordsOf(chosen, snapshot, t).help };
@@ -180,6 +182,7 @@ function wordOf(setting: Values, value: string, choices: Choices, { settings: te
   if (setting.id === "cookies") return text.cookieNames[value] ?? value;
   if (setting.id === "saver") return text.saverNames[value] ?? value;
   if (setting.id === "saverDelay") return text.minutes(Number(value));
+  if (setting.id === "airplayNetwork") return value === "all" ? text.allNetworks : value;
   if (value === "sunset") return text.sunset;
   if (isSwitch(setting)) return value === "true" ? text.yes : text.no;
   return text.names[value] ?? value;
@@ -251,8 +254,8 @@ function rowOf(setting: Setting, snapshot: Snapshot, choices: Choices, t: Messag
   }
   if (setting.id === "airplay" || setting.id === "miracast") {
     const { on, status, percent } = snapshot.cast[setting.id];
-    const value = !on || !status ? wordOf(setting, setting.value, choices, t) : status === "downloading" ? text.menu.castDownload(percent ?? 0) : text.menu.castStates[status];
-    return { ...row, value, on, problem: on && (status === "failed" || status === "missing") };
+    const value = !on || !status ? wordOf(setting, setting.value, choices, t) : status === "downloading" ? text.menu.castDownload(percent ?? 0) : text.menu.castStates[isUnseen(snapshot.cast[setting.id]) ? "failed" : status];
+    return { ...row, value, on, problem: on && (status === "failed" || status === "missing" || isUnseen(snapshot.cast[setting.id])) };
   }
   if (isSwitch(setting)) return { ...row, value: wordOf(setting, setting.value, choices, t), on: setting.value === "true" };
   let value = wordOf(setting, setting.value, choices, t);
@@ -283,9 +286,9 @@ function stateOf(id: Exclude<Extract<Setting, { screen: string }>, { words: unkn
 function reasonOf(setting: Setting, { settings, ui, update, ...snapshot }: Snapshot, { settings: { menu } }: Messages, pc?: PcState): string {
   const { reasons } = menu;
   if (setting.id === "airplay" || setting.id === "miracast") {
-    const { on, status, reason } = snapshot.cast[setting.id];
-    if (!on || (status !== "failed" && status !== "missing")) return "";
-    return menu.castReasons[reason && reason !== "failed" ? reason : status];
+    const receiver = snapshot.cast[setting.id];
+    if (!receiver.on || (receiver.status !== "failed" && receiver.status !== "missing" && !isUnseen(receiver))) return "";
+    return menu.castReasons[castReason(receiver)];
   }
   if (setting.id === "update") return update.status === "failed" ? reasons.updateFailed : update.status === "offline" ? reasons.updateOffline : "";
   if ("account" in setting) {

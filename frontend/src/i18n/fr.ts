@@ -154,6 +154,8 @@ const fr = {
     saver: "Écran de veille",
     saverDelay: "Mise en veille après",
     airplay: "AirPlay",
+    airplayNetwork: "AirPlay : réseau",
+    allNetworks: "Tous",
     airplayCode: "AirPlay : demander un code",
     miracast: "Miracast",
     miracastCode: "Miracast : demander un code",

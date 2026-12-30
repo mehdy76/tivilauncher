@@ -9,15 +9,15 @@ import (
 
 // CastVersion is that of our package of UxPlay, which receives AirPlay. Change it, the
 // size and the hash together: see packaging/uxplay.
-const CastVersion = "1.74-1"
+const CastVersion = "1.74-2"
 
 // Cast is UxPlay with what it needs of GStreamer. It is under the GPL: downloaded when the
 // option is first turned on, never shipped.
 var Cast = Extra{
 	Name:  "UxPlay",
 	url:   "https://github.com/mehdy76/tivilauncher/releases/download/uxplay-" + CastVersion + "/uxplay-" + CastVersion + "-windows-x64.zip",
-	size:  72012554,
-	hash:  "93a8799caf2d0dd1d1c414dd4396ff2971ad5e9f619df04def8766ce497ed199",
+	size:  72009046,
+	hash:  "5dd647943c2e2a92c5b1a6e4296a0e9f033315c48d7d27b63633a9de00df66bb",
 	whole: true,
 }
 

@@ -1,12 +1,19 @@
 import type { Messages } from "../i18n";
-import type { Card, CastId, ScreenView, Snapshot } from "../types";
+import type { Card, CastId, CastReceiver, ScreenView, Snapshot } from "../types";
 
 export const isCast = (screen: string): screen is CastId => screen === "airplay" || screen === "miracast";
 
+/** It runs, but no device can see it. */
+export const isUnseen = ({ status, reason }: CastReceiver): boolean => status === "waiting" && Boolean(reason);
+
+/** Which sentence tells what prevents it. */
+export const reasonOf = ({ status, reason }: CastReceiver) => (reason && reason !== "failed" ? reason : status === "missing" ? "missing" : "failed");
+
 /** What goes on, or what prevents it. */
-function stateOf({ on, status, reason, percent }: Snapshot["cast"][CastId], { settings: { menu } }: Messages): { text: string; alert: boolean } {
+function stateOf(receiver: CastReceiver, { settings: { menu } }: Messages): { text: string; alert: boolean } {
+  const { on, status, reason, percent } = receiver;
   if (!on || !status) return { text: "", alert: false };
-  if (status === "failed" || status === "missing") return { text: menu.castReasons[reason && reason !== "failed" ? reason : status], alert: true };
+  if (status === "failed" || status === "missing" || isUnseen(receiver)) return { text: menu.castReasons[reasonOf(receiver)], alert: true };
   return { text: status === "downloading" ? menu.castDownload(percent ?? 0) : menu.castStates[status], alert: false };
 }
 
@@ -23,10 +30,10 @@ export function buildCast({ apps, cast }: Snapshot, id: CastId, t: Messages): Sc
   return {
     title: t.settings[id],
     hue: apps.find(({ view }) => view === id)?.hue ?? 190,
-    note: alert ? text : "",
+    note: "",
     panel: {
       title: on ? (alert ? t.settings.menu.castStates.failed : text) : words.title[id],
-      text: on ? `${words.steps[id](cast.name)} ${asks ? words.asks : words.open}` : words.off[id],
+      text: alert ? text : on ? `${words.steps[id](cast.name)} ${asks ? words.asks : words.open}` : words.off[id],
       busy: status === "downloading" || status === "starting",
       action: { button: t.ok, label: on ? words.stop : words.start },
     },

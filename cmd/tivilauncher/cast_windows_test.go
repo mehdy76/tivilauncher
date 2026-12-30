@@ -8,9 +8,12 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"tivilauncher/internal/cast"
 	"tivilauncher/internal/config"
+	"tivilauncher/internal/firewall"
+	"tivilauncher/internal/phone"
 	"tivilauncher/internal/stage"
 )
 
@@ -159,6 +162,10 @@ func TestSwitchesAreSaved(t *testing.T) {
 		{"airplayCode", "false", func(c config.Launcher) bool { return c.Cast.AirPlayOpen && !l.Snapshot().Cast.AirPlay.Asks }},
 		{"airplayCode", "true", func(c config.Launcher) bool { return !c.Cast.AirPlayOpen && l.Snapshot().Cast.AirPlay.Asks }},
 		{"miracastCode", "false", func(c config.Launcher) bool { return c.Cast.MiracastOpen && !l.Snapshot().Cast.Miracast.Asks }},
+		{"airplayNetwork", "Wi-Fi", func(c config.Launcher) bool {
+			return c.Cast.AirPlayCard == "Wi-Fi" && l.Snapshot().Cast.Card == "Wi-Fi"
+		}},
+		{"airplayNetwork", "all", func(c config.Launcher) bool { return c.Cast.AirPlayCard == "" }},
 		{"shortcuts", "false", func(c config.Launcher) bool { return c.ShortcutsOff && !l.Snapshot().Settings.Shortcuts }},
 		{"shortcuts", "true", func(c config.Launcher) bool { return !c.ShortcutsOff && l.Snapshot().Settings.Shortcuts }},
 	} {
@@ -167,6 +174,63 @@ func TestSwitchesAreSaved(t *testing.T) {
 		}
 		if saved, err := config.LoadLauncher(at.config); err != nil || !step.saved(saved) {
 			t.Errorf("%s = %s was not saved: %v", step.name, step.value, err)
+		}
+	}
+}
+
+func TestNetworkChanges(t *testing.T) {
+	at := time.Unix(1000, 0)
+	var n network
+	look := func(after time.Duration, address string, want bool) {
+		t.Helper()
+		at = at.Add(after)
+		got := n.changed(address, at)
+		if got != want {
+			t.Errorf("%q after %v: %v", address, after, got)
+		}
+		if got {
+			n.due = time.Time{}
+		}
+	}
+	look(0, "", false) // the PC has just started
+	look(networkPoll, "", false)
+	look(networkPoll, "192.168.1.2", false)
+	look(networkPoll, "192.168.1.2", true)
+	look(networkPoll, "192.168.1.2", false)
+	look(networkPoll, "", false) // the cable
+	look(networkPoll, "", false)
+	look(networkPoll, "192.168.1.2", true)
+	look(networkPoll, "192.168.1.3", false)
+	look(networkPoll, "192.168.1.3", true)
+	look(time.Hour, "192.168.1.3", false) // it slept, and the network may not be there yet
+	look(networkPoll, "192.168.1.3", false)
+	look(wakeTime, "192.168.1.3", true)
+	look(networkPoll, "192.168.1.3", false)
+}
+
+func TestObstacleShows(t *testing.T) {
+	l := testLauncher(t)
+	found := firewall.Blocked
+	l.cast.reach = func(string) (firewall.Obstacle, error) { return found, nil }
+	l.cast.airplay.Say(cast.State{Status: cast.Waiting})
+	l.lookForObstacle()
+	if got := l.Snapshot().Cast.AirPlay.Reason; got != "blocked" {
+		t.Errorf("%q", got)
+	}
+	found = firewall.Clear
+	l.lookForObstacle()
+	if got := l.Snapshot().Cast.AirPlay.Reason; got != "" {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestAirPlayAddresses(t *testing.T) {
+	networks := []phone.Address{{Card: "Ethernet", IP: "192.168.1.2", Used: true}, {Card: "Wi-Fi", IP: "192.168.1.3"}}
+	for card, want := range map[string][]string{
+		"": {"192.168.1.2", "192.168.1.3"}, "Wi-Fi": {"192.168.1.3"}, "gone": {"192.168.1.2", "192.168.1.3"},
+	} {
+		if got := airplayAddresses(networks, card); !slices.Equal(got, want) {
+			t.Errorf("%q: %v", card, got)
 		}
 	}
 }

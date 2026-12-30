@@ -253,7 +253,7 @@ const state: Snapshot = {
   video: null,
   videoEngine: { status: engineStatus as Snapshot["videoEngine"]["status"], percent: 42, problem: (engineProblem || "failed") as "failed" },
   // ?airplay=waiting, asking, downloading, missing:offline… and the same for miracast
-  cast: { name: "TiviLauncher (SALON)", airplay: receiver("airplay", "0427"), miracast: receiver("miracast", "48291305") },
+  cast: { name: "TiviLauncher (SALON)", networks: [{ card: "Ethernet", ip: "192.168.1.20" }, { card: "Wi-Fi", ip: "192.168.1.31" }], card: "", airplay: receiver("airplay", "0427"), miracast: receiver("miracast", "48291305") },
   screen: (query.get("screen") ?? "") as Snapshot["screen"],
   jellyfin: {
     status: (/\d/.test(library) ? "ready" : library) as Snapshot["jellyfin"]["status"],
@@ -494,6 +494,7 @@ export const simulated: Backend = {
     else if (name === "search") browser.search = value;
     else if (name === "cookies") browser.cookies = value;
     else if (name === "airplay" || name === "miracast") state.cast[name] = value === "true" ? { ...state.cast[name], on: true, status: "waiting" } : { on: false, asks: state.cast[name].asks, status: "" };
+    else if (name === "airplayNetwork") state.cast.card = value === "all" ? "" : value;
     else if (name === "airplayCode" || name === "miracastCode") state.cast[name === "airplayCode" ? "airplay" : "miracast"].asks = value === "true";
     else if (name === "autoUpdate") state.settings.autoUpdate = value === "true";
     else if (name === "shortcuts") state.settings.shortcuts = value === "true";

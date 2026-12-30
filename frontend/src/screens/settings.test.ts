@@ -34,7 +34,7 @@ const snapshotOf = () =>
       ethernet: null,
       bluetooth: { status: "off", devices: null, found: null, searching: false, pairing: { id: "", name: "", ask: "", code: "" } },
     },
-    cast: { name: "TiviLauncher (SALON)", airplay: { on: false, asks: true, status: "" }, miracast: { on: false, asks: true, status: "" } },
+    cast: { name: "TiviLauncher (SALON)", networks: null, card: "", airplay: { on: false, asks: true, status: "" }, miracast: { on: false, asks: true, status: "" } },
     browser: { blocker: true, search: "duckduckgo", cookies: "hidden" },
     settings: {
       chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: ["a", "b"], voices: ["estelle", "fabien"], voice: "estelle", recognitions: ["auto", "fast", "accurate"], recognition: "auto", autoUpdate: false, shortcuts: true, unsaved: false, server: "",

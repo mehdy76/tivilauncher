@@ -100,6 +100,10 @@ export interface CastSnapshot {
   name: string;
   airplay: CastReceiver;
   miracast: CastReceiver;
+  /** Where AirPlay can show. */
+  networks: { card: string; ip: string }[] | null;
+  /** The only one where it does, "" for all of them. */
+  card: string;
 }
 
 export type CastId = "airplay" | "miracast";
@@ -112,7 +116,7 @@ export interface CastReceiver {
   status: "" | "downloading" | "missing" | "starting" | "waiting" | "asking" | "showing" | "failed";
   /** To type on the device. */
   code?: string;
-  reason?: "offline" | "disk" | "failed" | "wifi" | "unsupported" | "busy" | "policy";
+  reason?: "offline" | "disk" | "failed" | "wifi" | "unsupported" | "busy" | "policy" | "blocked" | "public";
   percent?: number;
 }
 

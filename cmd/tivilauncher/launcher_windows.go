@@ -641,6 +641,11 @@ func (l *Launcher) SetOption(name, value string) error {
 		"discoverOff":  func(c *config.Launcher) { c.UI.DiscoverOff = value },
 		"weatherOff":   func(c *config.Launcher) { c.UI.WeatherOff = value },
 		"airplay":      func(c *config.Launcher) { c.Cast.AirPlay = value == "true" },
+		"airplayNetwork": func(c *config.Launcher) {
+			if c.Cast.AirPlayCard = value; value == "all" {
+				c.Cast.AirPlayCard = ""
+			}
+		},
 		"airplayCode":  func(c *config.Launcher) { c.Cast.AirPlayOpen = value == "false" },
 		"miracastCode": func(c *config.Launcher) { c.Cast.MiracastOpen = value == "false" },
 		"miracast":     func(c *config.Launcher) { c.Cast.Miracast = value == "true" },
@@ -690,7 +695,7 @@ func (l *Launcher) SetOption(name, value string) error {
 		l.tryVoice()
 	case "airplay":
 		l.followAirPlay(true)
-	case "airplayCode":
+	case "airplayCode", "airplayNetwork":
 		if l.castWanted().AirPlay && l.cast.installed() {
 			l.followAirPlay(false)
 		}
