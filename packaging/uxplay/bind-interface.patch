@@ -1,0 +1,15 @@
+--- a/lib/mdnsd/mdnsd.c
++++ b/lib/mdnsd/mdnsd.c
+@@ -506,7 +506,12 @@
+     memset(&addr, 0, sizeof(addr));
+     addr.sin_family = AF_INET;
+     addr.sin_port = htons(MDNS_PORT);
++#ifdef _WIN32
++    /* With INADDR_ANY, Windows may send from a virtual card in spite of IP_MULTICAST_IF. */
++    addr.sin_addr.s_addr = iface_addr ? iface_addr : htonl(INADDR_ANY);
++#else
+     addr.sin_addr.s_addr = htonl(INADDR_ANY);
++#endif
+ 
+     if (bind(fd, (struct sockaddr *) &addr, sizeof(addr)) == -1) {
+         int error = SOCKET_GET_ERROR();

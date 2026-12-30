@@ -1,0 +1,47 @@
+# Pushing a tag like uxplay-1.74-1 publishes our package of UxPlay, which a TV downloads
+# when AirPlay is turned on. Its size and its hash then go in internal/extras/cast.go.
+name: UxPlay
+
+on:
+  push:
+    tags: ["uxplay-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - run: git config --global core.autocrlf false
+        shell: bash
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: patch zip
+          pacboy: >-
+            gcc:p cmake:p ninja:p pkgconf:p openssl:p libplist:p gstreamer:p
+            gst-plugins-base:p gst-plugins-good:p gst-plugins-bad:p gst-libav:p
+      - name: Build
+        env:
+          TAG: ${{ github.ref_name }}
+        run: bash packaging/uxplay/build.sh "${TAG#uxplay-}"
+      # Never the latest one: that is where the TVs look for TiviLauncher.
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --title "UxPlay ${TAG#uxplay-}" \
+            --notes "What receives AirPlay on the TV. TiviLauncher downloads it by itself. [UxPlay](https://github.com/FDH2/UxPlay) and what it needs are free software under the GPL and other licences: the source is below."
