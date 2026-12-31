@@ -5,6 +5,7 @@ package cast
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
@@ -169,6 +170,7 @@ func (r *Receiver) Run(ctx context.Context) {
 func (r *Receiver) read(output io.Reader) {
 	lines := bufio.NewScanner(output)
 	lines.Buffer(nil, longestLine)
+	lines.Split(splitLines)
 	for lines.Scan() {
 		r.mu.Lock()
 		p := r.wanted
@@ -181,6 +183,18 @@ func (r *Receiver) read(output io.Reader) {
 		}
 	}
 	_, _ = io.Copy(io.Discard, output) // after a line too long: it must not wait for us
+}
+
+// splitLines also ends a line where UxPlay goes back to write over it, as it does each
+// second for the progress of the music.
+func splitLines(data []byte, atEnd bool) (int, []byte, error) {
+	if i := bytes.IndexAny(data, "\r\n"); i >= 0 {
+		return i + 1, data[:i], nil
+	}
+	if atEnd && len(data) > 0 {
+		return len(data), data, nil
+	}
+	return 0, nil, nil
 }
 
 func (r *Receiver) tell(state State) {

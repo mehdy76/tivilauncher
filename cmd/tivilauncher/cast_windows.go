@@ -41,6 +41,8 @@ const (
 	castWindowTime = 10 * time.Second
 	castPoll       = 50 * time.Millisecond
 	castWatch      = time.Second
+	// musicTime is how long a device may take to be found, and to obey.
+	musicTime = 6 * time.Second
 
 	networkPoll = 3 * time.Second
 	// wakeTime is how long the network may take to be there again once the PC wakes up.
@@ -57,6 +59,8 @@ type CastView struct {
 	// Networks are where AirPlay can show, and Card the only one where it does, if any.
 	Networks []phone.Address `json:"networks"`
 	Card     string          `json:"card"`
+	// Music is what a device plays with AirPlay without a picture, if any.
+	Music *cast.Music `json:"music"`
 }
 
 // CastReceiver is one way to show a screen on the TV.
@@ -74,6 +78,9 @@ type casting struct {
 	airplay, miracast *cast.Receiver
 	exe, own          string // the programs of AirPlay and of Miracast
 	register, cache   string
+	music             *cast.Player
+	heard             bool // the music plays
+	opened            bool // its screen, by itself
 
 	getting cast.State // the download of AirPlay, empty without one
 	percent int
@@ -101,11 +108,12 @@ func (l *Launcher) newCast(at paths) {
 	if host, err := os.Hostname(); err == nil && len(host) <= 15 { // Miracast takes 32 letters
 		name += " (" + host + ")"
 	}
-	dir := airplayDir(at.data)
+	dir, exe := airplayDir(at.data), airplayExe(at.data)
 	l.cast = casting{
 		name: name, stop: func() {},
-		exe: airplayExe(at.data), own: filepath.Join(at.programs, programs.Miracast),
+		exe: exe, own: filepath.Join(at.programs, programs.Miracast),
 		register: filepath.Join(at.data, "airplay-devices.txt"), cache: filepath.Join(at.data, "airplay-plugins.bin"),
+		music:     cast.NewPlayer(exe, l.musicChanged),
 		airplay:   cast.New(l.log.With("source", airplayID), func(s cast.State) { l.castChanged(airplayID, s) }),
 		miracast:  cast.New(l.log.With("source", miracastID), func(s cast.State) { l.castChanged(miracastID, s) }),
 		installed: func() bool { return extras.CastInstalled(dir) },
@@ -123,6 +131,7 @@ func (l *Launcher) runCast(ctx context.Context) {
 	l.followMiracast(false)
 	go l.cast.miracast.Run(ctx)
 	go l.followNetwork(ctx)
+	go l.cast.music.Run(ctx)
 	l.cast.airplay.Run(ctx)
 }
 
@@ -165,7 +174,8 @@ func (l *Launcher) followNetwork(ctx context.Context) {
 			continue
 		}
 		// A network that comes and goes, of a VPN for one, does not stop what shows.
-		if l.cast.airplay.State().Status == cast.Showing && len(started) > 0 && slices.Contains(ips, started[0]) {
+		busy := l.cast.airplay.State().Status == cast.Showing || l.cast.music.Music() != nil
+		if busy && len(started) > 0 && slices.Contains(ips, started[0]) {
 			continue
 		}
 		n.due = time.Time{}
@@ -237,6 +247,11 @@ func (l *Launcher) followAirPlay(chosen bool) {
 			l.cast.started = ips
 			l.mu.Unlock()
 			p := cast.AirPlay(l.cast.exe, l.cast.name, register, l.cast.cache, ips, os.Environ())
+			parse := p.Parse
+			p.Parse = func(line string) (cast.State, bool) {
+				l.cast.music.Line(line)
+				return parse(line)
+			}
 			l.cast.airplay.Set(&p)
 			go l.lookForObstacle()
 		}
@@ -342,6 +357,9 @@ func (l *Launcher) ForgetCast() error {
 
 // castChanged follows what a receiver says.
 func (l *Launcher) castChanged(id string, s cast.State) {
+	if id == airplayID && s.Status != cast.Waiting && s.Status != cast.Asking {
+		l.cast.music.Stop() // UxPlay has ended, or shows a picture
+	}
 	l.mu.Lock()
 	l.cast.hidden = ""
 	raised := l.cast.raised && s.Status != cast.Asking
@@ -367,6 +385,59 @@ func (l *Launcher) castChanged(id string, s cast.State) {
 		go l.castShows(id)
 	}
 	l.publish()
+}
+
+// musicChanged shows the music on the home screen when it starts. Over an application, or
+// in another screen, it is only heard: nobody at the TV may have asked for it.
+func (l *Launcher) musicChanged() {
+	heard := l.cast.music.Music() != nil
+	l.mu.Lock()
+	starts, ends := heard && !l.cast.heard, !heard && l.cast.heard
+	l.cast.heard = heard
+	screen := l.screen
+	leaves := ends && l.cast.opened && screen == screenAirPlay
+	if starts || ends {
+		l.cast.opened = false
+	}
+	l.mu.Unlock()
+	switch {
+	case starts && l.layer() == stage.Page && !l.updating():
+		l.hush()
+		l.StopRadio()
+		if screen == screenHome {
+			l.mu.Lock()
+			l.cast.opened = true
+			l.mu.Unlock()
+			l.setScreen(screenAirPlay)
+			l.showHome() // the screen may be dimmed
+		}
+	case leaves:
+		l.setScreen(screenHome)
+	}
+	l.publish()
+}
+
+// ControlMusic asks the device that plays music for "play", which also pauses, "next" or
+// "previous". It gives false when the device did not obey.
+func (l *Launcher) ControlMusic(button string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), musicTime)
+	defer cancel()
+	if err := l.cast.music.Press(ctx, button); err != nil {
+		l.log.Warn("the music cannot be controlled", "button", button, "error", err)
+		return false
+	}
+	return true
+}
+
+// controlHeard does what Control says to the music.
+func (l *Launcher) controlHeard(music cast.Music, action string) bool {
+	switch action {
+	case "pause", "play":
+		return music.Playing == (action == "pause") && l.ControlMusic(cast.PressPlay)
+	case "next", "previous":
+		return l.ControlMusic(action)
+	}
+	return false
 }
 
 // HideCastCode closes the notice with the code. The device can still use it.
@@ -469,7 +540,7 @@ func castTile(id string) config.App {
 // castView needs l.mu.
 func (l *Launcher) castView() CastView {
 	view := CastView{
-		Name: l.cast.name, Networks: l.cast.networks, Card: l.cfg.Cast.AirPlayCard,
+		Name: l.cast.name, Networks: l.cast.networks, Card: l.cfg.Cast.AirPlayCard, Music: l.cast.music.Music(),
 		AirPlay:  CastReceiver{On: l.cfg.Cast.AirPlay, Asks: !l.cfg.Cast.AirPlayOpen, State: l.cast.airplay.State()},
 		Miracast: CastReceiver{On: l.cfg.Cast.Miracast, Asks: !l.cfg.Cast.MiracastOpen, State: l.cast.miracast.State()},
 	}

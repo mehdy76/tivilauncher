@@ -372,6 +372,17 @@ const fr = {
     stop: "Désactiver",
     code: (code: string) => `Code : ${code}`,
     codeText: "Saisissez-le sur l’appareil pour montrer son écran sur la TV.",
+    music: {
+      playing: "En écoute",
+      paused: "En pause",
+      untitled: "Musique",
+      previous: "Précédent",
+      play: "Lecture",
+      pause: "Pause",
+      next: "Suivant",
+      deaf: "L’appareil ne répond pas. Utilisez ses propres boutons.",
+      noRemote: "Utilisez les boutons de l’appareil.",
+    },
   },
   sleep: {
     warning: "La TV s’éteint dans 1 min · OK pour rester",

@@ -24,6 +24,8 @@ func AirPlay(exe, name, register, cache string, addresses, env []string) Program
 			// over the Wi-Fi.
 			"-vsync", "80", "-s", "1920x1080@60", "-fps", "60", "-nofreeze",
 			"-vd", "d3d11h264dec", "-vs", "d3d11videosink ts-offset=80000000", "-as", "wasapi2sink",
+			// For the Player.
+			"-md", textFile, "-ca", coverFile, "-dacp", remoteFile,
 		),
 		// Of our patch, see packaging/uxplay. Empty, it chooses a network by itself.
 		Env:   append(gstreamer(env, cache), "UXPLAY_MDNS_IPV4="+strings.Join(addresses, ",")),

@@ -234,3 +234,41 @@ func TestAirPlayAddresses(t *testing.T) {
 		}
 	}
 }
+
+func TestMusicTakesTheHomeScreen(t *testing.T) {
+	const starts, picture = "ct=2 spf=352 usingScreen=0", "ct=8 spf=480 usingScreen=1"
+	l := testLauncher(t)
+	hears := func(line, screen string) {
+		t.Helper()
+		l.cast.music.Line(line)
+		s := l.Snapshot()
+		if s.Screen != screen || (s.Cast.Music != nil) != (line == starts) {
+			t.Errorf("%s: %q, %+v", line, s.Screen, s.Cast.Music)
+		}
+	}
+	hears(starts, screenAirPlay)
+	if l.ControlMusic(cast.PressPlay) {
+		t.Error("nothing tells how to control this device")
+	}
+	hears(picture, screenHome)
+
+	hears(starts, screenAirPlay)
+	l.CloseScreen()
+	hears(starts, screenHome) // the next title does not bring it back
+	hears(picture, screenHome)
+
+	l.setScreen(screenNews)
+	hears(starts, screenNews)
+	hears(picture, screenNews)
+
+	l.setScreen(screenHome)
+	l.arrange(func(s *stage.Stage) { s.Full("a") })
+	hears(starts, screenHome)
+	if l.layer() != stage.App {
+		t.Errorf("over an application: %q", l.layer())
+	}
+	l.castChanged(airplayID, cast.State{Status: cast.Starting})
+	if l.Snapshot().Cast.Music != nil {
+		t.Error("UxPlay has ended")
+	}
+}

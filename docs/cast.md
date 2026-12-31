@@ -26,7 +26,9 @@ The PC does not sleep while it can be seen.
 - "Ask for a code", for each: a new device types it once, and is then remembered. Without
   it, AirPlay lets in any device of the network, and Miracast any device within reach of
   the Wi-Fi.
-- AirPlay with only sound plays, without anything on the screen.
+- AirPlay with only sound shows the cover, the title and the time, with buttons to pause and
+  to change the title. This screen opens by itself on the home screen only; elsewhere the
+  music is just heard. Back leaves it, and the tile of AirPlay comes back to it.
 - Films of most paid services stay black: they refuse to be copied.
 - iPhones do not have Miracast, nor do the Pixels, which use Google Cast.
 
@@ -49,6 +51,12 @@ UxPlay only looks for the network when it starts. So it is started again when th
 of the PC changes, comes late, or once the PC wakes up. When no device can see it, because
 of the firewall or of a network that Windows takes for public, its line and its tile say so.
 
+Music comes without a window. UxPlay writes the titles (`-md`), the cover (`-ca`) and the key
+of the device (`-dacp`) in files next to its program, which `cast.Player` reads; the time
+comes from its lines, and stops when the music is paused. The buttons go to the device
+itself with DACP (`internal/cast/remote.go`): it is found on the network by its key
+(`_dacp._tcp`), then takes orders over HTTP. Not tried yet with a real iPhone.
+
 To change the package: edit `packaging/uxplay/build.sh`, push a tag like `uxplay-1.74-2`,
 which builds it and publishes it with its source, then put its version, its size and its
 hash in `internal/extras/cast.go`. `bind-interface.patch` makes it announce itself on
@@ -68,3 +76,6 @@ the picture without a device.
 
 `?screen=settings&airplay=asking` shows a code. The states are those of `CastReceiver` in
 `frontend/src/types.ts`, with a reason after a colon: `miracast=failed:wifi`.
+
+`?screen=airplay&airplay=waiting&music=1` shows music; also `music=paused`, `live`, `nocover`
+or `noremote`, and `&deaf` for a phone that does not answer.

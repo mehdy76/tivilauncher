@@ -10,7 +10,7 @@ import { simulatedConnections } from "./screens/connections.dev";
 import { robot, simulatedPc } from "./screens/settingsPc.dev";
 import { simulatedEnd, simulatedStats } from "./screens/stats.dev";
 import { picture, simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
-import type { AppSnapshot, CastReceiver, Intent, Item, ModuleId, Modules, Site, Snapshot, TwitchSnapshot, Video } from "./types";
+import type { AppSnapshot, CastReceiver, Intent, Item, ModuleId, Modules, Music, Site, Snapshot, TwitchSnapshot, Video } from "./types";
 
 // Development only. The query string selects a state to look at, for example
 // ?theme=graphite&layout=shelf&language=en&youtube=error:timeout&alerts&apps=4&menu=failed
@@ -206,6 +206,16 @@ function receiver(id: string, code: string): CastReceiver {
   return { on: status !== "", asks: !query.has("nocode"), status: status ?? "", percent: 42, ...(reason ? { reason } : {}), ...(status === "asking" ? { code } : {}) };
 }
 
+/** ?music=1, paused, live, nocover or noremote: what a phone plays with AirPlay. */
+function played(kind: string | null): Music | null {
+  if (kind === null) return null;
+  const live = kind === "live";
+  return {
+    title: live ? "La matinale" : "Les nuits d’été au bord du canal", artist: live ? "Radio du port" : "Camille Astier", album: live ? "" : "Lumières basses",
+    cover: kind === "nocover" ? "" : photo(4), playing: kind !== "paused", position: 73_000, at: Date.now(), length: live ? 0 : 221_000, remote: kind !== "noremote",
+  };
+}
+
 const state: Snapshot = {
   ...(Object.fromEntries(modules.map(({ tile, state }) => [tile.id, state])) as { [Id in ModuleId]: Modules[Id]["state"] }),
   device: deviceAsked(),
@@ -253,7 +263,7 @@ const state: Snapshot = {
   video: null,
   videoEngine: { status: engineStatus as Snapshot["videoEngine"]["status"], percent: 42, problem: (engineProblem || "failed") as "failed" },
   // ?airplay=waiting, asking, downloading, missing:offline… and the same for miracast
-  cast: { name: "TiviLauncher (SALON)", networks: [{ card: "Ethernet", ip: "192.168.1.20" }, { card: "Wi-Fi", ip: "192.168.1.31" }], card: "", airplay: receiver("airplay", "0427"), miracast: receiver("miracast", "48291305") },
+  cast: { name: "TiviLauncher (SALON)", networks: [{ card: "Ethernet", ip: "192.168.1.20" }, { card: "Wi-Fi", ip: "192.168.1.31" }], card: "", music: played(query.get("music")), airplay: receiver("airplay", "0427"), miracast: receiver("miracast", "48291305") },
   screen: (query.get("screen") ?? "") as Snapshot["screen"],
   jellyfin: {
     status: (/\d/.test(library) ? "ready" : library) as Snapshot["jellyfin"]["status"],
@@ -406,6 +416,16 @@ export const simulated: Backend = {
     }, 100);
   },
   forgetCast: async () => void (await wait(300)),
+  // ?deaf: the phone does not answer
+  controlMusic: async (button) => {
+    await wait(300);
+    const { music } = state.cast;
+    if (!music || query.has("deaf")) return false;
+    if (button === "play") Object.assign(music, { position: music.position + (music.playing ? Date.now() - music.at : 0), at: Date.now(), playing: !music.playing });
+    else Object.assign(music, { position: 0, at: Date.now(), title: button === "next" ? "Le train de minuit" : "Avant la pluie" });
+    notify(structuredClone(state));
+    return true;
+  },
   hideCastCode: async () => {
     for (const one of [state.cast.airplay, state.cast.miracast]) delete one.code;
     notify(structuredClone(state));

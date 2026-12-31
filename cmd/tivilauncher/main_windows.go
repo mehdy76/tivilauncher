@@ -142,7 +142,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 		Name:     "TiviLauncher",
 		Logger:   wailsLog,
 		Services: []application.Service{application.NewService(launcher)},
-		Assets:   application.AssetOptions{Handler: launcher.photos.Handler(application.AssetFileServerFS(dist))},
+		Assets:   application.AssetOptions{Handler: launcher.photos.Handler(launcher.cast.music.Handler(application.AssetFileServerFS(dist)))},
 		// The radio may be asked for aloud, without any key pressed in the page.
 		Windows: application.WindowsOptions{WebviewUserDataPath: webviewDir, AdditionalBrowserArgs: []string{"--autoplay-policy=no-user-gesture-required"}},
 	})

@@ -104,7 +104,29 @@ export interface CastSnapshot {
   networks: { card: string; ip: string }[] | null;
   /** The only one where it does, "" for all of them. */
   card: string;
+  /** What a device plays with AirPlay without a picture. */
+  music?: Music | null;
 }
+
+/** Mirrors cast.Music. */
+export interface Music {
+  title: string;
+  artist: string;
+  album: string;
+  /** The address of the picture, "" without one. */
+  cover: string;
+  playing: boolean;
+  /** In milliseconds, at the time "at". It goes on while playing. */
+  position: number;
+  at: number;
+  /** 0 when unknown, as for a radio. */
+  length: number;
+  /** The device can be controlled. */
+  remote: boolean;
+}
+
+/** "play" also pauses. */
+export type MusicButton = "previous" | "play" | "next";
 
 export type CastId = "airplay" | "miracast";
 

@@ -913,7 +913,7 @@ func (l *Launcher) quiet() bool {
 	if !apps.InFront() || update.SinceInput() < time.Minute || time.Since(time.Unix(0, l.padAt.Load())) < time.Minute {
 		return false
 	}
-	if l.radio.Playing() || l.isOpen(airplayID) || l.isOpen(miracastID) {
+	if l.radio.Playing() || l.cast.music.Music() != nil || l.isOpen(airplayID) || l.isOpen(miracastID) {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)

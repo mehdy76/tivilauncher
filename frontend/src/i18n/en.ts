@@ -370,6 +370,17 @@ const en: Messages = {
     stop: "Turn off",
     code: (code: string) => `Code: ${code}`,
     codeText: "Type it on the device to show its screen on the TV.",
+    music: {
+      playing: "Playing",
+      paused: "Paused",
+      untitled: "Music",
+      previous: "Previous",
+      play: "Play",
+      pause: "Pause",
+      next: "Next",
+      deaf: "The device does not answer. Use its own buttons.",
+      noRemote: "Use the buttons of the device.",
+    },
   },
   sleep: {
     warning: "The TV turns off in 1 min · OK to stay",

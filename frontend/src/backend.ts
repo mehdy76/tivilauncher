@@ -4,7 +4,7 @@ import type { PcApi } from "./screens/settingsPc";
 import type { PhonePage } from "./screens/settingsPhone";
 import type { EndResult, ProcessID, Sample } from "./screens/stats";
 import type { TwitchApi } from "./screens/twitch/api";
-import type { Corner, Facts, Intent, LivePicture, ModuleId, PowerAction, Screen, Shelf, Snapshot, StreamAction, Video } from "./types";
+import type { Corner, Facts, Intent, LivePicture, ModuleId, MusicButton, PowerAction, Screen, Shelf, Snapshot, StreamAction, Video } from "./types";
 
 export interface Backend {
   /** The settings that name programs, folders and keys. */
@@ -25,6 +25,8 @@ export interface Backend {
   /** Devices already known will have to type a code again. */
   forgetCast(): Promise<void>;
   hideCastCode(): Promise<void>;
+  /** Asks the device that plays music with AirPlay: false when it did not obey. */
+  controlMusic(button: MusicButton): Promise<boolean>;
   /** Closes the panel about it, and gives up on its download. */
   cancelVideoEngine(): Promise<void>;
   /** The latest videos of a channel. */
@@ -197,6 +199,7 @@ const wails: Backend = {
   installVideoEngine: () => Call.ByName("main.Launcher.InstallVideoEngine"),
   forgetCast: () => Call.ByName("main.Launcher.ForgetCast"),
   hideCastCode: () => Call.ByName("main.Launcher.HideCastCode"),
+  controlMusic: (button) => Call.ByName("main.Launcher.ControlMusic", button),
   cancelVideoEngine: () => Call.ByName("main.Launcher.CancelVideoEngine"),
   youtubeChannel: (id) => Call.ByName("main.Launcher.YouTubeChannel", id),
   openSite: (url) => Call.ByName("main.Launcher.OpenSite", url),

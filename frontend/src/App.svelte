@@ -34,6 +34,8 @@
   import { newsTextsFor } from "./screens/news.texts";
   import { buildCast, isCast } from "./screens/cast";
   import KeysLine from "./KeysLine.svelte";
+  import Music from "./music/Music.svelte";
+  import { MusicPage } from "./music/musicPage.svelte";
   import Radio from "./radio/Radio.svelte";
   import UpdateLine from "./UpdateLine.svelte";
   import UpdateNote from "./UpdateNote.svelte";
@@ -166,6 +168,7 @@
   const stats = new StatsPage(context);
   const newsPage = new NewsPage(context);
   const radio = new RadioPage(context);
+  const music = new MusicPage(context);
   const feedsPage = new FeedsPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next), dictate });
   const connectionsPage = new ConnectionsPage({ ...context, entry: () => entry, setEntry: (next) => (entry = next) });
   // svelte-ignore state_referenced_locally
@@ -274,6 +277,8 @@
     else engineAnswer = 1;
   });
   const homeShows = $derived(atHome && !snapshot.screen);
+  /** Instead of how to use AirPlay. */
+  const musicShows = $derived(snapshot.screen === "airplay" && Boolean(snapshot.cast.music));
   const discovering = $derived(home.tab === "discover");
   const twitchSide = $derived(
     atHome && snapshot.screen === "twitch" && !twitch.panel ? neededSide(buildPages(pages, 0, "", t, twitchTextsFor(snapshot.ui.language))) : "",
@@ -429,6 +434,7 @@
     snapshot = next;
     connectionsPage.follow(next, before);
     if (next.screen === "radio" && before.screen !== "radio") radio.opened();
+    if (next.screen === "airplay" && next.cast.music && !(before.screen === "airplay" && before.cast.music)) music.opened();
     // Home and Power act before the page hears of them.
     if (next.screen !== before.screen || next.menu.open !== before.menu.open || blocked(next)) wake();
     if (next.screen !== before.screen || next.stage.layer !== before.stage.layer || next.menu.open !== before.menu.open) home.arrive();
@@ -686,6 +692,8 @@
       stats.press(event, direction);
     } else if (snapshot.screen === "phone") {
       onphonekey(event, direction);
+    } else if (musicShows) {
+      music.press(event, direction);
     } else if (isCast(snapshot.screen)) {
       oncastkey(event, snapshot.screen);
     } else if (entry) {
@@ -1060,6 +1068,7 @@
     else if (isConnection(snapshot.screen)) connectionsPage.point(index, line);
     else if (snapshot.screen === "news") newsPage.point(index, line);
     else if (snapshot.screen === "radio") radio.point(index);
+    else if (musicShows) music.point(index);
     else if (snapshot.screen === "feeds") feedsPage.point(index, line);
     else if (snapshot.screen === "browser") browserPage.point(index, line);
     else if (snapshot.screen === "assistant") answered.picked = index;
@@ -1167,7 +1176,8 @@
   <Keyboard view={{ ...server, path }} open={snapshot.screen === "server"} clock={view.clock} />
   {#each modules as { id, Screens } (id)}<Screens page={modulePages[id]} clock={view.clock} {path} />{/each}
   <News view={newsView} open={snapshot.screen === "news"} clock={view.clock} labels={newsTextsFor(snapshot.ui.language)} />
-  <Screen view={buildCast(snapshot, "airplay", t)} open={snapshot.screen === "airplay"} clock={view.clock} />
+  <Screen view={buildCast(snapshot, "airplay", t)} open={snapshot.screen === "airplay" && !musicShows} clock={view.clock} />
+  <Music view={music.view(now.getTime())} title={t.settings.airplay} hue={250} focused={music.focused} open={musicShows} clock={view.clock} />
   <Screen view={buildCast(snapshot, "miracast", t)} open={snapshot.screen === "miracast"} clock={view.clock} />
   <Radio view={radio.view()} open={snapshot.screen === "radio"} clock={view.clock} />
   <Feeds view={{ ...feedsView, path }} open={snapshot.screen === "feeds" && !entry} clock={view.clock} />
@@ -1187,7 +1197,7 @@
 <EnginePanel view={engineView} open={engineOpen} />
 <UpdateNote bind:this={noteScreen} view={buildNote(snapshot, noteAnswer, t)} open={noteOpen} clock={view.clock} />
 <Switcher view={switcher.view} open={switcher.open} preview={(pictures) => void backend.preview(pictures)} />
-<RadioLine text={panels && snapshot.screen !== "radio" && !voice ? radio.line() : ""} />
+<RadioLine text={panels && snapshot.screen !== "radio" && !musicShows && !voice ? radio.line() || music.line() : ""} />
 <UpdateLine text={homeShows && layer === "" && !snapshot.menu.open && !noteOpen && snapshot.update.status === "ready" ? t.updating.ready(snapshot.update.available) : ""} />
 <KeysLine open={device.kind === "keyboard" && snapshot.settings.shortcuts && homeShows && home.tab === "apps" && layer === "" && !snapshot.menu.open && !noteOpen && !tileMenu && !moving && !voice && !sleepNotice && !castNotice} words={t.keys} />
 <VoicePanel view={voice ?? sleepNotice ?? castNotice ?? card.view} />

@@ -179,6 +179,9 @@ func (l *Launcher) Control(action string) (bool, error) {
 	id := l.multi.stage.Main()
 	l.mu.Unlock()
 	if id == "" {
+		if music := l.cast.music.Music(); music != nil {
+			return l.controlHeard(*music, action), nil
+		}
 		return false, nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)
