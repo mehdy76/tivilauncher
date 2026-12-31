@@ -69,7 +69,8 @@
           <div class={["plate", { home: !card.id }]}>
             <div class={["picture", { several: card.pictures.length > 1 }]}>
               {#each card.pictures as picture (picture)}<b data-picture={onScreen(i) ? picture : undefined}></b>{/each}
-              <span>{#if card.id}<AppIcon icon={card.icon} image={card.image} name={card.name} />{:else}<StateIcon sign="home" />{/if}</span>
+              {#if card.cover}<img src={card.cover} alt="" />{/if}
+              <span hidden={Boolean(card.cover)}>{#if card.id}<AppIcon icon={card.icon} image={card.image} name={card.name} />{:else}<StateIcon sign="home" />{/if}</span>
             </div>
             {#if card.progress > 0}<div class="seen"><span style:width="{card.progress * 100}%"></span></div>{/if}
           </div>
@@ -239,6 +240,15 @@
     display: grid;
     place-items: center;
     aspect-ratio: 16 / 9;
+  }
+
+  .picture img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: contain;
   }
 
   .picture span {

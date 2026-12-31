@@ -269,6 +269,7 @@ export class CardPage {
   async arrange(kind: "corner" | "close", app: string): Promise<void> {
     const { apps, stage } = this.context.snapshot();
     const open = openAs(stage, app);
+    if (open?.music && kind === "corner") return this.cannot();
     if (open) return kind === "corner" ? this.context.backend.putInCorner(open.id) : this.context.backend.soon("close", open.id);
     this.memory.notice = this.context.t().multitask.notOpen(apps.find(({ id }) => id === app)?.name ?? app);
   }

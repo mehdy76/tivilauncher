@@ -524,7 +524,7 @@ function playing() {
     el("b", {}, openName(first)),
     el("small", {}, first.mode !== "paused" && el("span", { class: "live" }), [names, others.length > 0 && text.others(others.length)].filter(Boolean).join(" · "))),
     // The rest stays paused or silent.
-    first.mode === "main" && round("playpause", text.control.toggle, () => act.playback("toggle")))];
+    (first.mode === "main" || first.music) && round("playpause", text.control.toggle, () => act.playback("toggle")))];
 }
 
 function drawSheet() {

@@ -81,6 +81,7 @@ type casting struct {
 	music             *cast.Player
 	heard             bool // the music plays
 	opened            bool // its screen, by itself
+	silenced          bool // the music, for something else: it goes on once chosen
 
 	getting cast.State // the download of AirPlay, empty without one
 	percent int
@@ -98,6 +99,7 @@ type casting struct {
 	install   func(ctx context.Context, progress func(done, total int64)) error
 	allow     func(receiver string) error
 	reach     func(receiver string) (firewall.Obstacle, error)
+	press     func(ctx context.Context, button string) error // of the device that plays
 }
 
 func airplayDir(data string) string { return filepath.Join(data, "uxplay") }
@@ -123,6 +125,7 @@ func (l *Launcher) newCast(at paths) {
 		allow: func(string) error { return nil },
 		reach: firewall.ObstacleTo,
 	}
+	l.cast.press = l.cast.music.Press
 }
 
 // runCast keeps the receivers that are on running.
@@ -390,8 +393,12 @@ func (l *Launcher) castChanged(id string, s cast.State) {
 // musicChanged shows the music on the home screen when it starts. Over an application, or
 // in another screen, it is only heard: nobody at the TV may have asked for it.
 func (l *Launcher) musicChanged() {
-	heard := l.cast.music.Music() != nil
+	music := l.cast.music.Music()
+	heard := music != nil
 	l.mu.Lock()
+	if !heard || music.Playing {
+		l.cast.silenced = false
+	}
 	starts, ends := heard && !l.cast.heard, !heard && l.cast.heard
 	l.cast.heard = heard
 	screen := l.screen
@@ -422,11 +429,89 @@ func (l *Launcher) musicChanged() {
 func (l *Launcher) ControlMusic(button string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), musicTime)
 	defer cancel()
-	if err := l.cast.music.Press(ctx, button); err != nil {
+	if err := l.cast.press(ctx, button); err != nil {
 		l.log.Warn("the music cannot be controlled", "button", button, "error", err)
 		return false
 	}
 	return true
+}
+
+// isMusic reports whether id is AirPlay with music: an open application, without a window.
+func (l *Launcher) isMusic(id string) bool {
+	return id == airplayID && l.cast.music.Music() != nil
+}
+
+// openMusic is its place among the open applications, nil without music. It needs l.mu.
+func (l *Launcher) openMusic() *OpenApp {
+	music := l.cast.music.Music()
+	if music == nil || l.multi.stage.Has(airplayID) { // its picture is about to go
+		return nil
+	}
+	app := l.tile(airplayID)
+	open := &OpenApp{ID: airplayID, App: app.ID, Name: app.Name, Icon: app.Icon, Hue: app.Hue, Mode: stage.Paused, Heard: music.Playing, Music: &OpenMusic{music.Title, music.Cover}}
+	switch {
+	case l.screen == screenAirPlay && l.multi.stage.Layer() == stage.Page:
+		open.Mode = stage.Main
+	case music.Playing:
+		open.Mode = stage.Behind
+	}
+	return open
+}
+
+// showMusic gives the screen to the music, which goes on if something else had paused it.
+func (l *Launcher) showMusic() {
+	l.hush()
+	l.StopRadio()
+	l.mu.Lock()
+	resumes := l.cast.silenced
+	l.cast.silenced = false
+	l.mu.Unlock()
+	l.setScreen(screenAirPlay)
+	l.setMenu(Menu{})
+	l.arrange((*stage.Stage).Leave)
+	l.showHome()
+	if resumes {
+		go l.ControlMusic(cast.PressPlay)
+	}
+}
+
+// leaveMusic goes back to the home screen from that of the music.
+func (l *Launcher) leaveMusic() {
+	l.mu.Lock()
+	shows := l.screen == screenAirPlay
+	l.mu.Unlock()
+	if shows {
+		l.setScreen(screenHome)
+	}
+	if l.layer() == stage.Switcher {
+		l.publish() // the list stays
+	}
+}
+
+// hushMusic pauses the music, for something else to be heard.
+func (l *Launcher) hushMusic() {
+	music := l.cast.music.Music()
+	if music == nil || !music.Playing {
+		return
+	}
+	go func() {
+		if l.controlHeard(*music, "pause") {
+			l.mu.Lock()
+			l.cast.silenced = true
+			l.mu.Unlock()
+		}
+	}()
+}
+
+// endMusic sends the device away. UxPlay cannot do that: it starts again.
+func (l *Launcher) endMusic() {
+	if l.cast.music.Music() == nil {
+		return
+	}
+	l.cast.music.Stop()
+	if l.castWanted().AirPlay && l.cast.installed() {
+		l.followAirPlay(false)
+	}
 }
 
 // controlHeard does what Control says to the music.

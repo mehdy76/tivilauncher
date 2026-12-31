@@ -444,8 +444,8 @@ func (l *Launcher) Open(id string) error {
 			if app.View == config.ViewTwitch && l.isOpen(playerID) {
 				return l.SwitchTo(playerID)
 			}
-			if isCast(app.View) && l.isOpen(app.View) {
-				return l.SwitchTo(app.View) // a device shows its screen
+			if isCast(app.View) && (l.isOpen(app.View) || l.isMusic(app.View)) {
+				return l.SwitchTo(app.View) // a device shows its screen, or plays
 			}
 			return l.Show(app.View)
 		}

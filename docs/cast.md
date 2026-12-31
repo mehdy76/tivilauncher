@@ -29,6 +29,10 @@ The PC does not sleep while it can be seen.
 - AirPlay with only sound shows the cover, the title and the time, with buttons to pause and
   to change the title. This screen opens by itself on the home screen only; elsewhere the
   music is just heard. Back leaves it, and the tile of AirPlay comes back to it.
+- This music is an open application too, on the TV and on the phone: its card has the cover.
+  "Reduce" pauses it, "Close" sends the device away, by starting UxPlay again. Without a
+  window, it cannot go to a corner. An application that takes the screen pauses it, and
+  choosing the music plays it again.
 - Films of most paid services stay black: they refuse to be copied.
 - iPhones do not have Miracast, nor do the Pixels, which use Google Cast.
 

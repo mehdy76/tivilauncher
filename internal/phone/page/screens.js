@@ -353,7 +353,8 @@ function look(name, act) {
 }
 
 /** What is open, with the channel that the player of Twitch shows. */
-export function openName({ name, streams = [] }) {
+export function openName({ name, music, streams = [] }) {
+  if (music?.title) return `${name} · ${music.title}`;
   if (streams.length > 1) return `${name} · ${text.streams(streams.length)}`;
   return streams.length > 0 ? `${name} · ${streams[0].name}` : name;
 }
@@ -405,7 +406,7 @@ export const sheets = {
     el("ul", { class: "list" }, tv.open.flatMap((app) => [el("li", { "data-at": app.id },
       el("span", { class: "facts" }, el("b", {}, openName(app)), el("small", {}, text.states[app.mode])),
       app.mode !== "main" && round("fill", `${text.fill} : ${app.name}`, () => act.arrange("fill", app.id)),
-      app.mode !== "corner" && round("corner", `${text.corner} : ${app.name}`, () => act.arrange("corner", app.id)),
+      app.mode !== "corner" && !app.music && round("corner", `${text.corner} : ${app.name}`, () => act.arrange("corner", app.id)),
       app.mode !== "paused" && round("reduce", `${text.reduce} : ${app.name}`, () => act.arrange("reduce", app.id)),
       round("close", `${text.stop} : ${app.name}`, () => act.arrange("close", app.id))),
     ...several(app, act)])),

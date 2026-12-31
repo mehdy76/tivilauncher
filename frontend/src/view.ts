@@ -73,7 +73,7 @@ export function buildTileMenu(name: string, count: number, focused: number, t: M
   if (site && count > 1) actions.push("unpin");
   if (open) actions.unshift("close");
   if (open && open.mode !== "paused") actions.unshift("reduce");
-  if (open && open.mode !== "corner") actions.unshift("corner");
+  if (open && open.mode !== "corner" && !open.music) actions.unshift("corner");
   if (browse) actions.unshift("browse");
   return {
     title: name,

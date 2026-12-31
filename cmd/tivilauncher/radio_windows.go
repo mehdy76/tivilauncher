@@ -39,9 +39,7 @@ func (l *Launcher) PlayRadio(id string) error {
 	if corner != "" {
 		go l.pauseApp(corner) // it plays beside the page
 	}
-	if music := l.cast.music.Music(); music != nil {
-		go l.controlHeard(*music, "pause")
-	}
+	l.hushMusic()
 	if err := l.radio.Play(id); errors.Is(err, radio.ErrUnknown) {
 		return err
 	} else if err != nil {

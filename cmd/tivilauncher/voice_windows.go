@@ -178,10 +178,10 @@ func (l *Launcher) Control(action string) (bool, error) {
 	l.mu.Lock()
 	id := l.multi.stage.Main()
 	l.mu.Unlock()
+	if music := l.cast.music.Music(); music != nil && (id == "" || l.layer() == stage.Page) {
+		return l.controlHeard(*music, action), nil
+	}
 	if id == "" {
-		if music := l.cast.music.Music(); music != nil {
-			return l.controlHeard(*music, action), nil
-		}
 		return false, nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pauseTimeout)

@@ -1,5 +1,6 @@
 import { isModule } from "./modules";
 import type { Backend } from "./backend";
+import { played } from "./music/music.dev";
 import { corners } from "./multitask";
 import type { Corner, OpenApp, Snapshot, Stage } from "./types";
 
@@ -38,9 +39,12 @@ export function simulatedStage(query: URLSearchParams): Stage {
     names.flatMap((name) => known.filter((app) => same(app, name)).map((app) => ({ ...app, mode, ...(app.app === "twitch" && { streams }) })));
   const action = query.get("pending") as "open" | "close" | "play" | null;
   const streams = (query.get("streams") ?? "Domingo").split(",").map((name) => ({ login: name.toLowerCase(), name }));
+  // &music=1 as in dev.ts
+  const music = query.get("music");
+  const airplay: OpenApp = { id: "airplay", app: "airplay", name: "AirPlay", icon: "airplay", image: "", hue: 250, mode: music === "paused" ? "paused" : "behind", heard: false, music: played(music) ?? { title: "", cover: "" } };
   const stage: Stage = {
     layer,
-    open: [...pick([main], "main"), ...pick([corner], "corner"), ...pick(paused, "paused")],
+    open: [...pick([main], "main"), ...pick([corner], "corner"), ...(music === null ? [] : [airplay]), ...pick(paused, "paused")],
     place: (query.get("place") ?? "bottom-right") as Corner,
     pending: action && { action, name: "Jellyfin", ms: 3000, id: 1 },
     undo: query.has("undo") ? { name: "Twitch", id: 1 } : null,
@@ -52,7 +56,7 @@ export function simulatedStage(query: URLSearchParams): Stage {
 /** One at a time has the sound. */
 function hear(stage: Stage): void {
   const heard = (stage.layer !== "" && stage.open.find(({ mode }) => mode === "main")) || stage.open.find(({ mode }) => mode === "corner");
-  for (const app of stage.open) app.heard = app === heard;
+  for (const app of stage.open) app.heard = app === heard || app.mode === "behind";
 }
 
 type Methods = Pick<
@@ -127,7 +131,7 @@ export function simulateStage(state: Snapshot, publish: () => void, open: (id: s
   const methods: Methods = {
     goHome: async () => show(["app", "switcher", "card", "menu"].includes(stage.layer) && stage.open.some(({ mode }) => mode === "main") ? "home" : ""),
     returnToApp: async () => settle(),
-    switchTo: async (id) => fill(id, "corner"),
+    switchTo: async (id) => (find(id)?.music ? (show(""), open(id)) : fill(id, "corner")),
     fillScreen: async (id) => fill(id, "paused"),
     putInCorner: async (id) => {
       before = JSON.stringify(stage.open);

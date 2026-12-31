@@ -48,6 +48,14 @@ type OpenApp struct {
 	Streams []OpenStream `json:"streams,omitempty"`
 	// Progress is the part of the video already seen, from 0 to 1.
 	Progress float64 `json:"progress,omitempty"`
+	// Music is for AirPlay without a picture: it has no window, but a screen of the page.
+	Music *OpenMusic `json:"music,omitempty"`
+}
+
+// OpenMusic is what plays there.
+type OpenMusic struct {
+	Title string `json:"title"`
+	Cover string `json:"cover"`
 }
 
 // PendingView is what will be done unless the user refuses.
@@ -130,15 +138,20 @@ func poke(c chan struct{}) {
 // arrange changes the stage. What Windows shows follows, in direct.
 func (l *Launcher) arrange(change func(s *stage.Stage)) {
 	l.mu.Lock()
-	corner := l.multi.stage.Corner()
+	corner, main, layer := l.multi.stage.Corner(), l.multi.stage.Main(), l.multi.stage.Layer()
 	change(&l.multi.stage)
 	l.multi.undo = nil
 	// An application that takes the screen, or goes to the corner, is heard. The browser
 	// may have nothing to say.
 	heard := l.multi.stage.Layer() == stage.App && l.multi.stage.Main() != browserID || l.multi.stage.Corner() != "" && l.multi.stage.Corner() != corner
+	// Music may have started over what shows already: both are then heard.
+	shows := layer != stage.Page && l.multi.stage.Main() == main || l.multi.stage.Main() == "" && l.multi.stage.Corner() == main
 	l.mu.Unlock()
 	if heard {
 		l.radio.Stop()
+		if !shows {
+			l.hushMusic()
+		}
 	}
 	l.publish()
 	poke(l.multi.wake)
@@ -173,6 +186,13 @@ func (l *Launcher) stageView() StageView {
 			open.Progress = l.videoProgress()
 		}
 		view.Open = append(view.Open, open)
+	}
+	if music := l.openMusic(); music != nil {
+		at := 0 // after those that show
+		for at < len(view.Open) && (view.Open[at].Mode == stage.Main || view.Open[at].Mode == stage.Corner) {
+			at++
+		}
+		view.Open = slices.Insert(view.Open, at, *music)
 	}
 	if m.pending != nil {
 		p := m.pending.PendingView
@@ -325,6 +345,10 @@ var (
 // SwitchTo gives the screen to an open application. The one in the corner changes
 // places with the main one.
 func (l *Launcher) SwitchTo(id string) error {
+	if l.isMusic(id) {
+		l.showMusic()
+		return nil
+	}
 	if !l.isOpen(id) {
 		return errNotOpen
 	}
@@ -334,6 +358,10 @@ func (l *Launcher) SwitchTo(id string) error {
 
 // FillScreen gives the screen to the application in the corner, which ends up empty.
 func (l *Launcher) FillScreen(id string) error {
+	if l.isMusic(id) {
+		l.showMusic()
+		return nil
+	}
 	if !l.isOpen(id) {
 		return errNotOpen
 	}
@@ -384,6 +412,11 @@ func (l *Launcher) PutInCorner(id string) error {
 // Reduce puts an open application away: it waits behind, paused, until it is chosen in
 // the list. The home screen takes the place of the main one.
 func (l *Launcher) Reduce(id string) error {
+	if l.isMusic(id) {
+		l.hushMusic()
+		l.leaveMusic()
+		return nil
+	}
 	if !l.isOpen(id) {
 		return errNotOpen
 	}
@@ -456,6 +489,11 @@ func freeCorner(place apps.Place, room string) apps.Place {
 
 // CloseApp ends an open application.
 func (l *Launcher) CloseApp(id string) error {
+	if l.isMusic(id) {
+		l.endMusic()
+		l.leaveMusic()
+		return nil
+	}
 	if !l.isOpen(id) {
 		return errNotOpen
 	}
@@ -483,6 +521,7 @@ func (l *Launcher) finishApp(id string) {
 func (l *Launcher) closeApps() {
 	l.hush()
 	l.StopRadio()
+	l.endMusic()
 	l.CancelVideoEngine()
 	l.CancelPending()
 	l.Cancel()
@@ -554,7 +593,7 @@ func (l *Launcher) Soon(action, id string) error {
 		}
 		l.announce(action, name, func() error { return l.Open(id) })
 	case soonClose:
-		if !l.isOpen(id) {
+		if !l.isOpen(id) && !l.isMusic(id) {
 			return errNotOpen
 		}
 		l.announce(action, name, func() error { return l.CloseApp(id) })

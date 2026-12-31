@@ -172,6 +172,8 @@ export interface OpenApp {
   streams?: OpenStream[];
   /** Of the video already seen, from 0 to 1. */
   progress?: number;
+  /** AirPlay without a picture: a screen of the page instead of a window. */
+  music?: { title: string; cover: string };
 }
 
 export interface OpenStream {

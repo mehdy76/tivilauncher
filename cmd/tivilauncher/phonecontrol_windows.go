@@ -16,6 +16,7 @@ import (
 	"tivilauncher/internal/assistant"
 	"tivilauncher/internal/connections"
 	"tivilauncher/internal/news"
+	"tivilauncher/internal/stage"
 	"tivilauncher/internal/voice"
 	"tivilauncher/internal/volume"
 	"tivilauncher/internal/youtube"
@@ -262,7 +263,7 @@ func (l *Launcher) phoneCommand(_ context.Context, o phoneOrder) (any, error) {
 	main := l.multi.stage.Main()
 	l.mu.Unlock()
 	// Windows may not know our player of videos: it is told itself.
-	if main == videoID {
+	if main == videoID && (!l.isMusic(airplayID) || l.layer() != stage.Page) {
 		err := l.Video(method, 0)
 		if err != nil {
 			l.log.Warn("cannot control the video", "action", method, "error", err)

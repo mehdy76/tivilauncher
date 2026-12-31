@@ -66,7 +66,7 @@ export interface SwitcherView {
   /** Said instead of the cards when nothing is open, else "". */
   empty: string;
   /** The last one, with an empty id, is the home screen. */
-  cards: { id: string; name: string; icon: string; image: string; hue: number; state: string; sign: "sound" | "mute" | "corner" | "paused" | ""; focused: boolean; /** The application of a stream. */ badge: string; /** What plays, up to four. */ pictures: string[]; /** Of a video already seen, from 0 to 1. */ progress: number }[];
+  cards: { id: string; name: string; icon: string; image: string; hue: number; state: string; sign: "sound" | "mute" | "corner" | "paused" | ""; focused: boolean; /** The application of a stream. */ badge: string; /** What plays, up to four. */ pictures: string[]; /** Of a video already seen, from 0 to 1. */ progress: number; /** Of the music. */ cover: string }[];
   /** To choose one, above its card. */
   streams: { login: string; name: string; state: string; focused: boolean }[];
   /** The first card on the screen. */
@@ -86,6 +86,8 @@ export const cardsShown = 4;
 export const actionsOf = (card: OpenCard | undefined, stage: Stage): OpenAction[] => {
   if (!card) return [];
   const { app, stream, first } = card;
+  // Without a window, nothing can go to a corner.
+  if (app.music) return app.mode === "paused" ? ["close"] : ["reduce", "close"];
   /** Already behind, there is nothing left to put away. */
   const reduce: OpenAction[] = app.mode === "paused" ? [] : ["reduce"];
   /** The way back from one stream in full screen. */
@@ -126,21 +128,22 @@ export function buildSwitcher(stage: Stage, focus: SwitcherFocus, t: Messages, g
     return {
       id, icon, image, hue,
       progress: app.progress ?? 0,
-      name: stream?.name ?? name,
-      badge: stream ? name : "",
-      pictures: several ? streams.map((one) => pictureOf(app, one)) : [id],
+      cover: app.music?.cover ?? "",
+      name: stream?.name ?? (app.music?.title || name),
+      badge: stream || app.music?.title ? name : "",
+      pictures: app.music ? [] : several ? streams.map((one) => pictureOf(app, one)) : [id],
       state: several && mode !== "paused" ? text.streams(streams.length) : stateOf(app, first),
       sign: !first && mode !== "paused" ? "mute" : mode === "corner" || mode === "paused" ? mode : heard ? "sound" : "mute",
       focused: i === card,
     };
   });
   const none = all.length === 0;
-  if (!none) cards.push({ id: "", name: t.home, badge: "", pictures: [], icon: "", image: "", hue: 0, progress: 0, state: text.other, sign: "", focused: !app });
+  if (!none) cards.push({ id: "", name: t.home, badge: "", pictures: [], icon: "", image: "", hue: 0, progress: 0, cover: "", state: text.other, sign: "", focused: !app });
   const choosing = focus.stream !== undefined && app && !chosen.stream;
   const over = short(stage.open.find(({ mode }) => mode === "main")?.name);
   const actions = actionsOf(chosen, stage);
   const action = focus.action === undefined ? undefined : actions[focus.action];
-  const name = short(chosen?.stream?.name ?? app?.name);
+  const name = short(chosen?.stream?.name ?? (app?.music?.title || app?.name));
   /** The other stream or application that OK moves away. */
   const front = app?.mode === "main" && !chosen?.first ? short(app.streams?.[0]?.name) : over;
   const labelOf = (action: OpenAction): string => (action === "close" && chosen?.stream ? text.closeStream : text.actions[action]);

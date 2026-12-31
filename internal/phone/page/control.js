@@ -92,7 +92,7 @@ function level(act) {
 function deck({ tv, video, seen }, act) {
   const main = tv?.open.find(({ mode }) => mode === "main") ?? (tv?.radio ? null : tv?.open[0]);
   // What waits behind the home screen is not commanded from here: its sheet brings it back.
-  const plays = main?.mode === "main";
+  const plays = main?.mode === "main" || Boolean(main?.music);
   const name = main ? openName(main) : tv?.radio;
   const told = level(act);
   told.show(seen.commands ?? { volume: -1, muted: false });

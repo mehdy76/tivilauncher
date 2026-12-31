@@ -3,6 +3,7 @@ import { trial } from "./saver/trial.svelte";
 import { arrange } from "./arrange";
 import { deviceAsked, simulatePad } from "./input/dev";
 import type { Backend } from "./backend";
+import { photo, played } from "./music/music.dev";
 import { simulatedStage, simulateStage } from "./multitask.dev";
 import type { SimulatedModule } from "./modules/dev";
 import type { Choice } from "./screens/assistant";
@@ -10,7 +11,7 @@ import { simulatedConnections } from "./screens/connections.dev";
 import { robot, simulatedPc } from "./screens/settingsPc.dev";
 import { simulatedEnd, simulatedStats } from "./screens/stats.dev";
 import { picture, simulatedFollowing, simulatedTwitch } from "./screens/twitch/dev";
-import type { AppSnapshot, CastReceiver, Intent, Item, ModuleId, Modules, Music, Site, Snapshot, TwitchSnapshot, Video } from "./types";
+import type { AppSnapshot, CastReceiver, Intent, Item, ModuleId, Modules, Site, Snapshot, TwitchSnapshot, Video } from "./types";
 
 // Development only. The query string selects a state to look at, for example
 // ?theme=graphite&layout=shelf&language=en&youtube=error:timeout&alerts&apps=4&menu=failed
@@ -118,11 +119,6 @@ const headlines = [
   ["Une batterie qui se recharge en six minutes sort du laboratoire", "Ses auteurs promettent une production en série dans trois ans.", "Numerama", "tech"],
   ["Le musée rouvre ses portes après quatre ans de travaux", "Huit cents œuvres reviennent, dont certaines jamais montrées.", "Télérama", "culture"],
 ] as const;
-/** A landscape that stands for a photograph. */
-const photo = (i: number) =>
-  `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="hsl(${(i * 67) % 360} 45% 62%)"/><circle cx="${3 + (i % 9)}" cy="3" r="1.3" fill="hsl(45 90% 85%)"/><path d="M0 9V6l4-2 4 3 3-2 5 3v1Z" fill="hsl(${(i * 67 + 40) % 360} 35% 30%)"/></svg>`,
-  )}`;
 const source = (id: string, name: string, topic: string, enabled = true, custom = false, language = "fr") => ({ id, name, topic, language, enabled, custom });
 const news: Snapshot["news"] = {
   status: (Number(wantedNews) ? "ready" : wantedNews) as Snapshot["news"]["status"],
@@ -204,16 +200,6 @@ let engineTimer: ReturnType<typeof setInterval> | undefined;
 function receiver(id: string, code: string): CastReceiver {
   const [status, reason] = (query.get(id) ?? "").split(":") as [CastReceiver["status"], CastReceiver["reason"]?];
   return { on: status !== "", asks: !query.has("nocode"), status: status ?? "", percent: 42, ...(reason ? { reason } : {}), ...(status === "asking" ? { code } : {}) };
-}
-
-/** ?music=1, paused, live, nocover or noremote: what a phone plays with AirPlay. */
-function played(kind: string | null): Music | null {
-  if (kind === null) return null;
-  const live = kind === "live";
-  return {
-    title: live ? "La matinale" : "Les nuits d’été au bord du canal", artist: live ? "Radio du port" : "Camille Astier", album: live ? "" : "Lumières basses",
-    cover: kind === "nocover" ? "" : photo(4), playing: kind !== "paused", position: 73_000, at: Date.now(), length: live ? 0 : 221_000, remote: kind !== "noremote",
-  };
 }
 
 const state: Snapshot = {

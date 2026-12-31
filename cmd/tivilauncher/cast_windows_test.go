@@ -272,3 +272,84 @@ func TestMusicTakesTheHomeScreen(t *testing.T) {
 		t.Error("UxPlay has ended")
 	}
 }
+
+func TestMusicIsAnOpenApplication(t *testing.T) {
+	l := testLauncher(t)
+	l.cast.installed = func() bool { return false }
+	open := func(want ...string) {
+		t.Helper()
+		var got []string
+		for _, app := range l.Snapshot().Stage.Open {
+			got = append(got, app.ID+" "+string(app.Mode))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("open: %q, want %q", got, want)
+		}
+	}
+	open()
+	if l.SwitchTo(airplayID) == nil {
+		t.Error("nothing plays yet")
+	}
+	l.cast.music.Line("ct=2 spf=352")
+	open("airplay main")
+	l.holdHome()
+	open("airplay behind")
+	if l.layer() != stage.Switcher || l.Snapshot().Screen != screenHome {
+		t.Errorf("the list: %q, %q", l.layer(), l.Snapshot().Screen)
+	}
+	l.arrange(func(s *stage.Stage) { s.Full("a") })
+	l.arrange(func(s *stage.Stage) { s.Add("b") })
+	open("a main", "airplay behind", "b paused")
+	if l.PutInCorner(airplayID) == nil {
+		t.Error("it has no window for the corner")
+	}
+	if err := l.Open(airplayID); err != nil || l.layer() != stage.Page || l.Snapshot().Screen != screenAirPlay {
+		t.Errorf("chosen: %v, %q, %q", err, l.layer(), l.Snapshot().Screen)
+	}
+	open("airplay main", "a paused", "b paused")
+	if err := l.Reduce(airplayID); err != nil || l.Snapshot().Screen != screenHome {
+		t.Errorf("put away: %v, %q", err, l.Snapshot().Screen)
+	}
+	if err := l.CloseApp(airplayID); err != nil {
+		t.Error(err)
+	}
+	open("a paused", "b paused")
+}
+
+func TestMusicGivesWay(t *testing.T) {
+	l := testLauncher(t)
+	pressed := make(chan string, 4)
+	l.cast.press = func(_ context.Context, button string) error { pressed <- button; return nil }
+	silenced := func() bool {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		return l.cast.silenced
+	}
+	quiet := func(what string) {
+		t.Helper()
+		select {
+		case <-pressed:
+			t.Errorf("%s: the music was asked to pause", what)
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	l.arrange(func(s *stage.Stage) { s.Full("game") })
+	l.cast.music.Line("ct=2 spf=352") // over the game
+	l.holdHome()
+	l.ReturnToApp()
+	quiet("back to the game")
+	l.arrange(func(s *stage.Stage) { s.ToCorner("game") })
+	quiet("the game in the corner")
+
+	l.arrange(func(s *stage.Stage) { s.Full("film") })
+	if button := <-pressed; button != cast.PressPlay {
+		t.Errorf("a film: %q", button)
+	}
+	eventually(t, "the pause", silenced)
+	if err := l.SwitchTo(airplayID); err != nil {
+		t.Fatal(err)
+	}
+	if <-pressed; silenced() {
+		t.Error("it plays again")
+	}
+}

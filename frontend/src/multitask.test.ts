@@ -35,6 +35,18 @@ describe("open applications", () => {
     expect(view.cards.map(({ progress }) => progress)).toEqual([0.4, 0, 0]);
   });
 
+  test("music has a card of its own, without a window", () => {
+    const music: OpenApp = { ...app("airplay", "behind", true), name: "AirPlay", music: { title: "Song", cover: "/cover" } };
+    const all = stage({ open: [app("a", "main", true), music] });
+    const view = buildSwitcher(all, focus, fr);
+    expect(view.cards[1]).toMatchObject({ name: "Song", badge: "AirPlay", cover: "/cover", pictures: [], sign: "sound", state: fr.multitask.withSound(fr.multitask.background) });
+    expect(view.help).toBe(fr.multitask.help.instead("Song", "A"));
+    expect(view.actions.map(({ action }) => action)).toEqual(["reduce", "close"]);
+    const untitled = { ...music, mode: "paused" as const, heard: false, music: { title: "", cover: "" } };
+    expect(buildSwitcher(stage({ open: [untitled] }), { ...focus, card: 0 }, fr)).toMatchObject({ cards: [{ name: "AirPlay", badge: "", sign: "paused" }, {}], actions: [{ action: "close" }] });
+    expect(buildTileMenu("AirPlay", 3, 0, fr, music).items.map(({ action }) => action)).not.toContain("corner");
+  });
+
   test("offers what each one can do", () => {
     const all = stage();
     const cards = cardsOf(all, false);
