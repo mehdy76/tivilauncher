@@ -69,7 +69,8 @@ async function pose(name: string, url: string): Promise<void> {
   const body = Buffer.from(await readFile(join(fixtures, name))).toString("base64");
   await call("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
   paused = ({ requestId, request }) =>
-    void call("Fetch.fulfillRequest", { requestId, responseCode: request.url === url ? 200 : 404, responseHeaders: [{ name: "Content-Type", value: "text/html" }], body: request.url === url ? body : "" });
+    void call("Fetch.fulfillRequest", { requestId, responseCode: request.url === url ? 200 : 404, responseHeaders: [{ name: "Content-Type", value: "text/html" }], body: request.url === url ? body : "" })
+      .catch(() => {}); // a late one, such as the icon, once the page is there
   await call("Page.navigate", { url });
   await until(() => run(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete'`).catch(() => undefined));
   await call("Fetch.disable");
