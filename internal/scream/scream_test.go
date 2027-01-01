@@ -22,9 +22,21 @@ func TestShriek(t *testing.T) {
 		if seconds := float64(len(sound)-header) / 2 / rate; math.Abs(seconds-lasts.Seconds()) > 0.01 {
 			t.Errorf("it lasts %.2f s, the picture %v", seconds, lasts)
 		}
-		top := 0.0
+		top, early, power := 0.0, 0.0, 0.0
 		for i := header; i < len(sound); i += 2 {
-			top = max(top, math.Abs(float64(int16(binary.LittleEndian.Uint16(sound[i:])))))
+			sample := math.Abs(float64(int16(binary.LittleEndian.Uint16(sound[i:]))))
+			top = max(top, sample)
+			power += sample * sample
+			if i < header+2*rate/50 {
+				early = top
+			}
+		}
+		if early < 0.6*top {
+			t.Errorf("it does not start at once: %.0f, then %.0f", early, top)
+		}
+		// Always at the ceiling, it would be a buzz rather than a voice.
+		if strength := math.Sqrt(power/float64(len(sound)-header)*2) / math.MaxInt16; strength < 0.25 || strength > 0.65 {
+			t.Errorf("its strength is %.2f", strength)
 		}
 		if top < 0.8*math.MaxInt16 || top > peak*math.MaxInt16 {
 			t.Errorf("its loudest sample is %.0f", top)
