@@ -4,12 +4,11 @@ import "tivilauncher/internal/stats"
 
 // Stats tells what the PC is doing. The page asks every second while the panel is
 // open; a few seconds after the last time, everything is released.
-func (l *Launcher) Stats() *stats.Sample {
+func (l *Launcher) Stats() *StatsView {
 	if !l.showsStats() {
 		return nil
 	}
-	sample := l.stats.Sample()
-	return &sample
+	return &StatsView{l.stats.Sample(), l.screenTime.View()}
 }
 
 // EndProgram stops the processes of one program of the list, and answers with one

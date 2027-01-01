@@ -29,6 +29,21 @@
         <StatsChart {chart} tick={view.tick} span={view.span} now={view.now} />
       {/each}
 
+      {#if view.days}
+        <figure class="days">
+          <figcaption><span>{view.days.label}</span><span class="soft">{view.days.detail}</span><strong>{view.days.value}</strong></figcaption>
+          <ol>
+            {#each view.days.columns as day, i (i)}
+              <li class={{ today: day.today }}>
+                <span class="value">{day.value}</span>
+                <i><span style:transform="scaleY({day.share})"></span></i>
+                <span class="day">{day.label}</span>
+              </li>
+            {/each}
+          </ol>
+        </figure>
+      {/if}
+
       {#if view.cores.length}
         <div class={["cores", { many: view.cores.length > 16 }]}>
           {#each view.cores as chart (chart.id)}
@@ -166,6 +181,7 @@
   h2,
   p,
   ul,
+  ol,
   dl,
   dd {
     margin: 0;
@@ -272,6 +288,92 @@
     grid-column: 1 / -1;
     color: var(--ink-soft);
     font-size: calc(28 * var(--u));
+  }
+
+  .days {
+    display: flex;
+    flex-direction: column;
+    gap: calc(12 * var(--u));
+    min-height: 0;
+    margin: 0;
+    padding: calc(18 * var(--u)) calc(24 * var(--u));
+    border-radius: calc(24 * var(--u));
+    background: color-mix(in oklab, var(--ink) 5.5%, transparent);
+  }
+
+  .days figcaption {
+    display: flex;
+    align-items: baseline;
+    gap: calc(16 * var(--u));
+    font-size: calc(32 * var(--u));
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .days figcaption > :first-child {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .days .soft {
+    color: var(--ink-soft);
+    font-size: calc(28 * var(--u));
+    font-weight: 500;
+  }
+
+  .days strong {
+    font-size: calc(44 * var(--u));
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .days ol {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    flex: 1;
+    gap: calc(20 * var(--u));
+    min-height: 0;
+  }
+
+  .days li {
+    display: flex;
+    flex-direction: column;
+    gap: calc(6 * var(--u));
+    min-height: 0;
+    color: var(--ink-soft);
+    font-size: calc(28 * var(--u));
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .days li.today {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .days .value {
+    min-height: 1.2em;
+  }
+
+  .days i {
+    flex: 1;
+    min-height: 0;
+    border-bottom: calc(3 * var(--u)) solid color-mix(in oklab, var(--ink) 28%, transparent);
+  }
+
+  .days i span {
+    display: block;
+    height: 100%;
+    border-radius: calc(8 * var(--u)) calc(8 * var(--u)) 0 0;
+    background: var(--metric-cpu);
+    opacity: 0.6;
+    transform-origin: bottom;
+  }
+
+  .days .today i span {
+    opacity: 1;
   }
 
   .cores {
@@ -419,10 +521,18 @@
     grid-template-columns: minmax(0, 1fr) calc(140 * var(--u)) calc(190 * var(--u)) repeat(3, calc(190 * var(--u)));
   }
 
+  .devices.screen .row {
+    grid-template-columns: minmax(0, 1fr) repeat(3, calc(220 * var(--u)));
+  }
+
   /* Four rows, whatever there is: the graph does not move when one goes. */
   .devices .list {
     height: calc(232 * var(--u));
     margin-top: 0;
+  }
+
+  .devices.screen .list {
+    height: calc(290 * var(--u));
   }
 
   .devices li {

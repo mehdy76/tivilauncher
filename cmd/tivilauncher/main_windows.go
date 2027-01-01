@@ -215,6 +215,12 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	go launcher.watchHealth(ctx)
 	go launcher.direct(ctx, windows)
 	go launcher.sleeper.Run(ctx)
+	go launcher.watchScreen(ctx)
+	go func() {
+		if err := launcher.showVolume(ctx); err != nil {
+			log.Warn("the volume will not show", "error", err)
+		}
+	}()
 	go func() {
 		if err := fart.OnPressed(ctx, launcher.pressNoise); err != nil {
 			log.Warn("the remote will make no noise", "error", err)
@@ -289,6 +295,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	log.Info("launcher running", "language", launcher.cfg.UI.Language, "theme", launcher.cfg.UI.Theme, "layout", launcher.cfg.UI.Layout)
 	err = app.Run()
 	_ = launcher.sleeper.Set(0) // the volume is given back
+	launcher.saveScreenTime()
 	// It may be saving a session that Twitch has just renewed.
 	cancel()
 	select {

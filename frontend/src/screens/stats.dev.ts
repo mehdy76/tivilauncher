@@ -1,7 +1,8 @@
-import type { Disk, Network, Program, Sample } from "./stats";
+import type { Disk, Network, Program, Sample, ScreenTime } from "./stats";
 
 // Development only: a PC like the NUC 8 that TiviLauncher is made for.
 // ?screen=stats&stats=novalues shows what an unreadable value looks like.
+// It also has no screen time yet.
 // &stats=plug adds a USB disk and a card that come and go every few seconds.
 const gb = 1024 ** 3;
 const mb = 1024 ** 2;
@@ -56,6 +57,28 @@ const networks = (plugged: boolean): Network[] => [
   card("lan", "Ethernet", "Intel(R) Ethernet Connection I219-V", "ethernet", null, "", 0),
 ];
 
+const minutes: [id: string, name: string, ...days: number[]][] = [
+  ["youtube", "YouTube", 95, 40, 0, 130, 62, 88, 71],
+  ["twitch", "Twitch", 30, 145, 0, 0, 210, 35, 48],
+  ["jellyfin", "Jellyfin", 0, 118, 0, 0, 0, 131, 0],
+  ["tivilauncher", "TiviLauncher", 12, 9, 0, 14, 11, 8, 6],
+  ["steam", "Steam", 0, 0, 0, 75, 0, 0, 0],
+  ["news", "Actualités", 4, 0, 0, 6, 0, 7, 3],
+  ["browser", "Internet", 0, 3, 0, 0, 0, 0, 0.4],
+  ["radio", "Radio", 0, 0, 0, 0, 2, 0, 0],
+];
+
+function screenTime(empty: boolean): ScreenTime {
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const day = new Date();
+    day.setDate(day.getDate() - 6 + i);
+    return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  });
+  const apps = empty ? [] : minutes.map(([id, name, ...of]) => ({ id, name, days: of.map((n) => n * 60), month: of.reduce((a, b) => a + b, 0) * 60 * 3.6 }));
+  const total = { id: "", name: "", days: days.map((_, i) => apps.reduce((sum, app) => sum + app.days[i]!, 0)), month: apps.reduce((sum, app) => sum + app.month, 0) };
+  return { days, total, apps, measured: empty ? 1 : 7 };
+}
+
 export function simulatedStats(novalues: boolean, plug = false): Sample {
   at++;
   const cpu = Math.min(100, wave(24, 11, 9));
@@ -77,6 +100,7 @@ export function simulatedStats(novalues: boolean, plug = false): Sample {
     disks: disks(plugged),
     own: { cpu: wave(1.1, 0.7, 3), memory: 318 * mb, processes: 9 },
     programs: programs(),
+    screen: screenTime(novalues),
   };
 }
 

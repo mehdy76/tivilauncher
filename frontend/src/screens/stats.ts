@@ -16,6 +16,26 @@ export interface Sample {
   disks: Disk[] | null;
   own: { cpu: number | null; memory: number; processes: number } | null;
   programs: Program[] | null;
+  screen: ScreenTime;
+}
+
+/** Mirrors screentime.View. Times are in seconds. */
+export interface ScreenTime {
+  /** As 2027-01-31, today at the end. */
+  days: string[];
+  total: Usage;
+  /** The most used of the month first. */
+  apps: Usage[];
+  /** How many of those days were measured: fewer than all at the beginning. */
+  measured: number;
+}
+
+export interface Usage {
+  id: string;
+  name: string;
+  /** One for each of the days above. */
+  days: number[];
+  month: number;
 }
 
 /** Rates in bytes a second, the speed of the link in bits. */
@@ -72,7 +92,7 @@ export type EndResult = "" | "refused" | "gone" | "failed";
 export const statsTexts: Record<string, StatsText> = { fr, en };
 export const statsTextFor = (language: string): StatsText => pick("language", statsTexts, language, "fr");
 
-export const tabs = ["overview", "cpu", "memory", "network", "disk", "processes"] as const;
+export const tabs = ["overview", "screen", "cpu", "memory", "network", "disk", "processes"] as const;
 export type Tab = (typeof tabs)[number];
 
 export const sorts = ["cpu", "memory", "gpu", "name"] as const;
@@ -84,6 +104,8 @@ export const points = 120;
 export const visibleRows = 9;
 /** Rows of disks or cards, under their graph. */
 export const deviceRows = 4;
+/** Rows of applications, under the days. */
+export const appRows = 5;
 
 type Line = (number | null)[];
 
@@ -164,6 +186,8 @@ export interface Formats {
   /** Of a disk, in bytes. */
   rate: (value: number | null | undefined) => string;
   age: (seconds: number) => string;
+  /** Time in front of the screen, without days: 30 h rather than 1 d 6 h. */
+  spent: (seconds: number) => string;
   number: (value: number, digits?: number) => string;
 }
 
@@ -192,6 +216,11 @@ export function formatsFor(locale: string, text: StatsText): Formats {
       const [days, hours] = [Math.floor(minutes / 1440), Math.floor(minutes / 60) % 24];
       if (days) return `${days}\u00a0${text.days} ${hours}\u00a0h`;
       return hours ? `${hours}\u00a0h ${minutes % 60}\u00a0min` : `${minutes}\u00a0min`;
+    },
+    spent: (seconds) => {
+      const minutes = Math.floor(seconds / 60);
+      if (seconds > 0 && minutes === 0) return text.underMinute;
+      return minutes < 60 ? `${minutes}\u00a0min` : `${number(Math.floor(minutes / 60))}\u00a0h ${String(minutes % 60).padStart(2, "0")}`;
     },
   };
 }
@@ -249,7 +278,15 @@ export interface Table {
   detail?: { name: string; path: string; facts: string; refused: string; action: string };
 }
 
-/** The disks or the cards, to choose the one of the graph. */
+/** The time of each day, as columns. */
+export interface Days {
+  label: string;
+  value: string;
+  detail: string;
+  columns: { label: string; value: string; /** From 0 to 1. */ share: number; today: boolean }[];
+}
+
+/** The disks, the cards or the applications, to choose the one of the graph. */
 export interface Devices {
   columns: string[];
   rows: { id: string; cells: string[]; chosen: boolean; focused: boolean; index: number }[];
@@ -268,6 +305,7 @@ export interface StatsView {
   span: string;
   now: string;
   charts: Chart[];
+  days?: Days;
   cores: Chart[];
   meters: Meter[];
   facts: Fact[];
@@ -288,6 +326,8 @@ export interface StatsState {
   /** Ids of the disk and card chosen for the graphs, empty for the usual one. */
   disk: string;
   card: string;
+  /** The application whose days show, empty for all of them. */
+  app: string;
   sort: Sort;
   /** A program stays focused when the list changes. */
   focus: { id: string; index: number };
@@ -298,7 +338,7 @@ export interface StatsState {
 }
 
 export const freshStats = (): StatsState => ({
-  sample: null, history: emptyHistory(), tab: 0, inList: false, disk: "", card: "", sort: "cpu", focus: { id: "", index: 0 }, asking: null, answer: 0, result: null,
+  sample: null, history: emptyHistory(), tab: 0, inList: false, disk: "", card: "", app: "", sort: "cpu", focus: { id: "", index: 0 }, asking: null, answer: 0, result: null,
 });
 
 /** The programs in the order of the screen, and which one has the focus. */
@@ -313,12 +353,17 @@ export function chosen<T extends { id: string }>(devices: T[] | null | undefined
   return devices?.find((device) => device.id === id) ?? devices?.[0];
 }
 
-/** The disks or the cards of a tab, empty for the other tabs. */
-export function deviceList({ sample, tab, disk, card }: StatsState): { key: "disk" | "card"; ids: string[]; index: number } {
-  const key = tabs[tab] === "disk" ? "disk" : "card";
-  const list: { id: string }[] = (tabs[tab] === "disk" ? sample?.disks : tabs[tab] === "network" ? sample?.networks : null) ?? [];
+/** All the applications together, then each of them. */
+const usages = ({ total, apps }: ScreenTime): Usage[] => (apps.length ? [total, ...apps] : []);
+
+/** The disks, the cards or the applications of a tab, empty for the other tabs. */
+export function deviceList(state: StatsState): { key: "disk" | "card" | "app"; ids: string[]; index: number } {
+  const { sample } = state;
+  const tab = tabs[state.tab];
+  const key = tab === "disk" ? "disk" : tab === "screen" ? "app" : "card";
+  const list: { id: string }[] = (tab === "disk" ? sample?.disks : tab === "network" ? sample?.networks : tab === "screen" && sample ? usages(sample.screen) : null) ?? [];
   const ids = list.map(({ id }) => id);
-  return { key, ids, index: Math.max(0, ids.indexOf(key === "disk" ? disk : card)) };
+  return { key, ids, index: Math.max(0, ids.indexOf(state[key])) };
 }
 
 export function buildStats(state: StatsState, language: string): StatsView {
@@ -395,6 +440,33 @@ export function buildStats(state: StatsState, language: string): StatsView {
       view.charts = [cpuChart(), memoryChart(), gpuChart(), networkChart()];
       if (sample.own) view.own = text.own(f.bytes(sample.own.memory), f.percent(sample.own.cpu), sample.own.processes);
       break;
+    case "screen": {
+      const { screen } = sample;
+      const all = usages(screen);
+      const usage = chosen(all, state.app) ?? screen.total;
+      const sum = (days: number[]) => days.reduce((a, b) => a + b, 0);
+      const nameOf = (u: Usage) => (u.id ? u.name : text.allApps);
+      const dayOf = (date: string, weekday: "short" | "long") => new Date(`${date}T12:00`).toLocaleDateString(locale, { weekday });
+      const longest = Math.max(0, ...usage.days);
+      // Of at least an hour: a few minutes do not fill the graph.
+      const top = Math.max(3600, longest);
+      const last = usage.days.length - 1;
+      view.days = {
+        label: nameOf(usage), value: f.spent(usage.days[last] ?? 0), detail: text.today,
+        columns: usage.days.map((seconds, i) => ({
+          label: i === last ? text.today : dayOf(screen.days[i]!, "short"), value: seconds ? f.spent(seconds) : "", share: seconds / top, today: i === last,
+        })),
+      };
+      const favourite = [...screen.apps].sort((a, b) => sum(b.days) - sum(a.days))[0];
+      view.facts = [
+        { label: text.average, value: f.spent(sum(usage.days) / Math.max(1, screen.measured)) },
+        { label: text.longest, value: longest ? `${dayOf(screen.days[usage.days.indexOf(longest)]!, "long")}, ${f.spent(longest)}` : text.noScreenTime },
+        { label: text.favourite, value: favourite && sum(favourite.days) ? favourite.name : text.noScreenTime },
+      ];
+      view.devices = devices(state, usage.id, [text.app, text.today, text.week, text.month], text,
+        all.map((u) => ({ id: u.id, cells: [nameOf(u), f.spent(u.days[last] ?? 0), f.spent(sum(u.days)), f.spent(u.month)] })), appRows);
+      break;
+    }
     case "cpu":
       view.charts = [{ ...cpuChart(), detail: [cpu.name, cpuChart().detail].filter(Boolean).join(" · ") }];
       view.cores = history.cores.map((line, i) => ({
@@ -459,13 +531,13 @@ export function buildStats(state: StatsState, language: string): StatsView {
 }
 
 /** The rows around the chosen one. */
-function devices(state: StatsState, chosen: string | undefined, columns: string[], text: StatsText, all: { id: string; cells: string[] }[]): Devices | undefined {
+function devices(state: StatsState, chosen: string | undefined, columns: string[], text: StatsText, all: { id: string; cells: string[] }[], visible = deviceRows): Devices | undefined {
   if (all.length === 0) return undefined;
   const at = Math.max(0, all.findIndex(({ id }) => id === chosen));
-  const first = Math.max(0, Math.min(at - 1, all.length - deviceRows));
+  const first = Math.max(0, Math.min(at - 1, all.length - visible));
   return {
     columns,
-    rows: all.slice(first, first + deviceRows).map((row, i) => ({ ...row, chosen: row.id === chosen, focused: state.inList && row.id === chosen, index: first + i })),
+    rows: all.slice(first, first + visible).map((row, i) => ({ ...row, chosen: row.id === chosen, focused: state.inList && row.id === chosen, index: first + i })),
     hint: all.length < 2 ? "" : state.inList ? text.choose : text.enterDevices,
     count: `${at + 1} / ${all.length}`,
   };

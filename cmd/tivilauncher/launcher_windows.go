@@ -32,6 +32,7 @@ import (
 	"tivilauncher/internal/preferences"
 	"tivilauncher/internal/programs"
 	"tivilauncher/internal/radio"
+	"tivilauncher/internal/screentime"
 	"tivilauncher/internal/secret"
 	"tivilauncher/internal/shell"
 	"tivilauncher/internal/sleeptimer"
@@ -42,6 +43,7 @@ import (
 	"tivilauncher/internal/twitch"
 	"tivilauncher/internal/update"
 	"tivilauncher/internal/voice"
+	"tivilauncher/internal/volumebar"
 	"tivilauncher/internal/youtube"
 )
 
@@ -286,6 +288,8 @@ type Launcher struct {
 	stats         stats.Session // releases itself when not asked any more
 	// phoneLooks is the same for the phones.
 	phoneLooks stats.Session
+	screenTime *screentime.Log
+	volumeBar  *volumebar.Bar
 
 	livesMu   sync.Mutex // not with mu
 	livesFile string     // for the player of Twitch
@@ -344,6 +348,8 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	l.twitch = twitch.New(clientID, secret.File(filepath.Join(at.data, "twitch.token")),
 		log.With("source", "twitch"), l.twitchChanged)
 	l.newSleeper()
+	l.newScreenTime(at.data)
+	l.volumeBar = volumebar.New()
 	l.newVideos(at.data)
 	l.newCast(at)
 	l.newPhotos(at.data)

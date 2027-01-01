@@ -2,6 +2,7 @@ import { Call, Events } from "@wailsio/runtime";
 import type { ConnectionsApi } from "./screens/connections";
 import type { PcApi } from "./screens/settingsPc";
 import type { PhonePage } from "./screens/settingsPhone";
+import type { VolumeLook } from "./themes/volume";
 import type { EndResult, ProcessID, Sample } from "./screens/stats";
 import type { TwitchApi } from "./screens/twitch/api";
 import type { Corner, Facts, Intent, LivePicture, ModuleId, MusicButton, PowerAction, Screen, Shelf, Snapshot, StreamAction, Video } from "./types";
@@ -89,6 +90,8 @@ export interface Backend {
   onOrder(listener: (intent: Intent) => void): void;
   /** Tells phones which theme shows. */
   shownTheme(theme: string): Promise<void>;
+  /** Gives the bar of the volume the look of the theme. */
+  volumeLook(look: VolumeLook): Promise<void>;
   /** The settings as they are, for phones to show and change. */
   shownSettings(pages: PhonePage[]): Promise<void>;
   /** Disconnects them all. */
@@ -256,6 +259,7 @@ const wails: Backend = {
   onText: (listener) => void Events.On("text", (event) => listener(event.data)),
   onOrder: (listener) => void Events.On("order", (event) => listener(event.data)),
   shownTheme: (theme) => Call.ByName("main.Launcher.ShownTheme", theme),
+  volumeLook: (look) => Call.ByName("main.Launcher.VolumeLook", look),
   shownSettings: (pages) => Call.ByName("main.Launcher.ShownSettings", pages),
   forgetPhones: () => Call.ByName("main.Launcher.ForgetPhones"),
   usePhoneCard: (card) => Call.ByName("main.Launcher.UsePhoneCard", card),

@@ -29,7 +29,7 @@ export class StatsPage {
   watch(): () => void {
     // The chosen disk and card stay chosen from one look to the next.
     // Untracked: the effect that opens the panel must not depend on what it writes.
-    untrack(() => (this.state = { ...freshStats(), disk: this.state.disk, card: this.state.card }));
+    untrack(() => (this.state = { ...freshStats(), disk: this.state.disk, card: this.state.card, app: this.state.app }));
     this.look++;
     this.reading = false;
     void this.read();
@@ -50,7 +50,7 @@ export class StatsPage {
       if (look === this.look && sample) {
         this.change({ sample, history: record(this.state.history, sample) });
         // Every card may be gone while the focus is on their list.
-        const device = tabs[this.state.tab] === "disk" || tabs[this.state.tab] === "network";
+        const device = tabs[this.state.tab] !== "processes";
         if (this.state.inList && device && deviceList(this.state).ids.length === 0) this.change({ inList: false });
       }
     } finally {
@@ -108,7 +108,7 @@ export class StatsPage {
   private choose(index: number): void {
     const { key, ids } = deviceList(this.state);
     const id = ids[Math.max(0, Math.min(ids.length - 1, index))];
-    if (id !== undefined) this.change(key === "disk" ? { disk: id } : { card: id });
+    if (id !== undefined) this.change({ [key]: id });
   }
 
   private focusOn(index: number): void {

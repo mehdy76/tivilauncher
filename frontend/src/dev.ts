@@ -598,6 +598,7 @@ export const simulated: Backend = {
     notify(structuredClone(state));
   },
   shownTheme: async () => {},
+  volumeLook: async (look) => console.info("volume look", JSON.stringify(look)),
   shownSettings: async () => {},
   forgetPhones: async () => {
     state.phone.enabled = false;

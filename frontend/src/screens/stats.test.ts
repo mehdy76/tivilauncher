@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { buildStats, ceiling, deviceRows, formatsFor, freshStats, paths, points, programList, record, sortPrograms, statsTextFor, tabs, type Sample, type StatsState } from "./stats";
+import { appRows, buildStats, ceiling, deviceRows, formatsFor, freshStats, paths, points, programList, record, sortPrograms, statsTextFor, tabs, type Sample, type StatsState } from "./stats";
 import { simulatedStats } from "./stats.dev";
 import { StatsPage } from "./statsPage.svelte";
 
@@ -92,7 +92,7 @@ describe("the panel", () => {
       for (const novalues of [false, true]) {
         const view = buildStats(state(simulatedStats(novalues), { tab: tabs.indexOf(tab) }), language);
         expect(view.tab).toBe(tab);
-        expect(view.charts.length + (view.table ? 1 : 0)).toBeGreaterThan(0);
+        expect(view.charts.length + (view.table || view.days ? 1 : 0)).toBeGreaterThan(0);
       }
     }
   });
@@ -108,6 +108,35 @@ describe("the panel", () => {
     const sample = simulatedStats(false);
     const view = buildStats(state(sample, { asking: sample.programs![0]! }), "fr");
     expect(view.dialog?.answers).toEqual([{ label: "Annuler", focused: true }, { label: "Arrêter", focused: false }]);
+  });
+});
+
+describe("the screen time", () => {
+  const sample = simulatedStats(false);
+  const on = (change: Partial<StatsState> = {}, language = "fr", of = sample) => buildStats(state(of, { tab: tabs.indexOf("screen"), ...change }), language);
+
+  test("says a time in hours, never in days", () => {
+    expect([0, 20, 59 * 60, 3900, 30 * 3600].map((n) => plain(f.spent(n)))).toEqual(["0 min", "moins d’1 min", "59 min", "1 h 05", "30 h 00"]);
+  });
+
+  test("sums up every application, then shows the chosen one", () => {
+    const all = on();
+    expect(all.days).toMatchObject({ label: "Toutes les applis", value: expect.stringMatching(/^2.h 08$/) });
+    expect(all.days!.columns).toHaveLength(7);
+    expect(all.days!.columns[6]).toMatchObject({ label: "Aujourd’hui", today: true });
+    expect(Math.max(...all.days!.columns.map(({ share }) => share))).toBe(1);
+    expect(all.devices!.rows).toHaveLength(appRows);
+    expect(all.devices!.rows[0]).toMatchObject({ chosen: true, id: "" });
+    expect(all.facts[2]!.value).toBe("YouTube");
+    const one = on({ app: "twitch" }, "en");
+    expect(one.days).toMatchObject({ label: "Twitch", value: expect.stringMatching(/^48.min$/) });
+    expect(one.devices!.rows.find(({ chosen }) => chosen)!.id).toBe("twitch");
+  });
+
+  test("has nothing to choose at first", () => {
+    const view = on({}, "fr", simulatedStats(true));
+    expect(view.devices).toBeUndefined();
+    expect(view.facts.map(({ value }) => plain(value))).toEqual(["0 min", "Rien pour l’instant", "Rien pour l’instant"]);
   });
 });
 

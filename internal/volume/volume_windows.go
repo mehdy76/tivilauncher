@@ -3,6 +3,7 @@
 package volume
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -11,6 +12,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"tivilauncher/internal/signal"
 )
 
 var (
@@ -66,7 +69,7 @@ func check(name string, result uintptr) error {
 // Step raises or lowers the volume by one step, like the keys do. Raising it
 // also turns the sound back on.
 func Step(up bool) error {
-	return withEndpoint(func(endpoint *object) error {
+	return told(func(endpoint *object) error {
 		if !up {
 			return endpoint.call("VolumeStepDown", slotStepDown, 0)
 		}
@@ -82,7 +85,7 @@ func Set(percent int) error {
 	if percent < 0 || percent > 100 {
 		return fmt.Errorf("volume: %d %% is out of range", percent)
 	}
-	return withEndpoint(func(endpoint *object) error {
+	return told(func(endpoint *object) error {
 		if err := endpoint.setLevel(float32(percent) / 100); err != nil || percent == 0 {
 			return err
 		}
@@ -112,7 +115,7 @@ func Read() (level float32, muted bool, err error) {
 	return level, muted, err
 }
 
-// SetLevel is Set, from 0 to 1, without turning a muted sound back on.
+// SetLevel is Set, from 0 to 1, without turning a muted sound back on nor showing it.
 func SetLevel(level float32) error {
 	if !(level >= 0 && level <= 1) {
 		return fmt.Errorf("volume: level %v is out of range", level)
@@ -126,13 +129,31 @@ func (o *object) setLevel(level float32) error {
 
 // ToggleMute turns the sound off, or back on.
 func ToggleMute() error {
-	return withEndpoint(func(endpoint *object) error {
+	return told(func(endpoint *object) error {
 		var muted int32
 		if err := endpoint.call("GetMute", slotGetMute, uintptr(unsafe.Pointer(&muted))); err != nil {
 			return err
 		}
 		return endpoint.call("SetMute", slotSetMute, uintptr(1-min(muted, 1)), 0)
 	})
+}
+
+// changedEvent says that the user changed the volume with TiviLauncher, in any of its
+// programs. The launcher shows it: Windows only does for the keys that it handles.
+const changedEvent = `Local\TiviLauncherVolumeChanged`
+
+// OnChange calls changed after each change, or several of them, until ctx ends.
+func OnChange(ctx context.Context, changed func()) error {
+	return signal.Listen(ctx, changedEvent, changed)
+}
+
+// told makes a change, and says so.
+func told(change func(endpoint *object) error) error {
+	err := withEndpoint(change)
+	if err == nil {
+		_ = signal.Send(changedEvent) // the launcher may not run
+	}
+	return err
 }
 
 // withEndpoint looks the output up each time: it changes with the TV's state.

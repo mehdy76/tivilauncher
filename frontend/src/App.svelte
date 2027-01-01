@@ -60,6 +60,7 @@
   import { settingsForPhone } from "./screens/settingsPhone";
   import ShelfScreen from "./screens/Shelf.svelte";
   import Stats from "./screens/Stats.svelte";
+  import { volumeLook } from "./themes/volume";
   import { StatsPage } from "./screens/statsPage.svelte";
   import { streamColumns, TwitchPages } from "./screens/twitch/pages.svelte";
   import { twitchTextsFor } from "./screens/twitch/texts";
@@ -331,6 +332,7 @@
   // Phones take the theme that shows, that of the evening included.
   let themeShown = $state("");
   $effect(() => void (themeShown && backend.shownTheme(themeShown)));
+  $effect(() => void (themeShown && backend.volumeLook(volumeLook())));
 
   // Phones show the list of the TV. As text, most snapshots change nothing and tell nothing.
   const phoneSettings = $derived(snapshot.phone.enabled ? JSON.stringify(settingsForPhone(snapshot, choices, t)) : "");

@@ -24,7 +24,7 @@ desktop. Follow "Start on the TV instead of the desktop" in the
 | 9 | `tivilauncher-shell install` on the only administrator account | Refused |
 | 10 | `install` twice, then `status` | Same result twice; "starts on TiviLauncher", a rescue account |
 | 11 | "Redémarrer", 5 times in a row | Home screen each time, no desktop, remote working |
-| 12 | Volume + and - | The sound changes, although Windows shows nothing |
+| 12 | Volume + and - | The sound changes, and the bar of TiviLauncher, in the colours of the theme, shows at the top for 2 s, over an application too |
 | 13 | "Quitter vers le bureau" | A complete desktop with its taskbar, not just a folder |
 | 14 | Log off and on | Home screen again |
 | 15 | Alt+F4 on the home screen, once | It comes back |
