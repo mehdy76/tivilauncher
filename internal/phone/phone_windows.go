@@ -71,9 +71,6 @@ type Line struct {
 type Host struct {
 	Press func(name string) error // one of Keys
 	Mouse func(Mouse) error
-	// Play is what the players do, in order. Game is what the TV plays, as JSON.
-	Play func(Play) error
-	Game func() any
 	// Speak listens to a sentence, and calls Finish in the end.
 	Speak func(*Microphone)
 	Line  func() Line
@@ -113,8 +110,6 @@ type Service struct {
 	paired    bool
 	token     string // of all the phones
 	speaking  *Microphone
-
-	table table
 }
 
 // New prepares a service. Nothing listens before Run. The card is the network

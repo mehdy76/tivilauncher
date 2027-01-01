@@ -3,7 +3,6 @@ package main
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -205,8 +204,7 @@ type Launcher struct {
 	cfg         config.Launcher // UI, Apps and Twitch.Chat change, under mu
 	configPath  string
 	configError bool
-	shownTheme  string          // by the page, for phones; under mu
-	game        json.RawMessage // that the page plays, for phones; under mu
+	shownTheme  string // by the page, for phones; under mu
 	log         *slog.Logger
 	apps        *apps.Manager
 	twitch      *twitch.Service

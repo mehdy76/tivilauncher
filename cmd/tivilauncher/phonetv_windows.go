@@ -45,7 +45,6 @@ type PhoneView struct {
 	Radio   string `json:"radio"`   // name of the station that plays, or ""
 	Place   string `json:"place"`   // corner of the small picture
 	Undo    bool   `json:"undo"`    // the last one put there can be taken back
-	Games   bool   `json:"games"`   // the TV shows them: this phone can be a pad
 }
 
 // ShownTheme is told by the page: only it knows when the evening theme takes over.
@@ -102,7 +101,7 @@ func (l *Launcher) phoneShow(looked string) any {
 		Twitch:   phoneSource[[]twitch.Stream]{s.Twitch.Status, s.Twitch.Items},
 		Jellyfin: phoneSource[jellyfin.Items]{s.Jellyfin.Status, s.Jellyfin.Items},
 		YouTube:  phoneSource[youtube.Items]{s.YouTube.Status, s.YouTube.Items},
-		Sleep:    s.Sleep.Minutes, Warning: s.Sleep.Warning, Place: string(s.Stage.Place), Undo: s.Stage.Undo != nil, Games: l.gameShown(),
+		Sleep:    s.Sleep.Minutes, Warning: s.Sleep.Warning, Place: string(s.Stage.Place), Undo: s.Stage.Undo != nil,
 	}
 	for _, station := range s.Radio.Stations {
 		if station.ID == s.Radio.Playing {
