@@ -111,6 +111,7 @@ const en: SettingsWords = {
     logo: "The TiviLauncher symbol drifts slowly, then comes back elsewhere.",
     clock: "Time, date and temperature, in grey, somewhere else every minute.",
     dvd: "A badge that bounces and changes colour, old style. Watch for the perfect corner.",
+    television: "A man carries the DVD logo from edge to edge, by hand. The picture lights many pixels.",
     apps: "The icons of your applications float and bump gently.",
     stars: "A slow flight through the stars.",
     photos: "Your photos, darkened. They light far more pixels than the other screensavers.",

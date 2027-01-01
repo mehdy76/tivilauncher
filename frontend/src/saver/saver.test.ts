@@ -5,7 +5,7 @@ import type { Snapshot } from "../types";
 import { savers } from "./index";
 import { blackAfter, blocked, phaseAt, saverData } from "./idle";
 import { defaultSaver, delayOf, drawnNames, saverDelays, saverNames, saverOf } from "./options";
-import { badge, bodies, clockAt, clockBox, cornerEvery, dvdAt, emblem, height, iconSize, logoAt, starsAt, step, width, type Point } from "./paths";
+import { badge, bodies, clockAt, clockBox, cornerEvery, dvdAt, emblem, height, iconSize, logoAt, picture, starsAt, step, televisionAt, width, type Point } from "./paths";
 
 const minute = 60 * 1000;
 const alone = (change: Record<string, unknown> = {}) =>
@@ -150,6 +150,10 @@ describe("over an hour, the light is spread over the screen", () => {
     }
     expect(corners.size).toBeGreaterThanOrEqual(29);
     expect(corners.size).toBeLessThanOrEqual(32);
+  });
+
+  test("picture of the television, which stays whole", () => {
+    even(spread((t) => [{ ...televisionAt(t), w: picture.width, h: picture.height }]));
   });
 
   test("icons, which keep moving without leaving the screen", () => {

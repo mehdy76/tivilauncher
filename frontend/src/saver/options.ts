@@ -3,7 +3,7 @@ import { pick } from "../registry";
 import type { Snapshot } from "../types";
 
 /** The savers with a picture of their own, in the order of the settings. */
-export const drawnNames = ["logo", "clock", "dvd", "apps", "stars", "photos", "black"] as const;
+export const drawnNames = ["logo", "clock", "dvd", "television", "apps", "stars", "photos", "black"] as const;
 export type Drawn = (typeof drawnNames)[number];
 
 /** "dim" darkens the page, "off" does nothing. */

@@ -7,6 +7,7 @@ import Logo from "./Logo.svelte";
 import Photos from "./Photos.svelte";
 import type { Drawn } from "./options";
 import Stars from "./Stars.svelte";
+import Television from "./Television.svelte";
 import type { Motion } from "./ticker.svelte";
 
 export interface SaverProps {
@@ -25,6 +26,7 @@ export const savers: Record<Drawn, Component<SaverProps> | null> = {
   logo: Logo,
   clock: Clock,
   dvd: Dvd,
+  television: Television,
   apps: Apps,
   stars: Stars,
   photos: Photos,

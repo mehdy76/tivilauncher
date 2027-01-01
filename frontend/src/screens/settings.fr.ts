@@ -118,6 +118,7 @@ const fr = {
     logo: "Le symbole de TiviLauncher dérive lentement, puis revient ailleurs.",
     clock: "L’heure, la date et la température, en gris, ailleurs chaque minute.",
     dvd: "Un badge qui rebondit et change de couleur, comme autrefois. Guettez le coin parfait.",
+    television: "Un homme promène le logo DVD d’un bord à l’autre, à la main. L’image allume beaucoup de pixels.",
     apps: "Les icônes de vos applications flottent et se cognent doucement.",
     stars: "Un vol lent parmi les étoiles.",
     photos: "Vos photos, assombries. Elles allument bien plus de pixels que les autres veilles.",

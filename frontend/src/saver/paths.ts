@@ -53,6 +53,15 @@ export function dvdAt(t: number): Badge {
   return { ...at(u), bounces, ...(corner && { corner }) };
 }
 
+// The screen cut out of the picture of a television, 476x352, as high as ours.
+export const picture = { width: 1460, height: 1080 };
+const sway = 240;
+
+/** From one side to the other and back, too slowly to be noticed. */
+export function televisionAt(t: number): Point {
+  return { x: ((width - picture.width) / 2) * (1 + Math.sin((2 * Math.PI * t) / sway)), y: 0 };
+}
+
 export const emblem = { size: 170, stay: 20 };
 
 /** The symbol drifts for a while, fades, and comes back elsewhere. */
