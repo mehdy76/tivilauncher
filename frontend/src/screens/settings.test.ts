@@ -37,7 +37,7 @@ const snapshotOf = () =>
     cast: { name: "TiviLauncher (SALON)", networks: null, card: "", airplay: { on: false, asks: true, status: "" }, miracast: { on: false, asks: true, status: "" } },
     browser: { blocker: true, search: "duckduckgo", cookies: "hidden" },
     settings: {
-      chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: ["a", "b"], voices: ["estelle", "fabien"], voice: "estelle", recognitions: ["auto", "fast", "accurate"], recognition: "auto", autoUpdate: false, shortcuts: true, unsaved: false, server: "",
+      chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: ["a", "b"], voices: ["estelle", "fabien"], voice: "estelle", recognitions: ["auto", "fast", "accurate"], recognition: "auto", autoUpdate: false, shortcuts: true, remoteNoise: "normal", unsaved: false, server: "",
       apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }, { id: "b", name: "VLC", hidden: true, installed: false }],
     },
     update: { status: "current", current: "1.2.0", available: "1.3.0" },
@@ -288,6 +288,14 @@ describe("the settings page", () => {
     expect(page.view.id).toBe("display");
     press("back");
     expect(at()).toBe("root page-display");
+  });
+
+  test("the noise of the remote goes from none to loud", async () => {
+    await open("page-general", "remoteNoise");
+    expect(at()).toBe("remoteNoise normal");
+    expect(page.view.rows.map(({ id, note }) => [id, note ?? ""])).toEqual([["off", ""], ["quiet", ""], ["normal", ""], ["loud", ""]]);
+    press("up up ok");
+    expect(calls).toEqual(["setOption remoteNoise off"]);
   });
 
   test("a value is chosen in the list of all of them", async () => {

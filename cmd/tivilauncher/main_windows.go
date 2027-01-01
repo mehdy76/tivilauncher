@@ -23,6 +23,7 @@ import (
 	"tivilauncher/internal/assistant"
 	"tivilauncher/internal/bridgestate"
 	"tivilauncher/internal/config"
+	"tivilauncher/internal/fart"
 	"tivilauncher/internal/hotkey"
 	"tivilauncher/internal/logfile"
 	"tivilauncher/internal/power"
@@ -214,6 +215,11 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	go launcher.watchHealth(ctx)
 	go launcher.direct(ctx, windows)
 	go launcher.sleeper.Run(ctx)
+	go func() {
+		if err := fart.OnPressed(ctx, launcher.pressNoise); err != nil {
+			log.Warn("the remote will make no noise", "error", err)
+		}
+	}()
 	go func() {
 		if err := twitch.OnAdd(ctx, launcher.addStream); err != nil {
 			log.Warn("the player cannot ask for one more channel", "error", err)

@@ -52,6 +52,9 @@ func EditLauncher(path string, change func(*Launcher) error) error {
 	if l.ShortcutsOff {
 		document["shortcutsOff"] = true
 	}
+	if l.RemoteNoise != "" {
+		document["remoteNoise"] = l.RemoteNoise
+	}
 	if l.AutoUpdate {
 		document["autoUpdate"] = true
 	}

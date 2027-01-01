@@ -80,6 +80,8 @@ export interface Snapshot extends ModuleStates {
     autoUpdate: boolean;
     /** Of the keyboard and of the mouse, over any application. */
     shortcuts: boolean;
+    /** How loud the presses on a remote are. */
+    remoteNoise: "off" | "quiet" | "normal" | "loud";
     unsaved: boolean;
     /** Address of the Jellyfin server. */
     server: string;

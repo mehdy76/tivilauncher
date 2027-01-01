@@ -275,6 +275,7 @@ const state: Snapshot = {
     recognition: "auto",
     autoUpdate: false,
     shortcuts: true,
+    remoteNoise: "normal",
     unsaved: query.has("unsaved"),
     server: "https://tv.example.com",
     apps: all.map(({ id, name }) => ({ id, name, hidden: false, installed: id !== "youtube" })),
@@ -504,6 +505,7 @@ export const simulated: Backend = {
     else if (name === "airplayCode" || name === "miracastCode") state.cast[name === "airplayCode" ? "airplay" : "miracast"].asks = value === "true";
     else if (name === "autoUpdate") state.settings.autoUpdate = value === "true";
     else if (name === "shortcuts") state.settings.shortcuts = value === "true";
+    else if (name === "remoteNoise") state.settings.remoteNoise = value as Snapshot["settings"]["remoteNoise"];
     else if (name === "chat") state.settings.chat = value === "true";
     else if (name === "voice") state.settings.voice = value;
     else if (name === "recognition") state.settings.recognition = value;

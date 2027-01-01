@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"tivilauncher/internal/fart"
 	"tivilauncher/internal/module"
 	"tivilauncher/internal/modules"
 )
@@ -39,10 +41,16 @@ type Launcher struct {
 	AutoUpdate bool `json:"autoUpdate,omitempty"`
 	// ShortcutsOff leaves the keys and the buttons of internal/shortcuts to Windows.
 	ShortcutsOff bool `json:"shortcutsOff,omitempty"`
+	// RemoteNoise is how loud the presses on a remote are, as in internal/fart. Empty for
+	// the default.
+	RemoteNoise string `json:"remoteNoise,omitempty"`
 	// Modules are the sections of internal/modules, by ID. In the file, they are next
 	// to the others.
 	Modules map[string]module.Settings `json:"-"`
 }
+
+// Noise is RemoteNoise, or its default.
+func (l Launcher) Noise() string { return cmp.Or(l.RemoteNoise, fart.Normal) }
 
 // SetModule changes the settings of a module. Copies of l keep theirs.
 func (l *Launcher) SetModule(id string, settings module.Settings) {
@@ -491,6 +499,9 @@ func (l Launcher) validate() error {
 	}
 	if l.UI.EveningTheme != "" && !identifier.MatchString(l.UI.EveningTheme) {
 		errs = append(errs, fmt.Errorf("ui.eveningTheme: %q is not a valid name", l.UI.EveningTheme))
+	}
+	if !fart.Valid(l.Noise()) {
+		errs = append(errs, fmt.Errorf("remoteNoise: unknown choice %q", l.RemoteNoise))
 	}
 	if !slices.ContainsFunc(l.Apps, func(a App) bool { return !a.Hidden }) {
 		errs = append(errs, errors.New("apps: at least one must show"))

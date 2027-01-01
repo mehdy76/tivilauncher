@@ -160,6 +160,7 @@ const hueColumns = 6;
 /** What a value means, where its name is not enough. */
 export function valueNote({ id }: Values, value: string, { cast }: Snapshot, t: Messages): string {
   if (id === "airplayNetwork") return cast.networks?.find(({ card }) => card === value)?.ip ?? "";
+  if (id === "remoteNoise") return ""; // the notes of "normal" and "off" are about others
   const notes = id === "model" ? t.desktop.config.modelNotes : id === "saver" ? t.settings.menu.savers : t.settings.menu.values;
   return notes[value] ?? "";
 }
@@ -184,6 +185,7 @@ export function wordOf(setting: Values, value: string, choices: Choices, { setti
   if (setting.id === "language") return choices.language[value] ?? value;
   if (setting.id === "streams") return text.streamLanguages[value] ?? value;
   if (setting.id === "streamCards") return text.streamCardNames[value] ?? value;
+  if (setting.id === "remoteNoise") return text.remoteNoiseNames[value] ?? value;
   // "Like Windows" says what that means, when it takes the animations away.
   if (setting.id === "motion") return text.motionNames[value === "system" && windowsReduces() ? "systemOff" : value] ?? value;
   if (setting.id === "scale") return text.percent(Number(value));

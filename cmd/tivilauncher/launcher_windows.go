@@ -21,6 +21,7 @@ import (
 	"tivilauncher/internal/browser"
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/connections"
+	"tivilauncher/internal/fart"
 	"tivilauncher/internal/jellyfin"
 	"tivilauncher/internal/media"
 	"tivilauncher/internal/netstate"
@@ -123,9 +124,10 @@ type Settings struct {
 	Recognitions []string     `json:"recognitions"`
 	Recognition  string       `json:"recognition"`
 	AutoUpdate   bool         `json:"autoUpdate"`
-	Shortcuts    bool         `json:"shortcuts"` // see internal/shortcuts
-	Unsaved      bool         `json:"unsaved"`   // the last change will be lost on exit
-	Server       string       `json:"server"`    // of Jellyfin
+	Shortcuts    bool         `json:"shortcuts"`   // see internal/shortcuts
+	RemoteNoise  string       `json:"remoteNoise"` // see internal/fart
+	Unsaved      bool         `json:"unsaved"`     // the last change will be lost on exit
+	Server       string       `json:"server"`      // of Jellyfin
 	Apps         []AppSetting `json:"apps"`
 }
 
@@ -382,7 +384,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.Adding = l.isAdding()
 	s.Twitch.Replacing = s.Twitch.Adding && l.multi.adding.replacing
 	s.Twitch.Leaving = s.Twitch.Adding && l.multi.adding.leaving
-	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Cards: streamCards(l.cfg.Twitch.Grouped), Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), AutoUpdate: l.cfg.AutoUpdate, Shortcuts: !l.cfg.ShortcutsOff, Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
+	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Cards: streamCards(l.cfg.Twitch.Grouped), Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), AutoUpdate: l.cfg.AutoUpdate, Shortcuts: !l.cfg.ShortcutsOff, RemoteNoise: l.cfg.Noise(), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
 	s.Voice, s.Reading, s.Sleep = l.heard, l.multi.voices > 0, l.sleeper.State()
 	list, images, shown := l.cfg.Apps, l.siteImages(), l.siteTile()
 	s.Browser, s.Stage = l.browserState(), l.stageView()
@@ -618,6 +620,9 @@ func (l *Launcher) SetOption(name, value string) error {
 	if name == "model" && value != "" && !preferences.ValidModel(value) {
 		return fmt.Errorf("%q is not the name of a model", value)
 	}
+	if name == "remoteNoise" && !fart.Valid(value) {
+		return fmt.Errorf("unknown noise %q", value)
+	}
 	number, err := strconv.Atoi(value)
 	if (name == "saverDelay" || name == "scale" || name == "transparency") && err != nil {
 		return fmt.Errorf("%s: %q is not a number", name, value)
@@ -658,6 +663,11 @@ func (l *Launcher) SetOption(name, value string) error {
 		"miracastCode": func(c *config.Launcher) { c.Cast.MiracastOpen = value == "false" },
 		"miracast":     func(c *config.Launcher) { c.Cast.Miracast = value == "true" },
 		"shortcuts":    func(c *config.Launcher) { c.ShortcutsOff = value == "false" },
+		"remoteNoise": func(c *config.Launcher) {
+			if c.RemoteNoise = value; value == fart.Normal {
+				c.RemoteNoise = ""
+			}
+		},
 		"autoUpdate":   func(c *config.Launcher) { c.AutoUpdate = value == "true" },
 		"evening":      func(c *config.Launcher) { c.UI.Evening = value == "true" },
 		"eveningFrom":  func(c *config.Launcher) { c.UI.EveningFrom = value },
@@ -701,6 +711,8 @@ func (l *Launcher) SetOption(name, value string) error {
 		l.findModels()
 	case "voice":
 		l.tryVoice()
+	case "remoteNoise":
+		l.pressNoise()
 	case "airplay":
 		l.followAirPlay(true)
 	case "airplayCode", "airplayNetwork":

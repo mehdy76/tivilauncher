@@ -114,6 +114,8 @@ const en: Messages = {
     highlightNames: { faintest: "Minimal", fainter: "Very subtle", faint: "Subtle", soft: "Soft", normal: "Normal", strong: "Strong", brightest: "Maximum" },
     keyboard: "On-screen keyboard",
     shortcuts: "Keyboard and mouse shortcuts",
+    remoteNoise: "Farting noise of the remote",
+    remoteNoiseNames: { off: "None", quiet: "Quiet", normal: "Normal", loud: "Loud" },
     chat: "Chat when a stream opens",
     streams: "Language of the streams to discover",
     streamCards: "Streams in the open apps",

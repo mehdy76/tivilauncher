@@ -74,6 +74,7 @@ const en: SettingsWords = {
     phone: "Your phone becomes a remote, a keyboard and a microphone.",
     keyboard: "The order of the letters on the keyboard that shows to type with the remote.",
     shortcuts: "H: home. A: open apps. M: menu. V: voice. In an app, hold the key for a moment. With a mouse, a click with the wheel goes home.",
+    remoteNoise: "A random fart at each press, on the remote or on a phone. It is heard when you choose it. Sounds: Yle Arkisto, CC BY 3.0.",
     airplayNetwork: "Where the iPhone can see the TV. Keep “All”, unless the TV shows twice or does not answer.",
     airplayCode: "A code shows on the TV the first time that a device connects. Without a code, any device on your network can show its screen.",
     miracastCode: "A code shows on the TV the first time that a device connects. Without a code, any device within Wi-Fi range can show its screen, even a neighbour’s.",

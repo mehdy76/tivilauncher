@@ -1,12 +1,27 @@
 package fart
 
 import (
-	"math/rand/v2"
+	"context"
+	"runtime"
 	"sync"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"tivilauncher/internal/signal"
 )
+
+// pressedEvent says that a button of the remote went down.
+const pressedEvent = `Local\TiviLauncherRemotePressed`
+
+// TellPressed is for the bridge: the launcher knows the setting. It fails when no launcher
+// listens.
+func TellPressed() error { return signal.Send(pressedEvent) }
+
+// OnPressed is for the launcher.
+func OnPressed(ctx context.Context, pressed func()) error {
+	return signal.Listen(ctx, pressedEvent, pressed)
+}
 
 var procPlaySound = windows.NewLazySystemDLL("winmm.dll").NewProc("PlaySoundW")
 
@@ -18,32 +33,32 @@ const (
 
 var (
 	start sync.Once
-	asked = make(chan struct{}, 1)
-	// sounds stay here for good: Windows reads them after PlaySound has returned.
-	sounds [][]byte
+	asked = make(chan string, 1)
 )
 
 // Play starts one of the sounds, in place of the one that plays. It never waits: Windows
 // can take long to open the output, and keys must not.
-func Play() {
+func Play(volume string) {
+	if gains[volume] == 0 {
+		return
+	}
 	start.Do(func() { go serve() })
 	select {
-	case asked <- struct{}{}:
+	case asked <- volume:
 	default: // one is about to start
 	}
 }
 
 func serve() {
-	for i, s := range shapes {
-		sounds = append(sounds, wav(s.samples(uint64(i))))
+	sounds := load()
+	last := 0
+	var playing []byte // Windows reads it after PlaySound has returned, until the next one
+	for volume := range asked {
+		last = another(last, len(sounds))
+		sound := scaled(sounds[last], gains[volume])
+		// Without any output, Windows refuses: there is nobody to hear it anyway.
+		_, _, _ = procPlaySound.Call(uintptr(unsafe.Pointer(&sound[0])), 0, sndAsync|sndNoDefault|sndMemory)
+		runtime.KeepAlive(playing)
+		playing = sound
 	}
-	for range asked {
-		_ = play(sounds[rand.IntN(len(sounds))]) //nolint:gosec // nothing secret in there
-	}
-}
-
-// play reports whether Windows took the sound. Without any output, it does not.
-func play(sound []byte) bool {
-	ok, _, _ := procPlaySound.Call(uintptr(unsafe.Pointer(&sound[0])), 0, sndAsync|sndNoDefault|sndMemory)
-	return ok != 0
 }

@@ -52,7 +52,7 @@ func (l *Launcher) phonePress(name string) error {
 		return errBusy
 	}
 	if l.phoneNoise.sounds(name, time.Now()) {
-		fart.Play()
+		l.pressNoise()
 	}
 	switch name {
 	case "ok-long":
@@ -99,6 +99,14 @@ func (n *noise) sounds(name string, now time.Time) bool {
 	held := name == n.name && now.Sub(n.at) < phoneRepeat
 	n.name, n.at = name, now
 	return !held
+}
+
+// pressNoise is heard at each press on a remote.
+func (l *Launcher) pressNoise() {
+	l.mu.Lock()
+	volume := l.cfg.Noise()
+	l.mu.Unlock()
+	fart.Play(volume)
 }
 
 func pressKey(key remote.Key, held time.Duration) error {

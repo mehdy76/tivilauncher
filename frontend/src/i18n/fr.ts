@@ -114,6 +114,8 @@ const fr = {
     highlightNames: { faintest: "Minimale", fainter: "Très discrète", faint: "Discrète", soft: "Douce", normal: "Normale", strong: "Forte", brightest: "Maximale" } as Record<string, string>,
     keyboard: "Clavier à l’écran",
     shortcuts: "Raccourcis clavier et souris",
+    remoteNoise: "Bruit de pet de la télécommande",
+    remoteNoiseNames: { off: "Aucun", quiet: "Discret", normal: "Normal", loud: "Fort" } as Record<string, string>,
     chat: "Chat à l’ouverture d’un direct",
     streams: "Langue des directs à découvrir",
     streamCards: "Directs dans les applis ouvertes",

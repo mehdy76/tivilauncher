@@ -186,7 +186,7 @@ func (b *bridge) handleReport(r timedReport) {
 	injected := b.inject(b.engine.HandleReport(r.Report, r.at, qpc.Now()))
 	pressed := b.pressed(r.Report)
 	if pressed {
-		fart.Play() // after the key, which matters more
+		_ = fart.TellPressed() // after the key, which matters more
 	}
 	if b.diagnose == nil {
 		return

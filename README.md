@@ -259,8 +259,10 @@ from Power menu > Settings. With a mouse, the right button does the same as hold
 `qwerty` or `abc`. A real keyboard types directly, and a mouse points at what the
 remote would focus on.
 
-Each press on the remote, or on a phone used as one, makes a farting noise, computed by
+Each press on the remote, or on a phone used as one, makes a farting noise, picked at
+random among the [recordings](internal/fart/sounds/README.md) of
 `internal/fart`. A button that is held makes it once, or twice on a phone.
+Settings > "General" makes it louder, quieter or silent.
 
 The hints on the screen name the buttons of what was used last: the remote, a
 controller, a keyboard or the mouse. Plugging something in changes nothing.
