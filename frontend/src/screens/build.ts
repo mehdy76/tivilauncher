@@ -323,7 +323,7 @@ export type Setting = {
   /** Those of a group are together, with its heading if it has one. */
   group?: GroupId;
 } & (
-  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "transparency" | "keyboard" | "chat" | "streams" | "streamCards" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme" | "autoUpdate" | "airplay" | "miracast" | "shortcuts" | "remoteNoise" | "gibbon" | "airplayCode" | "airplayNetwork" | "miracastCode"; values: string[]; value: string }
+  | { id: "language" | "theme" | "layout" | "motion" | "highlight" | "scale" | "transparency" | "keyboard" | "chat" | "streams" | "streamCards" | "engine" | "model" | "voice" | "recognition" | "saver" | "saverDelay" | "ads" | "cookies" | "search" | "evening" | "eveningFrom" | "eveningUntil" | "eveningTheme" | "autoUpdate" | "airplay" | "miracast" | "shortcuts" | "remoteNoise" | "gibbon" | "scream" | "airplayCode" | "airplayNetwork" | "miracastCode"; values: string[]; value: string }
   | { id: "twitch" | Shelf; account: "unconfigured" | "in" | "out" }
   /** A switch for each of them; off has the names of those that are turned off, between commas. */
   | { id: "discoverOff"; switches: RowId[]; off: string }
@@ -393,6 +393,7 @@ export function settingsOf({ ui, stage, settings, assistant, twitch, jellyfin, y
     { menu: "general", group: "language", id: "shortcuts", values: yesNo, value: String(settings.shortcuts) },
     { menu: "general", group: "language", id: "remoteNoise", values: ["off", "quiet", "normal", "loud"], value: settings.remoteNoise },
     { menu: "general", group: "language", id: "gibbon", values: ["off", "rare", "sometimes", "often"], value: settings.gibbon },
+    { menu: "general", group: "language", id: "scream", values: ["off", "rare", "often"], value: settings.scream },
     { menu: "general", group: "start", id: "start", pc: true },
     { menu: "general", group: "leave", id: "reset", pc: true },
     ...some(pc?.installed, { menu: "general", group: "leave", id: "uninstall", pc: true }),

@@ -118,6 +118,8 @@ const en: Messages = {
     remoteNoiseNames: { off: "None", quiet: "Quiet", normal: "Normal", loud: "Loud" },
     gibbon: "Gibbon calls",
     gibbonNames: { off: "Never", rare: "Rarely", sometimes: "Now and then", often: "Often" },
+    scream: "Jump scares",
+    screamNames: { off: "Never", rare: "Rarely", often: "Often" },
     chat: "Chat when a stream opens",
     streams: "Language of the streams to discover",
     streamCards: "Streams in the open apps",

@@ -268,6 +268,11 @@ A gibbon also calls at random moments, every 8 to 25 minutes, over any applicati
 `internal/gibbon` computes its song, never twice the same. It keeps quiet when the screen
 is off or the home screen unused. Settings > "General" makes it rarer, more frequent or silent.
 
+Gnarf, a monster, can jump at the whole screen with a loud shriek, over any application.
+It never does until Settings > "General" > "Jump scares" asks for it: every 45 minutes to
+2 hours, or every 5 to 20 minutes. `internal/scream` computes its face and its voice. The
+picture shakes without any flash.
+
 The hints on the screen name the buttons of what was used last: the remote, a
 controller, a keyboard or the mouse. Plugging something in changes nothing.
 

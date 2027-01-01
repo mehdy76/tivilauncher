@@ -4,35 +4,47 @@ import (
 	"context"
 	"time"
 
+	"tivilauncher/internal/config"
 	"tivilauncher/internal/fart"
 	"tivilauncher/internal/gibbon"
 	"tivilauncher/internal/update"
 )
 
-// gibbonLook is how soon a change of the setting counts.
-const gibbonLook = 10 * time.Second
+// surpriseLook is how soon a change of the setting counts.
+const surpriseLook = 10 * time.Second
 
-// watchGibbon sings now and then, until ctx ends. It keeps quiet with the screen off, in
-// front of nobody, and while someone speaks to the TV or listens to a noise.
+// surprise is what comes by itself at random moments.
+type surprise struct {
+	often func(config.Launcher) string
+	wait  func(often string) time.Duration // zero for never
+	come  func()
+}
+
 func (l *Launcher) watchGibbon(ctx context.Context) {
-	ticker := time.NewTicker(gibbonLook)
+	l.watchSurprise(ctx, surprise{config.Launcher.GibbonOften, gibbon.Wait, l.singGibbon})
+}
+
+// watchSurprise makes it come now and then, until ctx ends. Nothing comes with the screen
+// off, in front of nobody, and while someone speaks to the TV or listens to a noise.
+func (l *Launcher) watchSurprise(ctx context.Context, s surprise) {
+	ticker := time.NewTicker(surpriseLook)
 	defer ticker.Stop()
 	often, next := "", time.Time{}
 	for {
 		now := time.Now()
 		l.mu.Lock()
-		wanted, speaking := l.cfg.GibbonOften(), l.heard.Status != "" || l.noise.view.Status != ""
+		wanted, speaking := s.often(l.cfg), l.heard.Status != "" || l.noise.view.Status != ""
 		l.mu.Unlock()
 		switch {
 		case wanted != often:
-			often, next = wanted, now.Add(gibbon.Wait(wanted))
-		case often == gibbon.Off || speaking || now.Before(next):
+			often, next = wanted, now.Add(s.wait(wanted))
+		case s.wait(often) == 0 || speaking || now.Before(next):
 		default:
 			unused := min(update.SinceInput(), time.Since(time.Unix(0, l.padAt.Load())))
 			if id, _ := l.onScreen(unused); id != "" {
-				l.singGibbon()
+				s.come()
 			}
-			next = now.Add(gibbon.Wait(often))
+			next = now.Add(s.wait(often))
 		}
 		select {
 		case <-ctx.Done():

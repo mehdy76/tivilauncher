@@ -85,6 +85,8 @@ export interface Snapshot extends ModuleStates {
     remoteNoise: "off" | "quiet" | "normal" | "loud";
     /** How often a gibbon sings. */
     gibbon: "off" | "rare" | "sometimes" | "often";
+    /** How often a monster jumps at the user. */
+    scream: "off" | "rare" | "often";
     unsaved: boolean;
     /** Address of the Jellyfin server. */
     server: string;

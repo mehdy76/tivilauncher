@@ -118,6 +118,8 @@ const fr = {
     remoteNoiseNames: { off: "Aucun", quiet: "Discret", normal: "Normal", loud: "Fort" } as Record<string, string>,
     gibbon: "Cris de gibbon",
     gibbonNames: { off: "Jamais", rare: "Rarement", sometimes: "De temps en temps", often: "Souvent" } as Record<string, string>,
+    scream: "Screamers",
+    screamNames: { off: "Jamais", rare: "Rarement", often: "Souvent" } as Record<string, string>,
     chat: "Chat à l’ouverture d’un direct",
     streams: "Langue des directs à découvrir",
     streamCards: "Directs dans les applis ouvertes",

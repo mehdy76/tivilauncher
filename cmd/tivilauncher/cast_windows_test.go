@@ -174,6 +174,9 @@ func TestSwitchesAreSaved(t *testing.T) {
 		{"gibbon", "sometimes", func(c config.Launcher) bool {
 			return c.Gibbon == "" && l.Snapshot().Settings.Gibbon == "sometimes"
 		}},
+		{"scream", "off", func(c config.Launcher) bool {
+			return c.Scream == "" && l.Snapshot().Settings.Scream == "off"
+		}},
 		{"remoteNoise", "off", func(c config.Launcher) bool {
 			return c.RemoteNoise == "off" && l.Snapshot().Settings.RemoteNoise == "off"
 		}},

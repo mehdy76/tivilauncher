@@ -19,6 +19,7 @@ import (
 	"tivilauncher/internal/gibbon"
 	"tivilauncher/internal/module"
 	"tivilauncher/internal/modules"
+	"tivilauncher/internal/scream"
 )
 
 // Launcher is a validated launcher configuration.
@@ -48,6 +49,8 @@ type Launcher struct {
 	RemoteNoise string `json:"remoteNoise,omitempty"`
 	// Gibbon is how often one sings, as in internal/gibbon. Empty for the default.
 	Gibbon string `json:"gibbon,omitempty"`
+	// Scream is how often a monster jumps at the user, as in internal/scream. Empty for never.
+	Scream string `json:"scream,omitempty"`
 	// Modules are the sections of internal/modules, by ID. In the file, they are next
 	// to the others.
 	Modules map[string]module.Settings `json:"-"`
@@ -58,6 +61,9 @@ func (l Launcher) Noise() string { return cmp.Or(l.RemoteNoise, fart.Normal) }
 
 // GibbonOften is Gibbon, or its default.
 func (l Launcher) GibbonOften() string { return cmp.Or(l.Gibbon, gibbon.Sometimes) }
+
+// ScreamOften is Scream, or its default: nobody gets a fright without asking for it.
+func (l Launcher) ScreamOften() string { return cmp.Or(l.Scream, scream.Off) }
 
 // SetModule changes the settings of a module. Copies of l keep theirs.
 func (l *Launcher) SetModule(id string, settings module.Settings) {
@@ -521,6 +527,9 @@ func (l Launcher) validate() error {
 	}
 	if !gibbon.Valid(l.GibbonOften()) {
 		errs = append(errs, fmt.Errorf("gibbon: unknown choice %q", l.Gibbon))
+	}
+	if !scream.Valid(l.ScreamOften()) {
+		errs = append(errs, fmt.Errorf("scream: unknown choice %q", l.Scream))
 	}
 	if !slices.ContainsFunc(l.Apps, func(a App) bool { return !a.Hidden }) {
 		errs = append(errs, errors.New("apps: at least one must show"))

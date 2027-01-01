@@ -25,7 +25,7 @@ const snapshotOf = (more: object = {}) =>
     phone: { enabled: true },
     cast: { name: "TiviLauncher (SALON)", networks: [{ card: "Wi-Fi", ip: "192.168.1.20" }], card: "", airplay: { on: true, asks: true, status: "" }, miracast: { on: false, asks: true, status: "" } },
     browser: { blocker: true, search: "duckduckgo", cookies: "hidden" },
-    settings: { chat: false, streams: "fr", streamCards: "each", engine: "groq", models: null, voices: ["estelle"], voice: "estelle", recognitions: ["auto", "fast"], recognition: "auto", autoUpdate: false, shortcuts: true, remoteNoise: "normal", gibbon: "sometimes", unsaved: false, server: "https://films.example.test", ...more },
+    settings: { chat: false, streams: "fr", streamCards: "each", engine: "groq", models: null, voices: ["estelle"], voice: "estelle", recognitions: ["auto", "fast"], recognition: "auto", autoUpdate: false, shortcuts: true, remoteNoise: "normal", gibbon: "sometimes", scream: "off", unsaved: false, server: "https://films.example.test", ...more },
     update: { status: "current", current: "1.2.0", available: "1.3.0" },
   }) as unknown as Snapshot;
 

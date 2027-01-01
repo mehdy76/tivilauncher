@@ -58,6 +58,9 @@ func EditLauncher(path string, change func(*Launcher) error) error {
 	if l.Gibbon != "" {
 		document["gibbon"] = l.Gibbon
 	}
+	if l.Scream != "" {
+		document["scream"] = l.Scream
+	}
 	if l.AutoUpdate {
 		document["autoUpdate"] = true
 	}
