@@ -1,6 +1,7 @@
 // The screens and the sheets, but those of Twitch: see twitch.js. Each one draws the state that it is given, and calls act
 // for the rest. The names of the applications are those of the TV.
 
+import { carLine } from "./car.js";
 import { el, icon } from "./dom.js";
 import { clock, date, duration, left, many, percent, release, score, size, speed } from "./format.js";
 import { chosen, themes, tvTheme } from "./look.js";
@@ -14,7 +15,7 @@ export const picture = (address, name = "wide") =>
   address ? el("img", { class: name, src: address, alt: "", loading: "lazy", decoding: "async" }) : el("span", { class: `${name} blank` });
 const bar = (share, name = "bar") => el("span", { class: name, "--share": `${Math.max(0, Math.min(1, share)) * 100}%` });
 
-const logos = ["youtube", "jellyfin", "twitch", "qbittorrent", "seerr", "weather", "radio", "news", "browser", "photos", "videos", "assistant", "files"];
+const logos = ["youtube", "jellyfin", "twitch", "qbittorrent", "seerr", "weather", "radio", "news", "browser", "photos", "videos", "assistant", "files", "tesla", "tiktok", "instagram"];
 export function logo(app) {
   if (app.image) return el("img", { class: "logo", src: app.image, alt: "" });
   return logos.includes(app.icon) ? icon(app.icon, "logo") : el("span", { class: "logo letter" }, app.name.slice(0, 1));
@@ -266,7 +267,7 @@ export function everything(state, act) {
       ...rows.slice(2),
       row(text.seerrMovies, titles(seerr?.ideas?.movies, act)), row(text.seerrSeries, titles(seerr?.ideas?.series, act)),
       applications(state, act),
-      el("div", { class: "links" }, button("link", { onclick: () => act.go("control") }, icon("control"), text.control.title)),
+      el("div", { class: "links" }, tv.modules.tesla?.signedIn && button("link", { onclick: () => act.go("car") }, icon("tesla", "logo"), text.car.title), button("link", { onclick: () => act.go("control") }, icon("control"), text.control.title)),
     );
   }
   return el("div", { class: "page", "data-at": "all" }, parts.filter(Boolean));
@@ -292,6 +293,9 @@ function inside(app, state, act) {
     case "photos":
     case "files":
       return [el("div", { class: "links" }, button("cap wide", { onclick: () => act.go("files") }, text.files.look), button("link", { onclick: () => act.open(app.id) }, text.openOnTV))];
+    case "tesla":
+      return [el("p", { class: "summary" }, carLine(tv)),
+        el("div", { class: "links" }, button("cap wide", { onclick: () => act.go("car") }, text.car.open), button("link", { onclick: () => act.open(app.id) }, text.openOnTV))];
     case "seerr":
       if (seerr?.status !== "ready") return [message(text.seerr[seerr?.status] ?? text.loading), open];
       return [first([row(text.seerrMovies, titles(seerr?.ideas?.movies, act)), row(text.seerrSeries, titles(seerr?.ideas?.series, act))]),
@@ -311,6 +315,7 @@ function glimpse(app, { tv }) {
   if (app.view === "twitch" && tv.twitch.items?.length) return `${tv.twitch.items.length} · ${text.live}`;
   if (app.view === "qbittorrent" && qbittorrent?.status === "ready") return text.active((qbittorrent.torrents ?? []).filter(filters.active).length);
   if (app.view === "seerr" && seerr?.status === "ready") return text.ask;
+  if (app.view === "tesla" && tv.modules.tesla?.signedIn) return carLine(tv);
   return "";
 }
 

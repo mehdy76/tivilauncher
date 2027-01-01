@@ -18,10 +18,12 @@ export function buildView(snapshot: Snapshot, focused: number, now: Date, t: Mes
   const { layer, open, place } = snapshot.stage;
   const over = layer !== "" && !listedOverPage(snapshot.stage);
   const corner = open.some(({ mode }) => mode === "corner") ? place : "";
+  const [glance, other] = modules.flatMap((module) => module.glance(snapshot, now, t) ?? []);
   const cards = snapshot.apps.map((app) => buildTile(app, snapshot, t));
   return {
     cards: moving ? cards.map((card, i) => (i === focused ? { ...card, ...movingWords(t) } : card)) : cards,
-    glance: modules.map((module) => module.glance(snapshot, now, t)).find(Boolean),
+    glance,
+    other,
     focused,
     moving,
     clock: now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }),

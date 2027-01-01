@@ -22,6 +22,16 @@ favourites and the last pages. OK held on one pins it, renames it or removes it.
 pinned site is an application like the others: it moves, hides and opens with OK. All
 sites share one browser.
 
+## TikTok and Instagram Reels
+
+Both have a tile. On the page of a feed, Up and Down go to the previous and next video, OK
+pauses, Right leads to the like button then to what is around, Left to the menu of the site,
+and Back returns to the video. The sound comes on by itself. A window of the site, such as its
+sign-in, takes the remote as on any page. `frontend/src/browser/page/feed.ts` knows the two
+sites. Hiding a tile keeps it hidden.
+
+- [ ] TikTok, signed in: Down goes to the next video. Signed out, its sign-in window locks the page.
+
 ## How it works
 
 - The page is a WebView2 made by `internal/webview`, without Wails: nothing in it can

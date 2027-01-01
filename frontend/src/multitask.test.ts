@@ -152,7 +152,7 @@ describe("open applications", () => {
 const turn = (answer: string): Exchange => ({ question: "q", answer, truncated: false });
 const snapshot = (more: { stage?: Partial<Stage>; assistant?: Partial<Snapshot["assistant"]>; apps?: unknown[] } = {}): Snapshot =>
   ({
-    ui: { language: "fr" }, online: true, bridge: true, weather: { place: null, forecast: null },
+    ui: { language: "fr" }, online: true, bridge: true, tesla: { signedIn: false, car: null }, weather: { place: null, forecast: null },
     apps: more.apps ?? [],
     twitch: { status: "ready", items: null, player: { channel: "", status: "idle", reason: "" } },
     stage: stage({ layer: "card", ...more.stage }),

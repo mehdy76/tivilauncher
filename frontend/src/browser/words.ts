@@ -22,7 +22,7 @@ const fr = {
   notes: {
     keep: "Ajouté aux favoris", forget: "Retiré des favoris", pin: "Épinglé à l’accueil", unpin: "Retiré de l’accueil",
     pointer: "Pointeur : les flèches le déplacent, OK clique", download: "Les téléchargements ne sont pas possibles ici",
-    noArticle: "Pas d’article à lire sur cette page",
+    noArticle: "Pas d’article à lire sur cette page", feed: "Haut, Bas : autre vidéo · Droite : j’aime, commentaires · Retour : revenir à la vidéo",
   } as Record<string, string>,
   loading: "Chargement",
   retry: "Réessayer",
@@ -57,7 +57,7 @@ const en: typeof fr = {
   notes: {
     keep: "Added to favourites", forget: "Removed from favourites", pin: "Pinned to the home screen", unpin: "Removed from the home screen",
     pointer: "Pointer: the arrows move it, OK clicks", download: "Downloads are not possible here",
-    noArticle: "No article to read on this page",
+    noArticle: "No article to read on this page", feed: "Up, Down: another video · Right: like, comments · Back: return to the video",
   },
   loading: "Loading",
   retry: "Try again",

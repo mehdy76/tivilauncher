@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"tivilauncher/internal/browser"
 	"tivilauncher/internal/fart"
 	"tivilauncher/internal/module"
 	"tivilauncher/internal/modules"
@@ -228,9 +229,10 @@ var newViews = append([]string{ViewAssistant, ViewBrowser, ViewNews, ViewPhotos,
 func addNewApps(list []App) []App {
 	for _, app := range DefaultLauncher().Apps {
 		known := func(a App) bool {
-			return a.ID == app.ID || app.View != "" && a.View == app.View || app.Steam() && a.Steam()
+			return a.ID == app.ID || app.View != "" && a.View == app.View || app.Steam() && a.Steam() ||
+				app.URL != "" && a.URL != "" && browser.Host(a.URL) == browser.Host(app.URL)
 		}
-		if (app.Steam() || slices.Contains(newViews, app.View)) && !slices.ContainsFunc(list, known) {
+		if (app.Steam() || app.URL != "" || slices.Contains(newViews, app.View)) && !slices.ContainsFunc(list, known) {
 			list = append(list, app)
 		}
 	}
@@ -378,8 +380,16 @@ func DefaultLauncher() Launcher {
 		App{ID: "radio", Name: "Radio", Icon: "radio", Hue: 50, View: ViewRadio},
 		App{ID: "airplay", Name: "AirPlay", Icon: "airplay", Hue: 250, View: ViewAirPlay},
 		App{ID: "miracast", Name: "Miracast", Icon: "cast", Hue: 190, View: ViewMiracast},
+		App{ID: "tiktok", Name: "TikTok", Icon: "tiktok", Hue: 350, URL: "https://www.tiktok.com/foryou"},
+		App{ID: "instagram", Name: "Instagram", Icon: "instagram", Hue: 340, URL: "https://www.instagram.com/reels/"},
 	)
 	return l
+}
+
+// BuiltInSite tells whether an application is a site that comes with the launcher: a list
+// without it would get it again.
+func BuiltInSite(a App) bool {
+	return a.URL != "" && slices.ContainsFunc(DefaultLauncher().Apps, func(b App) bool { return b.ID == a.ID && b.URL != "" })
 }
 
 // LauncherPath returns where the file is expected.

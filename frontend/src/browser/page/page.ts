@@ -1,4 +1,5 @@
 import type { Direction } from "../../layouts";
+import { feedSite, likeButton, shownVideo, step } from "./feed";
 import { Marks } from "./marks";
 import { centring, clip, rank, side, type Box } from "./geometry";
 import { read, type Article } from "./read";
@@ -19,6 +20,10 @@ export type Answer =
   | { did: "wake"; x: number; y: number }
   /** The program gives the keyboard to the page, without which the browser refuses the whole screen, then calls watch. */
   | { did: "play" }
+  /** The video before or after shows, in a feed of them. */
+  | { did: "feed" }
+  /** The focus left the videos of a feed for what is around: back returns there. */
+  | { did: "aside" }
   | { did: "video"; playing: boolean; time: number; length: number };
 
 interface Candidate {
@@ -408,6 +413,66 @@ function go(direction: Direction, repeat: boolean): Answer {
   return later[0] ? focus(later[0].element, direction, repeat) : nothing;
 }
 
+/** The focus is on what surrounds the videos of a feed. */
+let aside = false;
+/** Sites start without sound. The remote is there for it, unless the user chose silence on the page. */
+let sound = true;
+
+/** The feed of videos that shows, when nothing is in front of it. */
+function feed(): { site: NonNullable<ReturnType<typeof feedSite>>; video?: HTMLVideoElement; box: Box } | undefined {
+  const site = document.fullscreenElement ? undefined : feedSite(location);
+  if (!site) {
+    aside = false;
+    return undefined;
+  }
+  const video = shownVideo();
+  const box: Box = video?.getBoundingClientRect() ?? { x: innerWidth * 0.3, y: innerHeight * 0.1, width: innerWidth * 0.4, height: innerHeight * 0.8 };
+  // Some dialogs are not fixed, and only say what they are.
+  const dialog = hit(box.x + box.width / 2, box.y + box.height / 2)?.closest("[role=dialog], [aria-modal=true]");
+  if (dialog && !(video && contains(dialog, video))) return undefined;
+  const front = layer();
+  if (front && !(video && contains(front.element, video))) {
+    const over = front.element.getBoundingClientRect();
+    const across = Math.min(over.right, box.x + box.width) - Math.max(over.left, box.x);
+    const down = Math.min(over.bottom, box.y + box.height) - Math.max(over.top, box.y);
+    if (blocking(front) || (across > 0 && down > 0 && across * down > box.width * box.height * 0.1)) return undefined;
+  }
+  return video ? { site, video, box } : { site, box };
+}
+
+const unmute = (video: HTMLVideoElement): void => void (sound && video.muted && (video.muted = false));
+if (feedSite(location)) {
+  // Not "play": it comes while the page still moves, before the video shows.
+  document.addEventListener("timeupdate", ({ target }) => target === shownVideo() && unmute(target as HTMLVideoElement), true);
+  document.addEventListener("volumechange", ({ target }) => aside && target === shownVideo() && (sound = !(target as HTMLVideoElement).muted), true);
+}
+
+/** The keys while the videos of a feed show. Undefined when they mean the usual. */
+function browse(key: Direction | "ok"): Answer | undefined {
+  const shown = feed();
+  if (!shown || aside) return undefined;
+  const { site, video, box } = shown;
+  if (key === "left" || key === "right") {
+    const like = key === "right" ? likeButton(site) : undefined;
+    const target = like ?? rank(box, candidates(viewport()), key).find((candidate) => aim(candidate.element))?.element;
+    if (!target || target instanceof HTMLIFrameElement) return nothing;
+    aside = true;
+    focus(target, key);
+    return { did: "aside" };
+  }
+  marks.hide();
+  current = undefined;
+  if (video) unmute(video);
+  if (key === "ok") {
+    if (!video) return nothing;
+    if (video.paused) play(video);
+    else video.pause();
+    return told(video);
+  }
+  step(site, key === "down" ? 1 : -1);
+  return { did: "feed" };
+}
+
 const near = (a: Box, b: Box) =>
   a.x < b.x + b.width + 40 && b.x < a.x + a.width + 40 && a.y < b.y + b.height + 40 && b.y < a.y + a.height + 40;
 
@@ -541,7 +606,7 @@ const tv = {
   },
 
   press(direction: Direction, repeat = false): Answer {
-    const watched = watch(direction, repeat);
+    const watched = watch(direction, repeat) ?? browse(direction);
     if (watched) return watched;
     if (grabbed?.isConnected && (direction === "left" || direction === "right")) {
       if (direction === "right") grabbed.stepUp();
@@ -553,11 +618,19 @@ const tv = {
   },
 
   ok(): Answer {
-    const watched = watch("ok", false);
+    const watched = watch("ok", false) ?? browse("ok");
     if (watched) return watched;
     if (!current?.isConnected) return first();
     show(current, undefined, true);
     return use(current);
+  },
+
+  /** From what surrounds the videos of a feed to the videos. "none" when back means the usual. */
+  back(): Answer {
+    if (!feed() || !aside) return nothing;
+    aside = false;
+    tv.leave();
+    return { did: "moved" };
   },
 
   /** Comes in from the page around, which may be scrolled to it only in part. */

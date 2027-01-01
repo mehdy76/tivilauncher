@@ -130,7 +130,7 @@ application keeps its settings but does not show. `hue`
 are in `%LOCALAPPDATA%\TiviLauncher\logs`.
 
 An application has either an `exe` or a `view`, a screen of the launcher itself.
-They are `twitch`, `weather`, `qbittorrent`, `seerr`, `files`, `videos`, `photos`, `assistant`,
+They are `twitch`, `weather`, `qbittorrent`, `seerr`, `files`, `videos`, `photos`, `tesla`, `assistant`,
 `news`, `radio` and `browser`. One with a `url` is a site
 pinned from the browser. `"source": "jellyfin"` marks the application that plays what the
 Jellyfin rows offer, and `"source": "youtube"` the same for YouTube: it has to be
@@ -394,6 +394,11 @@ What a qBittorrent server downloads, with its progress, and a way to pause it. S
 
 Films and series to look through, search and request on a Seerr server, with suggestions in
 Discover. Set up on the TV. See [Seerr](docs/seerr.md).
+
+### Tesla
+
+The battery of the car, at the top of the home screen too, its climate and its heated seats,
+on the TV and on the phone. It cannot unlock the car. See [Tesla](docs/tesla.md).
 
 ### Files
 

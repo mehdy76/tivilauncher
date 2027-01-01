@@ -14,6 +14,7 @@ import { asking, downloading, everything, doors, openName, round, watching, shee
 import { browsing, channelSheet } from "./twitch.js";
 import { exploring, fileSheet, filing, fresh } from "./files.js";
 import { articleSheet, arranging, controlling, controls, looks, networkSheet, optionSheet, pairing, powerSheet, reading, setup, siteSheet, sourcesSheet, sureSheet, surfing, talking, tubeSheet, tuning, wireless } from "./control.js";
+import { carSetup, driving, steering } from "./car.js";
 import { padShows, startPad } from "./pad.js";
 import { looked, machine } from "./pc.js";
 import { followed, ordered, run, videoCard, videoSheet } from "./video.js";
@@ -44,6 +45,7 @@ export const state = {
   twitch: { list: "live", category: null, words: "", items: null, cursor: "", busy: false, failed: false },
   files: fresh(),
   back: {}, // what led to each screen
+  car: { draft: {}, problem: "", said: "", page: "", file: "" }, // see car.js
   seen: {}, // the last answers of the PC to the pages of control.js
   lost: "", // the one that failed
   newsAt: 0,
@@ -74,7 +76,7 @@ const module = (id, method, argument) => json("module", { id, method, argument }
 
 /** The module that the TV must ask about often. */
 const looksAt = () =>
-  state.view === "downloads" || state.view === "all" || (state.view === "doors" && doorIs("qbittorrent")) ? "qbittorrent" : "";
+  state.view === "downloads" || state.view === "all" || (state.view === "doors" && doorIs("qbittorrent")) ? "qbittorrent" : ["car", "carsetup"].includes(state.view) || (state.view === "doors" && doorIs("tesla")) ? "tesla" : "";
 const doorIs = (view) => state.tv?.apps.find(({ id }) => id === state.door)?.view === view;
 
 let asked = 0;
@@ -117,7 +119,7 @@ async function refresh() {
 }
 
 /** Something goes on that the user waits for. */
-const lively = () => (state.view === "assistant" && state.seen.assistant?.busy) || (state.view === "bluetooth" && Boolean(state.seen.bluetooth?.pairing?.id || state.linking));
+const lively = () => (state.view === "assistant" && state.seen.assistant?.busy) || (state.view === "car" && Boolean(state.tv?.modules.tesla?.busy)) || (state.view === "carsetup" && state.tv?.modules.tesla?.signing) || (state.view === "bluetooth" && Boolean(state.seen.bluetooth?.pairing?.id || state.linking));
 const pause = () => (state.sheet?.kind === "video" || lively() ? closely : state.video || state.sheet?.kind === "now" || state.view !== "remote" ? often : rarely);
 
 let turn = 0; // changes to ask again at once
@@ -175,6 +177,8 @@ export const act = {
     // Who is live changes too fast to be kept.
     if (view === "twitch") act.browse("live");
     if (view === "files") act.openFiles();
+    if (view === "car") act.openCar();
+    if (view === "carsetup") act.openCarSetup();
     draw();
     $("screen").scrollTop = tops[view] ?? 0;
     follow();
@@ -404,6 +408,7 @@ Object.assign(act, filing({ state, draw, module, note, act }), {
     draw();
   },
 });
+Object.assign(act, steering({ state, draw, module, note, act, follow }));
 Object.assign(act, controlling({ state, draw, json, carryOut, note, act, follow }));
 const channelOf = (item) => item.channelId ?? item.id;
 const keyOf = (item) => (item.state ? `request${item.id}` : `${item.kind}${item.id}`);
@@ -438,7 +443,7 @@ function headOf(ids) {
 
 const tops = {}; // how far each screen was scrolled
 const drawings = { watch: watching, ask: asking, downloads: downloading, all: everything, doors, twitch: browsing, files: exploring, pc: machine,
-  control: controls, radio: tuning, news: reading, web: surfing, assistant: talking, bluetooth: pairing, wifi: wireless, settings: setup, apps: arranging };
+  control: controls, radio: tuning, news: reading, web: surfing, assistant: talking, bluetooth: pairing, wifi: wireless, settings: setup, apps: arranging, car: driving, carsetup: carSetup };
 const sheetsOf = { ...sheets, channel: channelSheet, file: fileSheet, video: videoSheet,
   power: powerSheet, sure: sureSheet, article: articleSheet, sources: sourcesSheet, site: siteSheet, network: networkSheet, option: optionSheet, tube: tubeSheet };
 let shown; // the sheet that is drawn

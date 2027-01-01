@@ -11,6 +11,8 @@ import { ago, clock, left, percent, release, size } from "../../internal/phone/p
 // @ts-expect-error: the same
 import { controlling } from "../../internal/phone/page/control.js";
 // @ts-expect-error: the same
+import { steering } from "../../internal/phone/page/car.js";
+// @ts-expect-error: the same
 import { arranged, cleaned, parts } from "../../internal/phone/page/files.js";
 // @ts-expect-error: the same
 import { looked, trace } from "../../internal/phone/page/pc.js";
@@ -58,10 +60,32 @@ test("both languages have the same words", () => {
 test("every picture that the page draws is there", () => {
   const read = (name: string) => readFileSync(new URL(`../../internal/phone/page/${name}`, import.meta.url), "utf8") as string;
   const drawn = new Set([...read("index.html").matchAll(/<symbol id="i-([\w-]+)"/g)].map(([, id]) => id!));
-  for (const file of ["control.js", "tv.js", "screens.js", "twitch.js", "files.js", "video.js", "pc.js"]) {
+  for (const file of ["control.js", "tv.js", "screens.js", "twitch.js", "files.js", "video.js", "pc.js", "car.js"]) {
     const page = read(file);
     for (const [, id] of [...page.matchAll(/\bicon\("([\w-]+)"\)/g), ...page.matchAll(/\bround\("([\w-]+)"/g)]) expect(drawn, `${id} in ${file}`).toContain(id);
   }
+});
+
+test("the car gets several touches as one order, and shows them at once", async () => {
+  vi.useFakeTimers();
+  const sent: [string, unknown][] = [];
+  let answer = "";
+  const car = { battery: 72, range: 200, climate: false, target: 20, min: 15, max: 28, driver: 0, passenger: 0, rear: 0 };
+  const state = { tv: { modules: { tesla: { car } } }, car: { draft: {} as Record<string, unknown>, problem: "" } };
+  const act: Record<string, any> = {};
+  Object.assign(act, steering({ state, act, draw() {}, note() {}, follow() {}, module: async (_: string, method: string, order: unknown) => (sent.push([method, order]), answer) }));
+  act.seat("driver", 2);
+  act.warm(0.5);
+  act.warm(0.5);
+  expect(state.car.draft).toEqual({ climate: true, driver: 2, target: 21 });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(sent).toEqual([["command", { climate: true, driver: 2, target: 21 }]]);
+  expect(state.car.draft).toEqual({});
+  answer = "unpaired";
+  act.climate(true);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(state.car).toMatchObject({ draft: {}, problem: "unpaired" });
+  vi.useRealTimers();
 });
 
 /** The orders of control.js, with a PC that answers this. */

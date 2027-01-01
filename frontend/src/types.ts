@@ -401,6 +401,8 @@ export interface HomeView {
   clock: string;
   alerts: string[];
   glance?: Glance;
+  /** Of another module, on the other side. */
+  other?: Glance;
   date: string;
   /** The tabs above have the focus: no card looks as if it had it. */
   away?: boolean;
@@ -422,6 +424,8 @@ export interface Glance {
   /** Next to the value: where it is, empty for nothing. */
   place?: string;
   facts: Fact[];
+  /** The value is understood next to a clock, without its words. */
+  plain?: boolean;
 }
 
 /** How bad, from 0 to 5. Always next to its number, never alone. */

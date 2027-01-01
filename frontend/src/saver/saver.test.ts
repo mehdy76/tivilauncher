@@ -21,7 +21,7 @@ const alone = (change: Record<string, unknown> = {}) =>
     jellyfin: { status: "code" },
     youtube: { status: "signed-out" },
     phone: { status: "ready" },
-    weather: { place: null, forecast: null },
+    tesla: { signedIn: false, car: null }, weather: { place: null, forecast: null },
     sleep: { minutes: 0, warning: false },
     menu: { open: false, failed: false },
     ...change,

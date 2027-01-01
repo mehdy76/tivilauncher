@@ -7,11 +7,12 @@ import (
 	"tivilauncher/internal/module"
 	"tivilauncher/internal/qbittorrent"
 	"tivilauncher/internal/seerr"
+	"tivilauncher/internal/tesla"
 	"tivilauncher/internal/weather"
 )
 
 // All are in the order of the home screen.
-var All = []module.Module{weather.Module, qbittorrent.Module, seerr.Module, files.Videos, files.Module}
+var All = []module.Module{weather.Module, qbittorrent.Module, seerr.Module, files.Videos, files.Module, tesla.Module}
 
 // IDs are those of all the modules.
 func IDs() (ids []string) {

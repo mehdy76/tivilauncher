@@ -36,6 +36,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   connections: { wifi: { status: "", hidden: false, connected: false, address: "", networks: null, joining: "" }, ethernet: null, bluetooth: { status: "", devices: null, found: null, searching: false, pairing: { id: "", name: "", ask: "", code: "" } } },
   browser: { sites: null, recent: null, blocker: true, search: "duckduckgo", cookies: "" },
   weather: { place: null, forecast: null, failed: false },
+  tesla: { domain: "", client: false, secret: false, key: false, signing: false, signedIn: false, problem: "", cars: [], chosen: 0, car: null, asleep: false, busy: "" },
   qbittorrent: { url: "", user: "", status: "", updated: null, down: 0, up: 0, total: 0, torrents: [] },
   seerr: { address: "", status: "unconfigured", ideas: { movies: null, series: null } },
   files: { phones: false, changes: 0 },

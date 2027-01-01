@@ -6,6 +6,13 @@ require golang.org/x/sys v0.51.0
 
 require dllguard v0.0.0
 
+require (
+	github.com/cronokirby/saferith v0.33.0 // indirect
+	github.com/golang-jwt/jwt/v5 v5.2.2 // indirect
+	github.com/teslamotors/vehicle-command v0.4.1
+	google.golang.org/protobuf v1.34.2 // indirect
+)
+
 replace dllguard => ./internal/dllguard
 
 require (

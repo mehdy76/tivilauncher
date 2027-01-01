@@ -49,6 +49,8 @@ const all: AppSnapshot[] = [
   { id: "radio", name: "Radio", icon: "radio", image: "", url: "", hue: 50, status: "idle", view: "radio", source: "", reason: "" },
   { id: "airplay", name: "AirPlay", icon: "airplay", image: "", url: "", hue: 250, status: "idle", view: "airplay", source: "", reason: "" },
   { id: "miracast", name: "Miracast", icon: "cast", image: "", url: "", hue: 190, status: "idle", view: "miracast", source: "", reason: "" },
+  { id: "tiktok", name: "TikTok", icon: "tiktok", image: "", url: "https://www.tiktok.com/foryou", hue: 350, status: "idle", view: "", source: "", reason: "" },
+  { id: "instagram", name: "Instagram", icon: "instagram", image: "", url: "https://www.instagram.com/reels/", hue: 340, status: "idle", view: "", source: "", reason: "" },
   { id: "other", name: "Médiathèque", icon: "", image: "", url: "", hue: 160, status: "idle", view: "", source: "", reason: "" },
   // Sites kept on the home screen: ?apps=20 for all of them.
   ...["Arte", "France Télévisions", "Allociné", "Le site d’une chaîne au nom très long", "Molotov", "Le Monde", "Wikipédia", "Marmiton", "Deezer", "Crunchyroll", "GitHub", "OpenStreetMap"]

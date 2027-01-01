@@ -6,7 +6,7 @@ import fr from "./assistant.fr";
 import { suggestions } from "./suggestions";
 
 const bare = {
-  news: { articles: null }, weather: { place: null }, qbittorrent: { torrents: [] }, twitch: { items: null },
+  news: { articles: null }, weather: { place: null }, qbittorrent: { torrents: [] }, tesla: { car: null }, twitch: { items: null },
   youtube: { items: { recent: null } }, jellyfin: { items: { resume: null } },
 } as unknown as Snapshot;
 

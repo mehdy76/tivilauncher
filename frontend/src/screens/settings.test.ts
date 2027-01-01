@@ -21,6 +21,7 @@ const snapshotOf = () =>
     apps: [], photos: { status: "unconfigured" }, files: { phones: false },
     ui: { language: "fr", theme: "graphite", layout: "columns", keyboard: "azerty" },
     weather: { place: null },
+    tesla: { domain: "", client: false, secret: false, key: false, signing: false, signedIn: false, problem: "", cars: [], chosen: 0, car: null, asleep: false, busy: "" },
     qbittorrent: { url: "" },
     seerr: { address: "", status: "unconfigured", ideas: { movies: null, series: null } },
     news: { feeds: [{ enabled: true }, { enabled: false }] },

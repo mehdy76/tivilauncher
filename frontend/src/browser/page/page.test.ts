@@ -21,6 +21,7 @@ let browser: ChildProcess;
 let socket: WebSocket;
 let script: string;
 let next = 1;
+let paused: ((event: { requestId: string; request: { url: string } }) => void) | undefined;
 const waiting = new Map<number, (message: { result?: any; error?: { message: string } }) => void>();
 
 function call(method: string, params: object = {}): Promise<any> {
@@ -61,6 +62,19 @@ async function open(name: string): Promise<void> {
   await run(script);
   // What has the focus is where the ring is, which a page cannot know: the test asks.
   await run(`globalThis.focused = () => { const a = tv.ok(); return a.did === "click" ? document.elementFromPoint(a.x, a.y).id : a.did }`);
+}
+
+/** Opens a page of this folder under an address of the web, without asking it. */
+async function pose(name: string, url: string): Promise<void> {
+  const body = Buffer.from(await readFile(join(fixtures, name))).toString("base64");
+  await call("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
+  paused = ({ requestId, request }) =>
+    void call("Fetch.fulfillRequest", { requestId, responseCode: request.url === url ? 200 : 404, responseHeaders: [{ name: "Content-Type", value: "text/html" }], body: request.url === url ? body : "" });
+  await call("Page.navigate", { url });
+  await until(() => run(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete'`).catch(() => undefined));
+  await call("Fetch.disable");
+  await run(script);
+  await run(`globalThis.focused = () => { const a = tv.ok(); return a.did === "click" ? document.elementFromPoint(a.x, a.y).closest("[id]").id : a.did }`);
 }
 
 const press = async (...directions: Direction[]) => {
@@ -105,6 +119,7 @@ beforeAll(async () => {
   socket = new WebSocket(page.webSocketDebuggerUrl);
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data as string);
+    if (message.method === "Fetch.requestPaused") paused?.(message.params);
     waiting.get(message.id)?.(message);
     waiting.delete(message.id);
   };
@@ -245,4 +260,34 @@ test.skipIf(!edge)("what plays rests, and only that goes on", { timeout: 60_000 
   expect(await paused()).toEqual([true, true]);
   await run("tv.rest(false)");
   expect(await paused()).toEqual([false, true]);
+});
+
+test.skipIf(!edge)("a feed of videos goes one by one, and back returns to it", { timeout: 60_000 }, async () => {
+  await pose("feed.html", "https://www.instagram.com/reels/");
+  const at = () => run("Math.round(document.getElementById('feed').scrollTop / document.querySelector('article').offsetHeight)");
+  expect(await press("down")).toBe("feed");
+  await pause(600);
+  expect(await at()).toBe(1);
+  expect(await run("[...document.querySelectorAll('video')].map(({ muted }) => muted)")).toEqual([false, true, true]);
+  expect(await run("tv.ok().did")).toBe("video");
+  // What surrounds the video is used like any page.
+  expect(await run("tv.back().did")).toBe("none");
+  expect(await press("right")).toBe("aside");
+  expect(await run("focused()")).toBe("like2");
+  expect(await run("tv.back().did")).toBe("moved");
+  expect(await press("left")).toBe("aside");
+  expect(await run("focused()")).toBe("home");
+  await run("tv.back()");
+  expect(await press("up")).toBe("feed");
+  await pause(600);
+  expect(await at()).toBe(0);
+  // Something to answer comes first.
+  await run(`document.body.insertAdjacentHTML("beforeend", '<div id="login"><button id="later">Ignorer</button></div>')`);
+  expect(await press("down")).toBe("moved");
+  expect(await run("focused()")).toBe("later");
+});
+
+test.skipIf(!edge)("the other pages of these sites are usual ones", { timeout: 60_000 }, async () => {
+  await pose("feed.html", "https://www.instagram.com/someone/");
+  expect(await press("down")).not.toBe("feed");
 });

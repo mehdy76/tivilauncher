@@ -127,6 +127,32 @@ func TestBackGoesBackThenCloses(t *testing.T) {
 	}
 }
 
+func TestBackReturnsToTheFeed(t *testing.T) {
+	d, p := newTestDriver(t)
+	p.history = 1
+	p.answers["tv.press"], p.answers["tv.back"] = `{"did":"aside"}`, `{"did":"moved"}`
+	tap(d, "ArrowRight")
+	if tap(d, keyEscape); p.history != 1 || p.closed || !slices.Contains(p.calls, "tv.back()") {
+		t.Fatalf("the page was left: %q", p.calls)
+	}
+	p.calls = nil
+	if tap(d, keyEscape); p.history != 0 || slices.Contains(p.calls, "tv.back()") {
+		t.Errorf("still in the page: %q", p.calls)
+	}
+}
+
+func TestFeedSaysItsKeysOnce(t *testing.T) {
+	d, p := newTestDriver(t)
+	p.answers["tv.press"] = `{"did":"feed"}`
+	if tap(d, "ArrowDown"); d.scene.Bar.Note != "feed" {
+		t.Errorf("bar = %+v", d.scene.Bar)
+	}
+	d.scene.Bar = bar{}
+	if tap(d, "ArrowDown"); d.scene.Bar.Note != "" {
+		t.Error("said again")
+	}
+}
+
 func TestError(t *testing.T) {
 	d, p := newTestDriver(t)
 	const wrong = "https://wrong.example/"

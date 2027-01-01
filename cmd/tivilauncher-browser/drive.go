@@ -73,6 +73,8 @@ type driver struct {
 	pointer    map[string]bool // the directions held
 	hold       *time.Timer
 	held       bool // the press of OK has already done something
+	aside      bool // the focus is next to the videos of a feed, where back returns
+	told       bool // how the remote goes through a feed
 	barTimer   *time.Timer
 	failed     string                      // address that does not show, while it is said
 	answer     func(ok bool, value string) // to a dialog of the page
@@ -384,6 +386,13 @@ func (d *driver) do(a answer, direction string) {
 		case "play":
 			d.page.Lend()
 			d.tell("tv.watch()")
+		case "aside":
+			d.aside = true
+		case "feed":
+			if !d.told {
+				d.told = true
+				d.note(bar{Note: "feed"})
+			}
 		case "video":
 			d.note(bar{Video: &video{a.Playing, a.Time, a.Length}})
 		}
@@ -442,13 +451,21 @@ func (d *driver) typeIn(a answer) {
 	d.show(scene{Show: showKeyboard, Purpose: purpose, Label: a.Label, Value: a.Value, Kind: a.Kind})
 }
 
-// back leaves, one after the other, the full screen, the page and the program.
+// back leaves, one after the other, the full screen, what is next to the videos of a feed,
+// the page and the program.
 func (d *driver) back() {
 	if d.fullScreen {
 		if f, err := d.tools.main(); err == nil {
 			d.warn("leave the full screen", d.tools.ask(f, "tv.leaveFullScreen()", nil))
 		}
 		return
+	}
+	if d.aside {
+		if d.ask("tv.back()").Did == "moved" {
+			d.aside = false
+			return
+		}
+		d.aside = false
 	}
 	if !d.page.Back() {
 		d.page.Close()
@@ -763,6 +780,7 @@ func (d *driver) rest(yes bool) {
 func (d *driver) starting(address string) {
 	host := browser.Host(address)
 	d.path = nil
+	d.aside = false
 	clear(d.pointer)
 	d.pointing = slices.Contains(d.pages.Pointer, host)
 	d.setBlocking(host)

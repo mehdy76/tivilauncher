@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -150,11 +151,16 @@ func TestNewViews(t *testing.T) {
 		}
 		return l.Apps
 	}
-	if got := load(`{"id":"a","name":"A","exe":"a"}`); got[0].ID != "a" || len(got) != 2+len(newViews) { // and Steam
+	if got := load(`{"id":"a","name":"A","exe":"a"}`); got[0].ID != "a" || len(got) != 4+len(newViews) { // and Steam, TikTok, Instagram
 		t.Errorf("an old list became %+v", got)
 	}
 	got := load(`{"id":"a","name":"A","exe":"a"},{"id":"sky","name":"Sky","view":"weather","hidden":true}`)
-	if len(got) != 2+len(newViews) || !got[1].Hidden {
+	if len(got) != 4+len(newViews) || !got[1].Hidden {
 		t.Errorf("a hidden screen came back: %+v", got)
+	}
+	// Pinned by the user before it came with the launcher.
+	got = load(`{"id":"site-1","name":"TT","url":"https://www.tiktok.com/"}`)
+	if slices.ContainsFunc(got, func(a App) bool { return a.ID == "tiktok" }) || !slices.ContainsFunc(got, BuiltInSite) || BuiltInSite(got[0]) {
+		t.Errorf("TikTok is there twice: %+v", got)
 	}
 }

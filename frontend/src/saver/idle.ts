@@ -56,7 +56,7 @@ export function saverData(snapshot: Snapshot, now: Date, t: Messages): SaverData
     apps: snapshot.apps.map(({ id, name, icon, image, hue }) => ({ id, name, icon, image, hue })),
     time: now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }),
     date: capital(now.toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "long" })),
-    temperature: modules.map((module) => module.glance(snapshot, now, t)?.value).find(Boolean) ?? "",
+    temperature: modules.map((module) => module.glance(snapshot, now, t)).find((glance) => glance?.plain)?.value ?? "",
     photos: snapshot.photos?.sample ?? [],
   };
 }

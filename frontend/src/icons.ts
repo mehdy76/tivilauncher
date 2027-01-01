@@ -1,4 +1,4 @@
-import { siAirplayvideo, siJellyfin, siSteam, siTwitch, siYoutube } from "simple-icons";
+import { siAirplayvideo, siInstagram, siJellyfin, siSteam, siTiktok, siTwitch, siYoutube } from "simple-icons";
 
 /** Path data on a 24 x 24 grid, by the name used in the configuration. The modules have their own. */
 export const icons: Record<string, string> = {
@@ -7,6 +7,8 @@ export const icons: Record<string, string> = {
   twitch: siTwitch.path,
   steam: siSteam.path,
   airplay: siAirplayvideo.path,
+  tiktok: siTiktok.path,
+  instagram: siInstagram.path,
   radio:
     "M3.6 7.200 17.200 2.100a1 1 0 0 1 .7 1.900L10 7h10a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 1.600-1.800ZM8 11a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM15 11.500a1 1 0 0 0 0 2h3a1 1 0 0 0 0-2ZM15 15.500a1 1 0 0 0 0 2h3a1 1 0 0 0 0-2Z",
   news:

@@ -55,7 +55,7 @@ in Tabs it is the last tab, in Doors the last sign. From there:
 `control.js` holds these pages and what they do, `phonecontrol_windows.go` carries it out. While
 one shows, the phone asks for it (`do/look`) as often as for the rest, except the news: once a minute.
 
-What stays on the TV: accounts, keys, servers and the installation, which "Open the settings
+What stays on the TV: accounts (but for the Tesla), keys, servers and the installation, which "Open the settings
 on the TV" leads to; the weather, the photos and the schedule of the channels open from the phone and are read there.
 
 ## Themes
@@ -99,13 +99,15 @@ button stays.
   of a channel has its videos and its clips, followed or not, and writes in its chat.
 - **Request**: the lists of [Seerr](seerr.md), a search, the quality and the seasons.
 - **Downloads**: [qBittorrent](qbittorrent.md), with pause, resume and try again.
+- **Car**: the battery of the [Tesla](tesla.md), its climate and heated seats, and its setup.
 - **Files**: those of the PC, once allowed on the TV, see [files](files.md).
 - **PC**: the processor, memory and graphics card, then every network card and disk
   with two minutes of what goes through each, as in [stats](stats.md). It is in the controls. It
   is read only, and nothing is told of the programs.
 
 **Every paired phone can do all this**, the mouse and requests included, as whoever holds the remote
-can. None can change a server, read a key, or delete a download; the files of the PC, which
+can. None can change a server, read a key, or delete a download, but for the Tesla, which they can
+connect and forget, without ever reading its codes; the files of the PC, which
 they can rename and delete, must first be allowed on the TV. Every phone paired can turn the PC off and change its network: pair only those you trust. A module lists what phones may
 call in `Phone`, in its `module.go`.
 

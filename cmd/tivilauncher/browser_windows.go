@@ -81,7 +81,8 @@ func (l *Launcher) cookies() string {
 func (l *Launcher) sites() []browser.Site {
 	sites := slices.Clone(l.web.kept.Sites)
 	for i := range sites {
-		sites[i].Pinned = pinnedAt(l.cfg.Apps, sites[i].URL) >= 0
+		at := pinnedAt(l.cfg.Apps, sites[i].URL)
+		sites[i].Pinned = at >= 0 && !l.cfg.Apps[at].Hidden
 	}
 	return sites
 }
@@ -243,7 +244,11 @@ func (l *Launcher) unpinSite(address string) error {
 		if i < 0 {
 			return list, nil
 		}
-		list = slices.Delete(list, i, i+1)
+		if config.BuiltInSite(list[i]) {
+			list[i].Hidden = true
+		} else {
+			list = slices.Delete(list, i, i+1)
+		}
 		if !slices.ContainsFunc(list, func(a config.App) bool { return !a.Hidden && !l.absent(a) }) {
 			return nil, errors.New("at least one application must show")
 		}

@@ -6,7 +6,9 @@
   let { view }: { view: HomeView } = $props();
 
   // Next to an application in the corner, there is no room for more.
-  const facts = $derived(view.alerts.length > 0 || view.aside || view.place === "raised" ? [] : (view.glance?.facts ?? []));
+  const room = $derived(view.alerts.length === 0 && !view.aside && view.place !== "raised");
+  const facts = $derived(room ? (view.glance?.facts ?? []) : []);
+  const other = $derived(room ? view.other : undefined);
   /** Two of them above each other. */
   const pairs = $derived(facts.flatMap((_, i) => (i % 2 === 0 ? [facts.slice(i, i + 2)] : [])));
 </script>
@@ -21,8 +23,17 @@
       </li>
     {/each}
   </ul>
-{:else if pairs.length > 0}
+{:else if other || pairs.length > 0}
   <div class="facts fits">
+    {#if other}
+      <div class="other">
+        <span class="icon"><LineIcon path={other.icon} /></span>
+        <div>
+          <div class="value"><strong>{other.value}</strong>{#if other.place}<span>{other.place}</span>{/if}</div>
+          <p>{other.words}</p>
+        </div>
+      </div>
+    {/if}
     {#each pairs as pair (pair[0]!.label)}
       <dl>
         {#each pair as { label, value, level, heading } (label)}
@@ -145,9 +156,18 @@
     display: flex;
     flex-wrap: wrap;
     gap: calc(22 * var(--u));
-    max-width: calc(644 * var(--u));
-    height: calc(84 * var(--u));
+    max-width: calc(660 * var(--u));
+    height: calc(100 * var(--u));
     overflow: hidden;
+  }
+
+  /* As large as what is on the right. */
+  .other {
+    display: flex;
+    align-items: center;
+    gap: calc(20 * var(--u));
+    height: calc(84 * var(--u));
+    margin-right: calc(14 * var(--u));
   }
 
   dl {

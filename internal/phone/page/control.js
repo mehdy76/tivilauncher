@@ -6,6 +6,7 @@ import { el, icon } from "./dom.js";
 import { ago } from "./format.js";
 import { button, chips, heading, logo, message, openName, picture, round, row, tile } from "./screens.js";
 import { chosen } from "./look.js";
+import { carLine } from "./car.js";
 import { language, words } from "./words.js";
 
 const text = words.tv;
@@ -16,18 +17,18 @@ export const looks = { control: "commands", radio: "radio", news: "news", web: "
 
 // --- What they are made of
 
-const page = (name, ...children) => el("div", { class: "page", "data-at": name }, children.flat(2).filter(Boolean));
-const list = (...lines) => el("ul", { class: "list files" }, lines.flat().filter(Boolean));
-const section = (title, ...lines) => {
+export const page = (name, ...children) => el("div", { class: "page", "data-at": name }, children.flat(2).filter(Boolean));
+export const list = (...lines) => el("ul", { class: "list files" }, lines.flat().filter(Boolean));
+export const section = (title, ...lines) => {
   const shown = lines.flat().filter(Boolean);
   return shown.length > 0 && el("section", { "data-at": title }, el("h2", {}, title), list(shown));
 };
 const facts = (name, details) => el("span", { class: "facts" }, el("b", {}, name), details && el("small", {}, details));
 /** A line that does one thing. sign is a picture, more what comes after it. */
-function line(at, sign, name, details, onclick, { more, disabled, onward } = {}) {
+export function line(at, sign, name, details, onclick, { more, disabled, onward } = {}) {
   return el("li", { "data-at": at }, button("line", { onclick, disabled }, typeof sign === "string" ? icon(sign) : sign, facts(name, details), onward && el("span", { class: "onward" }, icon("arrow"))), more);
 }
-function toggle(at, name, details, on, change, disabled) {
+export function toggle(at, name, details, on, change, disabled) {
   return el("li", { "data-at": at }, el("button", { type: "button", class: "line", role: "switch", "aria-checked": String(on), disabled, onclick: () => change(!on) }, facts(name, details), el("span", { class: "knob" })));
 }
 /** A line to write in, which empties once sent. What send answers false to comes back. */
@@ -125,6 +126,7 @@ export function controls(state, act) {
     section(say.onTV,
       bare && go("watch", "watch", text.watch, say.watchNote),
       bare && tv?.twitch.status === "ready" && go("twitch", icon("twitch", "logo"), "Twitch", tv.twitch.items?.length ? `${tv.twitch.items.length} · ${text.live}` : ""),
+      go("car", icon("tesla", "logo"), text.car.title, carLine(tv)),
       go("radio", icon("radio", "logo"), say.radio, tv?.radio),
       go("news", icon("news", "logo"), say.news, ""),
       go("web", icon("browser", "logo"), say.web, say.webNote),
