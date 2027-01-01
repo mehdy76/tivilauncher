@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -18,7 +19,7 @@ import (
 type PadPress struct {
 	Key    string `json:"key"` // as in KeyboardEvent.key
 	Repeat bool   `json:"repeat"`
-	Up     bool   `json:"up"` // released; only told for A, which can be held
+	Up     bool   `json:"up"` // released; only told for A and the arrows, which can be held
 }
 
 // padKeys are the keys that buttons stand for. Those after the arrows, Enter and
@@ -98,7 +99,7 @@ func (p *pad) action(e gamepad.Event) padAction {
 			return padList
 		}
 	default:
-		if e.Button == gamepad.A && e.Kind == gamepad.Release {
+		if e.Kind == gamepad.Release && slices.Contains([]gamepad.Button{gamepad.A, gamepad.Up, gamepad.Down, gamepad.Left, gamepad.Right}, e.Button) {
 			return padKeyUp
 		}
 		if e.Kind == gamepad.Release || padKeys[e.Button] == "" {

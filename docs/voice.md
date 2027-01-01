@@ -36,6 +36,7 @@ An installation made before this version keeps working, a little slower: it lack
 | Screens | "accueil", "retour", "ouvre Discover", "quelles sont les infos", "affiche les statistiques", "la météo de samedi" |
 | Web | "va sur arte.tv", "ouvre Wikipédia", "ouvre" and the name of a favourite, "cherche sur Internet la recette de la tarte Tatin" |
 | Twitch | "cherche ZeratoR sur Twitch" |
+| Noises | "fais un bruit de vache", "imite un chien", "bruit de tondeuse", "refais le bruit": Groq writes them, see `internal/noise` |
 | Sleep timer | "éteins la télé dans 30 minutes", "mets en veille dans une heure", "annule la minuterie" |
 
 One word too many, and the sentence goes to the assistant instead: `internal/voice/intent.go`.

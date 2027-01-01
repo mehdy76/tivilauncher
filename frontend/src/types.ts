@@ -36,6 +36,7 @@ export interface Snapshot extends ModuleStates {
   videoEngine: { status: "" | "ask" | "downloading" | "failed"; percent: number; problem?: "offline" | "disk" | "failed" };
   /** Mirrors CastView: the screens of phones and computers, on the TV. */
   cast: CastSnapshot;
+  noise: NoiseSnapshot;
   news: NewsSnapshot;
   radio: RadioSnapshot;
   browser: BrowserSnapshot;
@@ -338,10 +339,28 @@ export interface VoiceSnapshot {
 
 export type VoiceCode = "" | "not_installed" | "no_microphone" | "microphone_blocked" | "nothing_heard" | "busy" | "failed";
 
+/** The noise that the user asked for; mirrors NoiseView. */
+export interface NoiseSnapshot {
+  status: "" | "making" | "playing" | "failed";
+  /** Why it failed: a code of the assistant, or "none" when there is no last one. */
+  code: string;
+  asked: string;
+  title: string;
+  /** As in a comic. */
+  word: string;
+  emoji: string;
+  /** The animated emoji, or "". */
+  image: string;
+  move: string;
+  hue: number;
+  /** How loud it is, 20 times a second, from 0 to 1. */
+  levels: number[] | null;
+}
+
 /** What a spoken command asks for; mirrors voice.Intent. */
 export interface Intent {
   kind: "" | "open" | "volume_up" | "volume_down" | "mute" | "home" | "back" | "twitch_search" | "corner" | "close" | "ask"
-    | "volume_set" | "pause" | "play" | "next" | "previous" | "news" | "stats" | "discover" | "site" | "browse" | "sleep_timer" | "sleep_cancel" | "radio" | "radio_stop" | ModuleId;
+    | "volume_set" | "pause" | "play" | "next" | "previous" | "news" | "stats" | "discover" | "site" | "browse" | "sleep_timer" | "sleep_cancel" | "radio" | "radio_stop" | "noise" | ModuleId;
   app: string;
   text: string;
   /** The volume in percent, or what a module makes of the sentence. */

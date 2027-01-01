@@ -218,10 +218,16 @@ const en: Messages = {
     addresses: "Address of this PC: up or down to change",
     use: "Use this address",
   },
+  noise: {
+    making: "Inventing the noise…",
+    again: "Once more…",
+    none: "No noise to make again",
+    noneHelp: "Say for example “make a cow noise”.",
+  },
   voice: {
     listening: "I am listening…",
     transcribing: "One moment…",
-    examples: "“Open YouTube”, “set the volume to 30”, “search ZeratoR on Twitch”, or a question.",
+    examples: "“Open YouTube”, “set the volume to 30”, “make a cow noise”, “search ZeratoR on Twitch”, or a question.",
     dictating: "Say your text.",
     remote: "Speak while holding the button of the remote",
     pc: "Microphone of the PC",

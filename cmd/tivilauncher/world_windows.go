@@ -18,6 +18,7 @@ func (l *Launcher) world(language string) (w assistant.World) {
 	if len(l.Snapshot().News.Articles) > 0 {
 		w.News = l.headlines
 	}
+	w.Noise = l.noiseTool()
 	if l.shows(config.ViewBrowser) {
 		w.Browse = l.browseByName
 	}

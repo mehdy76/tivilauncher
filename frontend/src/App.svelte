@@ -2,6 +2,8 @@
   import { untrack } from "svelte";
   import { arrange, Hold, moveTo } from "./arrange";
   import { carryOut } from "./orders";
+  import { buildNoise, buildNoiseNotice } from "./noise";
+  import NoiseShow from "./NoiseShow.svelte";
   import { Evening, sunsetOf } from "./evening";
   import type { Backend } from "./backend";
   import EnginePanel from "./EnginePanel.svelte";
@@ -245,6 +247,8 @@
     if (source !== "jellyfin" && source !== "youtube") return undefined;
     return snapshot[source].status === "unconfigured" ? undefined : source;
   }
+  /** A noise that is being made, or why there is none. */
+  const noiseNotice = $derived(snapshot.menu.open ? undefined : buildNoiseNotice(snapshot, t));
   const voice = $derived(buildVoice(snapshot, Boolean(typing()?.dictates), t));
   const updating = $derived(snapshot.update.status === "installing");
   const starting = $derived(snapshot.apps.some((app) => app.status === "starting"));
@@ -670,6 +674,8 @@
       void (event.key === "Enter" ? backend.setSleepTimer(0) : backend.hideSleepWarning());
     } else if (castNotice && !voice && (event.key === "Enter" || event.key === "Escape")) {
       if (!event.repeat) void backend.hideCastCode();
+    } else if (snapshot.noise.status && !voice && !snapshot.menu.open && (event.key === "Enter" || event.key === "Escape")) {
+      if (!event.repeat) void backend.stopNoise();
     } else if (voice && !spoken) {
       onvoicekey(event);
     } else if (snapshot.menu.open) {
@@ -1202,7 +1208,8 @@
 <RadioLine text={panels && snapshot.screen !== "radio" && !musicShows && !voice ? radio.line() || music.line() : ""} />
 <UpdateLine text={homeShows && layer === "" && !snapshot.menu.open && !noteOpen && snapshot.update.status === "ready" ? t.updating.ready(snapshot.update.available) : ""} />
 <KeysLine open={device.kind === "keyboard" && snapshot.settings.shortcuts && homeShows && home.tab === "apps" && layer === "" && !snapshot.menu.open && !noteOpen && !tileMenu && !moving && !voice && !sleepNotice && !castNotice} words={t.keys} />
-<VoicePanel view={voice ?? sleepNotice ?? castNotice ?? card.view} />
+<NoiseShow view={snapshot.menu.black ? undefined : buildNoise(snapshot)} />
+<VoicePanel view={voice ?? sleepNotice ?? castNotice ?? noiseNotice ?? card.view} />
 <TileMenu menu={tileOptions} open={tileMenu} />
 <TileMenu menu={browserPage.menu(t)} open={browserPage.menuOpen && atHome && snapshot.screen === "browser"} />
 <PowerMenu {menu} asks={Boolean(confirming) || timing} columns={timing ? timerColumns : confirming ? 2 : powering ? powerColumns : menuColumns} wide={powering && !confirming && !timing} open={snapshot.menu.open && !snapshot.menu.black} />

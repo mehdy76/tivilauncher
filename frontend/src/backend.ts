@@ -44,6 +44,9 @@ export interface Backend {
   refreshNews(): Promise<void>;
   /** "" plays the last station. */
   playRadio(id: string): Promise<void>;
+  /** Ends with the noise. Without a text, it is the last one again. */
+  makeNoise(text: string): Promise<void>;
+  stopNoise(): Promise<void>;
   stopRadio(): Promise<void>;
   setRadioFavourite(id: string, favourite: boolean): Promise<void>;
   setFeed(id: string, enabled: boolean): Promise<void>;
@@ -211,6 +214,8 @@ const wails: Backend = {
   forgetSite: (url) => Call.ByName("main.Launcher.ForgetSite", url),
   pinSite: (url, pinned) => Call.ByName("main.Launcher.PinSite", url, pinned),
   refreshNews: () => Call.ByName("main.Launcher.RefreshNews"),
+  makeNoise: (text) => Call.ByName("main.Launcher.MakeNoise", text),
+  stopNoise: () => Call.ByName("main.Launcher.StopNoise"),
   playRadio: (id) => Call.ByName("main.Launcher.PlayRadio", id),
   stopRadio: () => Call.ByName("main.Launcher.StopRadio"),
   setRadioFavourite: (id, favourite) => Call.ByName("main.Launcher.SetRadioFavourite", id, favourite),

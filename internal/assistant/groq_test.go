@@ -187,3 +187,29 @@ func TestOllamaStandsInForGroq(t *testing.T) {
 		}
 	}
 }
+
+func TestGroqWrites(t *testing.T) {
+	var asked map[string]any
+	answer := `{"choices":[{"message":{"role":"assistant","content":"{\"title\":\"Vache\"}"}}]}`
+	g := groq(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&asked)
+		send(w, answer)
+	})
+	g.model = "qwen/other" // which cannot
+	got, err := g.Write(t.Context(), "Be a cow.", "bruit de vache", "noise", map[string]any{"type": "object"})
+	if err != nil || string(got) != `{"title":"Vache"}` {
+		t.Errorf("%s, %v", got, err)
+	}
+	format, _ := asked["response_format"].(map[string]any)
+	if asked["model"] != DefaultGroqModel || format["type"] != "json_schema" {
+		t.Errorf("asked %v", asked)
+	}
+	for _, answer = range []string{`{}`, `no`} {
+		if _, err := g.Write(t.Context(), "", "x", "noise", nil); CodeOf(err) != Failed {
+			t.Errorf("%s: %v", answer, err)
+		}
+	}
+	if _, err := NewGroq("", "").Write(t.Context(), "", "x", "noise", nil); CodeOf(err) != KeyMissing {
+		t.Error(err)
+	}
+}

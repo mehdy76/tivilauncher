@@ -13,7 +13,7 @@ import (
 const gibbonLook = 10 * time.Second
 
 // watchGibbon sings now and then, until ctx ends. It keeps quiet with the screen off, in
-// front of nobody, and while someone speaks to the TV.
+// front of nobody, and while someone speaks to the TV or listens to a noise.
 func (l *Launcher) watchGibbon(ctx context.Context) {
 	ticker := time.NewTicker(gibbonLook)
 	defer ticker.Stop()
@@ -21,7 +21,7 @@ func (l *Launcher) watchGibbon(ctx context.Context) {
 	for {
 		now := time.Now()
 		l.mu.Lock()
-		wanted, speaking := l.cfg.GibbonOften(), l.heard.Status != ""
+		wanted, speaking := l.cfg.GibbonOften(), l.heard.Status != "" || l.noise.view.Status != ""
 		l.mu.Unlock()
 		switch {
 		case wanted != often:

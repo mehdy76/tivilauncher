@@ -26,6 +26,7 @@ const snapshot = (status = "idle", reason = ""): Snapshot => ({
   menu: { open: false, failed: false },
   sleep: { minutes: 0, warning: false },
   revision: 0,
+  noise: { status: "", code: "", asked: "", title: "", word: "", emoji: "", image: "", move: "", hue: 0, levels: null },
   stage: { layer: "", open: [], place: "bottom-right", pending: null, undo: null },
   video: null,
   videoEngine: { status: "", percent: 0 },

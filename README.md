@@ -315,6 +315,13 @@ something on Twitch. Anything else is a question for the assistant. It never tur
 the PC off. Speech is recognised on the PC, nothing is sent. It has to be
 installed, see [voice](docs/voice.md).
 
+"Fais un bruit de vache", "imite un chien enroué" or "make a laser sound" makes that noise,
+over any application, with an animated picture that follows it. "Refais le bruit" plays it
+again, OK or Back stops it. It needs the key of Groq, which writes how the noise sounds:
+`internal/noise` plays it, and nothing is recorded. Each noise takes one request. The
+pictures are the [animated emojis](https://googlefonts.github.io/noto-emoji-animation/) of
+Google (CC BY 4.0), downloaded when needed: only the name of the emoji is sent.
+
 ### Phone
 
 A phone can be a remote, a keyboard and a microphone: scan the code of Menu >

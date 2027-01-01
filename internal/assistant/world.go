@@ -21,6 +21,8 @@ type World struct {
 	// Browse opens an address in the browser of the TV, or looks for words on the
 	// web.
 	Browse func(text string) error
+	// Noise makes a noise on the TV. It does not wait for it.
+	Noise func(what string)
 }
 
 // Headline is a piece of news.
@@ -51,6 +53,10 @@ func (m *mediaTools) worldTools() (tools []Tool) {
 		}
 		tools = append(tools, Tool{Name: tool.Name, Description: tool.Description, Parameters: object([]string{}, properties), Advice: tool.Advice})
 	}
+	if m.Noise != nil {
+		tools = append(tools, Tool{Name: "noise", Description: "Make a noise on the TV, such as an animal, a machine or a joke. Use it when the user wants to hear what something sounds like, or asks for a noise. Not for music nor a video.",
+			Parameters: object([]string{"text"}, map[string]any{"text": text("What makes the noise, in a few words of the user")})})
+	}
 	if m.Browse != nil {
 		tools = append(tools, Tool{Name: "browse", Description: "Open the web browser on the TV. Only when the user asks to open a web site or to search the web.",
 			Parameters: object([]string{"text"}, map[string]any{"text": text("The address of the site, or the words to search for")})})
@@ -64,6 +70,12 @@ func (m *mediaTools) callWorld(ctx context.Context, name, about, text string, ar
 		return m.news(about), true
 	case name == "browse" && m.Browse != nil:
 		return m.browse(text), true
+	case name == "noise" && m.Noise != nil:
+		if text = clip(strings.Join(strings.Fields(text), " "), maxFact); text == "" {
+			return Result{Text: "text is missing.", Failed: true}, true
+		}
+		m.Noise(text)
+		return Result{Done: m.say("Écoutez bien…", "Listen…")}, true
 	}
 	for _, tool := range m.Modules {
 		if tool.Name == name {

@@ -5,6 +5,7 @@ import { deviceAsked, simulatePad } from "./input/dev";
 import type { Backend } from "./backend";
 import { photo, played } from "./music/music.dev";
 import { simulatedStage, simulateStage } from "./multitask.dev";
+import { simulatedNoise, silence } from "./noise.dev";
 import type { SimulatedModule } from "./modules/dev";
 import type { Choice } from "./screens/assistant";
 import { simulatedConnections } from "./screens/connections.dev";
@@ -248,6 +249,7 @@ const state: Snapshot = {
   configError: query.has("alerts"),
   revision: 0,
   stage: simulatedStage(query),
+  noise: silence(),
   video: null,
   videoEngine: { status: engineStatus as Snapshot["videoEngine"]["status"], percent: 42, problem: (engineProblem || "failed") as "failed" },
   // ?airplay=waiting, asking, downloading, missing:offline… and the same for miracast
@@ -456,6 +458,15 @@ export const simulated: Backend = {
     notify(structuredClone(state));
   },
   refreshNews: async () => {},
+  // ?noise=laser, or ?noise=key_missing for a failure.
+  makeNoise: (text) => simulatedNoise(text, query.get("noise") ?? "", (noise) => {
+    state.noise = noise;
+    notify(structuredClone(state));
+  }),
+  stopNoise: async () => {
+    state.noise = silence();
+    notify(structuredClone(state));
+  },
   playRadio: async (id) => {
     radio.playing = radio.last = id || radio.last || radio.stations[0]!.id;
     state.stage.layer = "";
@@ -572,7 +583,7 @@ export const simulated: Backend = {
   dictate: () => hear("Bourg-en-Bresse", ""),
   command: () => {
     const kind = (query.get("say") ?? "ask") as Intent["kind"];
-    const said: Partial<Record<Intent["kind"], string>> = { twitch_search: "ZeratoR", site: "arte.tv", browse: "recette de la tarte Tatin" };
+    const said: Partial<Record<Intent["kind"], string>> = { twitch_search: "ZeratoR", site: "arte.tv", browse: "recette de la tarte Tatin", noise: "bruit de vache" };
     const text = said[kind] ?? "Quelle est la capitale de l’Australie ?";
     return hear<Intent>({ kind, app: query.get("app") ?? "youtube", text, number: Number(query.get("number") ?? 2) }, { kind: "", app: "", text: "", number: 0 });
   },

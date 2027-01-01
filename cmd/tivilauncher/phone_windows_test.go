@@ -59,7 +59,7 @@ func TestOnlyOneMicrophoneAtATime(t *testing.T) {
 }
 
 func TestPhoneNoise(t *testing.T) {
-	var n noise
+	var n buttonNoise
 	start := time.Now()
 	for i, step := range []struct {
 		name string

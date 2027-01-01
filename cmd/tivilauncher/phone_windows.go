@@ -40,7 +40,7 @@ type PhoneText struct {
 var errBusy = errors.New("not now")
 
 func (l *Launcher) newPhone(data string) {
-	host := phone.Host{Press: l.phonePress, Mouse: l.phoneMouse, Speak: l.phoneSpeak, Line: l.phoneLine, Write: l.phoneWrite, Changed: l.publish,
+	host := phone.Host{Press: l.phonePress, Mouse: l.phoneMouse, Play: l.phonePlay, Game: l.phoneGame, Speak: l.phoneSpeak, Line: l.phoneLine, Write: l.phoneWrite, Changed: l.publish,
 		Show: l.phoneShow, Do: l.phoneDo, Picture: l.phonePicture, Give: l.phoneGive, Take: l.phoneTake}
 	l.phonePower = func(string) error { return errors.New("this launcher cannot do that") }
 	l.phone = phone.New(data, l.cfg.Phone.Enabled, l.cfg.Phone.Card, host, l.log.With("source", "phone"))
@@ -86,14 +86,14 @@ func (l *Launcher) phonePress(name string) error {
 // button is held.
 const phoneRepeat = 200 * time.Millisecond
 
-// noise tells the presses that make a noise from those of a button that is held.
-type noise struct {
+// buttonNoise tells the presses that make a noise from those of a button that is held.
+type buttonNoise struct {
 	mu   sync.Mutex
 	name string
 	at   time.Time
 }
 
-func (n *noise) sounds(name string, now time.Time) bool {
+func (n *buttonNoise) sounds(name string, now time.Time) bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	held := name == n.name && now.Sub(n.at) < phoneRepeat

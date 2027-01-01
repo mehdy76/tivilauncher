@@ -31,7 +31,7 @@ const (
 	sndMemory    = 0x0004
 )
 
-// request is a sound to play, or nil for one of ours.
+// request is a sound to play, or nil for one of ours. Without a volume, it is silence.
 type request struct {
 	volume string
 	sound  []byte
@@ -58,11 +58,21 @@ func PlayThis(volume string, sound []byte) {
 	}
 }
 
+// Stop cuts the sound that plays.
+func Stop() {
+	start.Do(func() { go serve() })
+	asked <- request{}
+}
+
 func serve() {
 	sounds := load()
 	last := 0
 	var playing []byte // Windows reads it after PlaySound has returned, until the next one
 	for r := range asked {
+		if r.volume == "" {
+			_, _, _ = procPlaySound.Call(0, 0, 0)
+			continue
+		}
 		if r.sound == nil {
 			last = another(last, len(sounds))
 			r.sound = sounds[last]

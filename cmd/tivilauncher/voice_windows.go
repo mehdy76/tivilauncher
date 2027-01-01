@@ -59,6 +59,7 @@ func (l *Launcher) VoiceButton() {
 		return
 	}
 	l.hush() // the microphone would hear it
+	l.StopNoise()
 	l.names.refresh(l)
 	l.voice.Prepare() // before the home screen shows: the user already speaks
 	l.CancelPending()
@@ -131,6 +132,9 @@ func (l *Launcher) understand(text string) voice.Intent {
 		}
 	}
 	if intent, ok := voice.ParseRadio(text, l.stationNames()); ok {
+		return intent
+	}
+	if intent, ok := voice.ParseNoise(text); ok {
 		return intent
 	}
 	intent := voice.Parse(text, names, l.favourites()...)

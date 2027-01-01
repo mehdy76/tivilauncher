@@ -3,9 +3,11 @@ package main
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,6 +29,7 @@ import (
 	"tivilauncher/internal/media"
 	"tivilauncher/internal/netstate"
 	"tivilauncher/internal/news"
+	"tivilauncher/internal/noise"
 	"tivilauncher/internal/phone"
 	"tivilauncher/internal/photos"
 	"tivilauncher/internal/power"
@@ -111,6 +114,8 @@ type Snapshot struct {
 	VideoEngine EngineState `json:"videoEngine"`
 	// Cast receives the screens of phones and computers.
 	Cast CastView `json:"cast"`
+	// Noise is the one that the user asked for.
+	Noise NoiseView `json:"noise"`
 }
 
 // Settings are those that the settings screen shows, besides UI.
@@ -197,22 +202,29 @@ type Menu struct {
 // are callable from the page, so it must never be bound to a window that shows
 // third-party content.
 type Launcher struct {
-	cfg          config.Launcher // UI, Apps and Twitch.Chat change, under mu
-	configPath   string
-	configError  bool
-	shownTheme   string // by the page, for phones; under mu
-	log          *slog.Logger
-	apps         *apps.Manager
-	twitch       *twitch.Service
-	jellyfin     *jellyfin.Service
-	youtube      *youtube.Service
-	youtubeFile  string // of its identifier
-	modules      []running
-	news         *news.Service
-	photos       *photos.Library
-	radio        *radio.Radio
-	connections  *connections.Service
-	assistant    *assistant.Session
+	cfg         config.Launcher // UI, Apps and Twitch.Chat change, under mu
+	configPath  string
+	configError bool
+	shownTheme  string          // by the page, for phones; under mu
+	game        json.RawMessage // that the page plays, for phones; under mu
+	log         *slog.Logger
+	apps        *apps.Manager
+	twitch      *twitch.Service
+	jellyfin    *jellyfin.Service
+	youtube     *youtube.Service
+	youtubeFile string // of its identifier
+	modules     []running
+	news        *news.Service
+	photos      *photos.Library
+	radio       *radio.Radio
+	connections *connections.Service
+	assistant   *assistant.Session
+	dataDir     string
+	noise       noiseMaker
+	noiseClient *http.Client // for the pictures of the noises
+	soundNoise  func(wav []byte)
+	// writeRecipe asks Groq how a noise sounds.
+	writeRecipe  func(ctx context.Context, model, question string) ([]byte, error)
 	media        assistant.Memory // of what was played and found
 	names        spokenNames
 	speechDir    string
@@ -282,7 +294,7 @@ type Launcher struct {
 	// phonePower carries out a choice of the Power menu made on a phone: given by
 	// main too.
 	phonePower func(action string) error
-	phoneNoise noise
+	phoneNoise buttonNoise
 	// settingsPages are those of the page, for phones, and wantCards asks for a look
 	// at the wired cards; both under mu.
 	settingsPages []PhonePage
@@ -361,6 +373,11 @@ func newLauncher(cfg config.Launcher, configError bool, at paths, log *slog.Logg
 	l.newConnections()
 	l.newBrowser(at.data, at.programs)
 	l.newAssistant(at.data)
+	l.dataDir, l.noiseClient = at.data, &http.Client{Timeout: noisePicture}
+	l.soundNoise = playNoise
+	l.writeRecipe = func(ctx context.Context, model, question string) ([]byte, error) {
+		return assistant.NewGroq(l.groqKey(), model).Write(ctx, noise.Instructions, question, "noise", noise.Schema())
+	}
 	l.newVoice(at.data)
 	l.newPhone(at.data)
 	device := cfg.Jellyfin.Device
@@ -393,6 +410,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.Replacing = s.Twitch.Adding && l.multi.adding.replacing
 	s.Twitch.Leaving = s.Twitch.Adding && l.multi.adding.leaving
 	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Cards: streamCards(l.cfg.Twitch.Grouped), Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), AutoUpdate: l.cfg.AutoUpdate, Shortcuts: !l.cfg.ShortcutsOff, RemoteNoise: l.cfg.Noise(), Gibbon: l.cfg.GibbonOften(), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
+	s.Noise = l.noise.view
 	s.Voice, s.Reading, s.Sleep = l.heard, l.multi.voices > 0, l.sleeper.State()
 	list, images, shown := l.cfg.Apps, l.siteImages(), l.siteTile()
 	s.Browser, s.Stage = l.browserState(), l.stageView()

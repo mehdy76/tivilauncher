@@ -41,6 +41,7 @@ const (
 	SleepCancel  Kind = "sleep_cancel"
 	Radio        Kind = "radio" // Text is the station, "" for the last one
 	RadioStop    Kind = "radio_stop"
+	Noise        Kind = "noise" // Text is what to make, "" for the last one again
 )
 
 // App is an application that can be named.

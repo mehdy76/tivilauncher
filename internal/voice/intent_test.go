@@ -9,6 +9,7 @@ const (
 	Seerr     Kind = "seerr"
 	Files     Kind = "files"
 	Videos    Kind = "videos"
+	Games     Kind = "games"
 )
 
 var testApps = []App{
@@ -70,6 +71,11 @@ func TestParse(t *testing.T) {
 		"ouvre l'explorateur de fichiers":       only(Files),
 		"montre-moi les fichiers":               only(Files),
 		"Open the file explorer.":               only(Files),
+		"lance les mini jeux":                   only(Games),
+		"On joue à Snake ?":                     {Kind: Games, Number: 1},
+		"Lance une partie de casse-briques":     {Kind: Games, Number: 3},
+		"Let's play 2048":                       {Kind: Games, Number: 5},
+		"quel est le meilleur jeu de société ?": {Kind: Ask, Text: "quel est le meilleur jeu de société ?"},
 		"ouvre les vidéos":                      only(Videos),
 		"montre-moi mes vidéos":                 only(Videos),
 		"Show me my videos.":                    only(Videos),

@@ -218,10 +218,16 @@ const fr = {
     addresses: "Adresse de ce PC : haut ou bas pour changer",
     use: "Utiliser cette adresse",
   },
+  noise: {
+    making: "J’invente le bruit…",
+    again: "Encore une fois…",
+    none: "Aucun bruit à refaire",
+    noneHelp: "Dites par exemple « fais un bruit de vache ».",
+  },
   voice: {
     listening: "Je vous écoute…",
     transcribing: "Un instant…",
-    examples: "« Ouvre YouTube », « mets le son à 30 », « cherche ZeratoR sur Twitch », ou une question.",
+    examples: "« Ouvre YouTube », « mets le son à 30 », « fais un bruit de vache », « cherche ZeratoR sur Twitch », ou une question.",
     dictating: "Dictez votre texte.",
     remote: "Parlez en maintenant le bouton de la télécommande",
     pc: "Micro du PC",

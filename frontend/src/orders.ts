@@ -13,6 +13,8 @@ export async function carryOut(backend: Backend, { kind, text, number }: Intent)
   switch (kind) {
     case "radio":
       return await backend.playRadio(text), "quiet";
+    case "noise":
+      return await backend.makeNoise(text), "quiet"; // once it is over
     case "radio_stop":
       return await backend.stopRadio(), "quiet";
     case "volume_up":

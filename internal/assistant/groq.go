@@ -159,6 +159,48 @@ func (g *Groq) Ask(ctx context.Context, q Question, onText func(string)) (Answer
 	})
 }
 
+// Write asks for a document that respects a JSON schema, without any conversation. Only
+// some models can: another one is replaced by the default.
+func (g *Groq) Write(ctx context.Context, instructions, text, name string, schema map[string]any) ([]byte, error) {
+	if g.key() == "" {
+		return nil, &Error{Code: KeyMissing}
+	}
+	model := g.model
+	if !strings.HasPrefix(model, "openai/gpt-oss-") {
+		model = DefaultGroqModel
+	}
+	ctx, cancel := context.WithTimeout(ctx, g.limits.total)
+	defer cancel()
+	body, err := json.Marshal(map[string]any{
+		"model": model, "messages": []message{{"system", instructions}, {"user", text}}, "temperature": 0.7,
+		"max_completion_tokens": 4096, "reasoning_effort": "low", "include_reasoning": false,
+		"response_format": map[string]any{"type": "json_schema", "json_schema": map[string]any{"name": name, "strict": true, "schema": schema}},
+	})
+	if err != nil {
+		return nil, &Error{Failed, err}
+	}
+	response, err := g.request(ctx, http.MethodPost, "/chat/completions", body)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, g.refusal(response)
+	}
+	var answer struct {
+		Choices []struct {
+			Message message `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.NewDecoder(io.LimitReader(response.Body, maxBody)).Decode(&answer); err != nil {
+		return nil, &Error{Failed, g.scrub("unreadable answer: " + err.Error())}
+	}
+	if len(answer.Choices) == 0 || answer.Choices[0].Message.Content == "" {
+		return nil, &Error{Failed, errors.New("empty answer")}
+	}
+	return []byte(answer.Choices[0].Message.Content), nil
+}
+
 type groqChat struct {
 	*Groq
 	messages []any

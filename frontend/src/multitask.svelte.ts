@@ -155,7 +155,8 @@ export class CardPage {
   private readonly over = $derived.by(() => this.context.snapshot().stage.layer === "card");
   private readonly shown = $derived.by(() => buildAnswerCard(this.context.snapshot(), this.memory, this.context.t()));
   readonly view = $derived.by((): VoiceView | undefined => {
-    const { stage, voice } = this.context.snapshot();
+    const { stage, voice, noise } = this.context.snapshot();
+    if (noise?.status) return undefined; // it has its own
     if (stage.layer === "app" || stage.layer === "switcher" || voice.status || voice.code) return undefined;
     if (this.shown || !this.over || !this.working || this.left) return this.shown;
     // Between the microphone and what was understood, the panel must not blink.
@@ -184,7 +185,7 @@ export class CardPage {
       return () => clearTimeout(timer);
     });
     // The notice of the sleep timer is over the application too.
-    const idle = $derived(!this.view && !this.working && !context.snapshot().voice.status && !failed && !context.snapshot().sleep.warning);
+    const idle = $derived(!this.view && !this.working && !context.snapshot().voice.status && !failed && !context.snapshot().sleep.warning && !context.snapshot().noise?.status);
     // After a countdown, the application it opens takes some time to show.
     const opening = $derived(context.snapshot().stage.pending?.action === "open" || context.snapshot().stage.pending?.action === "play");
     let patience = 2000;
