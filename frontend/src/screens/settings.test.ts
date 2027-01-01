@@ -38,7 +38,7 @@ const snapshotOf = () =>
     cast: { name: "TiviLauncher (SALON)", networks: null, card: "", airplay: { on: false, asks: true, status: "" }, miracast: { on: false, asks: true, status: "" } },
     browser: { blocker: true, search: "duckduckgo", cookies: "hidden" },
     settings: {
-      chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: ["a", "b"], voices: ["estelle", "fabien"], voice: "estelle", recognitions: ["auto", "fast", "accurate"], recognition: "auto", autoUpdate: false, shortcuts: true, remoteNoise: "normal", unsaved: false, server: "",
+      chat: false, streams: "fr", streamCards: "each", engine: "ollama", models: ["a", "b"], voices: ["estelle", "fabien"], voice: "estelle", recognitions: ["auto", "fast", "accurate"], recognition: "auto", autoUpdate: false, shortcuts: true, remoteNoise: "normal", gibbon: "sometimes", unsaved: false, server: "",
       apps: [{ id: "a", name: "Kodi", hidden: false, installed: true }, { id: "b", name: "VLC", hidden: true, installed: false }],
     },
     update: { status: "current", current: "1.2.0", available: "1.3.0" },
@@ -297,6 +297,14 @@ describe("the settings page", () => {
     expect(page.view.rows.map(({ id, note }) => [id, note ?? ""])).toEqual([["off", ""], ["quiet", ""], ["normal", ""], ["loud", ""]]);
     press("up up ok");
     expect(calls).toEqual(["setOption remoteNoise off"]);
+  });
+
+  test("the gibbon goes from never to often", async () => {
+    await open("page-general", "gibbon");
+    expect(at()).toBe("gibbon sometimes");
+    expect(page.view.rows.map(({ id, note }) => [id, note ?? ""])).toEqual([["off", ""], ["rare", ""], ["sometimes", ""], ["often", ""]]);
+    press("down ok");
+    expect(calls).toEqual(["setOption gibbon often"]);
   });
 
   test("a value is chosen in the list of all of them", async () => {

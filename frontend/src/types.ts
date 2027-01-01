@@ -82,6 +82,8 @@ export interface Snapshot extends ModuleStates {
     shortcuts: boolean;
     /** How loud the presses on a remote are. */
     remoteNoise: "off" | "quiet" | "normal" | "loud";
+    /** How often a gibbon sings. */
+    gibbon: "off" | "rare" | "sometimes" | "often";
     unsaved: boolean;
     /** Address of the Jellyfin server. */
     server: string;

@@ -168,6 +168,12 @@ func TestSwitchesAreSaved(t *testing.T) {
 		{"airplayNetwork", "all", func(c config.Launcher) bool { return c.Cast.AirPlayCard == "" }},
 		{"shortcuts", "false", func(c config.Launcher) bool { return c.ShortcutsOff && !l.Snapshot().Settings.Shortcuts }},
 		{"shortcuts", "true", func(c config.Launcher) bool { return !c.ShortcutsOff && l.Snapshot().Settings.Shortcuts }},
+		{"gibbon", "off", func(c config.Launcher) bool {
+			return c.Gibbon == "off" && l.Snapshot().Settings.Gibbon == "off"
+		}},
+		{"gibbon", "sometimes", func(c config.Launcher) bool {
+			return c.Gibbon == "" && l.Snapshot().Settings.Gibbon == "sometimes"
+		}},
 		{"remoteNoise", "off", func(c config.Launcher) bool {
 			return c.RemoteNoise == "off" && l.Snapshot().Settings.RemoteNoise == "off"
 		}},

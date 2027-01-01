@@ -55,6 +55,9 @@ func EditLauncher(path string, change func(*Launcher) error) error {
 	if l.RemoteNoise != "" {
 		document["remoteNoise"] = l.RemoteNoise
 	}
+	if l.Gibbon != "" {
+		document["gibbon"] = l.Gibbon
+	}
 	if l.AutoUpdate {
 		document["autoUpdate"] = true
 	}

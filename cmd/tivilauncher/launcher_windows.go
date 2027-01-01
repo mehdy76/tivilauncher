@@ -22,6 +22,7 @@ import (
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/connections"
 	"tivilauncher/internal/fart"
+	"tivilauncher/internal/gibbon"
 	"tivilauncher/internal/jellyfin"
 	"tivilauncher/internal/media"
 	"tivilauncher/internal/netstate"
@@ -128,6 +129,7 @@ type Settings struct {
 	AutoUpdate   bool         `json:"autoUpdate"`
 	Shortcuts    bool         `json:"shortcuts"`   // see internal/shortcuts
 	RemoteNoise  string       `json:"remoteNoise"` // see internal/fart
+	Gibbon       string       `json:"gibbon"`      // see internal/gibbon
 	Unsaved      bool         `json:"unsaved"`     // the last change will be lost on exit
 	Server       string       `json:"server"`      // of Jellyfin
 	Apps         []AppSetting `json:"apps"`
@@ -390,7 +392,7 @@ func (l *Launcher) Snapshot() Snapshot {
 	s.Twitch.Adding = l.isAdding()
 	s.Twitch.Replacing = s.Twitch.Adding && l.multi.adding.replacing
 	s.Twitch.Leaving = s.Twitch.Adding && l.multi.adding.leaving
-	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Cards: streamCards(l.cfg.Twitch.Grouped), Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), AutoUpdate: l.cfg.AutoUpdate, Shortcuts: !l.cfg.ShortcutsOff, RemoteNoise: l.cfg.Noise(), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
+	s.Settings = Settings{Chat: l.cfg.Twitch.Chat, Streams: l.cfg.Twitch.Language, Cards: streamCards(l.cfg.Twitch.Grouped), Engine: l.cfg.Assistant.Engine, Models: l.models, Voices: l.voices, Voice: speech.Choose(l.voices, l.cfg.Assistant.Voice), Recognitions: l.recognitions, Recognition: cmp.Or(l.cfg.Assistant.Recognition, config.RecognitionAuto), AutoUpdate: l.cfg.AutoUpdate, Shortcuts: !l.cfg.ShortcutsOff, RemoteNoise: l.cfg.Noise(), Gibbon: l.cfg.GibbonOften(), Unsaved: len(l.unsaved) > 0, Server: l.cfg.Jellyfin.URL}
 	s.Voice, s.Reading, s.Sleep = l.heard, l.multi.voices > 0, l.sleeper.State()
 	list, images, shown := l.cfg.Apps, l.siteImages(), l.siteTile()
 	s.Browser, s.Stage = l.browserState(), l.stageView()
@@ -629,6 +631,9 @@ func (l *Launcher) SetOption(name, value string) error {
 	if name == "remoteNoise" && !fart.Valid(value) {
 		return fmt.Errorf("unknown noise %q", value)
 	}
+	if name == "gibbon" && !gibbon.Valid(value) {
+		return fmt.Errorf("unknown frequency %q of the gibbon", value)
+	}
 	number, err := strconv.Atoi(value)
 	if (name == "saverDelay" || name == "scale" || name == "transparency") && err != nil {
 		return fmt.Errorf("%s: %q is not a number", name, value)
@@ -672,6 +677,11 @@ func (l *Launcher) SetOption(name, value string) error {
 		"remoteNoise": func(c *config.Launcher) {
 			if c.RemoteNoise = value; value == fart.Normal {
 				c.RemoteNoise = ""
+			}
+		},
+		"gibbon": func(c *config.Launcher) {
+			if c.Gibbon = value; value == gibbon.Sometimes {
+				c.Gibbon = ""
 			}
 		},
 		"autoUpdate":   func(c *config.Launcher) { c.AutoUpdate = value == "true" },
@@ -719,6 +729,8 @@ func (l *Launcher) SetOption(name, value string) error {
 		l.tryVoice()
 	case "remoteNoise":
 		l.pressNoise()
+	case "gibbon":
+		l.singGibbon()
 	case "airplay":
 		l.followAirPlay(true)
 	case "airplayCode", "airplayNetwork":

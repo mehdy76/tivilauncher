@@ -31,20 +31,29 @@ const (
 	sndMemory    = 0x0004
 )
 
+// request is a sound to play, or nil for one of ours.
+type request struct {
+	volume string
+	sound  []byte
+}
+
 var (
 	start sync.Once
-	asked = make(chan string, 1)
+	asked = make(chan request, 1)
 )
 
 // Play starts one of the sounds, in place of the one that plays. It never waits: Windows
 // can take long to open the output, and keys must not.
-func Play(volume string) {
+func Play(volume string) { PlayThis(volume, nil) }
+
+// PlayThis does the same with a sound in 16 bits, after a header of 44 bytes.
+func PlayThis(volume string, sound []byte) {
 	if gains[volume] == 0 {
 		return
 	}
 	start.Do(func() { go serve() })
 	select {
-	case asked <- volume:
+	case asked <- request{volume, sound}:
 	default: // one is about to start
 	}
 }
@@ -53,9 +62,12 @@ func serve() {
 	sounds := load()
 	last := 0
 	var playing []byte // Windows reads it after PlaySound has returned, until the next one
-	for volume := range asked {
-		last = another(last, len(sounds))
-		sound := scaled(sounds[last], gains[volume])
+	for r := range asked {
+		if r.sound == nil {
+			last = another(last, len(sounds))
+			r.sound = sounds[last]
+		}
+		sound := scaled(r.sound, gains[r.volume])
 		// Without any output, Windows refuses: there is nobody to hear it anyway.
 		_, _, _ = procPlaySound.Call(uintptr(unsafe.Pointer(&sound[0])), 0, sndAsync|sndNoDefault|sndMemory)
 		runtime.KeepAlive(playing)

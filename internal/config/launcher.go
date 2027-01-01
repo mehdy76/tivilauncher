@@ -16,6 +16,7 @@ import (
 
 	"tivilauncher/internal/browser"
 	"tivilauncher/internal/fart"
+	"tivilauncher/internal/gibbon"
 	"tivilauncher/internal/module"
 	"tivilauncher/internal/modules"
 )
@@ -45,6 +46,8 @@ type Launcher struct {
 	// RemoteNoise is how loud the presses on a remote are, as in internal/fart. Empty for
 	// the default.
 	RemoteNoise string `json:"remoteNoise,omitempty"`
+	// Gibbon is how often one sings, as in internal/gibbon. Empty for the default.
+	Gibbon string `json:"gibbon,omitempty"`
 	// Modules are the sections of internal/modules, by ID. In the file, they are next
 	// to the others.
 	Modules map[string]module.Settings `json:"-"`
@@ -52,6 +55,9 @@ type Launcher struct {
 
 // Noise is RemoteNoise, or its default.
 func (l Launcher) Noise() string { return cmp.Or(l.RemoteNoise, fart.Normal) }
+
+// GibbonOften is Gibbon, or its default.
+func (l Launcher) GibbonOften() string { return cmp.Or(l.Gibbon, gibbon.Sometimes) }
 
 // SetModule changes the settings of a module. Copies of l keep theirs.
 func (l *Launcher) SetModule(id string, settings module.Settings) {
@@ -512,6 +518,9 @@ func (l Launcher) validate() error {
 	}
 	if !fart.Valid(l.Noise()) {
 		errs = append(errs, fmt.Errorf("remoteNoise: unknown choice %q", l.RemoteNoise))
+	}
+	if !gibbon.Valid(l.GibbonOften()) {
+		errs = append(errs, fmt.Errorf("gibbon: unknown choice %q", l.Gibbon))
 	}
 	if !slices.ContainsFunc(l.Apps, func(a App) bool { return !a.Hidden }) {
 		errs = append(errs, errors.New("apps: at least one must show"))

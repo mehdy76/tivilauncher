@@ -278,6 +278,7 @@ const state: Snapshot = {
     autoUpdate: false,
     shortcuts: true,
     remoteNoise: "normal",
+    gibbon: "sometimes",
     unsaved: query.has("unsaved"),
     server: "https://tv.example.com",
     apps: all.map(({ id, name }) => ({ id, name, hidden: false, installed: id !== "youtube" })),
@@ -508,6 +509,7 @@ export const simulated: Backend = {
     else if (name === "autoUpdate") state.settings.autoUpdate = value === "true";
     else if (name === "shortcuts") state.settings.shortcuts = value === "true";
     else if (name === "remoteNoise") state.settings.remoteNoise = value as Snapshot["settings"]["remoteNoise"];
+    else if (name === "gibbon") state.settings.gibbon = value as Snapshot["settings"]["gibbon"];
     else if (name === "chat") state.settings.chat = value === "true";
     else if (name === "voice") state.settings.voice = value;
     else if (name === "recognition") state.settings.recognition = value;

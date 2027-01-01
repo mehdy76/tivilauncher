@@ -116,6 +116,8 @@ const fr = {
     shortcuts: "Raccourcis clavier et souris",
     remoteNoise: "Bruit de pet de la télécommande",
     remoteNoiseNames: { off: "Aucun", quiet: "Discret", normal: "Normal", loud: "Fort" } as Record<string, string>,
+    gibbon: "Cris de gibbon",
+    gibbonNames: { off: "Jamais", rare: "Rarement", sometimes: "De temps en temps", often: "Souvent" } as Record<string, string>,
     chat: "Chat à l’ouverture d’un direct",
     streams: "Langue des directs à découvrir",
     streamCards: "Directs dans les applis ouvertes",

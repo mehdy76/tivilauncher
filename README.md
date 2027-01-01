@@ -264,6 +264,10 @@ random among the [recordings](internal/fart/sounds/README.md) of
 `internal/fart`. A button that is held makes it once, or twice on a phone.
 Settings > "General" makes it louder, quieter or silent.
 
+A gibbon also calls at random moments, every 8 to 25 minutes, over any application.
+`internal/gibbon` computes its song, never twice the same. It keeps quiet when the screen
+is off or the home screen unused. Settings > "General" makes it rarer, more frequent or silent.
+
 The hints on the screen name the buttons of what was used last: the remote, a
 controller, a keyboard or the mouse. Plugging something in changes nothing.
 

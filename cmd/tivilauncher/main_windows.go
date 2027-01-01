@@ -216,6 +216,7 @@ func runApp(launcher *Launcher, log, wailsLog *slog.Logger, webviewDir string, w
 	go launcher.direct(ctx, windows)
 	go launcher.sleeper.Run(ctx)
 	go launcher.watchScreen(ctx)
+	go launcher.watchGibbon(ctx)
 	go func() {
 		if err := launcher.showVolume(ctx); err != nil {
 			log.Warn("the volume will not show", "error", err)

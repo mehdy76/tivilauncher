@@ -81,6 +81,7 @@ const fr = {
     keyboard: "L’ordre des lettres du clavier qui s’affiche pour écrire avec la télécommande.",
     shortcuts: "H : Accueil. A : applis ouvertes. M : menu. V : voix. Dans une appli, gardez la touche appuyée un instant. À la souris, un clic sur la molette ramène à l’accueil.",
     remoteNoise: "Un pet au hasard à chaque appui, sur la télécommande ou sur un téléphone. On l’entend en le choisissant. Sons : Yle Arkisto, CC BY 3.0.",
+    gibbon: "Un gibbon crie par surprise, même pendant un film. Le volume est celui du bruit de la télécommande. On l’entend en le choisissant.",
     airplayNetwork: "Où l’iPhone peut voir la TV. Gardez « Tous », sauf si la TV apparaît en double ou ne répond pas.",
     airplayCode: "Un code s’affiche sur la TV la première fois qu’un appareil se connecte. Sans code, tout appareil de votre réseau peut montrer son écran.",
     miracastCode: "Un code s’affiche sur la TV la première fois qu’un appareil se connecte. Sans code, tout appareil à portée de Wi-Fi peut montrer son écran, même chez un voisin.",
