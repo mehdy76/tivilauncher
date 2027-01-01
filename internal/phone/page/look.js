@@ -1,7 +1,7 @@
 // The theme of the page: that of the TV, unless this phone chose its own. Its
 // colours are in phone.css, one block for each.
 
-export const themes = ["velvet", "graphite", "glass", "oled", "cinema", "nordic", "synthwave", "miami", "console", "daylight", "contrast"];
+export const themes = ["velvet", "graphite", "glass", "oled", "cinema", "nordic", "synthwave", "miami", "gothic", "console", "daylight", "contrast"];
 
 const known = (name) => (themes.includes(name) ? name : "");
 

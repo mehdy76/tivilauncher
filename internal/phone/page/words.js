@@ -166,7 +166,7 @@ const fr = {
     looks: {
       title: "Thème",
       asTV: "Comme la TV",
-      names: { velvet: "Velours", graphite: "Graphite", glass: "Verre givré", oled: "Noir OLED", cinema: "Cinéma", nordic: "Aurore boréale", synthwave: "Synthwave", miami: "Ocean Drive", console: "Manette", daylight: "Plein jour", contrast: "Contraste élevé" },
+      names: { velvet: "Velours", graphite: "Graphite", glass: "Verre givré", oled: "Noir OLED", cinema: "Cinéma", nordic: "Aurore boréale", synthwave: "Synthwave", miami: "Ocean Drive", gothic: "Gothique", console: "Manette", daylight: "Plein jour", contrast: "Contraste élevé" },
     },
     modes: {
       title: "Votre télécommande",
@@ -526,7 +526,7 @@ const en = {
     looks: {
       title: "Theme",
       asTV: "Same as the TV",
-      names: { velvet: "Velvet", graphite: "Graphite", glass: "Frosted glass", oled: "OLED black", cinema: "Cinema", nordic: "Northern lights", synthwave: "Synthwave", miami: "Ocean Drive", console: "Gamepad", daylight: "Daylight", contrast: "High contrast" },
+      names: { velvet: "Velvet", graphite: "Graphite", glass: "Frosted glass", oled: "OLED black", cinema: "Cinema", nordic: "Northern lights", synthwave: "Synthwave", miami: "Ocean Drive", gothic: "Gothic", console: "Gamepad", daylight: "Daylight", contrast: "High contrast" },
     },
     modes: {
       title: "Your remote",

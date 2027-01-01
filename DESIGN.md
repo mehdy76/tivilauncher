@@ -28,7 +28,7 @@ Read from 3 m, used for a few seconds, in the dark. Values live in
 - **Themes.** Each has a character of its own in colour, corners, type and focus, all in
   variables that `velvet.css` documents: `oled` black and thin lines, `cinema` brass and
   serifs, `nordic` round and cold, `synthwave` square neon, `miami` dusk
-  behind palm trees, `console` charcoal and green, `daylight` light for the day,
+  behind palm trees, `gothic` black with red lines and blood from the top, `console` charcoal and green, `daylight` light for the day,
   `contrast` a border around everything. A component never has a colour of its own:
   a veil is a share of `--ink`. The tests check the contrasts.
 - **Focus.** A theme says how it shows: a frame by default; with `glass`, in the

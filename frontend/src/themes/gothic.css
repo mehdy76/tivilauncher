@@ -1,0 +1,53 @@
+/* A page of the gothic web of the 2000s: black, red lines around everything, old
+   book titles, and blood that runs from the top of the screen. Pure red is too dark
+   to be read from the sofa: it draws the lines and the focus, the words are paler. */
+[data-theme="gothic"] {
+  --font: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --display: "Palatino Linotype", "Book Antiqua", "Georgia", serif;
+  --display-weight: 700;
+  --display-space: -0.01em;
+  --display-case: none;
+  --ground: oklch(0.07 0.015 20);
+  --page: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 960 120'%3E%3Cpath fill='%238c0410' d='M0 0H960V6Q947 6 939 12L937 19A4 5 0 0 1 931 19L929 12Q921 6 915 6Q904 6 896 12L894 23A5 6 0 0 1 886 23L884 12Q876 6 870 6Q843 6 835 12L833 35A8 9 0 0 1 819 35L817 12Q809 6 803 6Q783 6 775 12L773 25A6 7 0 0 1 763 25L761 12Q753 6 747 6Q724 6 716 12L714 41A10 11 0 0 1 696 41L694 12Q686 6 680 6Q653 6 645 12L643 20A4 5 0 0 1 637 20L635 12Q627 6 621 6Q597 6 589 12L587 33A8 9 0 0 1 573 33L571 12Q563 6 557 6Q534 6 526 12L524 23A5 6 0 0 1 516 23L514 12Q506 6 500 6Q475 6 467 12L465 51A11 12 0 0 1 445 51L443 12Q435 6 429 6Q407 6 399 12L397 24A6 7 0 0 1 387 24L385 12Q377 6 371 6Q348 6 340 12L338 36A9 10 0 0 1 322 36L320 12Q312 6 306 6Q275 6 267 12L265 20A4 5 0 0 1 259 20L257 12Q249 6 243 6Q229 6 221 12L219 26A6 7 0 0 1 209 26L207 12Q199 6 193 6Q169 6 161 12L159 44A10 11 0 0 1 141 44L139 12Q131 6 125 6Q106 6 98 12L96 22A5 6 0 0 1 88 22L86 12Q78 6 72 6Q57 6 49 12L47 31A8 9 0 0 1 33 31L31 12Q23 6 17 6L0 6Z'/%3E%3C/svg%3E") top left / calc(960 * var(--u)) auto repeat-x,
+    radial-gradient(ellipse 85% 55% at 50% 112%, oklch(0.45 0.18 27 / 0.42), transparent 72%);
+  --ink: oklch(0.94 0.025 25);
+  --ink-soft: oklch(0.77 0.1 22);
+  --alert: oklch(0.87 0.16 88);
+
+  --rest-l: 0.15;
+  --rest-c: 0.045;
+  --lit-l: 0.34;
+  --lit-c: 0.13;
+  --deep: 0.45;
+  --line: oklch(0.63 0.25 29 / 0.6);
+  --key: oklch(0.705 0.2 27);
+  --key-ink: oklch(0.05 0.02 20);
+
+  --rest-opacity: max(0.3, 1 - 0.45 * var(--highlight, 1));
+  --ring: oklch(0.64 0.25 29);
+  --ring-width: calc(8 * var(--u) * var(--highlight, 1));
+  --ring-gap: calc(6 * var(--u));
+  --tile-scale: calc(1 + 0.04 * var(--highlight, 1));
+  --row-scale: calc(1 + 0.015 * var(--highlight, 1));
+  --halo: oklch(0.6 0.24 28);
+  /* The line is pale: a red one would be lost around a red field. */
+  --focus-shadow: 0 0 0 calc(6 * var(--u) * var(--highlight, 1)) var(--ink), 0 0 calc(64 * var(--u) * var(--highlight, 1)) calc(8 * var(--u)) color-mix(in oklab, var(--halo) min(100%, 80% * var(--highlight, 1)), transparent);
+  --glow: 0.35;
+
+  --round-tile: calc(8 * var(--u));
+  --round-row: calc(8 * var(--u));
+  --round-panel: calc(12 * var(--u));
+  --round-pill: calc(8 * var(--u));
+
+  --panel: oklch(0.1 0.025 20);
+  --panel-edge: oklch(0.63 0.25 29);
+  --panel-filter: none;
+
+  --metric-cpu: #338ced;
+  --metric-memory: #e76624;
+  --metric-gpu: #00a888;
+  --metric-network: #d28e05;
+  --metric-network-second: #e24d8b;
+  --metric-disk: #9887ef;
+  --metric-disk-second: #d28e05;
+}

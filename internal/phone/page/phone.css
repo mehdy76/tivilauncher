@@ -261,6 +261,36 @@
   --display-weight: 900;
   --display-space: -0.02em;
 }
+[data-theme="gothic"] {
+  color-scheme: dark;
+  --ground: oklch(0.07 0.015 20);
+  --ink: oklch(0.94 0.025 25);
+  --ink-soft: oklch(0.77 0.1 22);
+  --wrong: oklch(0.87 0.16 88);
+  --body-high: oklch(0.17 0.045 22);
+  --body-low: oklch(0.1 0.025 20);
+  --key: oklch(0.26 0.085 24);
+  --key-low: oklch(0.17 0.055 23);
+  --ok: oklch(0.705 0.2 27);
+  --ok-low: oklch(0.63 0.2 26);
+  --ok-ink: oklch(0.05 0.02 20);
+  --voice: oklch(0.5 0.2 28);
+  --voice-low: oklch(0.38 0.15 27);
+  --voice-ink: oklch(0.98 0.01 25);
+  --rest-l: 0.15;
+  --rest-c: 0.045;
+  --lit-l: 0.34;
+  --lit-c: 0.13;
+  --deep: 0.45;
+  --page: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 960 120'%3E%3Cpath fill='%238c0410' d='M0 0H960V6Q947 6 939 12L937 19A4 5 0 0 1 931 19L929 12Q921 6 915 6Q904 6 896 12L894 23A5 6 0 0 1 886 23L884 12Q876 6 870 6Q843 6 835 12L833 35A8 9 0 0 1 819 35L817 12Q809 6 803 6Q783 6 775 12L773 25A6 7 0 0 1 763 25L761 12Q753 6 747 6Q724 6 716 12L714 41A10 11 0 0 1 696 41L694 12Q686 6 680 6Q653 6 645 12L643 20A4 5 0 0 1 637 20L635 12Q627 6 621 6Q597 6 589 12L587 33A8 9 0 0 1 573 33L571 12Q563 6 557 6Q534 6 526 12L524 23A5 6 0 0 1 516 23L514 12Q506 6 500 6Q475 6 467 12L465 51A11 12 0 0 1 445 51L443 12Q435 6 429 6Q407 6 399 12L397 24A6 7 0 0 1 387 24L385 12Q377 6 371 6Q348 6 340 12L338 36A9 10 0 0 1 322 36L320 12Q312 6 306 6Q275 6 267 12L265 20A4 5 0 0 1 259 20L257 12Q249 6 243 6Q229 6 221 12L219 26A6 7 0 0 1 209 26L207 12Q199 6 193 6Q169 6 161 12L159 44A10 11 0 0 1 141 44L139 12Q131 6 125 6Q106 6 98 12L96 22A5 6 0 0 1 88 22L86 12Q78 6 72 6Q57 6 49 12L47 31A8 9 0 0 1 33 31L31 12Q23 6 17 6L0 6Z'/%3E%3C/svg%3E") top left / 30rem auto repeat-x, radial-gradient(ellipse 110% 45% at 50% 110%, oklch(0.45 0.18 27 / 0.42), transparent 72%);
+  --line: oklch(0.63 0.25 29 / 0.8);
+  --round: 0.35;
+  --r-round: 0.75rem;
+  --pill: 0.5rem;
+  --display: "Palatino Linotype", "Palatino", "Book Antiqua", ui-serif, Georgia, "Noto Serif", serif;
+  --display-weight: 700;
+  --display-space: -0.01em;
+}
 [data-theme="console"] {
   color-scheme: dark;
   --ground: oklch(0.155 0.004 145);

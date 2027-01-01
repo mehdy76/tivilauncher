@@ -4,6 +4,7 @@ import "./console.css";
 import "./contrast.css";
 import "./daylight.css";
 import "./glass.css";
+import "./gothic.css";
 import "./graphite.css";
 import "./miami.css";
 import "./nordic.css";
@@ -15,7 +16,7 @@ import "./velvet.css";
  * To add a theme: copy velvet.css, change its selector and values, then import
  * and list it here. A theme only sets the variables that velvet.css documents.
  */
-export const themeNames = ["velvet", "graphite", "glass", "oled", "cinema", "nordic", "synthwave", "miami", "console", "daylight", "contrast"];
+export const themeNames = ["velvet", "graphite", "glass", "oled", "cinema", "nordic", "synthwave", "miami", "gothic", "console", "daylight", "contrast"];
 
 const themes = Object.fromEntries(themeNames.map((name) => [name, name]));
 
