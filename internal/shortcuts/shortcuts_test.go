@@ -131,6 +131,7 @@ func TestButtonOfTheMouse(t *testing.T) {
 		}
 		p.key(stroke{code: middle, down: true}, App)
 		time.Sleep(HoldTime)
+		synctest.Wait() // for the timer, which ends at the same instant
 		p.key(stroke{code: middle}, App)
 		if got := <-done; got != List || len(done) > 0 {
 			t.Error("held", got)
