@@ -5,7 +5,7 @@ import type { PhonePage } from "./screens/settingsPhone";
 import type { VolumeLook } from "./themes/volume";
 import type { EndResult, ProcessID, Sample } from "./screens/stats";
 import type { TwitchApi } from "./screens/twitch/api";
-import type { Corner, Facts, Intent, LivePicture, ModuleId, MusicButton, PowerAction, Screen, Shelf, Snapshot, StreamAction, Video } from "./types";
+import type { Corner, Facts, Intent, LivePicture, ModuleId, MusicButton, PhonePlay, PowerAction, Screen, Shelf, Snapshot, StreamAction, Video } from "./types";
 
 export interface Backend {
   /** The settings that name programs, folders and keys. */
@@ -95,6 +95,10 @@ export interface Backend {
   shownTheme(theme: string): Promise<void>;
   /** Gives the bar of the volume the look of the theme. */
   volumeLook(look: VolumeLook): Promise<void>;
+  /** What a phone does in the games. */
+  onPlay(listener: (play: PhonePlay) => void): void;
+  /** Tells phones which game shows, or null. */
+  shownGame(game: object | null): Promise<void>;
   /** The settings as they are, for phones to show and change. */
   shownSettings(pages: PhonePage[]): Promise<void>;
   /** Disconnects them all. */
@@ -263,6 +267,8 @@ const wails: Backend = {
   typing: (active, value, address) => Call.ByName("main.Launcher.Typing", active, value, address),
   onText: (listener) => void Events.On("text", (event) => listener(event.data)),
   onOrder: (listener) => void Events.On("order", (event) => listener(event.data)),
+  onPlay: (listener) => void Events.On("play", (event) => listener(event.data)),
+  shownGame: (game) => Call.ByName("main.Launcher.ShownGame", game),
   shownTheme: (theme) => Call.ByName("main.Launcher.ShownTheme", theme),
   volumeLook: (look) => Call.ByName("main.Launcher.VolumeLook", look),
   shownSettings: (pages) => Call.ByName("main.Launcher.ShownSettings", pages),

@@ -475,6 +475,17 @@ export interface Tile {
 }
 
 /** What every built-in screen has in common. */
+/** Mirrors phone.Play: what a phone does in the games. */
+export interface PhonePlay {
+  /** From 1. */
+  player: number;
+  do: "join" | "leave" | "down" | "up" | "choose";
+  /** A button, or the game to start. */
+  what: string;
+  /** All those there now. */
+  players: number[];
+}
+
 export interface ScreenView {
   title: string;
   hue: number;

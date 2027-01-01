@@ -15,6 +15,7 @@ import { browsing, channelSheet } from "./twitch.js";
 import { exploring, fileSheet, filing, fresh } from "./files.js";
 import { articleSheet, arranging, controlling, controls, looks, networkSheet, optionSheet, pairing, powerSheet, reading, setup, siteSheet, sourcesSheet, sureSheet, surfing, talking, tubeSheet, tuning, wireless } from "./control.js";
 import { carSetup, driving, steering } from "./car.js";
+import { playing as gaming, playShows, startGames } from "./games.js";
 import { padShows, startPad } from "./pad.js";
 import { looked, machine } from "./pc.js";
 import { followed, ordered, run, videoCard, videoSheet } from "./video.js";
@@ -233,7 +234,10 @@ export const act = {
     if (await carryOut("play", argument, text.started)) act.hide();
   },
   async open(id) {
-    if (await carryOut("open", { id }, text.started)) act.hide();
+    if (!(await carryOut("open", { id }, text.started))) return;
+    act.hide();
+    // What comes next is played from here.
+    if (state.tv?.apps.find((app) => app.id === id)?.view === "games") act.go("games");
   },
   arrange: (name, id) => carryOut(name, { id }),
   /** For one of the channels that share the player of Twitch. */
@@ -443,7 +447,7 @@ function headOf(ids) {
 
 const tops = {}; // how far each screen was scrolled
 const drawings = { watch: watching, ask: asking, downloads: downloading, all: everything, doors, twitch: browsing, files: exploring, pc: machine,
-  control: controls, radio: tuning, news: reading, web: surfing, assistant: talking, bluetooth: pairing, wifi: wireless, settings: setup, apps: arranging, car: driving, carsetup: carSetup };
+  control: controls, radio: tuning, news: reading, web: surfing, assistant: talking, bluetooth: pairing, wifi: wireless, settings: setup, apps: arranging, car: driving, carsetup: carSetup, games: gaming };
 const sheetsOf = { ...sheets, channel: channelSheet, file: fileSheet, video: videoSheet,
   power: powerSheet, sure: sureSheet, article: articleSheet, sources: sourcesSheet, site: siteSheet, network: networkSheet, option: optionSheet, tube: tubeSheet };
 let shown; // the sheet that is drawn
@@ -452,6 +456,7 @@ function draw() {
   const { mode, view } = state;
   Object.assign(page.dataset, { mode, view });
   padShows(mode, view);
+  playShows(view === "games");
   // One microphone and one sign: they go where the keys are.
   const small = view !== "remote";
   (small ? $("voice") : $("middle")).insertBefore($("enable"), small ? null : $("home"));
@@ -519,6 +524,10 @@ function bar() {
 
 /** What is on the TV: in the strip above the tabs, or in a line of its own by the thumb. */
 function playing() {
+  if (state.view === "games") return []; // the pad takes all the room
+  if (state.tv?.games) {
+    return [el("div", { class: "playing-line" }, el("button", { type: "button", class: "playing", onclick: () => act.go("games") }, el("b", {}, text.games.title), el("small", {}, text.games.open)), round("games", text.games.open, () => act.go("games")))];
+  }
   const [first, ...others] = state.tv?.open ?? [];
   if (!first && state.tv?.radio) {
     return [el("div", { class: "playing-line" }, el("button", { type: "button", class: "playing", onclick: () => act.go("radio") }, el("b", {}, state.tv.radio), el("small", {}, el("span", { class: "live" }), text.control.radio)), round("stop", text.control.stopRadio, () => act.radio("stop")))];
@@ -561,7 +570,9 @@ export function startTV(given, press) {
   state.mode = modes.includes(mode) ? mode : "simple";
   state.view = homes[state.mode];
   startPad(press);
+  startGames(() => state.view === "games" && draw());
   $("folder").addEventListener("click", () => act.go("files"));
+  $("games").addEventListener("click", () => act.go("games"));
   $("control").addEventListener("click", () => act.go("control"));
   $("whole").addEventListener("click", () => act.go("remote"));
   $("sheet").addEventListener("close", () => {

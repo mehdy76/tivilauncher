@@ -58,6 +58,7 @@ func (s *Service) handler(address string) http.Handler {
 		"POST /voice/stop":   s.voiceStop,
 		"GET /line":          s.line,
 		"GET /mouse":         s.mouse,
+		"GET /play":          s.play,
 		"GET /manifest":      s.manifest,
 		"GET /tv":            s.tv,
 		"POST /do/{name}":    s.do,

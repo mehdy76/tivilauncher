@@ -126,6 +126,7 @@ export function controls(state, act) {
     section(say.onTV,
       bare && go("watch", "watch", text.watch, say.watchNote),
       bare && tv?.twitch.status === "ready" && go("twitch", icon("twitch", "logo"), "Twitch", tv.twitch.items?.length ? `${tv.twitch.items.length} · ${text.live}` : ""),
+      go("games", icon("games", "logo"), text.games.title, text.games.text),
       go("car", icon("tesla", "logo"), text.car.title, carLine(tv)),
       go("radio", icon("radio", "logo"), say.radio, tv?.radio),
       go("news", icon("news", "logo"), say.news, ""),

@@ -60,7 +60,7 @@ test("both languages have the same words", () => {
 test("every picture that the page draws is there", () => {
   const read = (name: string) => readFileSync(new URL(`../../internal/phone/page/${name}`, import.meta.url), "utf8") as string;
   const drawn = new Set([...read("index.html").matchAll(/<symbol id="i-([\w-]+)"/g)].map(([, id]) => id!));
-  for (const file of ["control.js", "tv.js", "screens.js", "twitch.js", "files.js", "video.js", "pc.js", "car.js"]) {
+  for (const file of ["control.js", "tv.js", "screens.js", "twitch.js", "files.js", "video.js", "pc.js", "car.js", "games.js"]) {
     const page = read(file);
     for (const [, id] of [...page.matchAll(/\bicon\("([\w-]+)"\)/g), ...page.matchAll(/\bround\("([\w-]+)"/g)]) expect(drawn, `${id} in ${file}`).toContain(id);
   }

@@ -46,9 +46,20 @@ const fr = {
   mute: "Couper ou remettre le son",
   choose: "Choisir la présentation",
   files: "Fichiers du PC",
+  games: "Jeux",
   surface: { swipe: "Pavé tactile : glisser pour les flèches, toucher pour OK", mouse: "Pavé tactile : la souris du PC, toucher pour cliquer" },
   whole: "Télécommande entière",
   tv: {
+    games: {
+      title: "Jeux", text: "Ce téléphone devient la manette. À plusieurs, chacun prend le sien.", open: "Ouvrir la manette", play: "Jouer",
+      names: { snake: "Serpent", pong: "Pong", bricks: "Casse-briques", blocks: "Blocs", numbers: "2048" },
+      how: { snake: "1 à 4 joueurs", pong: "1 à 4 joueurs", bricks: "1 joueur", blocks: "1 joueur", numbers: "1 joueur" },
+      full: "Quatre téléphones jouent déjà. Il faut attendre qu’un joueur s’en aille.",
+      who: "Qui joue ?", you: "Vous", player: (n) => `Joueur ${n}`, join: "Pour jouer aussi, ouvrez « Jeux » sur un autre téléphone.", start: "Commencer",
+      next: "La partie a déjà commencé. Vous jouerez la prochaine.",
+      pause: "Pause", paused: "Pause", resume: "Reprendre", others: "Autres jeux", again: "Rejouer", drop: "Poser",
+      score: (n) => `${n}\u00a0${n > 1 ? "points" : "point"}`, over: "Partie terminée", record: "Nouveau record !", won: "Gagné !", lost: "Perdu", draw: "Égalité",
+    },
     car: {
       title: "Voiture", open: "Commander la voiture", connect: "À relier", nothing: "Pas encore de nouvelles",
       charging: "En charge", until: (limit, time) => `Jusqu’à ${limit}${time ? `, encore ${time}` : ""}`, charged: "Charge terminée", plugged: "Branchée, sans charger", unplugged: "Débranchée", asleep: "La voiture dort",
@@ -434,9 +445,20 @@ const en = {
   mute: "Turn the sound off or on",
   choose: "Choose the layout",
   files: "Files of the PC",
+  games: "Games",
   surface: { swipe: "Touch pad: slide for the arrows, tap for OK", mouse: "Touch pad: the mouse of the PC, tap to click" },
   whole: "Whole remote",
   tv: {
+    games: {
+      title: "Games", text: "This phone becomes the controller. Together, each player takes their own.", open: "Open the controller", play: "Play",
+      names: { snake: "Snake", pong: "Pong", bricks: "Brick breaker", blocks: "Blocks", numbers: "2048" },
+      how: { snake: "1 to 4 players", pong: "1 to 4 players", bricks: "1 player", blocks: "1 player", numbers: "1 player" },
+      full: "Four phones are playing already. Wait for a player to leave.",
+      who: "Who is playing?", you: "You", player: (n) => `Player ${n}`, join: "To play too, open “Games” on another phone.", start: "Start",
+      next: "The game has already started. You will play the next one.",
+      pause: "Pause", paused: "Paused", resume: "Resume", others: "Other games", again: "Play again", drop: "Drop",
+      score: (n) => `${n}\u00a0${n === 1 ? "point" : "points"}`, over: "Game over", record: "New best score!", won: "You won!", lost: "You lost", draw: "It is a draw",
+    },
     car: {
       title: "Car", open: "Control the car", connect: "To connect", nothing: "No news yet",
       charging: "Charging", until: (limit, time) => `To ${limit}${time ? `, ${time} left` : ""}`, charged: "Charge complete", plugged: "Plugged in, not charging", unplugged: "Unplugged", asleep: "The car is asleep",

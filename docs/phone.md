@@ -99,6 +99,7 @@ button stays.
   of a channel has its videos and its clips, followed or not, and writes in its chat.
 - **Request**: the lists of [Seerr](seerr.md), a search, the quality and the seasons.
 - **Downloads**: [qBittorrent](qbittorrent.md), with pause, resume and try again.
+- **Games**: the phone is the pad of the [games](games.md) of the TV.
 - **Car**: the battery of the [Tesla](tesla.md), its climate and heated seats, and its setup.
 - **Files**: those of the PC, once allowed on the TV, see [files](files.md).
 - **PC**: the processor, memory and graphics card, then every network card and disk

@@ -612,6 +612,8 @@ export const simulated: Backend = {
     state.phone.url = `${state.phone.site}/#${state.phone.code}`;
     notify(structuredClone(state));
   },
+  onPlay: (listener) => addEventListener("phone-play", (event) => listener((event as CustomEvent).detail)),
+  shownGame: async (game) => void dispatchEvent(new CustomEvent("shown-game", { detail: game })),
   shownTheme: async () => {},
   volumeLook: async (look) => console.info("volume look", JSON.stringify(look)),
   shownSettings: async () => {},

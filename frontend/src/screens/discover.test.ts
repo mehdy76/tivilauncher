@@ -28,6 +28,7 @@ const full = (): Snapshot =>
     jellyfin: { status: "ready", items: { resume: [film("r1", 0.5), film("r2", 0.2)], suggested: [film("s1")], latest: [film("l1"), film("l2")] } },
     youtube: { status: "ready", items: { recent: [video("v1")], earlier: [video("v2"), video("v3")], suggested: [video("i1")], channels: [] } },
     twitch: { status: "ready", items: [stream("un"), stream("deux")], player: { channel: "", status: "idle", reason: "" } },
+    games: { best: {} },
     tesla: { domain: "", client: false, secret: false, key: false, signing: false, signedIn: false, problem: "", cars: [], chosen: 0, car: null, asleep: false, busy: "" },
     qbittorrent: { url: "", status: "", torrents: [] },
     seerr: { address: "", status: "unconfigured", ideas: { movies: null, series: null } },

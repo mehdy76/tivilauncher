@@ -374,6 +374,11 @@
     backend.onOrder((intent) => {
       if (!wake() && !updating && !snapshot.menu.open) void obey(intent);
     });
+    backend.onPlay((play) => {
+      // Like any button, but those who come, go or let go are always counted.
+      if ((play.do === "down" || play.do === "choose") && wake() && play.do === "down") return;
+      for (const page of Object.values(modulePages)) page.phonePlay?.(play);
+    });
     backend.onHome(() => {
       // It only closes what a tile has opened.
       const plain = !tileMenu && !moving;
@@ -564,6 +569,7 @@
 
   function onrelease(key: string, pad = false): void {
     if (device.release(aliases[key] ?? key, pad) && (aliases[key] ?? key) === "Enter") hold.release();
+    modulePage?.release?.(aliases[key] ?? key);
   }
 
   function onpaste(event: ClipboardEvent): void {

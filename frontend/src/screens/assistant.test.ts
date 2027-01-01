@@ -15,6 +15,7 @@ const snapshot = (assistant: Partial<AssistantSnapshot> = {}, language = "fr", m
     twitch: { items: null, player: { channel: "", status: "idle", reason: "" } },
     news: { articles: null },
     weather: { place: null },
+    games: { best: {} },
     tesla: { domain: "", client: false, secret: false, key: false, signing: false, signedIn: false, problem: "", cars: [], chosen: 0, car: null, asleep: false, busy: "" },
     qbittorrent: { url: "", status: "", torrents: [] },
     youtube: { items: { recent: null } },

@@ -5,7 +5,7 @@ import type { Direction } from "../layouts";
 import type { GroupId, MenuId } from "../screens/build";
 import type { CoreRowId, Mark } from "../screens/discover";
 import type { Entry, Press } from "../screens/entry.svelte";
-import type { Card, FactForAssistant, Glance, ModuleId, ModuleScreen, Snapshot, Tile } from "../types";
+import type { Card, FactForAssistant, Glance, ModuleId, ModuleScreen, PhonePlay, Snapshot, Tile } from "../types";
 
 /**
  * What a part of the page gives for the core to show it without knowing its name.
@@ -82,6 +82,10 @@ export interface ModulePage {
   asked(number: number): void;
   /** Not called while a line is being typed. */
   press(event: Press, direction?: Direction): void;
+  /** A key went up, for what goes on as long as it is held. */
+  release?(key: string): void;
+  /** What a phone does in the games, whatever shows. */
+  phonePlay?(event: PhonePlay): void;
   /** LB and RB of a controller: the tab, the list or the day before or after. */
   turn?(by: -1 | 1): void;
   /** Something goes on by itself, like a slideshow: the screensaver waits. */

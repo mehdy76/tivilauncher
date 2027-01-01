@@ -13,6 +13,7 @@ const snapshotOf = (more: object = {}) =>
     apps: [], photos: { status: "unconfigured" }, files: { phones: false },
     ui: { language: "fr", theme: "graphite", layout: "columns", keyboard: "azerty", evening: true, discoverOff: "news" },
     weather: { place: null },
+    games: { best: {} },
     tesla: { domain: "", client: false, secret: false, key: false, signing: false, signedIn: false, problem: "", cars: [], chosen: 0, car: null, asleep: false, busy: "" },
     qbittorrent: { url: "http://192.168.1.30:8080" },
     seerr: { address: "http://192.168.1.31:5055", status: "unconfigured", ideas: { movies: null, series: null } },

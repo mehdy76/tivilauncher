@@ -15,7 +15,7 @@ export const picture = (address, name = "wide") =>
   address ? el("img", { class: name, src: address, alt: "", loading: "lazy", decoding: "async" }) : el("span", { class: `${name} blank` });
 const bar = (share, name = "bar") => el("span", { class: name, "--share": `${Math.max(0, Math.min(1, share)) * 100}%` });
 
-const logos = ["youtube", "jellyfin", "twitch", "qbittorrent", "seerr", "weather", "radio", "news", "browser", "photos", "videos", "assistant", "files", "tesla", "tiktok", "instagram"];
+const logos = ["youtube", "jellyfin", "twitch", "qbittorrent", "seerr", "weather", "radio", "news", "browser", "photos", "videos", "assistant", "files", "tesla", "games", "tiktok", "instagram"];
 export function logo(app) {
   if (app.image) return el("img", { class: "logo", src: app.image, alt: "" });
   return logos.includes(app.icon) ? icon(app.icon, "logo") : el("span", { class: "logo letter" }, app.name.slice(0, 1));
@@ -261,7 +261,7 @@ export function everything(state, act) {
         button("link", { onclick: () => act.go("ask") }, icon("ask"), text.ask),
         button("link", { onclick: () => act.go("downloads") }, icon("down"), text.downloadsShort),
         tv.twitch.status !== "unconfigured" && button("link", { onclick: () => act.go("twitch") }, icon("twitch", "logo"), "Twitch")),
-      filesLink(act),
+      el("div", { class: "links" }, filesLink(act), button("link", { onclick: () => act.go("games") }, icon("games"), text.games.title)),
       ...rows.slice(0, 2),
       qbittorrent?.status === "ready" && latest(state, act),
       ...rows.slice(2),
@@ -296,6 +296,8 @@ function inside(app, state, act) {
     case "tesla":
       return [el("p", { class: "summary" }, carLine(tv)),
         el("div", { class: "links" }, button("cap wide", { onclick: () => act.go("car") }, text.car.open), button("link", { onclick: () => act.open(app.id) }, text.openOnTV))];
+    case "games":
+      return [el("p", { class: "summary" }, text.games.text), button("cap wide", { onclick: () => act.go("games") }, text.games.play)];
     case "seerr":
       if (seerr?.status !== "ready") return [message(text.seerr[seerr?.status] ?? text.loading), open];
       return [first([row(text.seerrMovies, titles(seerr?.ideas?.movies, act)), row(text.seerrSeries, titles(seerr?.ideas?.series, act))]),
