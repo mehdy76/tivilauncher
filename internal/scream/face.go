@@ -244,7 +244,7 @@ func (g grimace) draw(out *image.RGBA, at time.Duration) {
 
 // sample reads between the pixels. The night is all around the face.
 func sample(from *image.RGBA, x, y float64, to []uint8) {
-	if !(x >= 0 && y >= 0 && x < side-1 && y < side-1) {
+	if x < 0 || y < 0 || x >= side-1 || y >= side-1 {
 		to[0], to[1], to[2], to[3] = uint8(night[0]), uint8(night[1]), uint8(night[2]), 255
 		return
 	}
