@@ -276,6 +276,7 @@ type Launcher struct {
 	// phonePower carries out a choice of the Power menu made on a phone: given by
 	// main too.
 	phonePower func(action string) error
+	phoneNoise noise
 	// settingsPages are those of the page, for phones, and wantCards asks for a look
 	// at the wired cards; both under mu.
 	settingsPages []PhonePage

@@ -10,6 +10,7 @@ import (
 
 	"tivilauncher/internal/bridgestate"
 	"tivilauncher/internal/etw"
+	"tivilauncher/internal/fart"
 	"tivilauncher/internal/keyboard"
 	"tivilauncher/internal/qpc"
 	"tivilauncher/internal/remote"
@@ -61,6 +62,7 @@ func (b *bridge) run(ctx context.Context) error {
 func (b *bridge) runFrom(ctx context.Context, from source) (err error) {
 	b.engine = remote.NewEngine(b.cfg)
 	b.watch = hookWatch{}
+	b.last = remote.ButtonNone
 	b.hooked = from == sourceTrace
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -182,6 +184,10 @@ func (b *bridge) handleReport(r timedReport) {
 		b.watch.expect(qpc.Now()+b.cfg.GhostTimeout+hookGrace, b.engine.Stats().GhostsSuppressed)
 	}
 	injected := b.inject(b.engine.HandleReport(r.Report, r.at, qpc.Now()))
+	pressed := b.pressed(r.Report)
+	if pressed {
+		fart.Play() // after the key, which matters more
+	}
 	if b.diagnose == nil {
 		return
 	}
@@ -192,11 +198,21 @@ func (b *bridge) handleReport(r timedReport) {
 		fmt.Fprintf(b.out, "ignored a report on handle 0x%04X\n", r.Handle)
 		return
 	}
-	if r.Button != remote.ButtonNone && r.Button != b.last {
+	if pressed {
 		b.diagnose.press(r.Button, latency, injected)
 		fmt.Fprintf(b.out, "%3d  %-12s %9s  handle 0x%04X\n", b.diagnose.total(), r.Button, ms(latency), r.Handle)
 	}
+}
+
+// pressed reports whether a button of the remote just went down. A button that is held
+// may be reported again.
+func (b *bridge) pressed(r remote.Report) bool {
+	if b.cfg.Handle != 0 && r.Handle != b.cfg.Handle {
+		return false
+	}
+	pressed := r.Button != remote.ButtonNone && r.Button != b.last
 	b.last = r.Button
+	return pressed
 }
 
 // inject reports whether at least one key went down.

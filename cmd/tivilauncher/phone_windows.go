@@ -3,10 +3,12 @@ package main
 import (
 	"errors"
 	"strings"
+	"sync"
 	"time"
 
 	"tivilauncher/internal/apps"
 	"tivilauncher/internal/config"
+	"tivilauncher/internal/fart"
 	"tivilauncher/internal/keyboard"
 	"tivilauncher/internal/phone"
 	"tivilauncher/internal/remote"
@@ -49,6 +51,9 @@ func (l *Launcher) phonePress(name string) error {
 	if l.updating() {
 		return errBusy
 	}
+	if l.phoneNoise.sounds(name, time.Now()) {
+		fart.Play()
+	}
 	switch name {
 	case "ok-long":
 		if l.layer() == stage.App {
@@ -75,6 +80,25 @@ func (l *Launcher) phonePress(name string) error {
 		return errors.New("unknown button")
 	}
 	return pressKey(key, pressTime)
+}
+
+// phoneRepeat is longer than the time between two presses that a phone sends while a
+// button is held.
+const phoneRepeat = 200 * time.Millisecond
+
+// noise tells the presses that make a noise from those of a button that is held.
+type noise struct {
+	mu   sync.Mutex
+	name string
+	at   time.Time
+}
+
+func (n *noise) sounds(name string, now time.Time) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	held := name == n.name && now.Sub(n.at) < phoneRepeat
+	n.name, n.at = name, now
+	return !held
 }
 
 func pressKey(key remote.Key, held time.Duration) error {

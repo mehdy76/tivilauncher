@@ -3,6 +3,7 @@ package main
 import (
 	"log/slog"
 	"testing"
+	"time"
 
 	"tivilauncher/internal/config"
 	"tivilauncher/internal/phone"
@@ -54,5 +55,25 @@ func TestOnlyOneMicrophoneAtATime(t *testing.T) {
 	}
 	if !l.dropSpoken(first) || l.spoken != nil {
 		t.Error("still waiting for a phone that gave up")
+	}
+}
+
+func TestPhoneNoise(t *testing.T) {
+	var n noise
+	start := time.Now()
+	for i, step := range []struct {
+		name string
+		at   time.Duration
+		want bool
+	}{
+		{"up", 0, true},
+		{"up", 110 * time.Millisecond, false}, // held
+		{"up", 220 * time.Millisecond, false},
+		{"down", 250 * time.Millisecond, true},
+		{"down", 600 * time.Millisecond, true},
+	} {
+		if got := n.sounds(step.name, start.Add(step.at)); got != step.want {
+			t.Errorf("step %d: %v, want %v", i, got, step.want)
+		}
 	}
 }
