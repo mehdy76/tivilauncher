@@ -29,6 +29,10 @@ const lastWords = 1500 * time.Millisecond
 // lending is how long the page has to fill the screen after a click.
 const lending = 400 * time.Millisecond
 
+// reclaiming is the same, once it has handled the click. Meanwhile the keys of the remote
+// are lost: it is shorter than the time between two presses.
+const reclaiming = 120 * time.Millisecond
+
 // chromium are the options of the browser. Names of this PC lead nowhere, whatever asks.
 const chromium = `--host-resolver-rules="MAP localhost ~NOTFOUND, MAP *.localhost ~NOTFOUND, MAP 127.* ~NOTFOUND, MAP [::1] ~NOTFOUND, MAP 0.0.0.0 ~NOTFOUND"`
 
@@ -354,6 +358,15 @@ func (s *screen) Lend() {
 			})
 		})
 		v.Focus()
+	})
+}
+
+// Reclaim takes the keyboard back sooner.
+func (s *screen) Reclaim() {
+	application.InvokeAsync(func() {
+		if s.lent != nil && s.lent.Stop() {
+			s.lent.Reset(reclaiming)
+		}
 	})
 }
 

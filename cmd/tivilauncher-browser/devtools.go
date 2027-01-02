@@ -67,9 +67,14 @@ func (d *devtools) call(session, method string, p params, out any) error {
 // input sends what the user does without waiting for the page, which may ask something
 // with a dialog before it answers.
 func (d *devtools) input(session, method string, p params) error {
+	return d.inputThen(session, method, p, func() {})
+}
+
+// inputThen calls done, from any goroutine, once the page has handled it.
+func (d *devtools) inputThen(session, method string, p params, done func()) error {
 	data, err := json.Marshal(p)
 	if err == nil {
-		d.send(session, method, string(data), func(string, error) {})
+		d.send(session, method, string(data), func(string, error) { done() })
 	}
 	return err
 }
@@ -263,11 +268,12 @@ func (d *devtools) mouse(kind string, x, y, zoom float64, more params) error {
 	return d.call("", "Input.dispatchMouseEvent", p, nil)
 }
 
-func (d *devtools) click(x, y, zoom float64) error {
-	press := func(kind string) error {
-		return d.input("", "Input.dispatchMouseEvent", params{"type": kind, "x": x * zoom, "y": y * zoom, "button": "left", "clickCount": 1})
+// click calls done once the page has handled it.
+func (d *devtools) click(x, y, zoom float64, done func()) error {
+	press := func(kind string, done func()) error {
+		return d.inputThen("", "Input.dispatchMouseEvent", params{"type": kind, "x": x * zoom, "y": y * zoom, "button": "left", "clickCount": 1}, done)
 	}
-	return errors.Join(d.mouse("mouseMoved", x, y, zoom, nil), press("mousePressed"), press("mouseReleased"))
+	return errors.Join(d.mouse("mouseMoved", x, y, zoom, nil), press("mousePressed", func() {}), press("mouseReleased", done))
 }
 
 // submit presses Enter in the field that has the focus.

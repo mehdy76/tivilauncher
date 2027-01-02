@@ -173,6 +173,25 @@ test.skipIf(!edge)("a row scrolls to what it hides", { timeout: 60_000 }, async 
   expect(await press("right")).toBe("none");
 });
 
+/** OK as the program does it, and what the click reached. */
+async function clicked(): Promise<string> {
+  await run("globalThis.reached = ''; document.addEventListener('click', (e) => { e.preventDefault(); reached = e.target.closest('[id]')?.id ?? ''; }, { capture: true, once: true })");
+  const { did, x, y } = await run("tv.ok()");
+  if (did !== "click") return did;
+  await pause(40); // the keyboard is lent, then the mouse moves
+  for (const type of ["mousePressed", "mouseReleased"]) await call("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  return run("reached");
+}
+
+test.skipIf(!edge)("OK uses what the page has drawn again in the same place", { timeout: 60_000 }, async () => {
+  await reach("r1");
+  await run("{ const old = document.getElementById('r1'); old.replaceWith(old.cloneNode(true)); }");
+  expect(await clicked()).toBe("r1");
+  // Something else in its place is only shown.
+  await run("{ const old = document.getElementById('r1'); const other = old.cloneNode(true); other.textContent = 'Supprimer'; if (other.href) other.href = '/autre'; old.replaceWith(other); }");
+  expect(await run("tv.ok().did")).toBe("moved");
+});
+
 test.skipIf(!edge)("fields, lists, boxes to tick, shadows and frames", { timeout: 60_000 }, async () => {
   await reach("r1");
   await press("down");

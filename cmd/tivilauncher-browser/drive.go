@@ -42,7 +42,8 @@ type page interface {
 	Back() bool // false when there is nothing to go back to
 	Forward()
 	SetZoom(percent int)
-	Lend() // the keyboard, to the page, for a moment
+	Lend()    // the keyboard, to the page, for a moment
+	Reclaim() // the keyboard, soon: the page has handled the click
 	Scale() float64
 	Show(overlay bool) // the window over the page
 	Close()
@@ -330,7 +331,7 @@ func (d *driver) corner(f *frame) (x, y float64) {
 func (d *driver) click(x, y float64) {
 	d.log.Debug("click", "x", x, "y", y)
 	d.page.Lend()
-	d.warn("click", d.tools.click(x, y, d.page.Scale()))
+	d.warn("click", d.tools.click(x, y, d.page.Scale(), d.page.Reclaim))
 	// A magnifying glass opens a field, which one then wants to fill.
 	d.after(openedAfter, func() {
 		if d.modal() || d.fullScreen {

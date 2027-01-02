@@ -18,13 +18,15 @@ type fakePage struct {
 	answers map[string]string // to a call of our script, by its start
 	calls   []string
 	closed  bool
+	lent    bool // the page has the keyboard
 }
 
 func (p *fakePage) Navigate(address string) { p.address = address; p.history++ }
 func (p *fakePage) Reload()                 { p.calls = append(p.calls, "reload") }
 func (p *fakePage) Forward()                {}
 func (p *fakePage) SetZoom(int)             {}
-func (p *fakePage) Lend()                   {}
+func (p *fakePage) Lend()                   { p.lent = true }
+func (p *fakePage) Reclaim()                { p.lent = false }
 func (p *fakePage) Scale() float64          { return 1.5 }
 func (p *fakePage) Show(bool)               {}
 func (p *fakePage) Close()                  { p.closed = true }
@@ -83,6 +85,9 @@ func TestOKClicksWhereTheScriptSays(t *testing.T) {
 	want := []string{"Input.dispatchMouseEvent mouseMoved", "Input.dispatchMouseEvent mousePressed", "Input.dispatchMouseEvent mouseReleased"}
 	if i := slices.Index(p.calls, want[0]); i < 0 || !slices.Equal(p.calls[i:i+3], want) {
 		t.Errorf("calls = %q", p.calls)
+	}
+	if p.lent {
+		t.Error("the next keys go to the page")
 	}
 }
 

@@ -50,6 +50,8 @@ const controlsTime = 6000;
 const marks = new Marks();
 let current: Element | undefined;
 let last: Box | undefined;
+/** What the focus is on, in words: a page may draw it again as another element. */
+let known = "";
 let offered: HTMLIFrameElement | undefined;
 let grabbed: HTMLInputElement | undefined;
 let controlsUntil = 0;
@@ -304,7 +306,7 @@ function show(element: Element, direction: Direction | undefined, repeat: boolea
     const box = boxOf(element);
     const area = outer.getBoundingClientRect();
     if (scrolls(outer, "x") && (box.x < area.left + 24 || box.x + box.width > area.right - 24)) {
-      outer.scrollBy({ left: box.x + box.width / 2 - area.left - area.width / 2, behavior: "smooth" });
+      outer.scrollBy({ left: box.x + box.width / 2 - area.left - area.width / 2, behavior: repeat ? "instant" : "smooth" });
     }
     if (scrolls(outer, "y") && (box.y < area.top + 24 || box.y + box.height > area.bottom - 24)) {
       scrollBy(outer, box.y + box.height / 2 - area.top - area.height / 2, repeat);
@@ -330,6 +332,7 @@ function focus(element: Element, direction?: Direction, repeat = false): Answer 
   grabbed = undefined;
   if (!show(element, direction, repeat)) return { did: "scrolled" };
   current = element;
+  known = described(element);
   marks.ring(() => {
     if (!element.isConnected) return undefined;
     return (last = boxOf(element));
@@ -338,6 +341,30 @@ function focus(element: Element, direction?: Direction, repeat = false): Answer 
 }
 
 const nothing: Answer = { did: "none" };
+
+const described = (element: Element): string =>
+  [element.localName, element.getAttribute("role"), element.getAttribute("href"), element.getAttribute("aria-label"), element.textContent?.replace(/\s+/g, " ").trim().slice(0, 200)].join("|");
+
+/** Finds what had the focus when the page has drawn it again at the same place. */
+function renew(): void {
+  if (!current || current.isConnected) return;
+  current = undefined;
+  if (!last) return;
+  const { x, y } = last;
+  const far = ({ box }: Candidate) => Math.hypot(box.x - x, box.y - y);
+  const [same] = candidates(last)
+    .filter((candidate) => far(candidate) < 40 && described(candidate.element) === known)
+    .sort((a, b) => far(a) - far(b));
+  if (same) focus(same.element, undefined, true);
+}
+
+/** Stops what still scrolls around an element: a click would fall next to it. */
+function halt(element: Element): void {
+  goal = undefined;
+  for (const outer of new Set([...ancestors(element), document.scrollingElement ?? document.documentElement])) {
+    if (scrolls(outer, "x") || scrolls(outer, "y")) outer.scrollTo({ left: outer.scrollLeft, top: outer.scrollTop, behavior: "instant" });
+  }
+}
 
 /** What refuses the trackers in a banner: the buttons there are not all made as easy to find. */
 const refusal = /sans accepter|tout refuser|je refuse|^refuser|reject all|decline|without accepting|only necessary/i;
@@ -377,7 +404,7 @@ function go(direction: Direction, repeat: boolean): Answer {
     }
   }
   const area = viewport();
-  if (current && !current.isConnected) current = undefined;
+  renew();
   // A dialog has opened over it.
   if (current && walls && !contains(walls, current) && !aim(current)) current = undefined;
   if (!current) {
@@ -620,7 +647,9 @@ const tv = {
   ok(): Answer {
     const watched = watch("ok", false) ?? browse("ok");
     if (watched) return watched;
-    if (!current?.isConnected) return first();
+    renew();
+    if (!current) return first();
+    halt(current);
     show(current, undefined, true);
     return use(current);
   },
